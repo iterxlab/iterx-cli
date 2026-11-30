@@ -1,0 +1,178 @@
+/**
+ * [INPUT]: 依赖 core/output、core/config、core/capabilities、toolchain/common、toolchain/iterb（含 iterbRuntime 与 iterbPackageVersionStatus）、
+ *          parts/cloud、parts/bundle、commands/create 与 bridge/client。
+ * [OUTPUT]: 对外提供 `iterx doctor [--board <id>] [--offline] [--json]` 命令：一次性环境体检（Node、ITERX_HOME、工具链、iterb 运行身份与包版本一致性、仿真能力、网络、元件库缓存、MCP 配置、桥接与登录态），每项附可执行 fix，退出码始终 0。
+ * [POS]: commands 的只读环境诊断入口；与登录关卡、runtimes、toolchain 共用同一份身份与版本判定，不下载不安装。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { accessSync, constants, mkdirSync } from 'node:fs';
+import { ok } from '../core/output.mjs';
+import { iterxHome, apiUrl, apiBase } from '../core/config.mjs';
+import { localLoginStatus, reasonText, displayName } from '../core/capabilities.mjs';
+import { parseCmdArgs, resolveProjectBoard } from '../toolchain/common.mjs';
+import { iterbHome, iterbRuntime, iterbPackageVersionStatus, installedPlatforms, simCapabilities, iterbEnvelope, ITERB_VERSION, ITERB_REQUIRED_FEATURES } from '../toolchain/iterb.mjs';
+import { apiCachePaths, readSyncStatus } from '../parts/cloud.mjs';
+import { catalogBundleSource } from '../parts/bundle.mjs';
+import { mcpConfigProblems } from './create.mjs';
+import { readFileSync } from 'node:fs';
+
+export const command = {
+  name: 'doctor',
+  summary: 'One-shot environment report (node, toolchain, cores, iterb simulator, network, bridge, login) with fixes',
+  usage: 'iterx doctor [--board <id>] [--offline] [--json]\n  --offline  skip the network probes',
+};
+
+const check = (id, status, message, fix, extra = {}) => ({ id, status, message, ...(fix ? { fix } : {}), ...extra });
+
+const LOGIN_FIX = 'iterx login   # opens a browser to register or sign in';
+
+/** 本地登录状态 → 一项体检（状态码 → [status, message, fix]）；here 为当前 apiBase。 */
+function loginCheck(l, here) {
+  const via = l.validatedApiBase && l.validatedApiBase !== here ? ` via ${l.validatedApiBase}` : '';
+  const row = {
+    not_logged_in: ['fail', 'not logged in: iterx requires an IterxAI account (register or sign in on the web page iterx login opens)', LOGIN_FIX],
+    expired: ['fail', 'stored IterxAI session expired: iterx requires a signed-in account', LOGIN_FIX],
+    revoked: ['fail', 'the backend rejected the stored IterxAI token (revoked or signed out elsewhere)', LOGIN_FIX],
+    other_backend: ['fail', `not logged in to this backend: ${reasonText({ ...l, reason: l.state }).trim()}`, LOGIN_FIX],
+    credentials_corrupt: ['fail', reasonText({ ...l, reason: l.state }).trim(), LOGIN_FIX],
+    verified: ['ok', `logged in${l.user ? ` as ${displayName(l.user)}` : ''} (${l.source}); last verified ${l.validatedAt}${via}`, null],
+    stale: ['fail', `logged in (${l.source}) but not verified online since ${l.validatedAt}${via}; offline use is allowed for 7 days after a successful check`, 'connect to the internet, then: iterx whoami'],
+    unverified: ['warn', `token present (${l.source}) but not verified online yet; the next command verifies it`, 'iterx whoami'],
+  }[l.state];
+  return check('login', ...row);
+}
+
+async function probe(url, { method = 'GET', timeoutMs = 10_000, fetchImpl = fetch } = {}) {
+  const t0 = Date.now();
+  try {
+    const r = await fetchImpl(url, { method, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
+    await r.body?.cancel?.().catch(() => {});
+    return { ok: r.ok, status: r.status, ms: Date.now() - t0 };
+  } catch (e) { return { ok: false, error: e?.cause?.code ?? e?.cause?.message ?? e?.message ?? String(e), ms: Date.now() - t0 }; }
+}
+
+export async function run(ctx) {
+  const a = parseCmdArgs(ctx.argv, { board: { type: 'string' }, offline: { type: 'boolean' } }, command);
+  if (a.error) return a.error;
+  const env = ctx.env;
+  const checks = [];
+  const offline = Boolean(a.values.offline) || env.ITERX_OFFLINE === '1';
+
+  // ---- node
+  const major = Number(process.versions.node.split('.')[0]);
+  checks.push(check('node', major >= 22 ? 'ok' : 'fail', `Node ${process.version} (${process.platform}-${process.arch})`, major >= 22 ? null : 'install Node.js 22 LTS or newer (https://nodejs.org)'));
+
+  // ---- ITERX_HOME
+  const home = iterxHome(env);
+  let homeOk = true;
+  try { mkdirSync(home, { recursive: true }); accessSync(home, constants.W_OK); } catch { homeOk = false; }
+  checks.push(check('home', homeOk ? 'ok' : 'fail', `ITERX_HOME ${home}${homeOk ? '' : ' is not writable'}`, homeOk ? null : 'set ITERX_HOME to a writable directory'));
+
+  // ---- board（--board 或当前项目）
+  const pb = await resolveProjectBoard(ctx.cwd, a.values.board);
+  const board = pb.error ? null : pb.board;
+  if (a.values.board && pb.error) checks.push(check('board', 'fail', pb.error.error.message, pb.error.error.fix));
+
+  // ---- 固件工具链（iterb）：板卡平台是否已装、版本是否为桌面端钉的版本
+  let toolchainInfo = { backend: 'iterb', version: ITERB_VERSION, home: iterbHome(env), platforms: [] };
+  try {
+    const platforms = (await installedPlatforms(env)).map((p) => `${p.id}@${p.version}`);
+    toolchainInfo = { ...toolchainInfo, platforms };
+    if (board) {
+      const want = board.coreVersion ? `${board.core}@${board.coreVersion}` : board.core;
+      const has = platforms.find((p) => (board.coreVersion ? p === want : p.startsWith(`${board.core}@`)));
+      checks.push(check('toolchain', has ? 'ok' : 'fail', has ? `${board.id}: iterb ${ITERB_VERSION}, ${has} installed` : `${board.id}: ${want} not installed (iterb ${ITERB_VERSION})`, has ? null : `iterx toolchain ensure --board ${board.id}`, toolchainInfo));
+    } else {
+      checks.push(check('toolchain', platforms.length ? 'ok' : 'warn', platforms.length ? `iterb ${ITERB_VERSION}; installed: ${platforms.join(', ')}` : `iterb ${ITERB_VERSION}; no board installed yet`, platforms.length ? null : 'iterx toolchain ensure --board arduino-uno   # or esp32-devkit', toolchainInfo));
+    }
+  } catch (e) { checks.push(check('toolchain', 'fail', `cannot read the iterb toolchain at ${iterbHome(env)}: ${e.message}`, 'check ITERX_HOME is writable, then: iterx toolchain ensure')); }
+
+  // ---- iterb 实现身份（schema/API 与必需能力；与桌面端运行时握手里的 iterb 身份同一张表）
+  const rt = await iterbRuntime();
+  if (rt.ok) checks.push(check('iterb-runtime', 'ok', `iterb ${rt.info.package.version} (implementation ${rt.info.implementation.digest.slice(0, 12)}): ${ITERB_REQUIRED_FEATURES.join(', ')}`, null, { iterb: rt.info }));
+  else checks.push(check('iterb-runtime', 'fail', rt.error.error.message, rt.error.error.fix));
+
+  // ---- @iterx/builder 包版本与 package.json 声明一致性（防拉代码未重装依赖导致版本偏移）
+  const pkgStatus = iterbPackageVersionStatus({ loadedVersion: rt.ok ? rt.info.package.version : ITERB_VERSION });
+  checks.push(
+    pkgStatus.drifted
+      ? check(
+          'iterb-package',
+          'warn',
+          `loaded @iterx/builder ${pkgStatus.actual} differs from package.json ${pkgStatus.declared} (node_modules is out of sync and may trigger RUNTIME_ITERB_SEPARATE_HOME or protocol drift)`,
+          `run \`npm ci\` (or \`npm install\`) in the CLI checkout so node_modules/@iterx/builder matches ${pkgStatus.declared}`,
+          pkgStatus,
+        )
+      : check('iterb-package', 'ok', `@iterx/builder ${pkgStatus.actual} matches package.json (${pkgStatus.declared ?? 'unpinned'})`, null, pkgStatus),
+  );
+
+  // ---- 板卡仿真能力：平台已装才读（能力表在平台未装时会先装平台，doctor 不下载）
+  if (board && rt.ok) {
+    const installed = (toolchainInfo.platforms ?? []).some((p) => p.startsWith(`${board.core}@`));
+    if (!installed) checks.push(check('sim', 'skip', `${board.id}: board platform not installed; simulation capabilities need it`, `iterx toolchain ensure --board ${board.id}`));
+    else {
+      try {
+        const caps = await simCapabilities(env, board);
+        if (!caps.engine) checks.push(check('sim', 'warn', `${board.id}: no iterb simulator (${caps.reason ?? 'unsupported chip'}); build and flash still work`, null, { capabilities: caps }));
+        else checks.push(check('sim', 'ok', `${board.id}: iterb ${caps.engine}, clock ${caps.clock?.controlled ? 'controlled' : 'wall-clock'}, circuit ${caps.circuit?.supported ? 'supported' : 'unsupported'}, ${caps.deviceTypes?.length ?? 0} device types`, null, { capabilities: { engine: caps.engine, clock: caps.clock, circuit: caps.circuit } }));
+      } catch (e) {
+        const envelope = iterbEnvelope(e);
+        checks.push(check('sim', 'fail', `${board.id}: cannot read the iterb simulation capabilities: ${envelope?.error.message ?? e.message}`, `iterx sim capabilities --board ${board.id}`));
+      }
+    }
+  }
+
+  // ---- 网络
+  if (offline) checks.push(check('network', 'skip', 'offline: network probes skipped'));
+  else {
+    // 不带 Iter Builder 参数：只验证公开路由可达（带参数会触发后端资产健康探测，较慢）
+    const runtimeUrl = new URL(apiUrl('/api/v1/toolchains/runtime', env));
+    const [api, gh] = await Promise.all([
+      probe(runtimeUrl.href),
+      probe('https://downloads.arduino.cc/packages/package_index.json', { method: 'HEAD' }),
+    ]);
+    checks.push(check('network-api', api.ok ? 'ok' : 'fail', api.ok ? `IterxAI API ${apiBase(env)} reachable (${api.ms}ms, public toolchain route)` : `IterxAI API ${apiBase(env)} unreachable (${api.status ? `HTTP ${api.status}` : api.error})`, api.ok ? null : 'check the network/proxy or set ITERX_API_BASE; the cloud parts catalog needs it (already-installed tools keep working offline)'));
+    checks.push(check('network-arduino', gh.ok ? 'ok' : 'warn', gh.ok ? `Arduino package index reachable (${gh.ms}ms)` : `Arduino package index unreachable (${gh.status ? `HTTP ${gh.status}` : gh.error})`, gh.ok ? null : 'needed once per board to download its platform and tools (iterx toolchain ensure); installed boards keep working offline'));
+  }
+
+  // ---- 云端元件库缓存（签名包约 10 MB，需登录；慢链路上提前 `iterx parts sync`）
+  const bundle = catalogBundleSource(env, ctx.cwd);
+  if (bundle.kind === 'local') checks.push(check('parts-catalog', 'ok', `parts catalog: local catalog bundle ${bundle.dir} (ITERX_CATALOG_V5_BUNDLE; verified on first use, cloud catalog not used)`));
+  else if (bundle.kind === 'disabled') checks.push(check('parts-catalog', 'warn', `cloud parts catalog turned off (ITERX_CATALOG_V5_BUNDLE=${bundle.value}); parts use the offline catalog`, 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote'));
+  else try {
+    let parts = null;
+    try { const c = JSON.parse(readFileSync(apiCachePaths(env).cacheFile, 'utf8')); parts = { n: c.counts?.parts ?? 0, skus: c.counts?.skus ?? 0, lane: c.lane, at: c.fetchedAt }; } catch { /* 没有缓存 */ }
+    const { running } = readSyncStatus(env);
+    if (parts) checks.push(check('parts-catalog', 'ok', `parts catalog cached (${parts.lane}): ${parts.n} parts / ${parts.skus} SKUs (${parts.at})${running ? '; refresh running' : ''}`));
+    else checks.push(check('parts-catalog', 'warn', running ? 'parts catalog download running' : 'parts catalog not downloaded yet (parts search/get and check download it on first use)', 'iterx parts sync --json   # one-time ~10 MB signed download'));
+  } catch (e) { checks.push(check('parts-catalog', 'info', `parts catalog check failed: ${e.message}`)); }
+
+  // ---- 当前目录 harness MCP 配置
+  const mcpProblems = mcpConfigProblems(ctx.cwd, env);
+  if (mcpProblems.length) checks.push(check('mcp-config', 'warn', `harness MCP config cannot start iterx: ${mcpProblems.map((p) => `${p.file}: ${p.problem}`).join('; ')}`, `iterx setup ${[...new Set(mcpProblems.map((p) => ({ '.mcp.json': 'claude', '.trae/mcp.json': 'trae', '.workbuddy/mcp.json': 'workbuddy', '.codex/config.toml': 'codex' }[p.file])))].join(',')} --force   # rewrites the MCP launch command for this install`));
+
+  // ---- 桥接
+  try {
+    const { discover } = await import('../bridge/client.mjs');
+    const b = env.ITERX_NO_BRIDGE === '1' ? null : await discover({ env });
+    if (!b) checks.push(check('bridge', 'skip', 'ITERX_NO_BRIDGE=1'));
+    else if (b.ok) checks.push(check('bridge', 'ok', `desktop app ${b.data.appVersion ?? ''} on 127.0.0.1:${b.data.port} (${b.data.latencyMs}ms)`.replace('  ', ' ')));
+    else checks.push(check('bridge', 'info', `desktop app not connected (${b.error.code}); the CLI runs standalone`, 'optional: iterx open --wait-for-bridge'));
+  } catch (e) { checks.push(check('bridge', 'info', `bridge check failed: ${e.message}`)); }
+
+  // ---- 登录
+  // 只看本地凭据与 auth-check.json 校验缓存，不联网；判定与登录关卡同源（localLoginStatus）。
+  checks.push(loginCheck(localLoginStatus(env), apiBase(env)));
+
+  const problems = checks.filter((c) => c.status === 'fail' || c.status === 'warn');
+  const warnings = problems.map((c) => ({ code: `DOCTOR_${c.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`, message: c.message, ...(c.fix ? { fix: c.fix } : {}) }));
+  const icon = { ok: 'ok  ', warn: 'WARN', fail: 'FAIL', skip: 'skip', info: 'info' };
+  const data = {
+    ready: !checks.some((c) => c.status === 'fail'),
+    home, host: `${process.platform}-${process.arch}`, board: board ? board.id : null, iterb: rt.ok ? rt.info : null,
+    toolchain: toolchainInfo, checks,
+    text: checks.map((c) => `${icon[c.status] ?? c.status} ${c.id.padEnd(22)} ${c.message}${c.fix ? `\n     fix: ${c.fix}` : ''}`).join('\n'),
+  };
+  return ok(data, warnings);
+}
+

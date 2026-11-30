@@ -1,0 +1,76 @@
+{
+  "id": "dht-oled",
+  "title": "DHT 温湿度 + OLED 显示",
+  "requirement": "每 2 秒读取一次 DHT22 温湿度，在 128x64 I²C OLED 上显示，并在串口输出 temp/hum；读取失败时显示错误而不是旧数据。",
+  "buildGuide": "1. 断电状态下按 board/netlist.json 接线：DHT_DATA、I2C_SDA、I2C_SCL 三条信号网络与 VCC、GND 电源网络。\n2. 本方案选用 3 针 VCC/DATA/GND 的 DHT22/AM2302 模块版（通常板载上拉）；若换成 4 针裸 AM2302，DATA 需要 4.7k–10k 上拉到 VCC。\n3. OLED 模块丝印顺序以实物为准（目录针脚 id 为 GND/VCC/SCL/SDA，网表按名称接线）。\n4. `iterx toolchain ensure` 安装 DHT 与 SSD1306 库后 `iterx build`，烧录后串口 115200 每 2 秒输出 temp:/hum:。",
+  "parts": [
+    { "ref": "S1", "id": "dht22-vcc-data-gnd", "model": "DHT22 / AM2302 温湿度传感模块", "kind": "sensor", "role": "温湿度采集（单总线）" },
+    { "ref": "D1", "id": "ssd1306-oled-096-12864-i2c-4p", "model": "SSD1306 0.96寸128×64四针I2COLED模块", "kind": "display", "role": "显示温湿度" }
+  ],
+  "peripheralAsserts": [{ "ref": "D1", "path": "display_on", "equals": true }],
+  "libraries": ["DHT sensor library", "Adafruit Unified Sensor", "Adafruit SSD1306", "Adafruit GFX Library"],
+  "boards": {
+    "arduino-uno": {
+      "vars": { "DHT_PIN": "2", "SDA_PIN": "A4", "SCL_PIN": "A5", "WIRE_BEGIN": "Wire.begin();", "DHT_LABEL": "D2", "SDA_LABEL": "A4", "SCL_LABEL": "A5" },
+      "nets": [
+        { "name": "DHT_DATA", "kind": "signal", "purpose": "DHT22 单总线数据", "pins": ["U1.D2", "S1.DATA"] },
+        { "name": "I2C_SDA", "kind": "bus", "purpose": "OLED I²C 数据", "pins": ["U1.A4", "D1.SDA"] },
+        { "name": "I2C_SCL", "kind": "bus", "purpose": "OLED I²C 时钟", "pins": ["U1.A5", "D1.SCL"] },
+        { "name": "5V", "kind": "power", "purpose": "传感器与屏幕供电", "pins": ["U1.V5", "S1.VCC", "D1.VCC"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "S1.GND", "D1.GND"] }
+      ]
+    },
+    "arduino-nano-new": {
+      "vars": { "DHT_PIN": "2", "SDA_PIN": "A4", "SCL_PIN": "A5", "WIRE_BEGIN": "Wire.begin();", "DHT_LABEL": "D2", "SDA_LABEL": "A4", "SCL_LABEL": "A5" },
+      "nets": [
+        { "name": "DHT_DATA", "kind": "signal", "purpose": "DHT22 单总线数据", "pins": ["U1.D2", "S1.DATA"] },
+        { "name": "I2C_SDA", "kind": "bus", "purpose": "OLED I²C 数据", "pins": ["U1.A4", "D1.SDA"] },
+        { "name": "I2C_SCL", "kind": "bus", "purpose": "OLED I²C 时钟", "pins": ["U1.A5", "D1.SCL"] },
+        { "name": "5V", "kind": "power", "purpose": "传感器与屏幕供电", "pins": ["U1.V5", "S1.VCC", "D1.VCC"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "S1.GND", "D1.GND"] }
+      ]
+    },
+    "arduino-mega-2560": {
+      "vars": { "DHT_PIN": "2", "SDA_PIN": "20", "SCL_PIN": "21", "WIRE_BEGIN": "Wire.begin();", "DHT_LABEL": "D2", "SDA_LABEL": "D20", "SCL_LABEL": "D21" },
+      "nets": [
+        { "name": "DHT_DATA", "kind": "signal", "purpose": "DHT22 单总线数据", "pins": ["U1.D2", "S1.DATA"] },
+        { "name": "I2C_SDA", "kind": "bus", "purpose": "OLED I²C 数据", "pins": ["U1.D20", "D1.SDA"] },
+        { "name": "I2C_SCL", "kind": "bus", "purpose": "OLED I²C 时钟", "pins": ["U1.D21", "D1.SCL"] },
+        { "name": "5V", "kind": "power", "purpose": "传感器与屏幕供电", "pins": ["U1.V5", "S1.VCC", "D1.VCC"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "S1.GND", "D1.GND"] }
+      ]
+    },
+    "esp32-devkit": {
+      "peripheralAsserts": null,
+      "vars": { "DHT_PIN": "4", "SDA_PIN": "21", "SCL_PIN": "22", "WIRE_BEGIN": "Wire.begin(SDA_PIN, SCL_PIN);", "DHT_LABEL": "GPIO4", "SDA_LABEL": "GPIO21", "SCL_LABEL": "GPIO22" },
+      "nets": [
+        { "name": "DHT_DATA", "kind": "signal", "purpose": "DHT22 单总线数据", "pins": ["U1.GPIO4", "S1.DATA"] },
+        { "name": "I2C_SDA", "kind": "bus", "purpose": "OLED I²C 数据", "pins": ["U1.GPIO21", "D1.SDA"] },
+        { "name": "I2C_SCL", "kind": "bus", "purpose": "OLED I²C 时钟", "pins": ["U1.GPIO22", "D1.SCL"] },
+        { "name": "3V3", "kind": "power", "purpose": "传感器与屏幕供电", "pins": ["U1.3V3", "S1.VCC", "D1.VCC"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "S1.GND", "D1.GND"] }
+      ]
+    },
+    "esp32-s3-generic": {
+      "vars": { "DHT_PIN": "4", "SDA_PIN": "8", "SCL_PIN": "9", "WIRE_BEGIN": "Wire.begin(SDA_PIN, SCL_PIN);", "DHT_LABEL": "GPIO4", "SDA_LABEL": "GPIO8", "SCL_LABEL": "GPIO9" },
+      "nets": [
+        { "name": "DHT_DATA", "kind": "signal", "purpose": "DHT22 单总线数据", "pins": ["U1.GPIO4", "S1.DATA"] },
+        { "name": "I2C_SDA", "kind": "bus", "purpose": "OLED I²C 数据", "pins": ["U1.GPIO8", "D1.SDA"] },
+        { "name": "I2C_SCL", "kind": "bus", "purpose": "OLED I²C 时钟", "pins": ["U1.GPIO9", "D1.SCL"] },
+        { "name": "3V3", "kind": "power", "purpose": "传感器与屏幕供电", "pins": ["U1.3V3", "S1.VCC", "D1.VCC"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "S1.GND", "D1.GND"] }
+      ]
+    },
+    "esp32-c3-generic": {
+      "peripheralAsserts": null,
+      "vars": { "DHT_PIN": "4", "SDA_PIN": "8", "SCL_PIN": "9", "WIRE_BEGIN": "Wire.begin(SDA_PIN, SCL_PIN);", "DHT_LABEL": "GPIO4", "SDA_LABEL": "GPIO8", "SCL_LABEL": "GPIO9" },
+      "nets": [
+        { "name": "DHT_DATA", "kind": "signal", "purpose": "DHT22 单总线数据", "pins": ["U1.GPIO4", "S1.DATA"] },
+        { "name": "I2C_SDA", "kind": "bus", "purpose": "OLED I²C 数据", "pins": ["U1.GPIO8", "D1.SDA"] },
+        { "name": "I2C_SCL", "kind": "bus", "purpose": "OLED I²C 时钟", "pins": ["U1.GPIO9", "D1.SCL"] },
+        { "name": "3V3", "kind": "power", "purpose": "传感器与屏幕供电", "pins": ["U1.3V3", "S1.VCC", "D1.VCC"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "S1.GND", "D1.GND"] }
+      ]
+    }
+  }
+}

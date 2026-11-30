@@ -1,0 +1,39 @@
+{
+  "name": "create-iterx",
+  "version": "0.1.5",
+  "description": "npm create iterx — scaffold an IterxAI hardware project (delegates to `iterx create`)",
+  "keywords": [
+    "iterx",
+    "create",
+    "arduino",
+    "esp32",
+    "scaffold"
+  ],
+  "homepage": "https://github.com/iterxlab/iterx-cli/tree/main/create-iterx#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iterxlab/iterx-cli.git",
+    "directory": "create-iterx"
+  },
+  "bugs": {
+    "url": "https://github.com/iterxlab/iterx-cli/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "iterxlab",
+  "type": "module",
+  "bin": {
+    "create-iterx": "index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@iterx/cli": "^0.9.0"
+  }
+}

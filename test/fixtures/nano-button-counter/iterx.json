@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "id": "b1e32d9d-470c-49fd-8490-d0d7ea0aea64",
+  "name": "Nano按键计数器-闭环1",
+  "version": "0.1.0",
+  "description": "",
+  "createdAt": 1790774016536,
+  "updatedAt": 1790778427141,
+  "stages": [
+    {
+      "id": "need",
+      "order": 0,
+      "title": "需求",
+      "file": "docs/00-requirement.md",
+      "kind": "markdown"
+    },
+    {
+      "id": "select",
+      "order": 1,
+      "title": "方案",
+      "file": "docs/01-selection.json",
+      "kind": "json"
+    },
+    {
+      "id": "code",
+      "order": 2,
+      "title": "行为编程",
+      "file": "src/main.blocks.xml",
+      "kind": "blockly"
+    },
+    {
+      "id": "connection",
+      "order": 3,
+      "title": "连接",
+      "file": "board/netlist.json",
+      "files": [
+        {
+          "path": "board/netlist.json",
+          "kind": "json"
+        },
+        {
+          "path": "simulation/manifest.json",
+          "kind": "json"
+        },
+        {
+          "path": "simulation/scene.json",
+          "kind": "json"
+        },
+        {
+          "path": "simulation/firmware/main.ino",
+          "kind": "code"
+        },
+        {
+          "path": "simulation/firmware/main.py",
+          "kind": "code"
+        },
+        {
+          "path": "simulation/runtime-profile.json",
+          "kind": "json"
+        },
+        {
+          "path": "simulation/sim-report.json",
+          "kind": "json"
+        }
+      ],
+      "kind": "json"
+    },
+    {
+      "id": "board",
+      "order": 4,
+      "title": "成板",
+      "files": [
+        {
+          "path": "board/netlist.json",
+          "kind": "json"
+        },
+        {
+          "path": "board/intent.json",
+          "kind": "json"
+        },
+        {
+          "path": "board/board.json",
+          "kind": "json"
+        },
+        {
+          "path": "board/manufacturing-settings.json",
+          "kind": "json"
+        },
+        {
+          "path": "board/jlc-plan.json",
+          "kind": "json"
+        },
+        {
+          "path": "board/design-report.md",
+          "kind": "markdown"
+        }
+      ],
+      "dir": "board/",
+      "kind": "multi"
+    },
+    {
+      "id": "make",
+      "order": 5,
+      "title": "打板",
+      "files": [
+        {
+          "path": "jlc-workflow.json",
+          "kind": "json"
+        },
+        {
+          "path": "board/jlc/jlc-upload-manifest.json",
+          "kind": "json"
+        }
+      ],
+      "dir": "board/jlc/",
+      "kind": "multi"
+    }
+  ],
+  "editMode": "blockly_driven",
+  "minAppVersion": "2.0.0",
+  "firmware": {
+    "schemaVersion": 1,
+    "boardId": "arduino-nano-new",
+    "framework": "arduino",
+    "backend": "arduino-cli",
+    "fqbn": "arduino:avr:nano:cpu=atmega328",
+    "dependencies": [],
+    "transport": {
+      "kind": "serial",
+      "protocol": "arduino",
+      "uploadBaudRate": 115200
+    }
+  },
+  "firmwareData": null
+}

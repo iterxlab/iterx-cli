@@ -1,0 +1,15 @@
+{
+  "$schema": "https://iterx.ai/schema/board-netlist.json",
+  "version": "1.0.0",
+  "source": { "selectionDigest": "fnv1a64:be3a1d41ea5d3adb" },
+  "components": [
+    { "ref": "U1", "model": "Arduino Uno R3", "kind": "mcu", "catalog_ref": "arduino-uno-1e10d27b-a893d4aa-9f-1e54723d" },
+    { "ref": "LED1", "model": "5mm red LED", "kind": "led", "catalog_ref": "led-5mm-red" },
+    { "ref": "R1", "model": "220R resistor", "kind": "passive", "catalog_ref": "resistor-220r" }
+  ],
+  "nets": [
+    { "name": "LED_DRIVE", "kind": "signal", "pins": ["U1.D13", "R1.1"] },
+    { "name": "LED_ANODE", "kind": "signal", "pins": ["R1.2", "LED1.A"] },
+    { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.K"] }
+  ]
+}

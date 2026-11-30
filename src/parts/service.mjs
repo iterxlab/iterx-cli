@@ -1,0 +1,281 @@
+/**
+ * [INPUT]: 依赖 ./catalog.mjs 的离线目录、./cloud.mjs 的云端 v5 元件库索引、./search.mjs 的检索器、./maturity.mjs 的成熟度。
+ * [OUTPUT]: 对外提供 PartsError、openCatalog、searchParts、getPart、createPartLookup、projectPart、parseFacts、resolveId、compactHit、syncBudgetMs。
+ * [POS]: parts 服务层：选择数据源（ITERX_CATALOG_V5_BUNDLE 给了目录时先于云端读本地制作验证包（./bundle.mjs，与桌面同一优先级），否则 auto：先走云端 v5 元件库——登录后下载官方签名包，与桌面端同一份数据——未登录、网络或后端失败回退离线 canonical 目录；
+ *        默认源可用 ITERX_PARTS_SOURCE=auto|api|local 固定）。CLI 侧的登录关卡在分发器/MCP 里统一处理（core/capabilities.mjs）。
+ *        首次下载在预算内前台进行，超时交给后台 `iterx parts sync`，期间报 PARTS_CATALOG_SYNCING；元件库整包核验，要么完整可用、要么不用，没有半份目录。
+ *        searchParts / getPart 返回 { data, warnings } 或抛出带 code/fix/exit 的错误，供 commands/parts.mjs 与 MCP 复用；get 支持独立 SKU 身份，型号详情聚合全部关联商品的采购链接。
+ *        auto 回退没有离线目录时保留云端根因及恢复建议。compactHit 与 projectPart 均附带 default_sku 与 pitch_mm（已知时），每行带 pool（分级元件池，软偏好）并在有命中时附 pool_rule。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { findPartsDir, loadLocalIndex, loadLocalPart, toRecord } from './catalog.mjs';
+import { loadApiIndex, resolveProcurement } from './cloud.mjs';
+import { catalogBundleSource, loadBundleIndex } from './bundle.mjs';
+import { CATALOG_POOL_RULE } from '../generated/cli-core.generated.js';
+import { createSearcher } from './search.mjs';
+import { computeMaturity } from './maturity.mjs';
+
+export class PartsError extends Error {
+  constructor(code, message, { fix, exit = 1, details } = {}) { super(message); this.code = code; this.fix = fix; this.exit = exit; this.details = details; }
+}
+
+/** 前台同步预算：auto 30 s（之后回退/转后台），--source api 60 s；ITERX_PARTS_SYNC_BUDGET_MS 覆盖。 */
+export function syncBudgetMs(env, source, override) {
+  const n = Number(env.ITERX_PARTS_SYNC_BUDGET_MS);
+  if (Number.isFinite(n) && n > 0) return n;
+  if (override) return override;
+  return source === 'api' ? 60_000 : 30_000;
+}
+
+const SYNC_FIX = 'iterx parts sync --json   (one-time ~10 MB signed catalog download), then rerun';
+
+function syncingMessage(prog) {
+  return `the parts catalog is still downloading${prog?.background ? ' (a background sync is finishing it)' : ''}`;
+}
+
+const STALE_TEXT = {
+  changed: 'the backend published a newer catalog',
+  login_required: 'sign in again to check for a newer catalog',
+  refresh_incomplete: 'refreshing it failed',
+  unverified: 'could not verify it is current',
+};
+
+/** 云端元件库失败 → 回退或报错时的修复建议。 */
+function apiFix(code) {
+  if (code === 'PARTS_LOGIN_REQUIRED') return 'iterx login, then rerun';
+  if (code === 'PARTS_CATALOG_UNPUBLISHED') return 'the cloud catalog for this backend has no release yet; use --source local or another ITERX_API_BASE';
+  return 'check network / ITERX_API_BASE and retry (`iterx parts sync --json`), or use --source local';
+}
+
+const BUNDLE_DISABLED_FIX = 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote to use the cloud catalog, or set it to an unpacked catalog version directory';
+
+/**
+ * 数据源优先级（auto/api，与桌面端元件库同步同一规则）：ITERX_CATALOG_V5_BUNDLE 给了目录 → 读这个已核验的本地制作验证包，不连云端；
+ * 写 remote 或未设 → 云端 v5 元件库（auto 失败回退离线目录）；写 off/none/0/false/URL → 不连云端（auto 用离线目录，api 报 PARTS_CLOUD_DISABLED）。
+ * --source local 始终是离线 canonical 目录。
+ * @param {{env:Record<string,string|undefined>, cwd?:string, source?:'auto'|'api'|'local', refresh?:boolean, fetchImpl?:typeof fetch, budgetMs?:number, onProgress?:Function}} o
+ * @returns {Promise<{kind:'api'|'bundle'|'local', records:any[], dir?:string, entries?:Map<string,any>, cached:boolean, warnings:any[]}>}
+ */
+export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl, budgetMs, onProgress }) {
+  const warnings = [];
+  source = source || env.ITERX_PARTS_SOURCE || 'auto';
+  if (!['auto', 'api', 'local'].includes(source)) throw new PartsError('USAGE', `invalid --source ${source}`, { fix: 'use --source auto|api|local', exit: 2 });
+  let syncing = null;
+  let apiError = null;
+  const bundle = source === 'local' ? null : catalogBundleSource(env, cwd);
+  if (bundle?.kind === 'local') {
+    try {
+      const r = loadBundleIndex(env, bundle.dir, { refresh });
+      return { kind: 'bundle', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, dir: bundle.dir, cached: r.cached, warnings };
+    } catch (e) {
+      if (!e.code) throw e;
+      throw new PartsError(e.code, e.message, { fix: e.fix, exit: 3, details: { bundle: bundle.dir } });
+    }
+  }
+  if (bundle?.kind === 'disabled') {
+    const message = `the cloud parts catalog is turned off (ITERX_CATALOG_V5_BUNDLE=${bundle.value})`;
+    if (source === 'api') throw new PartsError('PARTS_CLOUD_DISABLED', message, { fix: BUNDLE_DISABLED_FIX, exit: 3 });
+    warnings.push({ code: 'PARTS_CLOUD_DISABLED', message: `${message}; using the offline catalog`, fix: BUNDLE_DISABLED_FIX });
+  }
+  if (source !== 'local' && bundle?.kind === 'remote') {
+    try {
+      const r = await loadApiIndex(env, { refresh, fetchImpl, budgetMs: syncBudgetMs(env, source, budgetMs), onProgress });
+      if (r.stale) warnings.push({ code: 'PARTS_CATALOG_STALE', message: `using the cached parts catalog from ${r.stale.fetchedAt} (${STALE_TEXT[r.stale.reason] ?? STALE_TEXT.unverified}${r.stale.background ? '; a background sync is refreshing it' : ''})`, fix: r.stale.reason === 'login_required' ? 'iterx login' : 'iterx parts sync --json' });
+      return { kind: 'api', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, cached: r.cached, warnings };
+    } catch (e) {
+      if (e.code === 'PARTS_CATALOG_SYNCING') {
+        syncing = e.progress;
+        if (source === 'api') throw new PartsError('PARTS_CATALOG_SYNCING', syncingMessage(e.progress), { fix: SYNC_FIX, exit: 3, details: e.progress });
+        warnings.push({ code: 'PARTS_CATALOG_SYNCING', message: `${syncingMessage(e.progress)}; trying the offline catalog`, fix: SYNC_FIX });
+      } else {
+        const code = e.code?.startsWith('PARTS_') ? e.code : 'PARTS_API_UNAVAILABLE';
+        apiError = new PartsError(code, `cloud parts catalog failed: ${e.message}`, { fix: apiFix(code), exit: code === 'PARTS_LOGIN_REQUIRED' || !e.status ? 3 : 1 });
+        if (source === 'api') throw apiError;
+        warnings.push({ code, message: `cloud parts catalog failed (${e.message}); using offline catalog`, fix: apiFix(code) });
+      }
+    }
+  }
+  const dir = findPartsDir(env, cwd);
+  if (!dir) {
+    if (apiError) throw new PartsError('PARTS_SOURCE_MISSING', `${apiError.message}; no offline parts catalog is available`, { fix: `${apiError.fix}; or export ITERX_PARTS_DIR=<path to offline parts>`, exit: apiError.exit, details: { cause: apiError.code } });
+    if (syncing) throw new PartsError('PARTS_CATALOG_SYNCING', syncingMessage(syncing), { fix: SYNC_FIX, exit: 3, details: syncing });
+    throw new PartsError('PARTS_SOURCE_MISSING', env.ITERX_PARTS_DIR ? `ITERX_PARTS_DIR not found: ${env.ITERX_PARTS_DIR}` : 'no parts catalog available (Catalog API unreachable and no offline parts dir)', {
+      fix: 'check network / ITERX_API_BASE and run `iterx parts sync`, or export ITERX_PARTS_DIR=<path to offline parts dir>', exit: 3,
+    });
+  }
+  const r = loadLocalIndex(env, dir, { refresh });
+  return { kind: 'local', rows: r.records.map((rec) => rec.row), records: r.records, dir, cached: r.cached, warnings };
+}
+
+/** 紧凑搜索结果条目。 */
+export function compactHit(h, full = false) {
+  const r = h.rec;
+  // score：选型分数（与桌面 AI 同一引擎，只用于排序）；match：查询词加权命中率 0–1，≥0.8 可直接选用
+  const o = {
+    id: r.id,
+    ...(r.defaultSku ? { default_sku: r.defaultSku } : {}),
+    ...(r.pitchMm != null ? { pitch_mm: r.pitchMm } : {}),
+    name: r.name,
+    chip: r.chip || undefined,
+    kind: r.kind,
+    maturity: r.maturity,
+    score: Math.round(h.score * 10) / 10,
+    match: h.match,
+  };
+  if (r.subcategory) o.sub = r.subcategory;
+  // 推荐档位/替代/3.3V 兼容（shared catalogRowRecommendation，与桌面 search_catalog_parts 每行同一字段）；未收录为 {tier:'unlisted'}
+  if (h.recommendation) o.recommendation = h.recommendation;
+  // 分级元件池（shared catalogRowPoolTier，与桌面同一字段）：tier 1-4 + facts + missing + note，只是软偏好与告知依据，不过滤。
+  // 与 maturity 的关系：maturity 是 canonical Part 资料阶梯（L1-L5，离线目录与详情用），pool 是云端索引行事实（针脚/打板/仿真/编译/3D）推出的选型次序，两者各自独立，不互相替代。
+  if (h.pool) o.pool = h.pool;
+  if (h.compat !== 'unknown') o.board = h.compat;
+  if (r.interfaces.length) o.if = r.interfaces;
+  if (r.voltage) o.v = r.voltage;
+  if (r.fqbns.length) o.fqbn = r.fqbns.slice(0, 3);
+  if (full) Object.assign(o, { aliases: r.aliases, tags: r.tags, summary: r.summary, libs: r.libs, sim: r.sim, pinCount: r.pinCount, missing: r.missing, status: r.status, form: r.form, platforms: r.platforms, fqbn: r.fqbns });
+  return o;
+}
+
+export async function searchParts({ env, cwd, query, board, kind, limit = 10, full = false, source, refresh, fetchImpl, onProgress }) {
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress });
+  const search = createSearcher(cat);
+  const { total, hits, partial, missing } = search(query, { board, kind, limit });
+  const data = { query, board: board || undefined, source: cat.kind, total, count: hits.length, parts: hits.map((h) => compactHit(h, full)) };
+  if (hits.length) data.pool_rule = CATALOG_POOL_RULE;
+  if (partial) {
+    data.partial = true;
+    cat.warnings.push({ code: 'PARTIAL_MATCH', message: `no part in the catalog is named by: ${missing.join(', ')}; results match the other words only`, fix: 'drop or rephrase those words (a chip name or a shorter Chinese keyword), or treat the part as not in the catalog: use your knowledge or a project virtual part, and file one brief MCP report_issue (category missing_part) without stopping' });
+  }
+  if (!hits.length) cat.warnings.push({ code: 'NO_MATCH', message: `no parts match "${query}"${board ? ` for board ${board}` : ''}`, fix: board ? `iterx parts search "${query}" (without --board)` : 'try an English chip name or a shorter Chinese keyword' });
+  return { data, warnings: cat.warnings };
+}
+
+/** 在记录中解析 id：精确 id → 精确别名/芯片（唯一）→ 唯一前缀。 */
+export function resolveId(records, id) {
+  const l = id.toLowerCase();
+  let r = records.find((x) => x.id.toLowerCase() === l);
+  if (r) return { rec: r };
+  const aliases = records.filter((x) => x.aliases.some((a) => a.toLowerCase() === l) || x.chip.toLowerCase() === l || x.name.toLowerCase() === l);
+  // 商品沿用型号别名；型号简称仍解析到型号，具体变体用其独立 SKU ID 或唯一名称读取。
+  const models = aliases.filter((x) => x.part_id === undefined);
+  const byAlias = models.length ? models : aliases;
+  if (byAlias.length === 1) return { rec: byAlias[0] };
+  const byPrefix = records.filter((x) => x.id.toLowerCase().startsWith(l));
+  if (byPrefix.length === 1) return { rec: byPrefix[0] };
+  const cands = byAlias.length ? byAlias : byPrefix;
+  return { rec: null, candidates: cands.slice(0, 8).map((x) => x.id) };
+}
+
+const ALL_FACTS = ['pins', 'power', 'lib', 'interfaces', 'sim', 'specs', 'evidence', 'procurement'];
+const DEFAULT_FACTS = ['pins', 'power', 'lib'];
+
+function pinLine(p) {
+  const e = p.electrical || {};
+  const sig = (p.signals || []).map((s) => s.signal).filter((s) => s && s !== p.name);
+  return `${p.id}:${p.name}${e.direction ? `/${e.direction}` : ''}${sig.length ? `[${sig.join(',')}]` : ''}`;
+}
+
+/** 按 facts 投影 part（紧凑）。 */
+export function projectPart(entry, facts) {
+  const { part, pins, procurement } = entry;
+  const m = computeMaturity(part, pins, procurement);
+  const defaultSku = entry.catalogId ? null : (procurement?.sku_id || entry.index?.default_sku || null);
+  const pitchMm = procurement?.pitch_mm ?? null;
+  const out = {
+    id: entry.catalogId || part.id,
+    ...(entry.catalogId ? { part_id: entry.partId } : {}),
+    ...(defaultSku ? { default_sku: defaultSku } : {}),
+    ...(pitchMm != null ? { pitch_mm: pitchMm } : {}),
+    name: entry.name || part.display_name || part.module,
+    chip: part.chip || undefined,
+    kind: part.category_id,
+    form: part.form_factor || undefined,
+    summary: part.summary || undefined,
+    maturity: m.level,
+    facts: m.facts,
+    missing: m.missing,
+  };
+  if (facts.includes('pins')) out.pins = (pins || []).map(pinLine);
+  if (facts.includes('power')) {
+    const pw = part.power_profile || {};
+    const iv = pw.input_voltage || {}; const lv = pw.logic_voltage || {}; const c = pw.current || {};
+    out.power = {
+      input: iv.min != null || iv.max != null ? `${iv.min ?? '?'}-${iv.max ?? '?'}${iv.unit || 'V'}` : null,
+      logic: lv.nominal != null ? `${lv.nominal}${lv.unit || 'V'}` : null,
+      current: c.typical != null || c.max != null ? `typ ${c.typical ?? '?'} / max ${c.max ?? '?'} ${c.unit || 'mA'}` : null,
+      notes: pw.notes || undefined,
+    };
+  }
+  if (facts.includes('lib')) {
+    out.lib = Object.entries(part.api_surfaces || {}).map(([platform, s]) => ({
+      platform, library: s?.library || null, version: s?.library_version || undefined, headers: s?.include_headers, deps: s?.dependencies?.length ? s.dependencies : undefined,
+      targets: (s?.supported_targets || []).map((t) => t.fqbn).filter(Boolean), ops: (s?.operations || []).map((o) => o.name).filter(Boolean),
+    }));
+  }
+  if (facts.includes('interfaces')) out.interfaces = (part.interfaces || []).map((i) => ({ protocol: i.protocol, role: i.role, pins: i.pins, address: i.address || undefined }));
+  if (facts.includes('sim')) out.sim = (part.simulation_models || []).map((s) => ({ engine: s.engine, element: s.element, status: s.status, note: s.compatibility_note || undefined }));
+  if (facts.includes('specs')) out.specs = (part.technical_specs?.specs || []).map((s) => `${s.key}=${s.value}${s.unit ? s.unit : ''}`);
+  if (facts.includes('evidence')) out.evidence = { level: part.evidence?.level, validated: part.evidence?.validated, review: part.lifecycle?.review_status, status: part.lifecycle?.status };
+  if (facts.includes('procurement')) out.procurement = procurement || null;
+  return out;
+}
+
+export function parseFacts(s) {
+  if (!s) return DEFAULT_FACTS;
+  const list = String(s).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (list.includes('all')) return ALL_FACTS;
+  const bad = list.filter((x) => !ALL_FACTS.includes(x));
+  if (bad.length) throw new PartsError('USAGE', `unknown fact(s): ${bad.join(',')}`, { fix: `--facts ${ALL_FACTS.join(',')} (or all)`, exit: 2 });
+  return list;
+}
+
+export async function getPart({ env, cwd, id, facts, full = false, source, refresh, fetchImpl, onProgress }) {
+  const factList = parseFacts(facts);
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress });
+  const lookupRecords = cat.skuEntries ? [...cat.records, ...[...cat.skuEntries.values()].map((entry) => toRecord(entry, 'api'))] : cat.records;
+  const { rec, candidates } = resolveId(lookupRecords, id);
+  if (!rec) {
+    let suggest = candidates;
+    if (!suggest?.length) suggest = createSearcher(cat)(id, { limit: 5 }).hits.map((h) => h.rec.id);
+    throw new PartsError(candidates?.length ? 'PART_AMBIGUOUS' : 'PART_NOT_FOUND', candidates?.length ? `"${id}" matches several parts` : `part not found: ${id}`, {
+      fix: suggest.length ? `iterx parts get ${suggest[0]}  (candidates: ${suggest.join(', ')})` : `iterx parts search "${id}"`, details: { candidates: suggest },
+    });
+  }
+  let entry;
+  // 云端与本地制作验证包都是投影行（条目已在内存），离线目录按需读 Part 文件
+  if (cat.entries) entry = cat.entries.get(rec.id) || cat.skuEntries?.get(rec.id);
+  else entry = loadLocalPart(cat.dir, rec.dirName || rec.id);
+  if (!entry) throw new PartsError('PART_NOT_FOUND', `part ${rec.id} indexed but data missing`, { fix: 'iterx parts get <id> --refresh' });
+  if (cat.entries) entry = resolveProcurement(entry, cat.skuEntries);
+  const defaultSku = entry.catalogId ? null : (entry.procurement?.sku_id || entry.index?.default_sku || null);
+  const pitchMm = entry.procurement?.pitch_mm ?? null;
+  const data = full
+    ? { source: cat.kind, ...(entry.catalogId ? { id: entry.catalogId, part_id: entry.partId } : {}), ...(defaultSku ? { default_sku: defaultSku } : {}), ...(pitchMm != null ? { pitch_mm: pitchMm } : {}), maturity: computeMaturity(entry.part, entry.pins, entry.procurement), part: entry.part, pins: entry.pins, procurement: entry.procurement, path: entry.dir }
+    : { source: cat.kind, ...projectPart(entry, factList) };
+  return { data, warnings: cat.warnings };
+}
+
+/**
+ * 供 `iterx check` 使用的严格查询器：只认精确 id / 别名（不做前缀猜测）。
+ * 返回 (id) => Promise<{...part, pins}|null>；目录不可用时整个函数返回 null。
+ * @param {{env?:Record<string,string|undefined>, cwd?:string, source?:'auto'|'api'|'local'}} [o]
+ */
+export async function createPartLookup({ env = process.env, cwd = process.cwd(), source, budgetMs = 20_000 } = {}) {
+  let cat;
+  try { cat = await openCatalog({ env, cwd, source, budgetMs }); } catch { return null; }
+  const byKey = new Map();
+  for (const r of cat.records) {
+    byKey.set(r.id.toLowerCase(), r);
+    for (const a of r.aliases || []) if (!byKey.has(String(a).toLowerCase())) byKey.set(String(a).toLowerCase(), r);
+  }
+  const lookup = async (id) => {
+    const rec = byKey.get(String(id).toLowerCase());
+    if (!rec) return null;
+
+    const entry = cat.entries ? cat.entries.get(rec.id) : loadLocalPart(cat.dir, rec.dirName || rec.id);
+    if (!entry) return undefined;
+    return { ...entry.part, pins: entry.pins };
+  };
+  lookup.catalog = { source: cat.kind };
+  return lookup;
+}

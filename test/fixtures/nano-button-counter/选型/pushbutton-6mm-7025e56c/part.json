@@ -1,0 +1,561 @@
+{
+  "id": "pushbutton-6mm-7025e56c",
+  "slug": "pushbutton-6mm-7025e56c",
+  "part_id": "pushbutton-6mm-7025e56c",
+  "sku_id": null,
+  "display_name": "6mm 轻触按键",
+  "kind": "INPUT",
+  "subcategory": "module",
+  "is_full": true,
+  "vendor": null,
+  "model_number": null,
+  "summary": "6mm 轻触按键，用于结构化接线与运行状态预演。",
+  "keywords": "input input_device pushbutton-6mm",
+  "image_url": null,
+  "simulation_image_url": "https://assets.example.test/catalog-assets/parts/pushbutton-6mm-7025e56c/4e8826eef1764c2f3f27ad5f13a9d7dd2d168be8c7501472c060351c62350c03.png",
+  "simulation_pin_map": {
+    "source": "pin-markers",
+    "status": "pass",
+    "coordinate_status": "generated",
+    "provenance": "virtual-png-sequential-v1",
+    "image": {
+      "width": 512,
+      "height": 512
+    },
+    "pins": [
+      {
+        "id": "1.l",
+        "name": "1.l",
+        "x": 0.121875,
+        "y": 0.819844
+      },
+      {
+        "id": "2.l",
+        "name": "2.l",
+        "x": 0.373958,
+        "y": 0.819844
+      },
+      {
+        "id": "1.r",
+        "name": "1.r",
+        "x": 0.626042,
+        "y": 0.819844
+      },
+      {
+        "id": "2.r",
+        "name": "2.r",
+        "x": 0.878125,
+        "y": 0.819844
+      }
+    ],
+    "asset_ref": "https://assets.example.test/catalog-assets/parts/pushbutton-6mm-7025e56c/4e8826eef1764c2f3f27ad5f13a9d7dd2d168be8c7501472c060351c62350c03.png",
+    "asset_sha256": "4e8826eef1764c2f3f27ad5f13a9d7dd2d168be8c7501472c060351c62350c03",
+    "asset_role": "simulation"
+  },
+  "datasheet_url": null,
+  "official_docs_link": null,
+  "taobao_image_urls": [],
+  "hardware_image_url": null,
+  "purchase_urls": null,
+  "power": null,
+  "footprint": null,
+  "pin_groups": [
+    {
+      "id": "primary",
+      "pinout": [
+        {
+          "index": 1,
+          "name": "1.l",
+          "electrical": {
+            "alt": [],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "1.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+            "direction": "bidirectional",
+            "is_critical": false,
+            "role": "GPIO",
+            "voltage": {
+              "nominal": null,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        },
+        {
+          "index": 2,
+          "name": "2.l",
+          "electrical": {
+            "alt": [],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "2.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+            "direction": "bidirectional",
+            "is_critical": false,
+            "role": "GPIO",
+            "voltage": {
+              "nominal": null,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        },
+        {
+          "index": 3,
+          "name": "1.r",
+          "electrical": {
+            "alt": [],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "1.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+            "direction": "bidirectional",
+            "is_critical": false,
+            "role": "GPIO",
+            "voltage": {
+              "nominal": null,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        },
+        {
+          "index": 4,
+          "name": "2.r",
+          "electrical": {
+            "alt": [],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "2.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+            "direction": "bidirectional",
+            "is_critical": false,
+            "role": "GPIO",
+            "voltage": {
+              "nominal": null,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        }
+      ]
+    }
+  ],
+  "part_model": {
+    "aliases": ["6mm", "pushbutton", "pushbutton 6mm", "pushbutton-6mm"],
+    "api_surfaces": {},
+    "application_scenarios": ["人机输入", "交互控制"],
+    "behavior_type": "input_device",
+    "category_id": "input",
+    "chip": "",
+    "compatible_peripherals": [],
+    "data_version": "1",
+    "design_description": "6mm 轻触按键 的针脚、电气角色与仿真能力已整理为 IterxAI 设计态元件数据。",
+    "display_name": "6mm 轻触按键",
+    "evidence": {
+      "level": "document",
+      "source_refs": [
+        {
+          "path": "wokwi-elements/src/pushbutton-6mm-element.ts",
+          "repo": "wokwi",
+          "source": "wokwi_velxio_upstream",
+          "tag": "wokwi-pushbutton-6mm",
+          "title": "pushbutton-6mm-element"
+        }
+      ],
+      "validated": true
+    },
+    "field_evidence": {
+      "aliases": {
+        "level": "document",
+        "source_refs": [
+          {
+            "path": "wokwi-elements/src/pushbutton-6mm-element.ts",
+            "repo": "wokwi",
+            "source": "wokwi_velxio_upstream",
+            "tag": "wokwi-pushbutton-6mm",
+            "title": "pushbutton-6mm-element"
+          }
+        ],
+        "validated": true
+      },
+      "pins": {
+        "level": "document",
+        "source_refs": [
+          {
+            "path": "wokwi-elements/src/pushbutton-6mm-element.ts",
+            "repo": "wokwi",
+            "source": "wokwi_velxio_upstream",
+            "tag": "wokwi-pushbutton-6mm",
+            "title": "pushbutton-6mm-element"
+          }
+        ],
+        "validated": true
+      },
+      "preview_asset": {
+        "level": "document",
+        "source_refs": [
+          {
+            "path": "wokwi-elements/src/pushbutton-6mm-element.ts",
+            "repo": "wokwi",
+            "source": "wokwi_velxio_upstream",
+            "tag": "wokwi-pushbutton-6mm",
+            "title": "pushbutton-6mm-element"
+          }
+        ],
+        "validated": true
+      },
+      "simulation_models": {
+        "level": "document",
+        "source_refs": [
+          {
+            "path": "wokwi-elements/src/pushbutton-6mm-element.ts",
+            "repo": "wokwi",
+            "source": "wokwi_velxio_upstream",
+            "tag": "wokwi-pushbutton-6mm",
+            "title": "pushbutton-6mm-element"
+          }
+        ],
+        "validated": true
+      },
+      "technical_specs": {
+        "level": "document",
+        "source_refs": [
+          {
+            "path": "wokwi-elements/src/pushbutton-6mm-element.ts",
+            "repo": "wokwi",
+            "source": "wokwi_velxio_upstream",
+            "tag": "wokwi-pushbutton-6mm",
+            "title": "pushbutton-6mm-element"
+          }
+        ],
+        "validated": true
+      }
+    },
+    "form_factor": "module",
+    "id": "pushbutton-6mm-7025e56c",
+    "interfaces": [
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "由 upstream pinInfo 信号类型归纳",
+        "pins": ["1.l", "1.r", "2.l", "2.r"],
+        "protocol": "gpio",
+        "role": "bidirectional",
+        "voltage": null
+      }
+    ],
+    "lifecycle": {
+      "notes": "canonical_rebuild: sources=1; function=wokwi-pushbutton-6mm-93c656f1-53; shape=module:ordered-4-pins",
+      "review_status": "reviewed",
+      "status": "active"
+    },
+    "module": "6mm 轻触按键",
+    "power_profile": {
+      "current": {
+        "max": null,
+        "typical": null,
+        "unit": "mA"
+      },
+      "input_voltage": {
+        "max": null,
+        "min": null,
+        "unit": "V"
+      },
+      "logic_voltage": {
+        "nominal": null,
+        "unit": "V"
+      },
+      "notes": "电压仅写入 upstream 明示值；未知值保持 null，不伪造。"
+    },
+    "schema_version": "2.5.0",
+    "simulation_models": [
+      {
+        "adapter": "web-component",
+        "asset_id": "wokwi-aca49f8cb1045dc9",
+        "element": "wokwi-pushbutton-6mm",
+        "element_version": "upstream-audit-2026-07-09",
+        "engine": "wokwi",
+        "props": {
+          "color": "red",
+          "label": "",
+          "pressed": false,
+          "xray": false
+        },
+        "status": "runnable"
+      }
+    ],
+    "summary": "6mm 轻触按键，用于结构化接线与运行状态预演。",
+    "tags": ["input", "input_device", "pushbutton-6mm"],
+    "technical_specs": {
+      "schema_version": "1",
+      "specs": [
+        {
+          "group": "pins",
+          "key": "pins.count",
+          "label": "针脚数量",
+          "unit": "",
+          "value": 4,
+          "value_type": "number"
+        },
+        {
+          "group": "visual",
+          "key": "visual.aspect_ratio",
+          "label": "预览比例",
+          "unit": "",
+          "value": 1.0741,
+          "value_type": "number"
+        },
+        {
+          "group": "visual",
+          "key": "visual.height",
+          "label": "预览高度",
+          "unit": "svg-unit",
+          "value": 27,
+          "value_type": "number"
+        },
+        {
+          "group": "visual",
+          "key": "visual.width",
+          "label": "预览宽度",
+          "unit": "svg-unit",
+          "value": 29,
+          "value_type": "number"
+        },
+        {
+          "group": "canonical",
+          "key": "canonical.source_count",
+          "label": "合并来源数",
+          "unit": "",
+          "value": 1,
+          "value_type": "number"
+        }
+      ]
+    },
+    "typical_use_cases": ["按钮/旋钮/摇杆输入仿真", "GPIO 输入状态验证"],
+    "visual_assets": {
+      "virtual": {
+        "path": "assets/virtual.png",
+        "sha256": "4e8826eef1764c2f3f27ad5f13a9d7dd2d168be8c7501472c060351c62350c03",
+        "source": "wokwi",
+        "source_ref": "wokwi:embedded:wokwi-elements/src/pushbutton-6mm-element.ts"
+      }
+    }
+  },
+  "part_pins": {
+    "part_id": "pushbutton-6mm-7025e56c",
+    "pins": [
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "1.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "1.l",
+        "name": "1.l",
+        "signals": [
+          {
+            "signal": "1.L",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "2.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "2.l",
+        "name": "2.l",
+        "signals": [
+          {
+            "signal": "2.L",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "1.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "1.r",
+        "name": "1.r",
+        "signals": [
+          {
+            "signal": "1.R",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "2.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "2.r",
+        "name": "2.r",
+        "signals": [
+          {
+            "signal": "2.R",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      }
+    ],
+    "source": "document",
+    "version": "2.3.0"
+  },
+  "blocks": null,
+  "driver": null,
+  "compatibility": [],
+  "tags": ["input", "input_device", "pushbutton-6mm"],
+  "specs": {
+    "schema_version": "1",
+    "specs": [
+      {
+        "group": "pins",
+        "key": "pins.count",
+        "label": "针脚数量",
+        "unit": "",
+        "value": 4,
+        "value_type": "number"
+      },
+      {
+        "group": "visual",
+        "key": "visual.aspect_ratio",
+        "label": "预览比例",
+        "unit": "",
+        "value": 1.0741,
+        "value_type": "number"
+      },
+      {
+        "group": "visual",
+        "key": "visual.height",
+        "label": "预览高度",
+        "unit": "svg-unit",
+        "value": 27,
+        "value_type": "number"
+      },
+      {
+        "group": "visual",
+        "key": "visual.width",
+        "label": "预览宽度",
+        "unit": "svg-unit",
+        "value": 29,
+        "value_type": "number"
+      },
+      {
+        "group": "canonical",
+        "key": "canonical.source_count",
+        "label": "合并来源数",
+        "unit": "",
+        "value": 1,
+        "value_type": "number"
+      }
+    ]
+  },
+  "deprecated": false,
+  "version": "2.5.0",
+  "source_note": "canonical_rebuild: sources=1; function=wokwi-pushbutton-6mm-93c656f1-53; shape=module:ordered-4-pins",
+  "created_at": "2026-07-13T09:29:11.844Z",
+  "updated_at": "2026-07-13T09:29:11.844Z",
+  "meta_ext": {
+    "form_factor": "module",
+    "lifecycle": {
+      "notes": "canonical_rebuild: sources=1; function=wokwi-pushbutton-6mm-93c656f1-53; shape=module:ordered-4-pins",
+      "review_status": "reviewed",
+      "status": "active"
+    },
+    "interfaces": [
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "由 upstream pinInfo 信号类型归纳",
+        "pins": ["1.l", "1.r", "2.l", "2.r"],
+        "protocol": "gpio",
+        "role": "bidirectional",
+        "voltage": null
+      }
+    ],
+    "simulation_models": [
+      {
+        "adapter": "web-component",
+        "asset_id": "wokwi-aca49f8cb1045dc9",
+        "element": "wokwi-pushbutton-6mm",
+        "element_version": "upstream-audit-2026-07-09",
+        "engine": "wokwi",
+        "props": {
+          "color": "red",
+          "label": "",
+          "pressed": false,
+          "xray": false
+        },
+        "status": "runnable"
+      }
+    ],
+    "api_surfaces": {},
+    "visual_assets": {
+      "virtual": {
+        "path": "assets/virtual.png",
+        "source": "wokwi",
+        "source_ref": "wokwi:embedded:wokwi-elements/src/pushbutton-6mm-element.ts",
+        "sha256": "4e8826eef1764c2f3f27ad5f13a9d7dd2d168be8c7501472c060351c62350c03",
+        "url": "https://assets.example.test/catalog-assets/parts/pushbutton-6mm-7025e56c/4e8826eef1764c2f3f27ad5f13a9d7dd2d168be8c7501472c060351c62350c03.png",
+        "preview_url": null
+      }
+    }
+  }
+}

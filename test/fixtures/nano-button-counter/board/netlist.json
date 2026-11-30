@@ -1,0 +1,1251 @@
+{
+  "$schema": "https://iterxai.dev/schema/netlist-v1.json",
+  "version": "2.0.0",
+  "source": {
+    "selectionDigest": "fnv1a64:ba669d6ef6cb9d19"
+  },
+  "components": [
+    {
+      "ref": "nano-mcu",
+      "model": "Arduino Nano",
+      "kind": "mcu",
+      "catalog_ref": "local-iterx-board-arduino-nano",
+      "slug": "local-iterx-board-arduino-nano",
+      "iface": "Wire,SPI,Serial",
+      "part_model": {
+        "schema_version": "2.5.0",
+        "category_id": "mcu",
+        "form_factor": "module",
+        "behavior_type": "generic",
+        "interfaces": [
+          {
+            "kind": "i2c",
+            "name": "Wire",
+            "pins": {
+              "sda": "D18",
+              "scl": "D19"
+            }
+          },
+          {
+            "kind": "spi",
+            "name": "SPI",
+            "pins": {
+              "mosi": "D11",
+              "miso": "D12",
+              "sck": "D13",
+              "ss": "D10"
+            }
+          },
+          {
+            "kind": "uart",
+            "name": "Serial",
+            "pins": {
+              "rx": "D0",
+              "tx": "D1"
+            }
+          }
+        ],
+        "power_profile": {
+          "input_voltage": {
+            "min": null,
+            "max": null,
+            "unit": "V"
+          },
+          "logic_voltage": {
+            "nominal": null,
+            "unit": "V"
+          },
+          "current": {
+            "typical": null,
+            "max": null,
+            "unit": "mA"
+          },
+          "notes": ""
+        },
+        "api_surfaces": {}
+      },
+      "part_pins": {
+        "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
+        "scope": "logical-generic",
+        "pins": [
+          {
+            "id": "D0",
+            "name": "D0",
+            "type": "io",
+            "signals": ["D0", "DIGITAL", "UART:Serial:rx"],
+            "allocation": {
+              "functions": ["GPIO", "UART_RX"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "Serial": ["UART_RX"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "0",
+                "arduino-nano-new": "0"
+              }
+            }
+          },
+          {
+            "id": "D1",
+            "name": "D1",
+            "type": "io",
+            "signals": ["D1", "DIGITAL", "UART:Serial:tx"],
+            "allocation": {
+              "functions": ["GPIO", "UART_TX"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "Serial": ["UART_TX"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "1",
+                "arduino-nano-new": "1"
+              }
+            }
+          },
+          {
+            "id": "D2",
+            "name": "D2",
+            "type": "io",
+            "signals": ["D2", "DIGITAL"],
+            "allocation": {
+              "functions": ["GPIO"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "2",
+                "arduino-nano-new": "2"
+              }
+            }
+          },
+          {
+            "id": "D3",
+            "name": "D3",
+            "type": "io",
+            "signals": ["D3", "DIGITAL", "PWM"],
+            "allocation": {
+              "functions": ["GPIO", "PWM"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "3",
+                "arduino-nano-new": "3"
+              }
+            }
+          },
+          {
+            "id": "D4",
+            "name": "D4",
+            "type": "io",
+            "signals": ["D4", "DIGITAL"],
+            "allocation": {
+              "functions": ["GPIO"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "4",
+                "arduino-nano-new": "4"
+              }
+            }
+          },
+          {
+            "id": "D5",
+            "name": "D5",
+            "type": "io",
+            "signals": ["D5", "DIGITAL", "PWM"],
+            "allocation": {
+              "functions": ["GPIO", "PWM"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "5",
+                "arduino-nano-new": "5"
+              }
+            }
+          },
+          {
+            "id": "D6",
+            "name": "D6",
+            "type": "io",
+            "signals": ["D6", "DIGITAL", "PWM"],
+            "allocation": {
+              "functions": ["GPIO", "PWM"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "6",
+                "arduino-nano-new": "6"
+              }
+            }
+          },
+          {
+            "id": "D7",
+            "name": "D7",
+            "type": "io",
+            "signals": ["D7", "DIGITAL"],
+            "allocation": {
+              "functions": ["GPIO"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "7",
+                "arduino-nano-new": "7"
+              }
+            }
+          },
+          {
+            "id": "D8",
+            "name": "D8",
+            "type": "io",
+            "signals": ["D8", "DIGITAL"],
+            "allocation": {
+              "functions": ["GPIO"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "8",
+                "arduino-nano-new": "8"
+              }
+            }
+          },
+          {
+            "id": "D9",
+            "name": "D9",
+            "type": "io",
+            "signals": ["D9", "DIGITAL", "PWM"],
+            "allocation": {
+              "functions": ["GPIO", "PWM"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "9",
+                "arduino-nano-new": "9"
+              }
+            }
+          },
+          {
+            "id": "D10",
+            "name": "D10",
+            "type": "io",
+            "signals": ["D10", "DIGITAL", "PWM", "SPI:SPI:ss"],
+            "allocation": {
+              "functions": ["GPIO", "PWM", "SPI_SS"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "SPI": ["SPI_SS"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "10",
+                "arduino-nano-new": "10"
+              }
+            }
+          },
+          {
+            "id": "D11",
+            "name": "D11",
+            "type": "io",
+            "signals": ["D11", "DIGITAL", "PWM", "SPI:SPI:mosi"],
+            "allocation": {
+              "functions": ["GPIO", "PWM", "SPI_MOSI"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "SPI": ["SPI_MOSI"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "11",
+                "arduino-nano-new": "11"
+              }
+            }
+          },
+          {
+            "id": "D12",
+            "name": "D12",
+            "type": "io",
+            "signals": ["D12", "DIGITAL", "SPI:SPI:miso"],
+            "allocation": {
+              "functions": ["GPIO", "SPI_MISO"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "SPI": ["SPI_MISO"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "12",
+                "arduino-nano-new": "12"
+              }
+            }
+          },
+          {
+            "id": "D13",
+            "name": "D13",
+            "type": "io",
+            "signals": ["D13", "DIGITAL", "BUILTIN_LED", "SPI:SPI:sck"],
+            "allocation": {
+              "functions": ["GPIO", "SPI_SCK"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "SPI": ["SPI_SCK"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "13",
+                "arduino-nano-new": "13"
+              }
+            }
+          },
+          {
+            "id": "D14",
+            "name": "A0",
+            "type": "io",
+            "signals": ["D14", "A0", "DIGITAL", "ANALOG"],
+            "allocation": {
+              "functions": ["GPIO", "ADC"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "14",
+                "arduino-nano-new": "14"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A0"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A0"
+                }
+              }
+            }
+          },
+          {
+            "id": "D15",
+            "name": "A1",
+            "type": "io",
+            "signals": ["D15", "A1", "DIGITAL", "ANALOG"],
+            "allocation": {
+              "functions": ["GPIO", "ADC"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "15",
+                "arduino-nano-new": "15"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A1"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A1"
+                }
+              }
+            }
+          },
+          {
+            "id": "D16",
+            "name": "A2",
+            "type": "io",
+            "signals": ["D16", "A2", "DIGITAL", "ANALOG"],
+            "allocation": {
+              "functions": ["GPIO", "ADC"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "16",
+                "arduino-nano-new": "16"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A2"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A2"
+                }
+              }
+            }
+          },
+          {
+            "id": "D17",
+            "name": "A3",
+            "type": "io",
+            "signals": ["D17", "A3", "DIGITAL", "ANALOG"],
+            "allocation": {
+              "functions": ["GPIO", "ADC"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "17",
+                "arduino-nano-new": "17"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A3"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A3"
+                }
+              }
+            }
+          },
+          {
+            "id": "D18",
+            "name": "A4",
+            "type": "io",
+            "signals": ["D18", "A4", "DIGITAL", "ANALOG", "I2C:Wire:sda"],
+            "allocation": {
+              "functions": ["GPIO", "ADC", "I2C_SDA"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "Wire": ["I2C_SDA"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "18",
+                "arduino-nano-new": "18"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A4"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A4"
+                }
+              }
+            }
+          },
+          {
+            "id": "D19",
+            "name": "A5",
+            "type": "io",
+            "signals": ["D19", "A5", "DIGITAL", "ANALOG", "I2C:Wire:scl"],
+            "allocation": {
+              "functions": ["GPIO", "ADC", "I2C_SCL"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "bidirectional",
+              "peripheralFunctions": {
+                "Wire": ["I2C_SCL"]
+              },
+              "firmwarePins": {
+                "arduino-nano-old": "19",
+                "arduino-nano-new": "19"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A5"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A5"
+                }
+              }
+            }
+          },
+          {
+            "id": "A6",
+            "name": "A6",
+            "type": "analog",
+            "signals": ["A6", "ANALOG"],
+            "allocation": {
+              "functions": ["ADC"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "input",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "A6",
+                "arduino-nano-new": "A6"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A6"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A6"
+                }
+              }
+            }
+          },
+          {
+            "id": "A7",
+            "name": "A7",
+            "type": "analog",
+            "signals": ["A7", "ANALOG"],
+            "allocation": {
+              "functions": ["ADC"],
+              "evidence": "verified",
+              "reserved": false,
+              "direction": "input",
+              "peripheralFunctions": {},
+              "firmwarePins": {
+                "arduino-nano-old": "A7",
+                "arduino-nano-new": "A7"
+              },
+              "firmwareFunctionPins": {
+                "arduino-nano-old": {
+                  "ADC": "A7"
+                },
+                "arduino-nano-new": {
+                  "ADC": "A7"
+                }
+              }
+            }
+          },
+          {
+            "id": "GND",
+            "name": "GND",
+            "type": "ground",
+            "signals": ["GND"]
+          },
+          {
+            "id": "5V",
+            "name": "5V",
+            "type": "power_out",
+            "signals": ["5V"]
+          },
+          {
+            "id": "3V3",
+            "name": "3V3",
+            "type": "power_out",
+            "signals": ["3V3"]
+          },
+          {
+            "id": "VIN",
+            "name": "VIN",
+            "type": "power_in",
+            "signals": ["VIN"]
+          },
+          {
+            "id": "RESET",
+            "name": "RESET",
+            "type": "input",
+            "signals": ["RESET"]
+          },
+          {
+            "id": "AREF",
+            "name": "AREF",
+            "type": "input",
+            "signals": ["AREF"]
+          }
+        ],
+        "part_id": "local-iterx-board-arduino-nano",
+        "version": "2.3.0"
+      },
+      "notes": "USB 5V power; D2/D3 inputs use internal pullups."
+    },
+    {
+      "ref": "oled-ssd1306",
+      "model": "0.96 inch SSD1306 128x64 I2C OLED",
+      "kind": "display",
+      "catalog_ref": "ssd1306-2456fc00",
+      "slug": "iterx-sku-571499835788-5016190123581-0-96-oled",
+      "iface": "i2c",
+      "part_model": {
+        "schema_version": "2.5.0",
+        "category_id": "display",
+        "form_factor": "breakout",
+        "behavior_type": "display_controller",
+        "interfaces": [
+          {
+            "address": "",
+            "bus": 0,
+            "notes": "",
+            "pins": ["SDA", "SCL"],
+            "protocol": "i2c",
+            "role": "device",
+            "voltage": 4.2
+          }
+        ],
+        "power_profile": {
+          "current": {
+            "max": null,
+            "typical": null,
+            "unit": "mA"
+          },
+          "input_voltage": {
+            "max": 5,
+            "min": 3.3,
+            "unit": "V"
+          },
+          "logic_voltage": {
+            "nominal": 4.2,
+            "unit": "V"
+          },
+          "notes": "3.3V-5V DC"
+        },
+        "api_surfaces": {
+          "arduino": {
+            "dependencies": [],
+            "include_headers": [],
+            "library": "",
+            "library_version": "",
+            "operations": [],
+            "supported_targets": []
+          },
+          "esp-idf": {
+            "dependencies": [],
+            "include_headers": [],
+            "library": "",
+            "library_version": "",
+            "operations": [],
+            "supported_targets": []
+          },
+          "micropython": {
+            "dependencies": [],
+            "include_headers": [],
+            "library": "",
+            "library_version": "",
+            "operations": [],
+            "supported_targets": []
+          },
+          "stm32cube": {
+            "dependencies": [],
+            "include_headers": [],
+            "library": "",
+            "library_version": "",
+            "operations": [],
+            "supported_targets": []
+          }
+        },
+        "simulation_capability": {
+          "status": "runnable",
+          "interactive": true,
+          "visual": true,
+          "model_count": 1
+        }
+      },
+      "part_pins": {
+        "part_id": "ssd1306-2456fc00",
+        "pins": [
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "Power supply",
+              "direction": "power_in",
+              "is_critical": true,
+              "role": "POWER_IN",
+              "voltage": {
+                "nominal": 4.2,
+                "unit": "V"
+              }
+            },
+            "id": "VCC",
+            "name": "Power",
+            "signals": [
+              {
+                "bus": 0,
+                "signal": "VCC",
+                "type": "power"
+              }
+            ],
+            "type": "power"
+          },
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "Ground",
+              "direction": "ground",
+              "is_critical": true,
+              "role": "GND",
+              "voltage": {
+                "nominal": 0,
+                "unit": "V"
+              }
+            },
+            "id": "GND",
+            "name": "Ground",
+            "signals": [
+              {
+                "bus": 0,
+                "signal": "GND",
+                "type": "power"
+              }
+            ],
+            "type": "power"
+          },
+          {
+            "electrical": {
+              "alt": ["GPIO"],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "I2C SDA line",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "I2C_SDA",
+              "voltage": {
+                "nominal": 4.2,
+                "unit": "V"
+              }
+            },
+            "id": "SDA",
+            "name": "I2C SDA",
+            "signals": [
+              {
+                "bus": 0,
+                "signal": "SDA",
+                "type": "i2c"
+              }
+            ],
+            "type": "i2c"
+          },
+          {
+            "electrical": {
+              "alt": ["GPIO"],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "I2C SCL line",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "I2C_SCL",
+              "voltage": {
+                "nominal": 4.2,
+                "unit": "V"
+              }
+            },
+            "id": "SCL",
+            "name": "I2C SCL",
+            "signals": [
+              {
+                "bus": 0,
+                "signal": "SCL",
+                "type": "i2c"
+              }
+            ],
+            "type": "i2c"
+          }
+        ],
+        "source": "document",
+        "version": "2.3.0"
+      },
+      "notes": "I2C address 0x3C; 5 V module."
+    },
+    {
+      "ref": "button-increment",
+      "model": "6mm Increment Push Button",
+      "kind": "button",
+      "catalog_ref": "pushbutton-6mm-7025e56c",
+      "slug": "pushbutton-6mm-7025e56c",
+      "iface": "gpio",
+      "part_model": {
+        "schema_version": "2.5.0",
+        "category_id": "input",
+        "form_factor": "module",
+        "behavior_type": "input_device",
+        "interfaces": [
+          {
+            "address": "",
+            "bus": 0,
+            "notes": "由 upstream pinInfo 信号类型归纳",
+            "pins": ["1.l", "1.r", "2.l", "2.r"],
+            "protocol": "gpio",
+            "role": "bidirectional",
+            "voltage": null
+          }
+        ],
+        "power_profile": {
+          "current": {
+            "max": null,
+            "typical": null,
+            "unit": "mA"
+          },
+          "input_voltage": {
+            "max": null,
+            "min": null,
+            "unit": "V"
+          },
+          "logic_voltage": {
+            "nominal": null,
+            "unit": "V"
+          },
+          "notes": "电压仅写入 upstream 明示值；未知值保持 null，不伪造。"
+        },
+        "api_surfaces": {},
+        "simulation_capability": {
+          "status": "runnable",
+          "interactive": true,
+          "visual": true,
+          "model_count": 1
+        }
+      },
+      "part_pins": {
+        "part_id": "pushbutton-6mm-7025e56c",
+        "pins": [
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "1.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "1.l",
+            "name": "1.l",
+            "signals": [
+              {
+                "signal": "1.L",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          },
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "2.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "2.l",
+            "name": "2.l",
+            "signals": [
+              {
+                "signal": "2.L",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          },
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "1.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "1.r",
+            "name": "1.r",
+            "signals": [
+              {
+                "signal": "1.R",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          },
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "2.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "2.r",
+            "name": "2.r",
+            "signals": [
+              {
+                "signal": "2.R",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          }
+        ],
+        "source": "document",
+        "version": "2.3.0"
+      },
+      "notes": "Active-low increment input on D2."
+    },
+    {
+      "ref": "button-decrement",
+      "model": "6mm Decrement Push Button",
+      "kind": "button",
+      "catalog_ref": "pushbutton-6mm-7025e56c",
+      "slug": "pushbutton-6mm-7025e56c",
+      "iface": "gpio",
+      "part_model": {
+        "schema_version": "2.5.0",
+        "category_id": "input",
+        "form_factor": "module",
+        "behavior_type": "input_device",
+        "interfaces": [
+          {
+            "address": "",
+            "bus": 0,
+            "notes": "由 upstream pinInfo 信号类型归纳",
+            "pins": ["1.l", "1.r", "2.l", "2.r"],
+            "protocol": "gpio",
+            "role": "bidirectional",
+            "voltage": null
+          }
+        ],
+        "power_profile": {
+          "current": {
+            "max": null,
+            "typical": null,
+            "unit": "mA"
+          },
+          "input_voltage": {
+            "max": null,
+            "min": null,
+            "unit": "V"
+          },
+          "logic_voltage": {
+            "nominal": null,
+            "unit": "V"
+          },
+          "notes": "电压仅写入 upstream 明示值；未知值保持 null，不伪造。"
+        },
+        "api_surfaces": {},
+        "simulation_capability": {
+          "status": "runnable",
+          "interactive": true,
+          "visual": true,
+          "model_count": 1
+        }
+      },
+      "part_pins": {
+        "part_id": "pushbutton-6mm-7025e56c",
+        "pins": [
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "1.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "1.l",
+            "name": "1.l",
+            "signals": [
+              {
+                "signal": "1.L",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          },
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "2.l 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "2.l",
+            "name": "2.l",
+            "signals": [
+              {
+                "signal": "2.L",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          },
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "1.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "1.r",
+            "name": "1.r",
+            "signals": [
+              {
+                "signal": "1.R",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          },
+          {
+            "electrical": {
+              "alt": [],
+              "current_max": {
+                "unit": "mA",
+                "value": null
+              },
+              "description": "2.r 引脚；电气角色与信号类型来自结构化针脚资料。",
+              "direction": "bidirectional",
+              "is_critical": false,
+              "role": "GPIO",
+              "voltage": {
+                "nominal": null,
+                "unit": "V"
+              }
+            },
+            "id": "2.r",
+            "name": "2.r",
+            "signals": [
+              {
+                "signal": "2.R",
+                "type": "gpio"
+              }
+            ],
+            "type": "gpio"
+          }
+        ],
+        "source": "document",
+        "version": "2.3.0"
+      },
+      "notes": "Active-low decrement input on D3."
+    }
+  ],
+  "nets": [
+    {
+      "id": "net-5v",
+      "name": "5V",
+      "kind": "power",
+      "purpose": "USB-derived 5 V supply to OLED",
+      "endpoints": [
+        {
+          "id": "endpoint-bb79c4880cb469e2",
+          "label": "nano-mcu.5V",
+          "binding": {
+            "componentRef": "nano-mcu",
+            "partPinId": "5V"
+          }
+        },
+        {
+          "id": "endpoint-4d5ed84cf42a2b5f",
+          "label": "oled-ssd1306.VCC",
+          "binding": {
+            "componentRef": "oled-ssd1306",
+            "partPinId": "VCC"
+          }
+        }
+      ]
+    },
+    {
+      "id": "net-gnd",
+      "name": "GND",
+      "kind": "ground",
+      "purpose": "Common ground for OLED and active-low buttons",
+      "endpoints": [
+        {
+          "id": "endpoint-37633ed22dae5e54",
+          "label": "nano-mcu.GND",
+          "binding": {
+            "componentRef": "nano-mcu",
+            "partPinId": "GND"
+          }
+        },
+        {
+          "id": "endpoint-9168604a30c137c0",
+          "label": "oled-ssd1306.GND",
+          "binding": {
+            "componentRef": "oled-ssd1306",
+            "partPinId": "GND"
+          }
+        },
+        {
+          "id": "endpoint-30ca8cad6743e1bb",
+          "label": "button-increment.2.r",
+          "binding": {
+            "componentRef": "button-increment",
+            "partPinId": "2.r"
+          }
+        },
+        {
+          "id": "endpoint-29366e4e2927faac",
+          "label": "button-decrement.2.r",
+          "binding": {
+            "componentRef": "button-decrement",
+            "partPinId": "2.r"
+          }
+        }
+      ]
+    },
+    {
+      "id": "net-sda",
+      "name": "I2C_SDA",
+      "kind": "bus",
+      "purpose": "I2C data; Nano pin D18 is the A4/SDA pin",
+      "endpoints": [
+        {
+          "id": "endpoint-2161152073f0dfea",
+          "label": "nano-mcu.D18",
+          "binding": {
+            "componentRef": "nano-mcu",
+            "partPinId": "D18"
+          }
+        },
+        {
+          "id": "endpoint-696e7a05f9e644b1",
+          "label": "oled-ssd1306.SDA",
+          "binding": {
+            "componentRef": "oled-ssd1306",
+            "partPinId": "SDA"
+          }
+        }
+      ]
+    },
+    {
+      "id": "net-scl",
+      "name": "I2C_SCL",
+      "kind": "bus",
+      "purpose": "I2C clock; Nano pin D19 is the A5/SCL pin",
+      "endpoints": [
+        {
+          "id": "endpoint-2a0ab02078d914f5",
+          "label": "nano-mcu.D19",
+          "binding": {
+            "componentRef": "nano-mcu",
+            "partPinId": "D19"
+          }
+        },
+        {
+          "id": "endpoint-6f57a52f9a3b6445",
+          "label": "oled-ssd1306.SCL",
+          "binding": {
+            "componentRef": "oled-ssd1306",
+            "partPinId": "SCL"
+          }
+        }
+      ]
+    },
+    {
+      "id": "net-increment",
+      "name": "BTN_INCREMENT",
+      "kind": "signal",
+      "purpose": "Active-low increment input",
+      "endpoints": [
+        {
+          "id": "endpoint-2a581a2102bd2b4b",
+          "label": "nano-mcu.D2",
+          "binding": {
+            "componentRef": "nano-mcu",
+            "partPinId": "D2"
+          }
+        },
+        {
+          "id": "endpoint-9323a992b9db39c1",
+          "label": "button-increment.1.l",
+          "binding": {
+            "componentRef": "button-increment",
+            "partPinId": "1.l"
+          }
+        }
+      ]
+    },
+    {
+      "id": "net-decrement",
+      "name": "BTN_DECREMENT",
+      "kind": "signal",
+      "purpose": "Active-low decrement input",
+      "endpoints": [
+        {
+          "id": "endpoint-21aedf20fdd59960",
+          "label": "nano-mcu.D3",
+          "binding": {
+            "componentRef": "nano-mcu",
+            "partPinId": "D3"
+          }
+        },
+        {
+          "id": "endpoint-a67c243268fec57d",
+          "label": "button-decrement.1.l",
+          "binding": {
+            "componentRef": "button-decrement",
+            "partPinId": "1.l"
+          }
+        }
+      ]
+    }
+  ],
+  "notes": "Canonical Catalog pin IDs are used verbatim. Button contacts deliberately cross between the .l and .r sides: the D2/D3 contact is 1.l and the ground contact is 2.r."
+}

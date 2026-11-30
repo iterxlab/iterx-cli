@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "action": "wait", "duration_ms": 1200, "expect": [{ "ref": "U1", "path": "pins.{{LED_LABEL}}", "equals": true, "ever": true }] },
+    { "action": "wait", "duration_ms": 1000, "expect": [{ "ref": "U1", "path": "pins.{{LED_LABEL}}", "equals": false, "ever": true }] }
+  ],
+  "serial_expect": [{ "text": "iterx:ready", "count": 1 }]
+}

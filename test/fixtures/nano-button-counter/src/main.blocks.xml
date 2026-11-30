@@ -1,0 +1,1219 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="arduino_declaration_group" x="340" y="20">
+    <statement name="INCLUDES">
+      <block type="arduino_include_raw">
+        <field name="CODE">#include &lt;Wire.h&gt;</field>
+        <next>
+          <block type="arduino_include_raw">
+            <field name="CODE">#include &lt;limits.h&gt;</field>
+          </block>
+        </next>
+      </block>
+    </statement>
+    <statement name="DEFINES">
+      <block type="arduino_define">
+        <field name="SEMANTIC_SUMMARY">PIN INCREMENT BUTTON 常量</field>
+        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;PIN INCREMENT BUTTON 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="NAME">PIN_INCREMENT_BUTTON</field>
+        <field name="VALUE">2</field>
+        <next>
+          <block type="arduino_define">
+            <field name="SEMANTIC_SUMMARY">PIN DECREMENT BUTTON 常量</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;PIN DECREMENT BUTTON 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="NAME">PIN_DECREMENT_BUTTON</field>
+            <field name="VALUE">3</field>
+            <next>
+              <block type="arduino_define">
+                <field name="SEMANTIC_SUMMARY">OLED WIDTH 常量</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;OLED WIDTH 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="NAME">OLED_WIDTH</field>
+                <field name="VALUE">128</field>
+                <next>
+                  <block type="arduino_define">
+                    <field name="SEMANTIC_SUMMARY">OLED HEIGHT 常量</field>
+                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;OLED HEIGHT 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                    <field name="NAME">OLED_HEIGHT</field>
+                    <field name="VALUE">64</field>
+                    <next>
+                      <block type="arduino_define">
+                        <field name="SEMANTIC_SUMMARY">SERIAL BAUD RATE 常量</field>
+                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;SERIAL BAUD RATE 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                        <field name="NAME">SERIAL_BAUD_RATE</field>
+                        <field name="VALUE">9600</field>
+                        <next>
+                          <block type="arduino_define">
+                            <field name="SEMANTIC_SUMMARY">DEBOUNCE MS 常量</field>
+                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;DEBOUNCE MS 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                            <field name="NAME">DEBOUNCE_MS</field>
+                            <field name="VALUE">30</field>
+                            <next>
+                              <block type="arduino_define">
+                                <field name="SEMANTIC_SUMMARY">SSD1306 I2 C CONTROL COMMAND 常量</field>
+                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;SSD1306 I2 C CONTROL COMMAND 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                <field name="NAME">SSD1306_I2C_CONTROL_COMMAND</field>
+                                <field name="VALUE">0x00</field>
+                                <next>
+                                  <block type="arduino_define">
+                                    <field name="SEMANTIC_SUMMARY">SSD1306 I2 C CONTROL DATA 常量</field>
+                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;SSD1306 I2 C CONTROL DATA 常量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                    <field name="NAME">SSD1306_I2C_CONTROL_DATA</field>
+                                    <field name="VALUE">0x40</field>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+    <statement name="GLOBALS">
+      <block type="arduino_global_raw">
+        <field name="CODE">uint8_t displayBuffer[OLED_WIDTH * OLED_HEIGHT / 8];</field>
+        <next>
+          <block type="arduino_global_declaration">
+            <field name="SEMANTIC_SUMMARY">counter 全局变量</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;counter 全局变量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="TYPE">unsigned long</field>
+            <field name="NAME">counter</field>
+            <field name="VALUE">0</field>
+            <next>
+              <block type="arduino_global_declaration">
+                <field name="SEMANTIC_SUMMARY">oled Address 全局变量</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;oled Address 全局变量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="TYPE">uint8_t</field>
+                <field name="NAME">oledAddress</field>
+                <field name="VALUE">0</field>
+                <next>
+                  <block type="arduino_global_declaration">
+                    <field name="SEMANTIC_SUMMARY">oled Online 状态</field>
+                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;oled Online 状态&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                    <field name="TYPE">bool</field>
+                    <field name="NAME">oledOnline</field>
+                    <field name="VALUE">false</field>
+                    <next>
+                      <block type="arduino_global_declaration">
+                        <field name="SEMANTIC_SUMMARY">increment Armed 状态</field>
+                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;increment Armed 状态&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                        <field name="TYPE">bool</field>
+                        <field name="NAME">incrementArmed</field>
+                        <field name="VALUE">true</field>
+                        <next>
+                          <block type="arduino_global_declaration">
+                            <field name="SEMANTIC_SUMMARY">decrement Armed 状态</field>
+                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;decrement Armed 状态&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                            <field name="TYPE">bool</field>
+                            <field name="NAME">decrementArmed</field>
+                            <field name="VALUE">true</field>
+                            <next>
+                              <block type="arduino_global_raw">
+                                <field name="CODE">static const uint8_t DIGIT_FONT[10][5] PROGMEM = {</field>
+                                <next>
+                                  <block type="arduino_global_raw">
+                                    <field name="CODE">{0x3E, 0x51, 0x49, 0x45, 0x3E},</field>
+                                    <next>
+                                      <block type="arduino_global_raw">
+                                        <field name="CODE">{0x00, 0x42, 0x7F, 0x40, 0x00},</field>
+                                        <next>
+                                          <block type="arduino_global_raw">
+                                            <field name="CODE">{0x42, 0x61, 0x51, 0x49, 0x46},</field>
+                                            <next>
+                                              <block type="arduino_global_raw">
+                                                <field name="CODE">{0x21, 0x41, 0x45, 0x4B, 0x31},</field>
+                                                <next>
+                                                  <block type="arduino_global_raw">
+                                                    <field name="CODE">{0x18, 0x14, 0x12, 0x7F, 0x10},</field>
+                                                    <next>
+                                                      <block type="arduino_global_raw">
+                                                        <field name="CODE">{0x27, 0x45, 0x45, 0x45, 0x39},</field>
+                                                        <next>
+                                                          <block type="arduino_global_raw">
+                                                            <field name="CODE">{0x3C, 0x4A, 0x49, 0x49, 0x30},</field>
+                                                            <next>
+                                                              <block type="arduino_global_raw">
+                                                                <field name="CODE">{0x01, 0x71, 0x09, 0x05, 0x03},</field>
+                                                                <next>
+                                                                  <block type="arduino_global_raw">
+                                                                    <field name="CODE">{0x36, 0x49, 0x49, 0x49, 0x36},</field>
+                                                                    <next>
+                                                                      <block type="arduino_global_raw">
+                                                                        <field name="CODE">{0x06, 0x49, 0x49, 0x29, 0x1E}</field>
+                                                                        <next>
+                                                                          <block type="arduino_global_raw">
+                                                                            <field name="CODE">};</field>
+                                                                          </block>
+                                                                        </next>
+                                                                      </block>
+                                                                    </next>
+                                                                  </block>
+                                                                </next>
+                                                              </block>
+                                                            </next>
+                                                          </block>
+                                                        </next>
+                                                      </block>
+                                                    </next>
+                                                  </block>
+                                                </next>
+                                              </block>
+                                            </next>
+                                          </block>
+                                        </next>
+                                      </block>
+                                    </next>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+    <statement name="DECLARATIONS">
+      <block type="arduino_forward_declaration">
+        <field name="CODE">bool probeOledAddress(uint8_t address);</field>
+        <next>
+          <block type="arduino_forward_declaration">
+            <field name="CODE">void writeOledCommand(uint8_t command);</field>
+            <next>
+              <block type="arduino_forward_declaration">
+                <field name="CODE">void initializeOled();</field>
+                <next>
+                  <block type="arduino_forward_declaration">
+                    <field name="CODE">void clearFramebuffer();</field>
+                    <next>
+                      <block type="arduino_forward_declaration">
+                        <field name="CODE">void setDisplayPixel(int16_t x, int16_t y);</field>
+                        <next>
+                          <block type="arduino_forward_declaration">
+                            <field name="CODE">void fillDisplayRect(int16_t x, int16_t y, int16_t width, int16_t height);</field>
+                            <next>
+                              <block type="arduino_forward_declaration">
+                                <field name="CODE">void drawDigit(uint8_t digit, int16_t x, int16_t y, uint8_t scale);</field>
+                                <next>
+                                  <block type="arduino_forward_declaration">
+                                    <field name="CODE">void flushDisplayBuffer();</field>
+                                    <next>
+                                      <block type="arduino_forward_declaration">
+                                        <field name="CODE">bool waitIncrementStableLow();</field>
+                                        <next>
+                                          <block type="arduino_forward_declaration">
+                                            <field name="CODE">bool waitDecrementStableLow();</field>
+                                            <next>
+                                              <block type="arduino_forward_declaration">
+                                                <field name="CODE">bool processIncrementPress();</field>
+                                                <next>
+                                                  <block type="arduino_forward_declaration">
+                                                    <field name="CODE">bool processDecrementPress();</field>
+                                                    <next>
+                                                      <block type="arduino_forward_declaration">
+                                                        <field name="CODE">void updateDisplayAndSerial();</field>
+                                                      </block>
+                                                    </next>
+                                                  </block>
+                                                </next>
+                                              </block>
+                                            </next>
+                                          </block>
+                                        </next>
+                                      </block>
+                                    </next>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+  <block type="arduino_function_group" x="660" y="20">
+    <statement name="FUNCTIONS">
+      <block type="arduino_function_definition">
+        <field name="RETURN_TYPE">bool</field>
+        <field name="NAME">probeOledAddress</field>
+        <field name="PARAMS">uint8_t address</field>
+        <statement name="BODY">
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 Wire.beginTransmission</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">Wire</field>
+            <field name="METHOD">beginTransmission</field>
+            <field name="ARGS">address</field>
+            <next>
+              <block type="arduino_return">
+                <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="VALUE">Wire.endTransmission() == 0</field>
+              </block>
+            </next>
+          </block>
+        </statement>
+        <next>
+          <block type="arduino_function_definition">
+            <field name="RETURN_TYPE">void</field>
+            <field name="NAME">writeOledCommand</field>
+            <field name="PARAMS">uint8_t command</field>
+            <statement name="BODY">
+              <block type="arduino_method_call">
+                <field name="SEMANTIC_SUMMARY">调用 Wire.beginTransmission</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="RECEIVER">Wire</field>
+                <field name="METHOD">beginTransmission</field>
+                <field name="ARGS">oledAddress</field>
+                <next>
+                  <block type="arduino_method_call">
+                    <field name="SEMANTIC_SUMMARY">调用 Wire.write</field>
+                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                    <field name="RECEIVER">Wire</field>
+                    <field name="METHOD">write</field>
+                    <field name="ARGS">SSD1306_I2C_CONTROL_COMMAND</field>
+                    <next>
+                      <block type="arduino_method_call">
+                        <field name="SEMANTIC_SUMMARY">调用 Wire.write</field>
+                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                        <field name="RECEIVER">Wire</field>
+                        <field name="METHOD">write</field>
+                        <field name="ARGS">command</field>
+                        <next>
+                          <block type="arduino_method_call">
+                            <field name="SEMANTIC_SUMMARY">调用 Wire.endTransmission</field>
+                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                            <field name="RECEIVER">Wire</field>
+                            <field name="METHOD">endTransmission</field>
+                            <field name="ARGS"></field>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </statement>
+            <next>
+              <block type="arduino_function_definition">
+                <field name="RETURN_TYPE">void</field>
+                <field name="NAME">initializeOled</field>
+                <field name="PARAMS"></field>
+                <statement name="BODY">
+                  <block type="arduino_raw_statement">
+                    <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                    <field name="CODE">static const uint8_t initCommands[] PROGMEM = {
+                        0xAE, // Display off
+                        0xD5, 0x80, // Clock divide
+                        0xA8, 0x3F, // Multiplex ratio
+                        0xD3, 0x00, // Display offset
+                        0x40, // Start line
+                        0x8D, 0x14, // Charge pump
+                        0x20, 0x00, // Horizontal addressing
+                        0xA1, // Segment remap
+                        0xC8, // COM scan direction
+                        0xDA, 0x12, // COM pins
+                        0x81, 0xCF, // Contrast
+                        0xD9, 0xF1, // Precharge
+                        0xDB, 0x40, // VCOM detect
+                        0xA4, // Display from RAM
+                        0xA6, // Normal display
+                        0xAF  // Display on
+                      };</field>
+                    <next>
+                      <block type="arduino_raw_statement">
+                        <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                        <field name="CODE">for (uint8_t i = 0; i &lt; sizeof(initCommands); i++) {
+                            writeOledCommand(pgm_read_byte(&amp;initCommands[i]));
+                          }</field>
+                        <next>
+                          <block type="arduino_function_call">
+                            <field name="SEMANTIC_SUMMARY">执行函数 clearFramebuffer</field>
+                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                            <field name="NAME">clearFramebuffer</field>
+                            <field name="ARGS"></field>
+                            <next>
+                              <block type="arduino_function_call">
+                                <field name="SEMANTIC_SUMMARY">执行函数 flushDisplayBuffer</field>
+                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                <field name="NAME">flushDisplayBuffer</field>
+                                <field name="ARGS"></field>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </statement>
+                <next>
+                  <block type="arduino_function_definition">
+                    <field name="RETURN_TYPE">void</field>
+                    <field name="NAME">clearFramebuffer</field>
+                    <field name="PARAMS"></field>
+                    <statement name="BODY">
+                      <block type="arduino_function_call">
+                        <field name="SEMANTIC_SUMMARY">执行函数 memset</field>
+                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                        <field name="NAME">memset</field>
+                        <field name="ARGS">displayBuffer, 0, sizeof(displayBuffer)</field>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="arduino_function_definition">
+                        <field name="RETURN_TYPE">void</field>
+                        <field name="NAME">setDisplayPixel</field>
+                        <field name="PARAMS">int16_t x, int16_t y</field>
+                        <statement name="BODY">
+                          <block type="controls_if">
+                            <value name="IF0">
+                              <block type="logic_operation">
+                                <field name="OP">OR</field>
+                                <value name="A">
+                                  <block type="logic_compare">
+                                    <field name="OP">LT</field>
+                                    <value name="A">
+                                      <block type="variables_get">
+                                        <field name="VAR">x</field>
+                                      </block>
+                                    </value>
+                                    <value name="B">
+                                      <block type="math_number">
+                                        <field name="NUM">0</field>
+                                      </block>
+                                    </value>
+                                  </block>
+                                </value>
+                                <value name="B">
+                                  <block type="logic_operation">
+                                    <field name="OP">OR</field>
+                                    <value name="A">
+                                      <block type="logic_compare">
+                                        <field name="OP">GTE</field>
+                                        <value name="A">
+                                          <block type="variables_get">
+                                            <field name="VAR">x</field>
+                                          </block>
+                                        </value>
+                                        <value name="B">
+                                          <block type="variables_get">
+                                            <field name="VAR">OLED_WIDTH</field>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </value>
+                                    <value name="B">
+                                      <block type="logic_operation">
+                                        <field name="OP">OR</field>
+                                        <value name="A">
+                                          <block type="logic_compare">
+                                            <field name="OP">LT</field>
+                                            <value name="A">
+                                              <block type="variables_get">
+                                                <field name="VAR">y</field>
+                                              </block>
+                                            </value>
+                                            <value name="B">
+                                              <block type="math_number">
+                                                <field name="NUM">0</field>
+                                              </block>
+                                            </value>
+                                          </block>
+                                        </value>
+                                        <value name="B">
+                                          <block type="logic_compare">
+                                            <field name="OP">GTE</field>
+                                            <value name="A">
+                                              <block type="variables_get">
+                                                <field name="VAR">y</field>
+                                              </block>
+                                            </value>
+                                            <value name="B">
+                                              <block type="variables_get">
+                                                <field name="VAR">OLED_HEIGHT</field>
+                                              </block>
+                                            </value>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </value>
+                                  </block>
+                                </value>
+                              </block>
+                            </value>
+                            <statement name="DO0">
+                              <block type="arduino_return">
+                                <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                <field name="VALUE"></field>
+                              </block>
+                            </statement>
+                            <next>
+                              <block type="arduino_variable_declaration">
+                                <field name="SEMANTIC_SUMMARY">准备变量 index</field>
+                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                <field name="TYPE">const uint16_t</field>
+                                <field name="NAME">index</field>
+                                <field name="VALUE">static_cast&lt;uint16_t&gt;(y / 8) * OLED_WIDTH + x</field>
+                                <next>
+                                  <block type="arduino_raw_statement">
+                                    <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                    <field name="CODE">displayBuffer[index] |= static_cast&lt;uint8_t&gt;(1 &lt;&lt; (y % 8));</field>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </statement>
+                        <next>
+                          <block type="arduino_function_definition">
+                            <field name="RETURN_TYPE">void</field>
+                            <field name="NAME">fillDisplayRect</field>
+                            <field name="PARAMS">int16_t x, int16_t y, int16_t width, int16_t height</field>
+                            <statement name="BODY">
+                              <block type="arduino_raw_statement">
+                                <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                <field name="CODE">for (int16_t row = 0; row &lt; height; row++) {
+                                    for (int16_t column = 0; column &lt; width; column++) {
+                                      setDisplayPixel(x + column, y + row);
+                                    }
+                                  }</field>
+                              </block>
+                            </statement>
+                            <next>
+                              <block type="arduino_function_definition">
+                                <field name="RETURN_TYPE">void</field>
+                                <field name="NAME">drawDigit</field>
+                                <field name="PARAMS">uint8_t digit, int16_t x, int16_t y, uint8_t scale</field>
+                                <statement name="BODY">
+                                  <block type="arduino_raw_statement">
+                                    <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                    <field name="CODE">for (uint8_t column = 0; column &lt; 5; column++) {
+                                        const uint8_t glyphColumn = pgm_read_byte(&amp;DIGIT_FONT[digit][column]);
+                                        for (uint8_t row = 0; row &lt; 7; row++) {
+                                          if (glyphColumn &amp; static_cast&lt;uint8_t&gt;(1 &lt;&lt; row)) {
+                                            fillDisplayRect(x + column * scale, y + row * scale, scale, scale);
+                                          }
+                                        }
+                                      }</field>
+                                  </block>
+                                </statement>
+                                <next>
+                                  <block type="arduino_function_definition">
+                                    <field name="RETURN_TYPE">void</field>
+                                    <field name="NAME">flushDisplayBuffer</field>
+                                    <field name="PARAMS"></field>
+                                    <statement name="BODY">
+                                      <block type="arduino_function_call">
+                                        <field name="SEMANTIC_SUMMARY">执行函数 writeOledCommand</field>
+                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                        <field name="NAME">writeOledCommand</field>
+                                        <field name="ARGS">0x21</field>
+                                        <next>
+                                          <block type="arduino_function_call">
+                                            <field name="SEMANTIC_SUMMARY">执行函数 writeOledCommand</field>
+                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                            <field name="NAME">writeOledCommand</field>
+                                            <field name="ARGS">0</field>
+                                            <next>
+                                              <block type="arduino_function_call">
+                                                <field name="SEMANTIC_SUMMARY">执行函数 writeOledCommand</field>
+                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                <field name="NAME">writeOledCommand</field>
+                                                <field name="ARGS">OLED_WIDTH - 1</field>
+                                                <next>
+                                                  <block type="arduino_function_call">
+                                                    <field name="SEMANTIC_SUMMARY">执行函数 writeOledCommand</field>
+                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                    <field name="NAME">writeOledCommand</field>
+                                                    <field name="ARGS">0x22</field>
+                                                    <next>
+                                                      <block type="arduino_function_call">
+                                                        <field name="SEMANTIC_SUMMARY">执行函数 writeOledCommand</field>
+                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                        <field name="NAME">writeOledCommand</field>
+                                                        <field name="ARGS">0</field>
+                                                        <next>
+                                                          <block type="arduino_function_call">
+                                                            <field name="SEMANTIC_SUMMARY">执行函数 writeOledCommand</field>
+                                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                            <field name="NAME">writeOledCommand</field>
+                                                            <field name="ARGS">(OLED_HEIGHT / 8) - 1</field>
+                                                            <next>
+                                                              <block type="arduino_raw_statement">
+                                                                <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                <field name="CODE">for (uint8_t page = 0; page &lt; OLED_HEIGHT / 8; page++) {
+                                                                    for (uint8_t offset = 0; offset &lt; OLED_WIDTH; offset += 16) {
+                                                                      Wire.beginTransmission(oledAddress);
+                                                                      Wire.write(SSD1306_I2C_CONTROL_DATA);
+                                                                      for (uint8_t index = 0; index &lt; 16; index++) {
+                                                                        Wire.write(displayBuffer[page * OLED_WIDTH + offset + index]);
+                                                                      }
+                                                                      Wire.endTransmission();
+                                                                    }
+                                                                  }</field>
+                                                              </block>
+                                                            </next>
+                                                          </block>
+                                                        </next>
+                                                      </block>
+                                                    </next>
+                                                  </block>
+                                                </next>
+                                              </block>
+                                            </next>
+                                          </block>
+                                        </next>
+                                      </block>
+                                    </statement>
+                                    <next>
+                                      <block type="arduino_function_definition">
+                                        <field name="RETURN_TYPE">bool</field>
+                                        <field name="NAME">waitIncrementStableLow</field>
+                                        <field name="PARAMS"></field>
+                                        <statement name="BODY">
+                                          <block type="arduino_variable_declaration">
+                                            <field name="SEMANTIC_SUMMARY">准备变量 start</field>
+                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                            <field name="TYPE">const unsigned long</field>
+                                            <field name="NAME">start</field>
+                                            <field name="VALUE">millis()</field>
+                                            <next>
+                                              <block type="arduino_raw_statement">
+                                                <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                <field name="CODE">do {
+                                                    if (digitalRead(PIN_INCREMENT_BUTTON) != LOW) {
+                                                      return false;
+                                                    }
+                                                    delay(2);
+                                                  } while (millis() - start &lt; DEBOUNCE_MS);</field>
+                                                <next>
+                                                  <block type="arduino_return">
+                                                    <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                    <field name="VALUE">digitalRead(PIN_INCREMENT_BUTTON) == LOW</field>
+                                                  </block>
+                                                </next>
+                                              </block>
+                                            </next>
+                                          </block>
+                                        </statement>
+                                        <next>
+                                          <block type="arduino_function_definition">
+                                            <field name="RETURN_TYPE">bool</field>
+                                            <field name="NAME">waitDecrementStableLow</field>
+                                            <field name="PARAMS"></field>
+                                            <statement name="BODY">
+                                              <block type="arduino_variable_declaration">
+                                                <field name="SEMANTIC_SUMMARY">准备变量 start</field>
+                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                <field name="TYPE">const unsigned long</field>
+                                                <field name="NAME">start</field>
+                                                <field name="VALUE">millis()</field>
+                                                <next>
+                                                  <block type="arduino_raw_statement">
+                                                    <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                    <field name="CODE">do {
+                                                        if (digitalRead(PIN_DECREMENT_BUTTON) != LOW) {
+                                                          return false;
+                                                        }
+                                                        delay(2);
+                                                      } while (millis() - start &lt; DEBOUNCE_MS);</field>
+                                                    <next>
+                                                      <block type="arduino_return">
+                                                        <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                        <field name="VALUE">digitalRead(PIN_DECREMENT_BUTTON) == LOW</field>
+                                                      </block>
+                                                    </next>
+                                                  </block>
+                                                </next>
+                                              </block>
+                                            </statement>
+                                            <next>
+                                              <block type="arduino_function_definition">
+                                                <field name="RETURN_TYPE">bool</field>
+                                                <field name="NAME">processIncrementPress</field>
+                                                <field name="PARAMS"></field>
+                                                <statement name="BODY">
+                                                  <block type="controls_if">
+                                                    <value name="IF0">
+                                                      <block type="logic_operation">
+                                                        <field name="OP">OR</field>
+                                                        <value name="A">
+                                                          <block type="logic_negate">
+                                                            <value name="BOOL">
+                                                              <block type="variables_get">
+                                                                <field name="VAR">incrementArmed</field>
+                                                              </block>
+                                                            </value>
+                                                          </block>
+                                                        </value>
+                                                        <value name="B">
+                                                          <block type="logic_negate">
+                                                            <value name="BOOL">
+                                                              <block type="arduino_raw_expression">
+                                                                <field name="CODE">waitIncrementStableLow()</field>
+                                                              </block>
+                                                            </value>
+                                                          </block>
+                                                        </value>
+                                                      </block>
+                                                    </value>
+                                                    <statement name="DO0">
+                                                      <block type="arduino_return">
+                                                        <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                        <field name="VALUE">false</field>
+                                                      </block>
+                                                    </statement>
+                                                    <next>
+                                                      <block type="arduino_assignment">
+                                                        <field name="SEMANTIC_SUMMARY">设置 incrementArmed</field>
+                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                        <field name="TARGET">incrementArmed</field>
+                                                        <field name="VALUE">false</field>
+                                                        <next>
+                                                          <block type="controls_if">
+                                                            <value name="IF0">
+                                                              <block type="logic_compare">
+                                                                <field name="OP">LT</field>
+                                                                <value name="A">
+                                                                  <block type="variables_get">
+                                                                    <field name="VAR">counter</field>
+                                                                  </block>
+                                                                </value>
+                                                                <value name="B">
+                                                                  <block type="variables_get">
+                                                                    <field name="VAR">ULONG_MAX</field>
+                                                                  </block>
+                                                                </value>
+                                                              </block>
+                                                            </value>
+                                                            <statement name="DO0">
+                                                              <block type="arduino_raw_statement">
+                                                                <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                <field name="CODE">counter++;</field>
+                                                              </block>
+                                                            </statement>
+                                                            <next>
+                                                              <block type="arduino_function_call">
+                                                                <field name="SEMANTIC_SUMMARY">执行函数 updateDisplayAndSerial</field>
+                                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                <field name="NAME">updateDisplayAndSerial</field>
+                                                                <field name="ARGS"></field>
+                                                                <next>
+                                                                  <block type="arduino_return">
+                                                                    <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                    <field name="VALUE">true</field>
+                                                                  </block>
+                                                                </next>
+                                                              </block>
+                                                            </next>
+                                                          </block>
+                                                        </next>
+                                                      </block>
+                                                    </next>
+                                                  </block>
+                                                </statement>
+                                                <next>
+                                                  <block type="arduino_function_definition">
+                                                    <field name="RETURN_TYPE">bool</field>
+                                                    <field name="NAME">processDecrementPress</field>
+                                                    <field name="PARAMS"></field>
+                                                    <statement name="BODY">
+                                                      <block type="controls_if">
+                                                        <value name="IF0">
+                                                          <block type="logic_operation">
+                                                            <field name="OP">OR</field>
+                                                            <value name="A">
+                                                              <block type="logic_negate">
+                                                                <value name="BOOL">
+                                                                  <block type="variables_get">
+                                                                    <field name="VAR">decrementArmed</field>
+                                                                  </block>
+                                                                </value>
+                                                              </block>
+                                                            </value>
+                                                            <value name="B">
+                                                              <block type="logic_negate">
+                                                                <value name="BOOL">
+                                                                  <block type="arduino_raw_expression">
+                                                                    <field name="CODE">waitDecrementStableLow()</field>
+                                                                  </block>
+                                                                </value>
+                                                              </block>
+                                                            </value>
+                                                          </block>
+                                                        </value>
+                                                        <statement name="DO0">
+                                                          <block type="arduino_return">
+                                                            <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                            <field name="VALUE">false</field>
+                                                          </block>
+                                                        </statement>
+                                                        <next>
+                                                          <block type="arduino_assignment">
+                                                            <field name="SEMANTIC_SUMMARY">设置 decrementArmed</field>
+                                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                            <field name="TARGET">decrementArmed</field>
+                                                            <field name="VALUE">false</field>
+                                                            <next>
+                                                              <block type="controls_if">
+                                                                <value name="IF0">
+                                                                  <block type="logic_compare">
+                                                                    <field name="OP">GT</field>
+                                                                    <value name="A">
+                                                                      <block type="variables_get">
+                                                                        <field name="VAR">counter</field>
+                                                                      </block>
+                                                                    </value>
+                                                                    <value name="B">
+                                                                      <block type="math_number">
+                                                                        <field name="NUM">0</field>
+                                                                      </block>
+                                                                    </value>
+                                                                  </block>
+                                                                </value>
+                                                                <statement name="DO0">
+                                                                  <block type="arduino_raw_statement">
+                                                                    <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                    <field name="CODE">counter--;</field>
+                                                                  </block>
+                                                                </statement>
+                                                                <next>
+                                                                  <block type="arduino_function_call">
+                                                                    <field name="SEMANTIC_SUMMARY">执行函数 updateDisplayAndSerial</field>
+                                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                    <field name="NAME">updateDisplayAndSerial</field>
+                                                                    <field name="ARGS"></field>
+                                                                    <next>
+                                                                      <block type="arduino_return">
+                                                                        <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                        <field name="VALUE">true</field>
+                                                                      </block>
+                                                                    </next>
+                                                                  </block>
+                                                                </next>
+                                                              </block>
+                                                            </next>
+                                                          </block>
+                                                        </next>
+                                                      </block>
+                                                    </statement>
+                                                    <next>
+                                                      <block type="arduino_function_definition">
+                                                        <field name="RETURN_TYPE">void</field>
+                                                        <field name="NAME">updateDisplayAndSerial</field>
+                                                        <field name="PARAMS"></field>
+                                                        <statement name="BODY">
+                                                          <block type="controls_if">
+                                                            <value name="IF0">
+                                                              <block type="variables_get">
+                                                                <field name="VAR">oledOnline</field>
+                                                              </block>
+                                                            </value>
+                                                            <statement name="DO0">
+                                                              <block type="arduino_function_call">
+                                                                <field name="SEMANTIC_SUMMARY">执行函数 clearFramebuffer</field>
+                                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                <field name="NAME">clearFramebuffer</field>
+                                                                <field name="ARGS"></field>
+                                                                <next>
+                                                                  <block type="arduino_raw_statement">
+                                                                    <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                    <field name="CODE">uint8_t digits[10];</field>
+                                                                    <next>
+                                                                      <block type="arduino_variable_declaration">
+                                                                        <field name="SEMANTIC_SUMMARY">准备变量 digitCount</field>
+                                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                        <field name="TYPE">uint8_t</field>
+                                                                        <field name="NAME">digitCount</field>
+                                                                        <field name="VALUE">0</field>
+                                                                        <next>
+                                                                          <block type="arduino_variable_declaration">
+                                                                            <field name="SEMANTIC_SUMMARY">准备变量 value</field>
+                                                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                            <field name="TYPE">unsigned long</field>
+                                                                            <field name="NAME">value</field>
+                                                                            <field name="VALUE">counter</field>
+                                                                            <next>
+                                                                              <block type="arduino_raw_statement">
+                                                                                <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                <field name="CODE">do {
+                                                                                      digits[digitCount++] = value % 10;
+                                                                                      value /= 10;
+                                                                                    } while (value != 0);</field>
+                                                                                <next>
+                                                                                  <block type="arduino_variable_declaration">
+                                                                                    <field name="SEMANTIC_SUMMARY">准备变量 glyphWidth</field>
+                                                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                    <field name="TYPE">const uint8_t</field>
+                                                                                    <field name="NAME">glyphWidth</field>
+                                                                                    <field name="VALUE">20</field>
+                                                                                    <next>
+                                                                                      <block type="arduino_variable_declaration">
+                                                                                        <field name="SEMANTIC_SUMMARY">准备变量 spacing</field>
+                                                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                        <field name="TYPE">const uint8_t</field>
+                                                                                        <field name="NAME">spacing</field>
+                                                                                        <field name="VALUE">4</field>
+                                                                                        <next>
+                                                                                          <block type="arduino_variable_declaration">
+                                                                                            <field name="SEMANTIC_SUMMARY">准备变量 totalWidth</field>
+                                                                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                            <field name="TYPE">const uint16_t</field>
+                                                                                            <field name="NAME">totalWidth</field>
+                                                                                            <field name="VALUE">digitCount * glyphWidth + (digitCount &gt; 1 ? (digitCount - 1) * spacing : 0)</field>
+                                                                                            <next>
+                                                                                              <block type="arduino_variable_declaration">
+                                                                                                <field name="SEMANTIC_SUMMARY">准备变量 x</field>
+                                                                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                                <field name="TYPE">int16_t</field>
+                                                                                                <field name="NAME">x</field>
+                                                                                                <field name="VALUE">static_cast&lt;int16_t&gt;((OLED_WIDTH - totalWidth) / 2)</field>
+                                                                                                <next>
+                                                                                                  <block type="arduino_variable_declaration">
+                                                                                                    <field name="SEMANTIC_SUMMARY">准备变量 y</field>
+                                                                                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                                    <field name="TYPE">const int16_t</field>
+                                                                                                    <field name="NAME">y</field>
+                                                                                                    <field name="VALUE">22</field>
+                                                                                                    <next>
+                                                                                                      <block type="arduino_raw_statement">
+                                                                                                        <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+                                                                                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                                        <field name="CODE">for (int8_t index = digitCount - 1; index &gt;= 0; index--) {
+                                                                                                              drawDigit(digits[index], x, y, 4);
+                                                                                                              x += glyphWidth + spacing;
+                                                                                                            }</field>
+                                                                                                        <next>
+                                                                                                          <block type="arduino_function_call">
+                                                                                                            <field name="SEMANTIC_SUMMARY">执行函数 flushDisplayBuffer</field>
+                                                                                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                                                            <field name="NAME">flushDisplayBuffer</field>
+                                                                                                            <field name="ARGS"></field>
+                                                                                                          </block>
+                                                                                                        </next>
+                                                                                                      </block>
+                                                                                                    </next>
+                                                                                                  </block>
+                                                                                                </next>
+                                                                                              </block>
+                                                                                            </next>
+                                                                                          </block>
+                                                                                        </next>
+                                                                                      </block>
+                                                                                    </next>
+                                                                                  </block>
+                                                                                </next>
+                                                                              </block>
+                                                                            </next>
+                                                                          </block>
+                                                                        </next>
+                                                                      </block>
+                                                                    </next>
+                                                                  </block>
+                                                                </next>
+                                                              </block>
+                                                            </statement>
+                                                            <next>
+                                                              <block type="serial_print">
+                                                                <field name="SEMANTIC_SUMMARY">打印到串口</field>
+                                                                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                                                <value name="TEXT">
+                                                                  <block type="variables_get">
+                                                                    <field name="VAR">counter</field>
+                                                                  </block>
+                                                                </value>
+                                                                <field name="NEWLINE">TRUE</field>
+                                                              </block>
+                                                            </next>
+                                                          </block>
+                                                        </statement>
+                                                      </block>
+                                                    </next>
+                                                  </block>
+                                                </next>
+                                              </block>
+                                            </next>
+                                          </block>
+                                        </next>
+                                      </block>
+                                    </next>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+  <block type="arduino_setup" x="20" y="20">
+        <statement name="SETUP">
+          <block type="pin_mode">
+            <field name="SEMANTIC_SUMMARY">配置引脚 PIN_INCREMENT_BUTTON</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="PIN">
+              <block type="variables_get">
+                <field name="VAR">PIN_INCREMENT_BUTTON</field>
+              </block>
+            </value>
+            <field name="MODE">INPUT_PULLUP</field>
+            <next>
+              <block type="pin_mode">
+                <field name="SEMANTIC_SUMMARY">配置引脚 PIN_DECREMENT_BUTTON</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <value name="PIN">
+                  <block type="variables_get">
+                    <field name="VAR">PIN_DECREMENT_BUTTON</field>
+                  </block>
+                </value>
+                <field name="MODE">INPUT_PULLUP</field>
+                <next>
+                  <block type="arduino_raw_statement">
+                    <field name="SEMANTIC_SUMMARY">启动串口通信 SERIAL_BAUD_RATE baud</field>
+                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                    <field name="CODE">Serial.begin(SERIAL_BAUD_RATE);</field>
+                    <next>
+                      <block type="arduino_method_call">
+                        <field name="SEMANTIC_SUMMARY">启动 Wire</field>
+                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                        <field name="RECEIVER">Wire</field>
+                        <field name="METHOD">begin</field>
+                        <field name="ARGS"></field>
+                        <next>
+                          <block type="arduino_method_call">
+                            <field name="SEMANTIC_SUMMARY">调用 Wire.setClock</field>
+                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                            <field name="RECEIVER">Wire</field>
+                            <field name="METHOD">setClock</field>
+                            <field name="ARGS">400000L</field>
+                            <next>
+                              <block type="controls_if">
+                                <mutation else="1"></mutation>
+                                <value name="IF0">
+                                  <block type="arduino_raw_expression">
+                                    <field name="CODE">probeOledAddress(0x3C)</field>
+                                  </block>
+                                </value>
+                                <statement name="DO0">
+                                  <block type="arduino_assignment">
+                                    <field name="SEMANTIC_SUMMARY">设置 oledAddress</field>
+                                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                    <field name="TARGET">oledAddress</field>
+                                    <field name="VALUE">0x3C</field>
+                                  </block>
+                                </statement>
+                                <statement name="ELSE">
+                                  <block type="controls_if">
+                                    <value name="IF0">
+                                      <block type="arduino_raw_expression">
+                                        <field name="CODE">probeOledAddress(0x3D)</field>
+                                      </block>
+                                    </value>
+                                    <statement name="DO0">
+                                      <block type="arduino_assignment">
+                                        <field name="SEMANTIC_SUMMARY">设置 oledAddress</field>
+                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                        <field name="TARGET">oledAddress</field>
+                                        <field name="VALUE">0x3D</field>
+                                      </block>
+                                    </statement>
+                                  </block>
+                                </statement>
+                                <next>
+                                  <block type="controls_if">
+                                    <mutation else="1"></mutation>
+                                    <value name="IF0">
+                                      <block type="logic_compare">
+                                        <field name="OP">NEQ</field>
+                                        <value name="A">
+                                          <block type="variables_get">
+                                            <field name="VAR">oledAddress</field>
+                                          </block>
+                                        </value>
+                                        <value name="B">
+                                          <block type="math_number">
+                                            <field name="NUM">0</field>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </value>
+                                    <statement name="DO0">
+                                      <block type="arduino_function_call">
+                                        <field name="SEMANTIC_SUMMARY">执行函数 initializeOled</field>
+                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                        <field name="NAME">initializeOled</field>
+                                        <field name="ARGS"></field>
+                                        <next>
+                                          <block type="arduino_assignment">
+                                            <field name="SEMANTIC_SUMMARY">设置 oledOnline</field>
+                                            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                            <field name="TARGET">oledOnline</field>
+                                            <field name="VALUE">true</field>
+                                          </block>
+                                        </next>
+                                      </block>
+                                    </statement>
+                                    <statement name="ELSE">
+                                      <block type="serial_print">
+                                        <field name="SEMANTIC_SUMMARY">打印到串口</field>
+                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                        <value name="TEXT">
+                                          <block type="arduino_raw_expression">
+                                            <field name="CODE">F(&quot;OLED_INIT_FAILED&quot;)</field>
+                                          </block>
+                                        </value>
+                                        <field name="NEWLINE">TRUE</field>
+                                      </block>
+                                    </statement>
+                                    <next>
+                                      <block type="arduino_function_call">
+                                        <field name="SEMANTIC_SUMMARY">执行函数 updateDisplayAndSerial</field>
+                                        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                                        <field name="NAME">updateDisplayAndSerial</field>
+                                        <field name="ARGS"></field>
+                                      </block>
+                                    </next>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+  </block>
+  <block type="arduino_loop" x="20" y="496">
+        <statement name="LOOP">
+          <block type="controls_if">
+            <mutation else="1"></mutation>
+            <value name="IF0">
+              <block type="logic_compare">
+                <field name="OP">EQ</field>
+                <value name="A">
+                  <block type="digital_read">
+                    <value name="PIN">
+                      <block type="variables_get">
+                        <field name="VAR">PIN_INCREMENT_BUTTON</field>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="high_low">
+                    <field name="STATE">HIGH</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="arduino_assignment">
+                <field name="SEMANTIC_SUMMARY">设置 incrementArmed</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="TARGET">incrementArmed</field>
+                <field name="VALUE">true</field>
+              </block>
+            </statement>
+            <statement name="ELSE">
+              <block type="arduino_function_call">
+                <field name="SEMANTIC_SUMMARY">执行函数 processIncrementPress</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="NAME">processIncrementPress</field>
+                <field name="ARGS"></field>
+              </block>
+            </statement>
+            <next>
+              <block type="controls_if">
+                <mutation else="1"></mutation>
+                <value name="IF0">
+                  <block type="logic_compare">
+                    <field name="OP">EQ</field>
+                    <value name="A">
+                      <block type="digital_read">
+                        <value name="PIN">
+                          <block type="variables_get">
+                            <field name="VAR">PIN_DECREMENT_BUTTON</field>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <block type="high_low">
+                        <field name="STATE">HIGH</field>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <block type="arduino_assignment">
+                    <field name="SEMANTIC_SUMMARY">设置 decrementArmed</field>
+                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                    <field name="TARGET">decrementArmed</field>
+                    <field name="VALUE">true</field>
+                  </block>
+                </statement>
+                <statement name="ELSE">
+                  <block type="arduino_function_call">
+                    <field name="SEMANTIC_SUMMARY">执行函数 processDecrementPress</field>
+                    <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                    <field name="NAME">processDecrementPress</field>
+                    <field name="ARGS"></field>
+                  </block>
+                </statement>
+              </block>
+            </next>
+          </block>
+        </statement>
+  </block>
+</xml>

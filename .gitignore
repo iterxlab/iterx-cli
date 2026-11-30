@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.log
+.env*
+credentials.json
+*.pem
+
+# 本机私有：维护者机器上的路径、会话与账号说明只放这些文件，不进仓库
+.claude/settings.local.json
+*.local.md

@@ -1,0 +1,6 @@
+{
+  "steps": [
+    { "action": "wait", "duration_ms": 3000, "expect": [{ "ref": "U1", "path": "serial.text", "contains": "iterx:ready" }] }
+  ],
+  "serial_expect": [{ "text": "iterx:ready", "count": 1 }]
+}

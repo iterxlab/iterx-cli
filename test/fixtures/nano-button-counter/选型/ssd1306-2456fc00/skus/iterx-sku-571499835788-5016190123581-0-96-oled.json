@@ -1,0 +1,606 @@
+{
+  "id": "73589b2a-5016-4995-8e2e-8f0f5af304b9",
+  "slug": "iterx-sku-571499835788-5016190123581-0-96-oled",
+  "part_id": "ssd1306-2456fc00",
+  "sku_id": "iterx-sku-571499835788-5016190123581-0-96-oled",
+  "display_name": "SSD1306 0.96\" OLED I2C 显示屏",
+  "kind": "DISPLAY",
+  "subcategory": "oled",
+  "is_full": false,
+  "vendor": "通用",
+  "model_number": "SSD1306 0.96\"",
+  "summary": "0.96 英寸 128×64 OLED 显示屏，SSD1306 驱动，I2C 接口，单色（蓝/白），VCC 3.3–5V，4 针排针。",
+  "keywords": "SSD1306 OLED 0.96 128x64 I2C 单色",
+  "image_url": "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/sku_images/img_01.jpg",
+  "simulation_image_url": null,
+  "simulation_pin_map": null,
+  "datasheet_url": "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/doc-index.json",
+  "official_docs_link": "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/doc-index.json",
+  "taobao_image_urls": [
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/sku_images/img_01.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/sku_images/img_02.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/sku_images/img_03.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/sku_images/img_04.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/sku_images/img_05.jpg"
+  ],
+  "hardware_image_url": "https://assets.example.test/catalog-assets/sku/iterx-sku-571499835788-5016190123581-0-96-oled/physical_assets/pcb_und_0056_20260515_234549_035/pins_edited_pcb_und_0056_20260515_234549_035.jpg",
+  "purchase_urls": [
+    {
+      "url": "https://item.taobao.com/item.htm?id=571499835788&skuId=5016190123581",
+      "channel": "taobao",
+      "price_cny": 11.55
+    }
+  ],
+  "power": {
+    "vcc_v": [3.3, 5],
+    "power_source": "external",
+    "current_ma_max": 40,
+    "current_ma_typ": 25,
+    "input_voltage_v": "3.3~5"
+  },
+  "footprint": {
+    "size_mm": {
+      "h": 28.38,
+      "w": 27.53
+    },
+    "pin_pitch_mm": 2.54,
+    "outline_shape": "rectangle",
+    "coordinate_frame": "module_front_bottom_left_v1"
+  },
+  "pin_groups": [
+    {
+      "id": "J1",
+      "note": "DUPONT_2.54_NP / 4 pin",
+      "pinout": [
+        {
+          "name": "VCC",
+          "slot": 1,
+          "index": 1,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0056_20260515_234549_035",
+            "x_mm": 9.553,
+            "y_mm": 1.914,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "POWER_IN",
+            "direction": "power_in",
+            "voltage_v": 5,
+            "is_critical": true
+          },
+          "part_pin_id": "VCC",
+          "source_note": ""
+        },
+        {
+          "name": "GND",
+          "slot": 2,
+          "index": 2,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0056_20260515_234549_035",
+            "x_mm": 12.101,
+            "y_mm": 1.914,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "GND",
+            "direction": "ground",
+            "is_critical": true
+          },
+          "part_pin_id": "GND",
+          "source_note": ""
+        },
+        {
+          "name": "SCL",
+          "slot": 3,
+          "index": 3,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0056_20260515_234549_035",
+            "x_mm": 14.648,
+            "y_mm": 1.914,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "I2C_SCL",
+            "direction": "output",
+            "voltage_v": 3.3
+          },
+          "part_pin_id": "SCL",
+          "source_note": ""
+        },
+        {
+          "name": "SDA",
+          "slot": 4,
+          "index": 4,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0056_20260515_234549_035",
+            "x_mm": 17.196,
+            "y_mm": 1.914,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "I2C_SDA",
+            "direction": "bidirectional",
+            "voltage_v": 3.3
+          },
+          "part_pin_id": "SDA",
+          "source_note": ""
+        }
+      ],
+      "pitch_mm": 2.54
+    }
+  ],
+  "part_model": {
+    "aliases": ["0.91寸OLED显示模块", "DISPLAY", "SSD1306", "ssd1306-2456fc00"],
+    "api_surfaces": {
+      "arduino": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "esp-idf": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "micropython": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "stm32cube": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      }
+    },
+    "application_scenarios": ["display-output", "status-display", "sensor-dashboard"],
+    "behavior_type": "display_controller",
+    "category_id": "display",
+    "chip": "SSD1306",
+    "compatible_peripherals": [],
+    "data_version": "6",
+    "design_description": "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。。设计集成时，核心芯片为 SSD1306；模块形态为 0.91寸OLED显示模块；对外接口包括 i2c；供电范围 3.3V ~ 5.0V。",
+    "display_name": "0.91寸OLED显示模块",
+    "evidence": {
+      "level": "document",
+      "source_refs": [
+        {
+          "note": "trusted_v6_local_asset",
+          "path": "assets/preview.jpg",
+          "source_type": "trusted_asset"
+        },
+        {
+          "note": "component image",
+          "page": null,
+          "path": "E:\\产品表格图片\\66920\\66920、66921.jpg",
+          "sku_slug": "",
+          "source_type": "image"
+        },
+        {
+          "note": "datasheet",
+          "page": null,
+          "path": "e:/产品表格文档/66920/╓╨╛░╘░╡τ╫╙0.91┤τOLED─ú┐Θ╫╩┴╧/datasheet/0.91-14-SPEC QG-2832TLBFG02 VER A.pdf",
+          "sku_slug": "iterx-sku-66920",
+          "source_type": "document"
+        }
+      ],
+      "validated": true
+    },
+    "field_evidence": {
+      "application_scenarios": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "T1-v6-shard-01: 根据 behavior_type/category_id/tags 推断应用场景",
+            "source_type": "ai_prior"
+          }
+        ],
+        "validated": false
+      },
+      "category_id": {
+        "level": "document",
+        "source_refs": [
+          {
+            "note": "normalize_v6_taxonomy_fields.py normalized category_id: DISPLAY -> display. Syntax-only canonicalization; no semantic relabeling.",
+            "path": "iterxAI-design/scripts/normalize_v6_taxonomy_fields.py",
+            "source_type": "schema_normalization"
+          }
+        ],
+        "validated": false
+      },
+      "chip": {
+        "level": "image",
+        "source_refs": [],
+        "validated": false
+      },
+      "design_description": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "T1-v6-shard-01: 基于 chip/module/interfaces/power_profile 扩展设计态说明，避免与 summary 重复",
+            "source_type": "ai_prior"
+          }
+        ],
+        "validated": false
+      },
+      "module": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "T1-v6-shard-01: 根据 chip=SSD1306 与 form_factor=breakout 推断模块名",
+            "source_type": "ai_prior"
+          }
+        ],
+        "validated": false
+      },
+      "pins": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "pins verified from silkscreen",
+            "page": null,
+            "path": "E:\\产品表格图片\\66920\\66920、66921.jpg",
+            "sku_slug": "",
+            "source_type": "image"
+          }
+        ],
+        "validated": true
+      },
+      "power": {
+        "level": "image",
+        "source_refs": [],
+        "validated": false
+      }
+    },
+    "form_factor": "breakout",
+    "id": "ssd1306-2456fc00",
+    "interfaces": [
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "",
+        "pins": ["SDA", "SCL"],
+        "protocol": "i2c",
+        "role": "device",
+        "voltage": 4.2
+      }
+    ],
+    "lifecycle": {
+      "notes": "canonical_rebuild: sources=1; function=ssd1306; shape=breakout+display-0.91in:ordered-4-pins",
+      "review_status": "reviewed",
+      "status": "active"
+    },
+    "module": "0.91寸OLED显示模块",
+    "power_profile": {
+      "current": {
+        "max": null,
+        "typical": null,
+        "unit": "mA"
+      },
+      "input_voltage": {
+        "max": 5,
+        "min": 3.3,
+        "unit": "V"
+      },
+      "logic_voltage": {
+        "nominal": 4.2,
+        "unit": "V"
+      },
+      "notes": "3.3V-5V DC"
+    },
+    "schema_version": "2.5.0",
+    "simulation_models": [
+      {
+        "adapter": "i2c_display",
+        "asset_id": "wokwi-cac4f8585a89d921",
+        "element": "wokwi-ssd1306",
+        "element_version": "",
+        "engine": "wokwi",
+        "props": {
+          "i2c-address": "0x3C"
+        },
+        "status": "runnable"
+      }
+    ],
+    "summary": "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。",
+    "tags": ["DISPLAY", "SSD1306", "closed_category:display", "interface:i2c"],
+    "technical_specs": {
+      "schema_version": "1",
+      "specs": [
+        {
+          "group": "chip",
+          "key": "chip.model",
+          "label": "Chip Model",
+          "unit": "",
+          "value": "SSD1306",
+          "value_type": "string"
+        },
+        {
+          "group": "interface",
+          "key": "interface.primary",
+          "label": "Primary Interface",
+          "unit": "",
+          "value": "I2C",
+          "value_type": "string"
+        },
+        {
+          "group": "mechanical",
+          "key": "mechanical.form_factor",
+          "label": "Form Factor",
+          "unit": "",
+          "value": "breakout",
+          "value_type": "string"
+        },
+        {
+          "group": "power",
+          "key": "power.input_voltage",
+          "label": "Input Voltage",
+          "unit": "V",
+          "value": "3.3V-5V DC",
+          "value_type": "string"
+        },
+        {
+          "group": "canonical",
+          "key": "canonical.source_count",
+          "label": "合并来源数",
+          "unit": "",
+          "value": 1,
+          "value_type": "number"
+        },
+        {
+          "group": "canonical",
+          "key": "canonical.signature",
+          "label": "Canonical 签名",
+          "unit": "",
+          "value": "ssd1306|breakout+display-0.91in:ordered-4-pins",
+          "value_type": "string"
+        }
+      ]
+    },
+    "typical_use_cases": [
+      "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。"
+    ],
+    "visual_assets": {
+      "virtual": {
+        "path": "assets/virtual.png",
+        "sha256": "0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e",
+        "source": "wokwi",
+        "source_ref": "wokwi:embedded:wokwi-elements/src/ssd1306-element.ts"
+      }
+    }
+  },
+  "part_pins": {
+    "part_id": "ssd1306-2456fc00",
+    "pins": [
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "Power supply",
+          "direction": "power_in",
+          "is_critical": true,
+          "role": "POWER_IN",
+          "voltage": {
+            "nominal": 4.2,
+            "unit": "V"
+          }
+        },
+        "id": "VCC",
+        "name": "Power",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "VCC",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "Ground",
+          "direction": "ground",
+          "is_critical": true,
+          "role": "GND",
+          "voltage": {
+            "nominal": 0,
+            "unit": "V"
+          }
+        },
+        "id": "GND",
+        "name": "Ground",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "GND",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": ["GPIO"],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "I2C SDA line",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "I2C_SDA",
+          "voltage": {
+            "nominal": 4.2,
+            "unit": "V"
+          }
+        },
+        "id": "SDA",
+        "name": "I2C SDA",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "SDA",
+            "type": "i2c"
+          }
+        ],
+        "type": "i2c"
+      },
+      {
+        "electrical": {
+          "alt": ["GPIO"],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "I2C SCL line",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "I2C_SCL",
+          "voltage": {
+            "nominal": 4.2,
+            "unit": "V"
+          }
+        },
+        "id": "SCL",
+        "name": "I2C SCL",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "SCL",
+            "type": "i2c"
+          }
+        ],
+        "type": "i2c"
+      }
+    ],
+    "source": "document",
+    "version": "2.3.0"
+  },
+  "blocks": {
+    "slug": "iterx-sku-571499835788-5016190123581-0-96-oled",
+    "blocks": [
+      {
+        "id": "iterx-sku-571499835788-5016190123581-0-96-oled__show_text",
+        "args0": [
+          {
+            "name": "INSTANCE",
+            "type": "field_instance_dropdown",
+            "archetype": "OLED_TEXT"
+          },
+          {
+            "name": "ROW",
+            "type": "field_dropdown",
+            "options": [
+              ["1", "1"],
+              ["2", "2"],
+              ["3", "3"],
+              ["4", "4"],
+              ["5", "5"],
+              ["6", "6"],
+              ["7", "7"],
+              ["8", "8"]
+            ]
+          },
+          {
+            "mask": false,
+            "name": "TEXT",
+            "type": "field_text_input",
+            "maxLen": 20,
+            "charset": "ascii+gb2312"
+          }
+        ],
+        "colour": 260,
+        "tooltip": "SSD1306 0.96\" OLED I2C 显示屏 - show_text",
+        "message0": "%1 在第 %2 行显示 %3",
+        "message_en": "%1 row %2 show %3",
+        "nextStatement": null,
+        "previousStatement": null
+      },
+      {
+        "id": "iterx-sku-571499835788-5016190123581-0-96-oled__clear",
+        "args0": [
+          {
+            "name": "INSTANCE",
+            "type": "field_instance_dropdown",
+            "archetype": "OLED_TEXT"
+          }
+        ],
+        "colour": 260,
+        "tooltip": "SSD1306 0.96\" OLED I2C 显示屏 - clear",
+        "message0": "%1 清屏",
+        "message_en": "%1 clear",
+        "nextStatement": null,
+        "previousStatement": null
+      }
+    ],
+    "toolbox": "<category name=\"SSD1306 0.96&amp;quot; OLED I2C 显示屏\" colour=\"260\"><block type=\"iterx-sku-571499835788-5016190123581-0-96-oled__show_text\"/><block type=\"iterx-sku-571499835788-5016190123581-0-96-oled__clear\"/></category>",
+    "code_gen": {
+      "language": "arduino",
+      "requires": [],
+      "auto_setup": ["wire", "begin"],
+      "generator_js": "// __auto-generated by ai-core/build-blocks; do not edit\nexport default function register(Blockly, Generator, ctx) {\n  const __slug = \"iterx-sku-571499835788-5016190123581-0-96-oled\";\n  const __layer = 1;\n  const __pins = (ctx && ctx.archetypePins) || {};\n  const __instance = (ctx && ctx.instanceName) || \"dev_96_1\";\n  Generator[\"iterx-sku-571499835788-5016190123581-0-96-oled__show_text\"] = function (block) {\n    return `iterx_oled_row(${__instance},{{value:ROW}},\"{{value:TEXT}}\");\\n`;\n  };\n\n  Generator[\"iterx-sku-571499835788-5016190123581-0-96-oled__clear\"] = function (block) {\n    return `${__instance}.clearDisplay();${__instance}.display();\\n`;\n  };\n\n  if (Generator.addSetup) {\n    Generator.addSetup('wire_begin', 'Wire.begin();');\n    Generator.addSetup(`begin_${__instance}`, `${__instance}.begin();`);\n  }\n}",
+      "include_headers": []
+    },
+    "display_name": "SSD1306 0.96\" OLED I2C 显示屏",
+    "schemaVersion": "3.1.0",
+    "classification": {
+      "tag": "OLED_TEXT",
+      "layer": 1
+    }
+  },
+  "driver": null,
+  "compatibility": [],
+  "tags": ["bus:i2c", "audience:education"],
+  "specs": {
+    "touch": "none",
+    "protocol": "I2C",
+    "backlight": false,
+    "size_inch": 0.96,
+    "color_mode": "MONO",
+    "controller": "SSD1306",
+    "resolution": {
+      "h": 64,
+      "w": 128
+    },
+    "i2c_address": "0x3C（默认）或 0x3D（SA0=VCC）",
+    "display_type": "OLED",
+    "color_depth_bit": 1,
+    "operating_temp_c": {
+      "max": 85,
+      "min": -40
+    },
+    "viewing_angle_deg": 160
+  },
+  "deprecated": false,
+  "version": "3.0.0",
+  "source_note": "亿文 SKU 66920；引脚顺序因厂商不同可能为 VCC-GND-SCL-SDA 或 GND-VCC-SCL-SDA，使用前确认；淘宝优信购物车商品 063",
+  "created_at": "2026-05-17T13:13:31.258Z",
+  "updated_at": "2026-08-28T06:17:38.586Z",
+  "meta_ext": {
+    "catalog_entry_kind": "sku"
+  }
+}

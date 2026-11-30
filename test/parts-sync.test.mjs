@@ -1,0 +1,152 @@
+/**
+ * 云端 v5 元件库：登录后取签名版本 → 下载 .iterxlib → shared 生成产物核签名/清单/记录 → 投影成索引缓存；
+ * 版本没变只续期、变了重下，过期缓存先用旧版并标 stale；非官方、被改、错环境、未发布与接口缺失都给受控错误且不写缓存；
+ * service 与 `iterx parts sync` 命令消费同一份缓存。包由 helpers/catalog-v5 用测试密钥现场签名。
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS } from '../src/parts/cloud.mjs';
+import { searchParts, getPart } from '../src/parts/service.mjs';
+import { run } from '../src/commands/parts.mjs';
+import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku } from './helpers/catalog-v5.mjs';
+
+const PARTS = [part('oled-ssd1306', { name: 'SSD1306 OLED 0.96', chip: 'SSD1306', aliases: ['OLED 128x64'], library: 'Adafruit SSD1306' }), part('relay-1ch', { name: 'Relay module' })];
+const SKUS = [sku('yx-1001', 'oled-ssd1306')];
+const PKG = buildCatalogPackage({ parts: PARTS, skus: SKUS });
+
+function env(extra = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'iterx-cloud-'));
+  // 指向不存在的离线目录：只验证云端路径，不让仓库旁的离线库参与回退
+  return { HOME: root, ITERX_HOME: join(root, 'home'), ITERX_TOKEN: 'tok', ITERX_API_BASE: 'https://staging.example.test', ITERX_PARTS_DIR: join(root, 'no-offline-parts'), ...extra };
+}
+
+const json = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+test('lane follows the backend: only api.iterx.ai is product', () => {
+  assert.equal(catalogLane({ ITERX_API_BASE: 'https://api.iterx.ai' }), 'product');
+  assert.equal(catalogLane({}), 'product');
+  assert.equal(catalogLane({ ITERX_API_BASE: 'https://staging.example.test' }), 'dev');
+  assert.equal(catalogLane({ ITERX_API_BASE: 'http://127.0.0.1:19876' }), 'dev');
+});
+
+test('sync downloads the signed package once, then only renews while the version is unchanged', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  const first = await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  assert.equal(first.status, 'complete');
+  assert.deepEqual(first.counts, { parts: 2, skus: 1 });
+  assert.deepEqual(first.records.map((r) => r.id).sort(), ['oled-ssd1306', 'relay-1ch']);
+  assert.equal(cloud.calls[0].url, 'https://staging.example.test/api/v1/catalog-cloud/release');
+  assert.equal(cloud.calls[0].auth, 'Bearer tok');
+  assert.ok(existsSync(apiCachePaths(e).cacheFile));
+
+  const again = await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  assert.equal(again.status, 'current');
+  assert.equal(cloud.count('package'), 1, 'unchanged version must not download the package again');
+
+  const next = buildCatalogPackage({ parts: [...PARTS, part('buzzer-1', { name: 'Buzzer' })], skus: SKUS });
+  cloud.setPackage(next);
+  const third = await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  assert.equal(third.status, 'complete');
+  assert.equal(third.manifestSha256, next.manifestSha256);
+  assert.equal(third.counts.parts, 3);
+});
+
+test('projected entries carry v2.5 facts and the default SKU procurement', async () => {
+  const e = env();
+  const { entries } = await syncApiCatalog(e, { fetchImpl: fakeCloud(PKG).fetch, keys: TEST_KEYS });
+  const oled = entries.get('oled-ssd1306');
+  assert.equal(oled.part.chip, 'SSD1306');
+  assert.deepEqual(oled.part.aliases, ['OLED 128x64']);
+  assert.equal(oled.part.api_surfaces.arduino.library, 'Adafruit SSD1306');
+  assert.deepEqual(oled.pins.map((p) => p.id), ['VCC', 'SDA']);
+  assert.equal(oled.procurement.sku_id, 'yx-1001');
+  assert.deepEqual(oled.procurement.skus, ['yx-1001']);
+  assert.equal(oled.procurement.purchase_urls[0].url, 'https://shop.example/yx-1001');
+  assert.equal(entries.get('relay-1ch').procurement.sku_id, null);
+});
+
+test('loadApiIndex: fresh cache answers offline; expired cache re-checks the version and flags a newer one as stale', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const calls = cloud.calls.length;
+
+  const fresh = await loadApiIndex(e, { fetchImpl: cloud.fetch });
+  assert.equal(fresh.cached, true);
+  assert.equal(cloud.calls.length, calls, 'within the TTL the cache is used without any request');
+
+  const later = Date.now() + API_TTL_MS + 1000;
+  const same = await loadApiIndex(e, { fetchImpl: cloud.fetch, now: later });
+  assert.equal(same.stale, undefined);
+  assert.equal(cloud.count('release'), 2);
+  assert.equal(cloud.count('package'), 1);
+
+  cloud.setPackage(buildCatalogPackage({ parts: PARTS.slice(0, 1), skus: SKUS }));
+  const changed = await loadApiIndex(e, { fetchImpl: cloud.fetch, now: later + API_TTL_MS + 1000 });
+  assert.equal(changed.stale.reason, 'changed');
+  assert.equal(changed.stale.background, false, 'injected fetch never spawns a background process');
+  assert.equal(changed.records.length, 2, 'the cached catalog keeps answering until the new one is downloaded');
+});
+
+test('untrusted packages are rejected and never cached', async () => {
+  const cases = [
+    ['official key not in the table', () => syncApiCatalog(env(), { fetchImpl: fakeCloud(PKG).fetch })],
+    ['tampered signature', () => syncApiCatalog(env(), { fetchImpl: fakeCloud(buildCatalogPackage({ parts: PARTS, skus: SKUS, tamper: true })).fetch, keys: TEST_KEYS })],
+    ['signed for another lane', () => syncApiCatalog(env(), { fetchImpl: fakeCloud(buildCatalogPackage({ parts: PARTS, skus: SKUS, lane: 'product' })).fetch, keys: TEST_KEYS })],
+  ];
+  for (const [name, go] of cases) await assert.rejects(go(), /signature|签名/u, name);
+
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  const swapped = buildCatalogPackage({ parts: PARTS.slice(0, 1), skus: SKUS });
+  const fetchImpl = async (url, init) => (url.includes('tos.example') ? new Response(swapped.bytes) : cloud.fetch(url, init));
+  await assert.rejects(syncApiCatalog(e, { fetchImpl, keys: TEST_KEYS }), (err) => err.code === 'PARTS_CATALOG_UNTRUSTED');
+  assert.equal(existsSync(apiCachePaths(e).cacheFile), false);
+});
+
+test('controlled errors: signed out, rejected token, unpublished, missing endpoint, backend reason, wrong lane', async () => {
+  const noToken = { ...env(), ITERX_TOKEN: undefined };
+  const cloud = fakeCloud(PKG);
+  await assert.rejects(syncApiCatalog(noToken, { fetchImpl: cloud.fetch }), (e) => e.code === 'PARTS_LOGIN_REQUIRED');
+  assert.equal(cloud.calls.length, 0, 'signed out never contacts the backend');
+
+  const expect = async (release, code, pattern) => {
+    await assert.rejects(syncApiCatalog(env(), { fetchImpl: fakeCloud(PKG, { release }).fetch, keys: TEST_KEYS }), (e) => e.code === code && (!pattern || pattern.test(e.message)));
+  };
+  await expect(json(401, { success: false, code: 'UNAUTHORIZED' }), 'PARTS_LOGIN_REQUIRED');
+  await expect(json(404, { success: false, code: 'ERR_NOT_FOUND', message: '云端元件库尚未发布签名版本' }), 'PARTS_CATALOG_UNPUBLISHED');
+  await expect(json(404, { message: 'Route GET:/api/v1/catalog-cloud/release not found', error: 'Not Found', statusCode: 404 }), 'PARTS_API_UNAVAILABLE', /no cloud catalog endpoint/);
+  // 后端配置错误（本机后端没配 TOS）：原因照原文带出，不只是 “HTTP 400”
+  await expect(json(400, { success: false, code: 'ERR_BAD_REQUEST', message: '官方元件库需要 TOS 存储配置' }), 'PARTS_API_UNAVAILABLE', /HTTP 400 \(ERR_BAD_REQUEST: 官方元件库需要 TOS 存储配置\)/);
+  await assert.rejects(syncApiCatalog(env(), { fetchImpl: fakeCloud(PKG, { lane: 'product' }).fetch, keys: TEST_KEYS }), /this client belongs to dev/);
+});
+
+test('service and `iterx parts sync` read the same cache', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  const ctx = (argv) => ({ argv, env: e, cwd: e.HOME, json: true, flags: {}, io: {}, fetchImpl: cloud.fetch });
+
+  const none = await run(ctx(['sync', '--status']));
+  assert.equal(none.data.cache, null);
+  assert.equal(none.data.lane, 'dev');
+
+  await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const status = await run(ctx(['sync', '--status']));
+  assert.deepEqual([status.data.cache.parts, status.data.cache.skus, status.data.cache.lane], [2, 1, 'dev']);
+
+  const synced = await run(ctx(['sync']));
+  assert.equal(synced.data.upToDate, true);
+
+  const r = await searchParts({ env: e, query: 'oled', fetchImpl: cloud.fetch });
+  assert.equal(r.data.source, 'api');
+  assert.equal(r.data.parts[0].id, 'oled-ssd1306');
+  assert.deepEqual(r.warnings, []);
+  const g = await getPart({ env: e, id: 'OLED 128x64', facts: 'procurement,lib', fetchImpl: cloud.fetch });
+  assert.equal(g.data.id, 'oled-ssd1306');
+  assert.equal(g.data.procurement.sku_id, 'yx-1001');
+  assert.equal(g.data.lib[0].library, 'Adafruit SSD1306');
+});

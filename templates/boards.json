@@ -1,0 +1,199 @@
+{
+  "_comment": "Scaffold board table: firmware spec copied verbatim from desktop packages/shared/src/firmware/registry.json; mcuPartId is the canonical catalog id used in docs/01-selection.json.",
+  "boards": {
+    "arduino-uno": {
+      "aliases": [
+        "uno",
+        "uno-r3",
+        "arduino:avr:uno"
+      ],
+      "displayName": "Arduino Uno R3",
+      "mcuPartId": "uno-r3-atmega328p-bridge-isp",
+      "mcuModel": "Arduino UNO R3",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "arduino-uno",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "arduino:avr:uno",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "arduino",
+          "uploadBaudRate": 115200
+        }
+      }
+    },
+    "arduino-nano-new": {
+      "aliases": [
+        "nano",
+        "arduino-nano",
+        "nano-new",
+        "arduino:avr:nano",
+        "arduino:avr:nano:cpu=atmega328"
+      ],
+      "displayName": "Arduino Nano (ATmega328P)",
+      "mcuPartId": "nano-atmega328p",
+      "mcuModel": "Nano ATmega328P",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "arduino-nano-new",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "arduino:avr:nano:cpu=atmega328",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "arduino",
+          "uploadBaudRate": 115200
+        }
+      }
+    },
+    "arduino-mega-2560": {
+      "aliases": [
+        "mega",
+        "mega2560",
+        "mega-2560",
+        "arduino:avr:mega"
+      ],
+      "displayName": "Arduino Mega 2560 (ATmega2560)",
+      "mcuPartId": "mega2560-pro-70gpio",
+      "mcuModel": "ATmega2560 70GPIO核心板",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "arduino-mega-2560",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "arduino:avr:mega",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "wiring",
+          "uploadBaudRate": 115200
+        }
+      }
+    },
+    "esp32-devkit": {
+      "aliases": [
+        "esp32",
+        "esp32-devkitc",
+        "esp32:esp32:esp32"
+      ],
+      "displayName": "ESP32 DevKit (WROOM-32)",
+      "mcuPartId": "esp32-wroom32-devkit-30p",
+      "mcuModel": "ESP32 ESP-WROOM-32 30针开发板",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "esp32-devkit",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "esp32:esp32:esp32",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "esptool",
+          "uploadBaudRate": 921600
+        }
+      }
+    },
+    "esp32-s3-generic": {
+      "aliases": [
+        "esp32-s3",
+        "esp32s3",
+        "esp32:esp32:esp32s3"
+      ],
+      "displayName": "ESP32-S3 (generic)",
+      "mcuPartId": "esp32-s3-devkitc-v10-33gpio",
+      "mcuModel": "ESP32-S3 DevKitC v1.0 八线PSRAM开发板",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "esp32-s3-generic",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "esp32:esp32:esp32s3",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "esptool",
+          "uploadBaudRate": 921600
+        }
+      }
+    },
+    "esp32-c3-generic": {
+      "aliases": [
+        "esp32-c3",
+        "esp32c3",
+        "esp32:esp32:esp32c3"
+      ],
+      "displayName": "ESP32-C3 (generic)",
+      "mcuPartId": "esp32-c3-weact-15gpio-blueled",
+      "mcuModel": "WeAct ESP32-C3 15GPIO蓝灯核心板",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "esp32-c3-generic",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "esp32:esp32:esp32c3",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "esptool",
+          "uploadBaudRate": 921600
+        }
+      }
+    },
+    "esp8266-nodemcu": {
+      "aliases": [
+        "esp8266",
+        "nodemcu",
+        "nodemcuv2",
+        "esp8266:esp8266:nodemcuv2"
+      ],
+      "displayName": "ESP8266 NodeMCU (ESP-12E)",
+      "mcuPartId": "esp8266ex-nodemcu-30p",
+      "mcuModel": "ESP8266 NodeMCU 30针开发板",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "esp8266-nodemcu",
+        "framework": "arduino",
+        "backend": "platformio",
+        "platformio": {
+          "platform": "espressif8266@4.2.1",
+          "board": "nodemcuv2",
+          "environment": "nodemcuv2"
+        },
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "esptool",
+          "uploadBaudRate": 921600
+        }
+      }
+    },
+    "rp2040-pico": {
+      "aliases": [
+        "rp2040",
+        "pico",
+        "rpipico",
+        "raspberry-pi-pico",
+        "rp2040:rp2040:rpipico"
+      ],
+      "displayName": "Raspberry Pi Pico (RP2040)",
+      "mcuPartId": "rp2040-ce0b8cd8",
+      "mcuModel": "Raspberry Pi Pico",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "rp2040-pico",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "rp2040:rp2040:rpipico",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "rp2040-uf2",
+          "uploadBaudRate": 1200
+        }
+      }
+    }
+  }
+}

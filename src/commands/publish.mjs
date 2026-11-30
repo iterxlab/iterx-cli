@@ -1,0 +1,204 @@
+/**
+ * [INPUT]: 依赖 community/snapshot 的项目快照、community/client 的社区 API 与失败信封、community/local 的作品记录、图片读取、Markdown 内嵌图扫描去重与附件清单、
+ *   project/scaffold 的起步模板占位文案表与项目摘要（防 CLI-065-1 点灯文案泄露）、toolchain/project 的回执新鲜度、core/config 的令牌与 node:fs 的 openAsBlob（附件边读边传）。
+ * [OUTPUT]: 对外提供 publish 命令：把已验证的项目发布为社区作品（首发建作品并支持 --cover/--images 与正文相对路径图片自动上传重写，之后每次追加一个不可变版本：工程快照 + 至多 9 个 --attach 附件；参数误传 --version 时明确引导 --label；未传 --notes 且 manifest.description 命中已知起步模板占位文案时告警并改用项目名称摘要；失败信封仅在已记录 workId 时提示保留作品编号）。
+ * [POS]: commands 的社区出口；作品 id 记在 <root>/.iterx/community.json（隐藏目录，不进快照），projectId 谱系即 iterx.json id；
+ *   新作品按 docs/community-source.json 标注复刻来源 sourceVersionId（与桌面端同规则，来源不可访问则告警不标注）；
+ *   已提交作品的标题/正文/标签/封面/图库由兄弟命令 work edit 修改，本命令只追加版本；
+ *   版本请求只用 files:[工程快照, ...附件]（需要支持 files 的社区服务端，旧服务端只认 assetId）。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { openAsBlob } from 'node:fs';
+import { resolve } from 'node:path';
+import { ok, fail, EXIT } from '../core/output.mjs';
+import { resolveToken } from '../core/config.mjs';
+import { parseCmdArgs } from '../toolchain/common.mjs';
+import { readManifest, resolveProjectRoot, receiptSourceState } from '../toolchain/project.mjs';
+import { readProjectFile } from '../project/load.mjs';
+import { starterProjectSummary, starterTemplateRequirements } from '../project/scaffold.mjs';
+import { readProjectSnapshot, SNAPSHOT_FILENAME } from '../community/snapshot.mjs';
+import { communityBase, communityWebUrl, createClient, CommunityError, step, enrichInvalidCategory, communityFailure } from '../community/client.mjs';
+import { readRecord, recordedWorkId, rememberWork, MAX_GALLERY_IMAGES, readImage, scanMarkdownInlineImages, createImageUploader, readAttachments } from '../community/local.mjs';
+
+export const command = {
+  name: 'publish',
+  summary: 'Publish the verified project to the IterxAI community (first run creates the work, later runs add a version)',
+  usage: 'iterx publish --category <name> [--title <t>] [--body README.md] [--tags a,b] [--cover cover.png] [--images a.png,b.jpg] [--attach <file>]... [--label <ver>] [--notes <text>] [--license CC-BY-4.0] [--dry-run] [--json]',
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPTIONS = {
+  title: { type: 'string' }, body: { type: 'string', default: 'README.md' }, category: { type: 'string' }, tags: { type: 'string' },
+  cover: { type: 'string' }, images: { type: 'string' }, label: { type: 'string' }, notes: { type: 'string' }, license: { type: 'string', default: 'CC-BY-4.0' },
+  attach: { type: 'string', multiple: true }, 'dry-run': { type: 'boolean' },
+};
+const ATTACHMENT_TYPE = 'application/octet-stream';
+const imageEntry = ({ path, filename, bytes, sha256 }) => ({ path, filename, bytes: bytes.byteLength, sha256 });
+
+export async function run(ctx) {
+  const a = parseCmdArgs(ctx.argv, OPTIONS, command);
+  if (a.error) {
+    const usedVersionFlag = ctx.argv.some((arg) => arg === '--version' || arg === '-v' || arg.startsWith('--version='));
+    const fix = usedVersionFlag
+      ? `use --label <ver> to set the published version label (not --version): ${command.usage}`
+      : command.usage;
+    return fail('USAGE', a.error.error.message, { fix, exit: EXIT.USAGE });
+  }
+  const plan = await planPublish(ctx.cwd, a.values);
+  if (plan.error) return plan.error;
+  const base = communityBase(ctx.env);
+  if (!base) return fail('COMMUNITY_UNKNOWN', 'no community API is known for this ITERX_API_BASE', { fix: 'set ITERX_COMMUNITY_API_BASE=<community api origin>', exit: EXIT.USAGE });
+  const summary = {
+    root: plan.root, community: base.api, title: plan.work.title, category: plan.work.category, tags: plan.work.tags, label: plan.label,
+    files: plan.snapshot.files.length, bytes: plan.snapshot.bytes, sourceVersionId: plan.snapshot.sourceVersionId,
+    attachments: plan.attachments, images: (plan.images ?? []).map(imageEntry), inlineImages: plan.inline.inlineImages.map(imageEntry),
+  };
+  const attached = plan.attachments.length ? ` + ${plan.attachments.length} attachment(s): ${plan.attachments.map((f) => f.filename).join(', ')}` : '';
+  if (a.values['dry-run']) return ok({ ...summary, dryRun: true, text: `would publish ${summary.title} ${plan.label} (${summary.files} files, ${summary.bytes} B${attached}) to ${base.api}` }, plan.warnings);
+  const record = await readRecord(plan.root);
+  const client = createClient(base, resolveToken(ctx.env).token);
+  try {
+    const remember = (workId) => rememberWork(plan.root, base.api, workId);
+    const out = await publish(client, plan, recordedWorkId(record, base.api), remember);
+    const url = communityWebUrl(base, out.work.id);
+    const from = out.source ? `, forked from ${out.source.title} ${out.source.label}` : '';
+    return ok({ ...summary, workId: out.work.id, versionId: out.version.id, state: out.work.state, created: out.created, source: out.source, url, text: `${out.created ? 'published' : 'added version'} ${plan.label} → ${url} (${out.work.state}${from})` }, [...plan.warnings, ...out.warnings]);
+  } catch (e) {
+    if (!(e instanceof CommunityError)) throw e;
+    await enrichInvalidCategory(client, e, plan.work.category, 'work');
+    const keptWorkId = Boolean(recordedWorkId(await readRecord(plan.root), base.api));
+    const retryCmd = keptWorkId ? 'iterx publish (the work id is kept)' : 'iterx publish';
+    const fieldFix = keptWorkId
+      ? 'fix the reported field, then retry iterx publish (completed steps are not repeated: the work id is kept)'
+      : 'fix the reported field, then retry iterx publish';
+    return communityFailure(e, retryCmd, fieldFix);
+  }
+}
+
+/** 本地前置：项目、回执新鲜、正文、内嵌图、封面、图库与快照全部就绪才联网，失败不留下半个社区草稿。 */
+async function planPublish(cwd, v) {
+  const usage = (m, fix) => ({ error: fail('USAGE', m, { fix, exit: EXIT.USAGE }) });
+  const root = await resolveProjectRoot(cwd);
+  if (!root) return usage(`no iterx.json in ${cwd} or its parents`, 'cd into an IterxAI project or pass --cwd <dir>');
+  const { manifest } = await readManifest(root);
+  if (!UUID.test(String(manifest?.id))) return usage('iterx.json id must be a UUID (it is the community projectId lineage)', 'iterx sync --json');
+  if (!v.category) return usage('--category is required (a work category on the community, e.g. 工具)', 'run iterx work categories --json, then iterx publish --category <name>');
+  const receipt = await receiptSourceState(root);
+  if (receipt.state !== 'fresh') return { error: fail('RECEIPT_STALE', `only verified projects are published; build receipt is ${receipt.state}`, { fix: 'iterx build --json (and iterx sim run --json), then retry', exit: EXIT.CHECK }) };
+  const body = await readProjectFile(root, v.body, { json: false });
+  if (!body.exists || !String(body.data ?? '').trim()) return usage(`${v.body} is missing or empty (it becomes the work description)`, 'write README.md or pass --body <file>');
+  const inline = await scanMarkdownInlineImages(String(body.data), { rootDir: root, bodyPath: resolve(root, v.body) });
+  if (inline.error) return usage(inline.error, 'use existing .png/.jpg/.webp files inside the project root, or external https:// links');
+  const previewBody = inline.rewrite(() => '/api/v1/assets/00000000-0000-4000-8000-000000000000');
+  if (previewBody.length > 30000) return usage('--body must be at most 30000 characters', 'shorten README.md or split detailed docs into project files');
+  const cover = v.cover ? await readImage(root, v.cover) : null;
+  if (cover?.error) return usage(cover.error, 'pass a .png/.jpg/.webp inside the project');
+  let images = null;
+  if (v.images !== undefined) {
+    const rels = [...new Set(String(v.images).split(/[,，]/).map((s) => s.trim()).filter(Boolean))];
+    if (rels.length > MAX_GALLERY_IMAGES)
+      return { error: fail('TOO_MANY_IMAGES', `the gallery holds at most ${MAX_GALLERY_IMAGES} images (got ${rels.length})`, { fix: `pass at most ${MAX_GALLERY_IMAGES} images to --images`, exit: EXIT.USAGE }) };
+    images = [];
+    for (const rel of rels) {
+      const img = await readImage(root, rel);
+      if (img.error) return usage(img.error, 'pass .png/.jpg/.webp files inside the project');
+      images.push(img);
+    }
+  }
+  const attach = await readAttachments(cwd, v.attach ?? []);
+  if (attach.error) return { error: fail(attach.error.code, attach.error.message, { fix: attach.error.fix, exit: EXIT.USAGE }) };
+  let snapshot;
+  try { snapshot = await readProjectSnapshot(root); } catch (e) { return { error: fail('SNAPSHOT_INVALID', e.message, { fix: 'add the missing files or remove generated/large files, then retry', exit: EXIT.CHECK }) }; }
+  const tags = [...new Set(String(v.tags ?? '').split(/[,，]/).map((t) => t.trim()).filter(Boolean))];
+  const warnings = [];
+  const explicitNotes = typeof v.notes === 'string' && v.notes.trim() ? v.notes : '';
+  const manifestDesc = typeof manifest.description === 'string' ? manifest.description.trim() : '';
+  let notes = explicitNotes || manifestDesc;
+  if (!explicitNotes && manifestDesc && starterTemplateRequirements().includes(manifestDesc)) {
+    notes = starterProjectSummary(manifest.name, manifest.firmware?.boardId);
+    warnings.push({
+      code: 'STARTER_DESCRIPTION_FALLBACK',
+      message: `iterx.json description still contains a starter template placeholder; publishing version notes as ${JSON.stringify(notes)} instead`,
+      fix: 'pass --notes "<summary>" or update iterx.json description to describe this project',
+    });
+  }
+  return {
+    root, snapshot, cover, images, inline, attachments: attach.attachments, warnings, label: v.label || manifest.version || '1.0.0',
+    work: { title: v.title || manifest.name, body: String(body.data), category: v.category, tags },
+    version: { notes, manifest: { projectId: manifest.id, license: v.license, ...(manifest.firmware?.boardId ? { board: manifest.firmware.boardId } : {}) } },
+  };
+}
+
+/**
+ * 已记录且仍存在的作品 → 追加版本；否则新建作品。草稿作品同步最新元数据，已公开作品只追加版本。
+ * 待审核作品服务端既不能改也不能加版本：先撤回成草稿，按草稿更新后重新提审（审核看到的就是最新一版）。
+ */
+async function publish(client, plan, workId, remember) {
+  const warnings = [];
+  const existing = workId ? await step('read work', client.request(`/works/${workId}`).catch((e) => { if (e.status === 404) return null; throw e; })) : null;
+  if (existing?.versions?.some((x) => x.label === plan.label))
+    throw new CommunityError('VERSION_EXISTS', `version ${plan.label} already exists on this work; versions are immutable`);
+  // 与桌面端一致：只有发布成新作品才标注“源于”，给自己的作品追加版本不再标
+  const source = existing ? null : await readSource(client, plan.snapshot.sourceVersionId, warnings);
+  let work = existing?.state === 'pending' ? await step('withdraw pending', client.request(`/works/${existing.id}/withdraw`, 'POST')) : existing;
+  if (existing?.state === 'pending') warnings.push({ code: 'WORK_RESUBMITTED', message: 'the pending submission was withdrawn, updated and submitted again for review' });
+  const editable = !work || work.state === 'draft';
+  const uploadImg = createImageUploader(client, { stepFn: step });
+  const coverAssetId = plan.cover && editable ? await uploadImg(plan.cover, 'upload cover') : undefined;
+  let imageAssetIds;
+  if (plan.images && editable) {
+    const ids = [];
+    for (const img of plan.images) ids.push(await uploadImg(img, `upload image ${img.filename}`));
+    imageAssetIds = [...new Set(ids)];
+  }
+  let body = plan.work.body;
+  if (plan.inline.inlineImages.length && editable) {
+    const urlBySha = new Map();
+    for (const img of plan.inline.inlineImages) {
+      const id = await uploadImg(img, `upload inline image ${img.filename}`);
+      urlBySha.set(img.sha256, `/api/v1/assets/${id}`);
+    }
+    body = plan.inline.rewrite((sha) => urlBySha.get(sha));
+  }
+  const meta = {
+    ...plan.work,
+    body,
+    ...(coverAssetId ? { coverAssetId } : {}),
+    ...(imageAssetIds !== undefined ? { imageAssetIds } : {}),
+  };
+  if (!work) await remember((work = await step('create work', client.request('/works', 'POST', meta))).id);
+  else if (editable) work = await step('update draft', client.request(`/works/${work.id}`, 'PUT', meta));
+  else warnings.push({ code: 'WORK_METADATA_KEPT', message: `work is ${work.state}: publish only adds a version, title/body/tags/cover/gallery are kept`, fix: 'iterx work edit [--title] [--body] [--tags] [--cover] [--images|--add-images] (withdraws, updates and resubmits the work)' });
+  const files = [(await step('upload project', client.upload(SNAPSHOT_FILENAME, Buffer.from(plan.snapshot.content), 'application/json'))).id];
+  for (const file of plan.attachments) files.push(await uploadAttachment(client, file));
+  const version = await step('create version', client.request(`/works/${work.id}/versions`, 'POST', {
+    label: plan.label, notes: plan.version.notes, files,
+    ...(source ? { sourceVersionId: source.id } : {}),
+    manifest: { ...plan.version.manifest, projectVersion: plan.label },
+  }));
+  work = await step('submit', client.request(`/works/${work.id}/submit`, 'POST'));
+  if (work.state === 'pending') warnings.push({ code: 'WORK_PENDING_REVIEW', message: 'submitted for community review; it becomes public once approved', fix: 'wait for review; iterx publish again only for a new version' });
+  return { work, version, source, created: !existing, warnings };
+}
+
+/** 导入来源仍可访问才标注；不可访问（被删、下架、无权查看）明说不标注，不阻断发布。 */
+async function readSource(client, versionId, warnings) {
+  if (!versionId) return null;
+  try {
+    const { id, workId, title, label } = await client.request(`/versions/${versionId}`);
+    return { id, workId, title, label };
+  } catch (e) {
+    if (!(e instanceof CommunityError)) throw e;
+    warnings.push({ code: 'SOURCE_UNAVAILABLE', message: `the imported source version ${versionId} is not accessible (${e.message}); published without a "forked from" link` });
+    return null;
+  }
+}
+
+/** 附件按路径边读边传，带规划时算好的 SHA-256：文件在规划后被改过，社区按摘要不符拒收，不会悄悄发布另一份内容。 */
+async function uploadAttachment(client, file) {
+  let blob;
+  try { blob = await openAsBlob(file.path, { type: ATTACHMENT_TYPE }); } catch (e) {
+    throw Object.assign(new CommunityError('ATTACHMENT_INVALID', `cannot read attachment ${file.path} (${e.code ?? e.message})`), { fix: 'restore the file, then retry iterx publish (the work id is kept)' });
+  }
+  return (await step(`upload attachment ${file.filename}`, client.upload(file.filename, blob, ATTACHMENT_TYPE, file.sha256))).id;
+}

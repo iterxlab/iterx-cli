@@ -1,0 +1,157 @@
+/**
+ * [INPUT]: 依赖 core/fsx 的 writeAtomic（索引缓存原子落盘），./maturity 的成熟度推导。
+ * [OUTPUT]: 对外提供 ITERX_HOME/缓存目录（iterxHome/cacheDir）、离线 canonical Part v2.5 目录（findPartsDir/listLocalPartDirs/loadLocalPart/loadLocalIndex，索引记录带 localRow 生成的目录行）
+ *           与两种数据源共用的紧凑记录归一 toRecord（含排序字段：大类、子类名、在售商品数、默认 SKU、排针间距 pitchMm、能否接线/烧录/仿真、商品货号；SKU 查询记录保留独立 ID 与 part_id）。
+ * [POS]: parts 的离线数据源与记录形状；云端 v5 元件库在 ./cloud.mjs，两者都把条目归一为 { part, pins, procurement } 再经 toRecord 进索引。
+ *        离线目录只从显式设置的 ITERX_PARTS_DIR 读取，索引缓存按目录签名重建。被 service.mjs、cloud.mjs 消费。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { computeMaturity } from './maturity.mjs';
+import { writeAtomic } from '../core/fsx.mjs';
+
+export const INDEX_VERSION = 2;
+/** 紧凑记录（toRecord）形状/规则版本：变了就重建离线索引缓存。 */
+export const RECORD_VERSION = 6;
+
+/** @param {Record<string,string|undefined>} env */
+export function iterxHome(env) {
+  return env.ITERX_HOME || join(env.HOME || homedir(), '.iterx');
+}
+export function cacheDir(env) {
+  return join(iterxHome(env), 'cache');
+}
+
+/** 定位离线目录：仅使用显式设置的 ITERX_PARTS_DIR。 @returns {string|null} */
+export function findPartsDir(env) {
+  if (env.ITERX_PARTS_DIR) return existsSync(env.ITERX_PARTS_DIR) ? resolve(env.ITERX_PARTS_DIR) : null;
+  return null;
+}
+
+function readJson(p) { return JSON.parse(readFileSync(p, 'utf8')); }
+function hash(s) { return createHash('sha256').update(s).digest('hex').slice(0, 12); }
+
+/** 列出离线 part 目录（含 part.json 的子目录）。 */
+export function listLocalPartDirs(dir) {
+  return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(dir, e.name, 'part.json'))).map((e) => e.name).sort();
+}
+
+/**
+ * 离线 part → 与云端投影同形的目录行（选型引擎的输入）：没有 v5 索引行，子类取 category_id，型号取芯片，别名与标签进关键词。
+ * @param {any} part @param {any[]} pins
+ */
+export function localRow(part, pins) {
+  const words = [...asArr(part.aliases), ...asArr(part.tags)].filter((w) => typeof w === 'string');
+  return {
+    id: part.id,
+    slug: part.id,
+    part_id: part.id,
+    sku_id: null,
+    display_name: part.display_name || part.module || part.id,
+    kind: String(part.category_id || 'other').toUpperCase(),
+    subcategory: part.category_id || null,
+    model_number: part.chip || null,
+    keywords: words.join(' '),
+    summary: part.summary || null,
+    part_model: part,
+    part_pins: { pins: asArr(pins) },
+  };
+}
+
+/** 读一个离线 part。 @returns {{part:any,pins:any[],procurement:null,dir:string}|null} */
+export function loadLocalPart(dir, name) {
+  const pdir = join(dir, name);
+  const pj = join(pdir, 'part.json');
+  if (!existsSync(pj)) return null;
+  const part = readJson(pj);
+  let pins = [];
+  const pp = join(pdir, 'pins.json');
+  if (existsSync(pp)) { try { const j = readJson(pp); pins = Array.isArray(j) ? j : j.pins || []; } catch { pins = []; } }
+  return { part, pins, procurement: null, dir: pdir };
+}
+
+function localSignature(dir, names) {
+  let maxM = 0;
+  for (const n of names) {
+    for (const f of ['part.json', 'pins.json']) {
+      try { const m = statSync(join(dir, n, f)).mtimeMs; if (m > maxM) maxM = m; } catch { /* 缺 pins.json 合法 */ }
+    }
+  }
+  return `${names.length}:${Math.floor(maxM)}`;
+}
+
+function asArr(x) { return Array.isArray(x) ? x : []; }
+
+/** 归一化为紧凑索引记录（搜索、列表只用它，避免每次读 700+ 个文件）。 */
+export function toRecord(entry, source) {
+  const { part, pins, procurement, index, identity } = entry;
+  const surfaces = part.api_surfaces && typeof part.api_surfaces === 'object' ? part.api_surfaces : {};
+  const fqbns = new Set(); const libs = [];
+  for (const [platform, s] of Object.entries(surfaces)) {
+    if (!s) continue;
+    if (s.library) libs.push(`${platform}:${s.library}${s.library_version ? '@' + s.library_version : ''}`);
+    for (const t of asArr(s.supported_targets)) if (t?.fqbn) fqbns.add(t.fqbn);
+  }
+  const pw = part.power_profile || {};
+  const iv = pw.input_voltage || {};
+  const sim = asArr(part.simulation_models)[0];
+  const m = computeMaturity(part, pins, procurement);
+  return {
+    id: entry.catalogId || part.id,
+    ...(entry.catalogId ? { part_id: entry.partId } : {}),
+    name: entry.name || part.display_name || part.module || part.id,
+    chip: part.chip || '',
+    kind: part.category_id || '',
+    form: part.form_factor || '',
+    aliases: asArr(part.aliases).filter((a) => typeof a === 'string' && a !== part.id),
+    tags: asArr(part.tags).filter((t) => typeof t === 'string'),
+    summary: (part.summary || '').slice(0, 160),
+    interfaces: [...new Set(asArr(part.interfaces).map((i) => i?.protocol).filter(Boolean))],
+    voltage: iv.min != null || iv.max != null ? `${iv.min ?? '?'}-${iv.max ?? '?'}${iv.unit || 'V'}` : null,
+    platforms: Object.keys(surfaces),
+    fqbns: [...fqbns],
+    libs,
+    sim: sim ? `${sim.engine || '?'}:${sim.status || '?'}${sim.element ? ':' + sim.element : ''}` : null,
+    pinCount: asArr(pins).length,
+    status: part.lifecycle?.status || null,
+    maturity: m.level,
+    missing: m.missing,
+    // 排序字段：云端条目取 v5 索引行（与桌面元件库同源），离线条目由针脚、成熟度与采购信息推出
+    category: index?.category || part.category_id || '',
+    subcategory: index?.subcategory_name || '',
+    subcategoryEn: index?.subcategory_name_en || '',
+    skuCount: index?.sku_count ?? asArr(procurement?.skus).length,
+    defaultSku: entry.catalogId ? null : (procurement?.sku_id || index?.default_sku || null),
+    pitchMm: procurement?.pitch_mm ?? null,
+    canWire: index ? index.can_wire : m.facts.pins,
+    canFlash: index ? index.can_flash : m.facts.programming,
+    canSimulate: index ? index.can_simulate : m.facts.simulation,
+    codes: asArr(procurement?.skus).filter((c) => typeof c === 'string'),
+    // 选型引擎的型号身份（目录行的 part_id）：引擎结果按它对回记录
+    identity: entry.catalogId || identity || part.id,
+    source,
+  };
+}
+
+// ── 离线索引 ──────────────────────────────────────────────────────────────
+/** @returns {{records:any[], dir:string, cached:boolean, cacheFile:string}} */
+export function loadLocalIndex(env, dir, { refresh = false } = {}) {
+  const names = listLocalPartDirs(dir);
+  const sig = localSignature(dir, names);
+  const cacheFile = join(cacheDir(env), `parts-index-local-${hash(dir)}.json`);
+  if (!refresh && existsSync(cacheFile)) {
+    try {
+      const c = readJson(cacheFile);
+      if (c.version === INDEX_VERSION && c.recordVersion === RECORD_VERSION && c.signature === sig && c.dir === dir) return { records: c.records, dir, cached: true, cacheFile };
+    } catch { /* 缓存损坏 → 重建 */ }
+  }
+  const records = [];
+  for (const n of names) {
+    try { const e = loadLocalPart(dir, n); if (e?.part?.id) records.push({ ...toRecord(e, 'local'), dirName: n, row: localRow(e.part, e.pins) }); } catch { /* 跳过坏文件 */ }
+  }
+  try { writeAtomic(cacheFile, JSON.stringify({ version: INDEX_VERSION, recordVersion: RECORD_VERSION, dir, signature: sig, builtAt: new Date().toISOString(), records })); } catch { /* 缓存不可写不影响结果 */ }
+  return { records, dir, cached: false, cacheFile };
+}

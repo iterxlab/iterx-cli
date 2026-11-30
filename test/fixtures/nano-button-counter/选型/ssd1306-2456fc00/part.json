@@ -1,0 +1,656 @@
+{
+  "id": "ssd1306-2456fc00",
+  "slug": "ssd1306-2456fc00",
+  "part_id": "ssd1306-2456fc00",
+  "sku_id": null,
+  "display_name": "0.91寸OLED显示模块",
+  "kind": "DISPLAY",
+  "subcategory": "breakout",
+  "is_full": true,
+  "vendor": null,
+  "model_number": "SSD1306",
+  "summary": "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。",
+  "keywords": "DISPLAY SSD1306 closed_category:display interface:i2c",
+  "image_url": null,
+  "simulation_image_url": "https://assets.example.test/catalog-assets/parts/ssd1306-2456fc00/0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e.png",
+  "simulation_pin_map": {
+    "source": "pin-markers",
+    "status": "pass",
+    "coordinate_status": "generated",
+    "provenance": "virtual-png-sequential-v1",
+    "image": {
+      "width": 512,
+      "height": 512
+    },
+    "pins": [
+      {
+        "id": "VCC",
+        "name": "Power",
+        "x": 0.121875,
+        "y": 0.805469
+      },
+      {
+        "id": "GND",
+        "name": "Ground",
+        "x": 0.373958,
+        "y": 0.805469
+      },
+      {
+        "id": "SDA",
+        "name": "I2C SDA",
+        "x": 0.626042,
+        "y": 0.805469
+      },
+      {
+        "id": "SCL",
+        "name": "I2C SCL",
+        "x": 0.878125,
+        "y": 0.805469
+      }
+    ],
+    "asset_ref": "https://assets.example.test/catalog-assets/parts/ssd1306-2456fc00/0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e.png",
+    "asset_sha256": "0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e",
+    "asset_role": "simulation"
+  },
+  "datasheet_url": null,
+  "official_docs_link": null,
+  "taobao_image_urls": [],
+  "hardware_image_url": null,
+  "purchase_urls": null,
+  "power": {
+    "vcc_v": [3.3, 5, 4.2]
+  },
+  "footprint": null,
+  "pin_groups": [
+    {
+      "id": "primary",
+      "pinout": [
+        {
+          "index": 1,
+          "name": "Power",
+          "electrical": {
+            "alt": [],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "Power supply",
+            "direction": "power_in",
+            "is_critical": true,
+            "role": "POWER_IN",
+            "voltage": {
+              "nominal": 4.2,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        },
+        {
+          "index": 2,
+          "name": "Ground",
+          "electrical": {
+            "alt": [],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "Ground",
+            "direction": "ground",
+            "is_critical": true,
+            "role": "GND",
+            "voltage": {
+              "nominal": 0,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        },
+        {
+          "index": 3,
+          "name": "I2C SDA",
+          "electrical": {
+            "alt": ["GPIO"],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "I2C SDA line",
+            "direction": "bidirectional",
+            "is_critical": false,
+            "role": "I2C_SDA",
+            "voltage": {
+              "nominal": 4.2,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        },
+        {
+          "index": 4,
+          "name": "I2C SCL",
+          "electrical": {
+            "alt": ["GPIO"],
+            "current_max": {
+              "unit": "mA",
+              "value": null
+            },
+            "description": "I2C SCL line",
+            "direction": "bidirectional",
+            "is_critical": false,
+            "role": "I2C_SCL",
+            "voltage": {
+              "nominal": 4.2,
+              "unit": "V"
+            }
+          },
+          "physical": {}
+        }
+      ]
+    }
+  ],
+  "part_model": {
+    "aliases": ["0.91寸OLED显示模块", "DISPLAY", "SSD1306", "ssd1306-2456fc00"],
+    "api_surfaces": {
+      "arduino": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "esp-idf": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "micropython": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "stm32cube": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      }
+    },
+    "application_scenarios": ["display-output", "status-display", "sensor-dashboard"],
+    "behavior_type": "display_controller",
+    "category_id": "display",
+    "chip": "SSD1306",
+    "compatible_peripherals": [],
+    "data_version": "6",
+    "design_description": "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。。设计集成时，核心芯片为 SSD1306；模块形态为 0.91寸OLED显示模块；对外接口包括 i2c；供电范围 3.3V ~ 5.0V。",
+    "display_name": "0.91寸OLED显示模块",
+    "evidence": {
+      "level": "document",
+      "source_refs": [
+        {
+          "note": "trusted_v6_local_asset",
+          "path": "assets/preview.jpg",
+          "source_type": "trusted_asset"
+        },
+        {
+          "note": "component image",
+          "page": null,
+          "path": "E:\\产品表格图片\\66920\\66920、66921.jpg",
+          "sku_slug": "",
+          "source_type": "image"
+        },
+        {
+          "note": "datasheet",
+          "page": null,
+          "path": "e:/产品表格文档/66920/╓╨╛░╘░╡τ╫╙0.91┤τOLED─ú┐Θ╫╩┴╧/datasheet/0.91-14-SPEC QG-2832TLBFG02 VER A.pdf",
+          "sku_slug": "iterx-sku-66920",
+          "source_type": "document"
+        }
+      ],
+      "validated": true
+    },
+    "field_evidence": {
+      "application_scenarios": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "T1-v6-shard-01: 根据 behavior_type/category_id/tags 推断应用场景",
+            "source_type": "ai_prior"
+          }
+        ],
+        "validated": false
+      },
+      "category_id": {
+        "level": "document",
+        "source_refs": [
+          {
+            "note": "normalize_v6_taxonomy_fields.py normalized category_id: DISPLAY -> display. Syntax-only canonicalization; no semantic relabeling.",
+            "path": "iterxAI-design/scripts/normalize_v6_taxonomy_fields.py",
+            "source_type": "schema_normalization"
+          }
+        ],
+        "validated": false
+      },
+      "chip": {
+        "level": "image",
+        "source_refs": [],
+        "validated": false
+      },
+      "design_description": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "T1-v6-shard-01: 基于 chip/module/interfaces/power_profile 扩展设计态说明，避免与 summary 重复",
+            "source_type": "ai_prior"
+          }
+        ],
+        "validated": false
+      },
+      "module": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "T1-v6-shard-01: 根据 chip=SSD1306 与 form_factor=breakout 推断模块名",
+            "source_type": "ai_prior"
+          }
+        ],
+        "validated": false
+      },
+      "pins": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "pins verified from silkscreen",
+            "page": null,
+            "path": "E:\\产品表格图片\\66920\\66920、66921.jpg",
+            "sku_slug": "",
+            "source_type": "image"
+          }
+        ],
+        "validated": true
+      },
+      "power": {
+        "level": "image",
+        "source_refs": [],
+        "validated": false
+      }
+    },
+    "form_factor": "breakout",
+    "id": "ssd1306-2456fc00",
+    "interfaces": [
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "",
+        "pins": ["SDA", "SCL"],
+        "protocol": "i2c",
+        "role": "device",
+        "voltage": 4.2
+      }
+    ],
+    "lifecycle": {
+      "notes": "canonical_rebuild: sources=1; function=ssd1306; shape=breakout+display-0.91in:ordered-4-pins",
+      "review_status": "reviewed",
+      "status": "active"
+    },
+    "module": "0.91寸OLED显示模块",
+    "power_profile": {
+      "current": {
+        "max": null,
+        "typical": null,
+        "unit": "mA"
+      },
+      "input_voltage": {
+        "max": 5,
+        "min": 3.3,
+        "unit": "V"
+      },
+      "logic_voltage": {
+        "nominal": 4.2,
+        "unit": "V"
+      },
+      "notes": "3.3V-5V DC"
+    },
+    "schema_version": "2.5.0",
+    "simulation_models": [
+      {
+        "adapter": "i2c_display",
+        "asset_id": "wokwi-cac4f8585a89d921",
+        "element": "wokwi-ssd1306",
+        "element_version": "",
+        "engine": "wokwi",
+        "props": {
+          "i2c-address": "0x3C"
+        },
+        "status": "runnable"
+      }
+    ],
+    "summary": "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。",
+    "tags": ["DISPLAY", "SSD1306", "closed_category:display", "interface:i2c"],
+    "technical_specs": {
+      "schema_version": "1",
+      "specs": [
+        {
+          "group": "chip",
+          "key": "chip.model",
+          "label": "Chip Model",
+          "unit": "",
+          "value": "SSD1306",
+          "value_type": "string"
+        },
+        {
+          "group": "interface",
+          "key": "interface.primary",
+          "label": "Primary Interface",
+          "unit": "",
+          "value": "I2C",
+          "value_type": "string"
+        },
+        {
+          "group": "mechanical",
+          "key": "mechanical.form_factor",
+          "label": "Form Factor",
+          "unit": "",
+          "value": "breakout",
+          "value_type": "string"
+        },
+        {
+          "group": "power",
+          "key": "power.input_voltage",
+          "label": "Input Voltage",
+          "unit": "V",
+          "value": "3.3V-5V DC",
+          "value_type": "string"
+        },
+        {
+          "group": "canonical",
+          "key": "canonical.source_count",
+          "label": "合并来源数",
+          "unit": "",
+          "value": 1,
+          "value_type": "number"
+        },
+        {
+          "group": "canonical",
+          "key": "canonical.signature",
+          "label": "Canonical 签名",
+          "unit": "",
+          "value": "ssd1306|breakout+display-0.91in:ordered-4-pins",
+          "value_type": "string"
+        }
+      ]
+    },
+    "typical_use_cases": [
+      "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。"
+    ],
+    "visual_assets": {
+      "virtual": {
+        "path": "assets/virtual.png",
+        "sha256": "0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e",
+        "source": "wokwi",
+        "source_ref": "wokwi:embedded:wokwi-elements/src/ssd1306-element.ts"
+      }
+    }
+  },
+  "part_pins": {
+    "part_id": "ssd1306-2456fc00",
+    "pins": [
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "Power supply",
+          "direction": "power_in",
+          "is_critical": true,
+          "role": "POWER_IN",
+          "voltage": {
+            "nominal": 4.2,
+            "unit": "V"
+          }
+        },
+        "id": "VCC",
+        "name": "Power",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "VCC",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "Ground",
+          "direction": "ground",
+          "is_critical": true,
+          "role": "GND",
+          "voltage": {
+            "nominal": 0,
+            "unit": "V"
+          }
+        },
+        "id": "GND",
+        "name": "Ground",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "GND",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": ["GPIO"],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "I2C SDA line",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "I2C_SDA",
+          "voltage": {
+            "nominal": 4.2,
+            "unit": "V"
+          }
+        },
+        "id": "SDA",
+        "name": "I2C SDA",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "SDA",
+            "type": "i2c"
+          }
+        ],
+        "type": "i2c"
+      },
+      {
+        "electrical": {
+          "alt": ["GPIO"],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "I2C SCL line",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "I2C_SCL",
+          "voltage": {
+            "nominal": 4.2,
+            "unit": "V"
+          }
+        },
+        "id": "SCL",
+        "name": "I2C SCL",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "SCL",
+            "type": "i2c"
+          }
+        ],
+        "type": "i2c"
+      }
+    ],
+    "source": "document",
+    "version": "2.3.0"
+  },
+  "blocks": null,
+  "driver": null,
+  "compatibility": [],
+  "tags": ["DISPLAY", "SSD1306", "closed_category:display", "interface:i2c"],
+  "specs": {
+    "schema_version": "1",
+    "specs": [
+      {
+        "group": "chip",
+        "key": "chip.model",
+        "label": "Chip Model",
+        "unit": "",
+        "value": "SSD1306",
+        "value_type": "string"
+      },
+      {
+        "group": "interface",
+        "key": "interface.primary",
+        "label": "Primary Interface",
+        "unit": "",
+        "value": "I2C",
+        "value_type": "string"
+      },
+      {
+        "group": "mechanical",
+        "key": "mechanical.form_factor",
+        "label": "Form Factor",
+        "unit": "",
+        "value": "breakout",
+        "value_type": "string"
+      },
+      {
+        "group": "power",
+        "key": "power.input_voltage",
+        "label": "Input Voltage",
+        "unit": "V",
+        "value": "3.3V-5V DC",
+        "value_type": "string"
+      },
+      {
+        "group": "canonical",
+        "key": "canonical.source_count",
+        "label": "合并来源数",
+        "unit": "",
+        "value": 1,
+        "value_type": "number"
+      },
+      {
+        "group": "canonical",
+        "key": "canonical.signature",
+        "label": "Canonical 签名",
+        "unit": "",
+        "value": "ssd1306|breakout+display-0.91in:ordered-4-pins",
+        "value_type": "string"
+      }
+    ]
+  },
+  "deprecated": false,
+  "version": "2.5.0",
+  "source_note": "canonical_rebuild: sources=1; function=ssd1306; shape=breakout+display-0.91in:ordered-4-pins",
+  "created_at": "2026-07-13T08:28:20.888Z",
+  "updated_at": "2026-07-13T08:28:20.888Z",
+  "meta_ext": {
+    "form_factor": "breakout",
+    "lifecycle": {
+      "notes": "canonical_rebuild: sources=1; function=ssd1306; shape=breakout+display-0.91in:ordered-4-pins",
+      "review_status": "reviewed",
+      "status": "active"
+    },
+    "interfaces": [
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "",
+        "pins": ["SDA", "SCL"],
+        "protocol": "i2c",
+        "role": "device",
+        "voltage": 4.2
+      }
+    ],
+    "simulation_models": [
+      {
+        "adapter": "i2c_display",
+        "asset_id": "wokwi-cac4f8585a89d921",
+        "element": "wokwi-ssd1306",
+        "element_version": "",
+        "engine": "wokwi",
+        "props": {
+          "i2c-address": "0x3C"
+        },
+        "status": "runnable"
+      }
+    ],
+    "api_surfaces": {
+      "arduino": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "esp-idf": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "micropython": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      },
+      "stm32cube": {
+        "dependencies": [],
+        "include_headers": [],
+        "library": "",
+        "library_version": "",
+        "operations": [],
+        "supported_targets": []
+      }
+    },
+    "visual_assets": {
+      "virtual": {
+        "path": "assets/virtual.png",
+        "source": "wokwi",
+        "source_ref": "wokwi:embedded:wokwi-elements/src/ssd1306-element.ts",
+        "sha256": "0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e",
+        "url": "https://assets.example.test/catalog-assets/parts/ssd1306-2456fc00/0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e.png",
+        "preview_url": null
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "version": "1.3.0",
+  "items": [
+    { "id": "arduino-uno-1e10d27b-a893d4aa-9f-1e54723d", "instance_id": "mcu", "qty": 1 },
+    { "id": "led-5mm-red", "instance_id": "led1", "qty": 1 },
+    { "id": "resistor-220r", "instance_id": "r1", "qty": 1 }
+  ],
+  "updated_at": "2026-10-07T00:00:00.000Z"
+}

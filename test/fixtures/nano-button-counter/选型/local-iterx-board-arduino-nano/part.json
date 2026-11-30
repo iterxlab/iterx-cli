@@ -1,0 +1,678 @@
+{
+  "id": "25c5d024-5f4c-4ebb-89a7-7be2acb15856",
+  "slug": "local-iterx-board-arduino-nano",
+  "part_id": "local-iterx-board-arduino-nano",
+  "sku_id": null,
+  "display_name": "Arduino Nano",
+  "kind": "MCU",
+  "subcategory": "Development Board",
+  "is_full": false,
+  "vendor": "Arduino",
+  "model_number": "Nano",
+  "summary": "ATmega328P 紧凑开发板；新旧引导程序共用同一实体型号，编译默认使用新引导程序，实体上传前必须按实物确认。",
+  "keywords": null,
+  "image_url": null,
+  "simulation_image_url": "/firmware-boards/arduino-nano.svg",
+  "simulation_pin_map": null,
+  "datasheet_url": "https://docs.arduino.cc/hardware/nano",
+  "official_docs_link": null,
+  "taobao_image_urls": null,
+  "hardware_image_url": null,
+  "purchase_urls": null,
+  "power": null,
+  "footprint": null,
+  "pin_groups": null,
+  "part_model": {
+    "display_name": "Arduino Nano",
+    "aliases": ["Arduino Nano", "Nano ATmega328P"],
+    "category_id": "mcu",
+    "chip": "Nano",
+    "module": "Arduino Nano",
+    "form_factor": "module",
+    "data_version": "1",
+    "lifecycle": {
+      "status": "experimental",
+      "review_status": "needs_review",
+      "notes": "local-user"
+    },
+    "summary": "ATmega328P 紧凑开发板；新旧引导程序共用同一实体型号，编译默认使用新引导程序，实体上传前必须按实物确认。",
+    "design_description": "ATmega328P 紧凑开发板；新旧引导程序共用同一实体型号，编译默认使用新引导程序，实体上传前必须按实物确认。",
+    "tags": ["开发板", "核心板", "Arduino", "avr", "本机编程环境"],
+    "interfaces": [
+      {
+        "kind": "i2c",
+        "name": "Wire",
+        "pins": {
+          "sda": "D18",
+          "scl": "D19"
+        }
+      },
+      {
+        "kind": "spi",
+        "name": "SPI",
+        "pins": {
+          "mosi": "D11",
+          "miso": "D12",
+          "sck": "D13",
+          "ss": "D10"
+        }
+      },
+      {
+        "kind": "uart",
+        "name": "Serial",
+        "pins": {
+          "rx": "D0",
+          "tx": "D1"
+        }
+      }
+    ],
+    "power_profile": {
+      "input_voltage": {
+        "min": null,
+        "max": null,
+        "unit": "V"
+      },
+      "logic_voltage": {
+        "nominal": null,
+        "unit": "V"
+      },
+      "current": {
+        "typical": null,
+        "max": null,
+        "unit": "mA"
+      },
+      "notes": ""
+    },
+    "technical_specs": {
+      "schema_version": "1",
+      "specs": []
+    },
+    "behavior_type": "generic",
+    "visual_assets": {
+      "virtual": null
+    },
+    "application_scenarios": [],
+    "typical_use_cases": [],
+    "compatible_peripherals": [],
+    "evidence": {
+      "level": "document",
+      "validated": false,
+      "source_refs": [
+        {
+          "url": "https://docs.arduino.cc/hardware/nano"
+        },
+        {
+          "url": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf"
+        },
+        {
+          "url": "https://github.com/arduino/ArduinoCore-avr/blob/1.8.6/variants/eightanaloginputs/pins_arduino.h"
+        },
+        {
+          "url": "https://github.com/arduino/ArduinoCore-avr/blob/1.8.6/variants/standard/pins_arduino.h"
+        }
+      ]
+    },
+    "field_evidence": {},
+    "api_surfaces": {},
+    "id": "local-iterx-board-arduino-nano",
+    "schema_version": "2.5.0"
+  },
+  "part_pins": {
+    "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
+    "scope": "logical-generic",
+    "pins": [
+      {
+        "id": "D0",
+        "name": "D0",
+        "type": "io",
+        "signals": ["D0", "DIGITAL", "UART:Serial:rx"],
+        "allocation": {
+          "functions": ["GPIO", "UART_RX"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "Serial": ["UART_RX"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "0",
+            "arduino-nano-new": "0"
+          }
+        }
+      },
+      {
+        "id": "D1",
+        "name": "D1",
+        "type": "io",
+        "signals": ["D1", "DIGITAL", "UART:Serial:tx"],
+        "allocation": {
+          "functions": ["GPIO", "UART_TX"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "Serial": ["UART_TX"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "1",
+            "arduino-nano-new": "1"
+          }
+        }
+      },
+      {
+        "id": "D2",
+        "name": "D2",
+        "type": "io",
+        "signals": ["D2", "DIGITAL"],
+        "allocation": {
+          "functions": ["GPIO"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "2",
+            "arduino-nano-new": "2"
+          }
+        }
+      },
+      {
+        "id": "D3",
+        "name": "D3",
+        "type": "io",
+        "signals": ["D3", "DIGITAL", "PWM"],
+        "allocation": {
+          "functions": ["GPIO", "PWM"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "3",
+            "arduino-nano-new": "3"
+          }
+        }
+      },
+      {
+        "id": "D4",
+        "name": "D4",
+        "type": "io",
+        "signals": ["D4", "DIGITAL"],
+        "allocation": {
+          "functions": ["GPIO"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "4",
+            "arduino-nano-new": "4"
+          }
+        }
+      },
+      {
+        "id": "D5",
+        "name": "D5",
+        "type": "io",
+        "signals": ["D5", "DIGITAL", "PWM"],
+        "allocation": {
+          "functions": ["GPIO", "PWM"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "5",
+            "arduino-nano-new": "5"
+          }
+        }
+      },
+      {
+        "id": "D6",
+        "name": "D6",
+        "type": "io",
+        "signals": ["D6", "DIGITAL", "PWM"],
+        "allocation": {
+          "functions": ["GPIO", "PWM"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "6",
+            "arduino-nano-new": "6"
+          }
+        }
+      },
+      {
+        "id": "D7",
+        "name": "D7",
+        "type": "io",
+        "signals": ["D7", "DIGITAL"],
+        "allocation": {
+          "functions": ["GPIO"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "7",
+            "arduino-nano-new": "7"
+          }
+        }
+      },
+      {
+        "id": "D8",
+        "name": "D8",
+        "type": "io",
+        "signals": ["D8", "DIGITAL"],
+        "allocation": {
+          "functions": ["GPIO"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "8",
+            "arduino-nano-new": "8"
+          }
+        }
+      },
+      {
+        "id": "D9",
+        "name": "D9",
+        "type": "io",
+        "signals": ["D9", "DIGITAL", "PWM"],
+        "allocation": {
+          "functions": ["GPIO", "PWM"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "9",
+            "arduino-nano-new": "9"
+          }
+        }
+      },
+      {
+        "id": "D10",
+        "name": "D10",
+        "type": "io",
+        "signals": ["D10", "DIGITAL", "PWM", "SPI:SPI:ss"],
+        "allocation": {
+          "functions": ["GPIO", "PWM", "SPI_SS"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "SPI": ["SPI_SS"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "10",
+            "arduino-nano-new": "10"
+          }
+        }
+      },
+      {
+        "id": "D11",
+        "name": "D11",
+        "type": "io",
+        "signals": ["D11", "DIGITAL", "PWM", "SPI:SPI:mosi"],
+        "allocation": {
+          "functions": ["GPIO", "PWM", "SPI_MOSI"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "SPI": ["SPI_MOSI"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "11",
+            "arduino-nano-new": "11"
+          }
+        }
+      },
+      {
+        "id": "D12",
+        "name": "D12",
+        "type": "io",
+        "signals": ["D12", "DIGITAL", "SPI:SPI:miso"],
+        "allocation": {
+          "functions": ["GPIO", "SPI_MISO"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "SPI": ["SPI_MISO"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "12",
+            "arduino-nano-new": "12"
+          }
+        }
+      },
+      {
+        "id": "D13",
+        "name": "D13",
+        "type": "io",
+        "signals": ["D13", "DIGITAL", "BUILTIN_LED", "SPI:SPI:sck"],
+        "allocation": {
+          "functions": ["GPIO", "SPI_SCK"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "SPI": ["SPI_SCK"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "13",
+            "arduino-nano-new": "13"
+          }
+        }
+      },
+      {
+        "id": "D14",
+        "name": "A0",
+        "type": "io",
+        "signals": ["D14", "A0", "DIGITAL", "ANALOG"],
+        "allocation": {
+          "functions": ["GPIO", "ADC"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "14",
+            "arduino-nano-new": "14"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A0"
+            },
+            "arduino-nano-new": {
+              "ADC": "A0"
+            }
+          }
+        }
+      },
+      {
+        "id": "D15",
+        "name": "A1",
+        "type": "io",
+        "signals": ["D15", "A1", "DIGITAL", "ANALOG"],
+        "allocation": {
+          "functions": ["GPIO", "ADC"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "15",
+            "arduino-nano-new": "15"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A1"
+            },
+            "arduino-nano-new": {
+              "ADC": "A1"
+            }
+          }
+        }
+      },
+      {
+        "id": "D16",
+        "name": "A2",
+        "type": "io",
+        "signals": ["D16", "A2", "DIGITAL", "ANALOG"],
+        "allocation": {
+          "functions": ["GPIO", "ADC"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "16",
+            "arduino-nano-new": "16"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A2"
+            },
+            "arduino-nano-new": {
+              "ADC": "A2"
+            }
+          }
+        }
+      },
+      {
+        "id": "D17",
+        "name": "A3",
+        "type": "io",
+        "signals": ["D17", "A3", "DIGITAL", "ANALOG"],
+        "allocation": {
+          "functions": ["GPIO", "ADC"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "17",
+            "arduino-nano-new": "17"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A3"
+            },
+            "arduino-nano-new": {
+              "ADC": "A3"
+            }
+          }
+        }
+      },
+      {
+        "id": "D18",
+        "name": "A4",
+        "type": "io",
+        "signals": ["D18", "A4", "DIGITAL", "ANALOG", "I2C:Wire:sda"],
+        "allocation": {
+          "functions": ["GPIO", "ADC", "I2C_SDA"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "Wire": ["I2C_SDA"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "18",
+            "arduino-nano-new": "18"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A4"
+            },
+            "arduino-nano-new": {
+              "ADC": "A4"
+            }
+          }
+        }
+      },
+      {
+        "id": "D19",
+        "name": "A5",
+        "type": "io",
+        "signals": ["D19", "A5", "DIGITAL", "ANALOG", "I2C:Wire:scl"],
+        "allocation": {
+          "functions": ["GPIO", "ADC", "I2C_SCL"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "bidirectional",
+          "peripheralFunctions": {
+            "Wire": ["I2C_SCL"]
+          },
+          "firmwarePins": {
+            "arduino-nano-old": "19",
+            "arduino-nano-new": "19"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A5"
+            },
+            "arduino-nano-new": {
+              "ADC": "A5"
+            }
+          }
+        }
+      },
+      {
+        "id": "A6",
+        "name": "A6",
+        "type": "analog",
+        "signals": ["A6", "ANALOG"],
+        "allocation": {
+          "functions": ["ADC"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "input",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "A6",
+            "arduino-nano-new": "A6"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A6"
+            },
+            "arduino-nano-new": {
+              "ADC": "A6"
+            }
+          }
+        }
+      },
+      {
+        "id": "A7",
+        "name": "A7",
+        "type": "analog",
+        "signals": ["A7", "ANALOG"],
+        "allocation": {
+          "functions": ["ADC"],
+          "evidence": "verified",
+          "reserved": false,
+          "direction": "input",
+          "peripheralFunctions": {},
+          "firmwarePins": {
+            "arduino-nano-old": "A7",
+            "arduino-nano-new": "A7"
+          },
+          "firmwareFunctionPins": {
+            "arduino-nano-old": {
+              "ADC": "A7"
+            },
+            "arduino-nano-new": {
+              "ADC": "A7"
+            }
+          }
+        }
+      },
+      {
+        "id": "GND",
+        "name": "GND",
+        "type": "ground",
+        "signals": ["GND"]
+      },
+      {
+        "id": "5V",
+        "name": "5V",
+        "type": "power_out",
+        "signals": ["5V"]
+      },
+      {
+        "id": "3V3",
+        "name": "3V3",
+        "type": "power_out",
+        "signals": ["3V3"]
+      },
+      {
+        "id": "VIN",
+        "name": "VIN",
+        "type": "power_in",
+        "signals": ["VIN"]
+      },
+      {
+        "id": "RESET",
+        "name": "RESET",
+        "type": "input",
+        "signals": ["RESET"]
+      },
+      {
+        "id": "AREF",
+        "name": "AREF",
+        "type": "input",
+        "signals": ["AREF"]
+      }
+    ],
+    "part_id": "local-iterx-board-arduino-nano",
+    "version": "2.3.0"
+  },
+  "blocks": null,
+  "driver": null,
+  "compatibility": null,
+  "tags": ["本地自定义", "开发板", "核心板", "Arduino", "avr", "本机编程环境"],
+  "specs": {
+    "physical_board_id": "arduino-nano",
+    "architecture": "avr",
+    "firmware_board_id": "arduino-nano-new",
+    "firmware_board_ids": ["arduino-nano-old", "arduino-nano-new"],
+    "compile_routes": [
+      {
+        "boardId": "arduino-nano-old",
+        "displayName": "Arduino Nano（旧引导程序）",
+        "backend": "arduino-cli",
+        "fqbn": "arduino:avr:nano:cpu=atmega328old",
+        "capabilityId": "arduino-cli.compile-upload",
+        "uploadTransport": "serial",
+        "uploadProtocol": "arduino",
+        "uploadBaudRate": 57600
+      },
+      {
+        "boardId": "arduino-nano-new",
+        "displayName": "Arduino Nano（新引导程序）",
+        "backend": "arduino-cli",
+        "fqbn": "arduino:avr:nano:cpu=atmega328",
+        "capabilityId": "arduino-cli.compile-upload",
+        "uploadTransport": "serial",
+        "uploadProtocol": "arduino",
+        "uploadBaudRate": 115200
+      }
+    ],
+    "programming_environment": "arduino-avr",
+    "pinout_scope": "logical-generic"
+  },
+  "deprecated": false,
+  "version": "2.5.0",
+  "source_note": "local-bundled-firmware-board",
+  "created_at": "2026-09-30T08:20:19.173Z",
+  "updated_at": "2026-09-30T08:20:19.173Z",
+  "meta_ext": {
+    "attachments": [],
+    "notes": "",
+    "origin": "bundled-firmware-board",
+    "analysis_summary": "",
+    "missing_fields": [],
+    "intake_status": "draft",
+    "intake_completed_at": null,
+    "bundled_firmware_board": {
+      "physical_board_id": "arduino-nano",
+      "board_ids": ["arduino-nano-old", "arduino-nano-new"],
+      "revision": "physical-v2:avr-pins-v2-allocation:arduino-nano:Nano:/firmware-boards/arduino-nano.svg:arduino-nano-old:arduino-cli:arduino:avr:nano:cpu=atmega328old:arduino-cli.compile-upload:serial:arduino:57600:arduino-nano-new:arduino-cli:arduino:avr:nano:cpu=atmega328:arduino-cli.compile-upload:serial:arduino:115200:https://docs.arduino.cc/hardware/nano:https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf:https://github.com/arduino/ArduinoCore-avr/blob/1.8.6/variants/eightanaloginputs/pins_arduino.h:https://github.com/arduino/ArduinoCore-avr/blob/1.8.6/variants/standard/pins_arduino.h",
+      "source_urls": [
+        "https://docs.arduino.cc/hardware/nano",
+        "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
+        "https://github.com/arduino/ArduinoCore-avr/blob/1.8.6/variants/eightanaloginputs/pins_arduino.h",
+        "https://github.com/arduino/ArduinoCore-avr/blob/1.8.6/variants/standard/pins_arduino.h"
+      ],
+      "simulation_image_url": "/firmware-boards/arduino-nano.svg"
+    }
+  }
+}

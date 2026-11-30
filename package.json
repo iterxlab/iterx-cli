@@ -1,0 +1,56 @@
+{
+  "name": "@iterx/cli",
+  "version": "0.9.0",
+  "description": "IterxAI hardware toolchain for AI agents: parts, check, build, flash, sim, preview, MCP",
+  "keywords": [
+    "iterx",
+    "arduino",
+    "esp32",
+    "hardware",
+    "mcp",
+    "agent",
+    "cli"
+  ],
+  "homepage": "https://github.com/iterxlab/iterx-cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iterxlab/iterx-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/iterxlab/iterx-cli/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "iterxlab",
+  "type": "module",
+  "bin": {
+    "iterx": "bin/iterx.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "check:package": "node scripts/check-package.mjs && npm pack --dry-run --ignore-scripts",
+    "check:release": "node scripts/check-package.mjs --release && npm pack --dry-run --ignore-scripts",
+    "prepublishOnly": "node scripts/check-package.mjs --release && node --test \"test/*.test.mjs\"",
+    "check:contracts": "node scripts/check-contracts.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "!src/**/*.d.ts",
+    "!src/**/CLAUDE.md",
+    "templates",
+    "!templates/_desktop",
+    "skills",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@iterx/builder": "0.2.3"
+  },
+  "mcpName": "io.github.iterxlab/iterx"
+}

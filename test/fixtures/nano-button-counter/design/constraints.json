@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "pinAssignment": {
+    "signals": [
+      {
+        "id": "button-increment-input",
+        "networkId": "net-increment",
+        "endpointId": "endpoint-2a581a2102bd2b4b",
+        "function": "GPIO",
+        "direction": "input",
+        "candidatePinIds": [
+          "nano-mcu/D2"
+        ],
+        "fixedPinId": "nano-mcu/D2",
+        "firmwareSymbol": "PIN_INCREMENT_BUTTON"
+      },
+      {
+        "id": "button-decrement-input",
+        "networkId": "net-decrement",
+        "endpointId": "endpoint-21aedf20fdd59960",
+        "function": "GPIO",
+        "direction": "input",
+        "candidatePinIds": [
+          "nano-mcu/D3"
+        ],
+        "fixedPinId": "nano-mcu/D3",
+        "firmwareSymbol": "PIN_DECREMENT_BUTTON"
+      },
+      {
+        "id": "firmware-Wire-I2C_SDA",
+        "networkId": "net-sda",
+        "endpointId": "endpoint-2161152073f0dfea",
+        "function": "I2C_SDA",
+        "candidatePinIds": [
+          "nano-mcu/D18"
+        ],
+        "fixedPinId": "nano-mcu/D18"
+      },
+      {
+        "id": "firmware-Wire-I2C_SCL",
+        "networkId": "net-scl",
+        "endpointId": "endpoint-2a0ab02078d914f5",
+        "function": "I2C_SCL",
+        "candidatePinIds": [
+          "nano-mcu/D19"
+        ],
+        "fixedPinId": "nano-mcu/D19"
+      }
+    ],
+    "reservedPinIds": []
+  },
+  "placement": [],
+  "routing": [],
+  "digitalInputs": [
+    {
+      "id": "increment-key",
+      "signalId": "button-increment-input",
+      "contact": {
+        "componentRef": "button-increment",
+        "signalPinId": "1.l",
+        "referencePinId": "2.r"
+      },
+      "activeLevel": "low",
+      "bias": "pull-up",
+      "reference": "ground",
+      "referenceEndpoint": {
+        "componentRef": "nano-mcu",
+        "partPinId": "GND"
+      }
+    },
+    {
+      "id": "decrement-key",
+      "signalId": "button-decrement-input",
+      "contact": {
+        "componentRef": "button-decrement",
+        "signalPinId": "1.l",
+        "referencePinId": "2.r"
+      },
+      "activeLevel": "low",
+      "bias": "pull-up",
+      "reference": "ground",
+      "referenceEndpoint": {
+        "componentRef": "nano-mcu",
+        "partPinId": "GND"
+      }
+    }
+  ]
+}

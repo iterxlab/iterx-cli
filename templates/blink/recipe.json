@@ -1,0 +1,69 @@
+{
+  "id": "blink",
+  "title": "Blink",
+  "requirement": "让主控 LED_PIN 每 500 ms 翻转一次，同时点亮外接 RGB 模块的红色通道，并在串口打印心跳，用于验证工具链、烧录与仿真闭环。",
+  "buildGuide": "1. 断电状态下按 board/netlist.json 接线：LED_R 网络把主控 LED_PIN 接到 LED1.R，GND 网络把主控 GND 接到 LED1.GND。\n2. RGB 模块自带限流电阻，不需要额外电阻；G/B 通道保持悬空。\n3. `iterx build` 通过后再上电烧录，串口 115200 应依次打印 iterx:ready、led:on、led:off。\n4. LED1 红灯与板载 LED 应以约 1 Hz 同步闪烁。",
+  "parts": [
+    { "ref": "LED1", "id": "rgb-common-cathode-fourpin-LED-module", "model": "共阴RGB四针灯光模块", "kind": "display", "role": "闪烁指示（红色通道，模块内置限流电阻）" }
+  ],
+  "libraries": [],
+  "boards": {
+    "arduino-uno": {
+      "vars": { "LED_PIN": "13", "LED_LABEL": "D13" },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.D13", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    },
+    "arduino-nano-new": {
+      "vars": { "LED_PIN": "13", "LED_LABEL": "D13" },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.D13", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    },
+    "arduino-mega-2560": {
+      "vars": { "LED_PIN": "13", "LED_LABEL": "D13" },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.D13", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    },
+    "esp32-devkit": {
+      "vars": { "LED_PIN": "2", "LED_LABEL": "GPIO2" },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.GPIO2", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    },
+    "esp32-s3-generic": {
+      "vars": { "LED_PIN": "48", "LED_LABEL": "GPIO48" },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.GPIO48", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    },
+    "esp32-c3-generic": {
+      "vars": { "LED_PIN": "8", "LED_LABEL": "GPIO8" },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.GPIO8", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    },
+    "esp8266-nodemcu": {
+      "vars": { "LED_PIN": "2", "LED_LABEL": "GPIO2" },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.GPIO2", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    },
+    "rp2040-pico": {
+      "vars": { "LED_PIN": "15", "LED_LABEL": "GP15" },
+      "plan": { "serial_expect": null },
+      "nets": [
+        { "name": "LED_R", "kind": "signal", "purpose": "LED_PIN 驱动 LED1 红色通道", "pins": ["U1.GP15", "LED1.R"] },
+        { "name": "GND", "kind": "ground", "pins": ["U1.GND", "LED1.GND"] }
+      ]
+    }
+  }
+}

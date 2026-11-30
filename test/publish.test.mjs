@@ -1,0 +1,529 @@
+/**
+ * [INPUT]: 依赖 node:test、node:http 假社区服务、src/cli.mjs、src/commands/publish.mjs、src/commands/work.mjs、src/community/snapshot.mjs 与 helpers/auth.mjs。
+ * [OUTPUT]: 验证复刻工程来源标注、5xx 步骤定位、429 限流修复提示与 workId 记录实情（CLI-043）、work delete --yes 删除后重新 publish 建新作品（CLI-046）、子命令后传 --version 不被全局版本劫持且引导 --label（CLI-050）、待审作品撤回重提、首发封面/图库/内嵌图去重上传、--attach 附件及 INVALID_CATEGORY 分类提示。
+ * [POS]: test 的社区发布端到端单元回归；不触网，仅连接回环临时假社区。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, truncateSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import http from 'node:http';
+import { randomUUID, createHash } from 'node:crypto';
+import { main } from '../src/cli.mjs';
+import { run } from '../src/commands/publish.mjs';
+import { run as runWork } from '../src/commands/work.mjs';
+import { readProjectSnapshot } from '../src/community/snapshot.mjs';
+import { sourceSha256, writeReceipt, collectArtifacts } from '../src/toolchain/project.mjs';
+import { loggedIn, TEST_TOKEN } from './helpers/auth.mjs';
+
+const ID = '11111111-2222-4333-8444-555555555555';
+
+async function project() {
+  const dir = mkdtempSync(join(tmpdir(), 'iterx-pub-'));
+  const files = {
+    'iterx.json': JSON.stringify({ id: ID, name: 'evan-lamp', version: '1.0.0', description: '摸头灯', firmware: { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno' } }),
+    'README.md': '# Evan 摸头灯\n', 'docs/00-requirement.md': '# 需求\n', 'docs/01-selection.json': '{"items":[]}', 'docs/cover.png': 'PNG',
+    'board/netlist.json': '{"components":[]}', 'board/gerber/top.gbr': 'G04', 'src/main.ino': 'void setup(){}\nvoid loop(){}\n',
+    'sim/smoke.yaml': 'name: smoke\n', '.iterx/project.lock': '', 'build/main.ino.hex': ':00000001FF\n',
+    'design/structure/assembly.json': '{}', 'design/structure/cad/case.mjs': 'export const main = () => null;\n', 'design/structure-previous/assembly.json': '{}', 'design/structure-previous/cad/case.mjs': 'export const old = 1;\n',
+  };
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(dir, rel, '..'), { recursive: true });
+    writeFileSync(join(dir, rel), body);
+  }
+  const src = await sourceSha256(dir);
+  await writeReceipt(dir, { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno', sourceSha256: src.sha256, sourceDigest: src.sourceDigest, firmwareDigest: src.firmwareDigest, artifacts: await collectArtifacts(dir) });
+  return dir;
+}
+
+/** 极简社区：记录请求序列，作品提交后直接公开；可选开启分类校验。 */
+const CATEGORIES = [
+  { id: 'cat-1', kind: 'work', slug: 'tools', name: '工具', description: '硬件调试与效率工具', contentCount: 5 },
+  { id: 'cat-2', kind: 'work', slug: 'smart-home', name: '智能家居', description: '传感器与家居自动化', contentCount: 3 },
+  { id: 'cat-3', kind: 'work', slug: 'robotics', name: '机器人', description: '运动控制与机械结构', contentCount: 2 },
+];
+
+async function fakeCommunity({ failProjectUpload = false, review = false, validateCategory = false, rateLimitStep = null, retryAfter = null } = {}) {
+  const calls = [];
+  const works = new Map();
+  let n = 0;
+  const server = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    calls.push({ method: req.method, url: req.url, auth: req.headers.authorization, sha: req.headers['x-content-sha256'], raw });
+    const send = (code, data, extraHeaders = {}) => { res.writeHead(code, { 'content-type': 'application/json', ...extraHeaders }); res.end(JSON.stringify(code < 300 ? { success: true, data } : { success: false, error: data })); };
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const [, , , kind, id, action] = u.pathname.split('/');
+    if (kind === 'categories' && req.method === 'GET') {
+      const filter = u.searchParams.get('kind');
+      return send(200, { items: filter ? CATEGORIES.filter((c) => c.kind === filter) : CATEGORIES });
+    }
+    if (kind === 'assets' && failProjectUpload && raw.includes('iterx-project.json')) return send(500, { code: 'INTERNAL_ERROR', message: '服务暂时无法完成请求' });
+    if (kind === 'assets') return send(201, { id: `asset-${++n}` });
+    if (kind === 'versions') {
+      const owner = [...works.values()].find((w) => w.versions.some((v) => v.id === id));
+      const v = owner?.versions.find((x) => x.id === id);
+      return v ? send(200, { id: v.id, workId: owner.id, title: owner.title, label: v.label }) : send(404, { code: 'NOT_FOUND', message: 'not found' });
+    }
+    if (kind === 'works' && !id) {
+      if (rateLimitStep === 'create work')
+        return send(429, { code: 'WRITE_RATE_LIMITED', message: '发布太频繁了，请稍后再试' }, retryAfter ? { 'retry-after': String(retryAfter) } : {});
+      const parsed = JSON.parse(raw);
+      if (parsed.title === 'REJECT_FIELD')
+        return send(422, { code: 'VALIDATION_ERROR', message: 'title contains forbidden characters' });
+      if (validateCategory && !CATEGORIES.some((c) => c.kind === 'work' && c.name === parsed.category))
+        return send(422, { code: 'INVALID_CATEGORY', message: '分类不存在或已停用，请刷新后重新选择' });
+      const w = { id: `work-${++n}`, state: 'draft', versions: [], ...parsed };
+      works.set(w.id, w);
+      return send(201, w);
+    }
+    const w = works.get(id);
+    if (!w || w.deleted) return send(404, { code: 'NOT_FOUND', message: 'not found' });
+    if (req.method === 'DELETE' && !action) { w.deleted = true; return send(200, { id: w.id, deleted: true }); }
+    if (req.method === 'GET') return send(200, w);
+    if (action === 'withdraw') { w.state = 'draft'; return send(200, w); }
+    if (action === 'versions' && rateLimitStep === 'create version')
+      return send(429, { code: 'WRITE_RATE_LIMITED', message: '发布太频繁了，请稍后再试' }, retryAfter ? { 'retry-after': String(retryAfter) } : {});
+    if (action === 'versions' && !['draft', 'published'].includes(w.state)) return send(409, { code: 'CONFLICT', message: '作品待审核或已下架，暂时不能增加版本' });
+    if (req.method === 'PUT' && w.state !== 'draft') return send(409, { code: 'CONFLICT', message: '已提交作品不可原位覆盖，请发布新版本' });
+    if (action === 'versions') { const v = { id: randomUUID(), ...JSON.parse(raw) }; w.versions.push(v); return send(201, v); }
+    if (action === 'submit') { w.state = review ? 'pending' : 'published'; return send(200, w); }
+    const next = JSON.parse(raw);
+    if (validateCategory && next.category !== w.category && !CATEGORIES.some((c) => c.kind === 'work' && c.name === next.category))
+      return send(422, { code: 'INVALID_CATEGORY', message: '分类不存在或已停用，请刷新后重新选择' });
+    Object.assign(w, next);
+    return send(200, w);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { calls, works, url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => server.close(r)) };
+}
+
+const publish = (cwd, argv, community) => run({ cwd, argv: [...argv, '--json'], env: loggedIn({ ITERX_COMMUNITY_API_BASE: community, ITERX_COMMUNITY_WEB_BASE: 'https://community.test' }) });
+
+test('snapshot keeps public text only (incl. enclosure CAD source .mjs): no hidden dirs, build output, manufacturing files, 3D undo backup or images', async () => {
+  const snap = await readProjectSnapshot(await project());
+  assert.deepEqual(snap.files, ['board/netlist.json', 'design/structure/assembly.json', 'design/structure/cad/case.mjs', 'docs/00-requirement.md', 'docs/01-selection.json', 'iterx.json', 'README.md', 'sim/smoke.yaml', 'src/main.ino']);
+  assert.equal(JSON.parse(snap.content).format, 'iterx-project-v1');
+});
+
+test('first publish creates the work, later publishes only add versions; duplicate labels are refused', async () => {
+  const dir = await project();
+  const c = await fakeCommunity();
+  try {
+    const first = await publish(dir, ['--category', '工具', '--tags', 'Evan, Uno,Evan', '--cover', 'docs/cover.png'], c.url);
+    assert.equal(first.ok, true, JSON.stringify(first.error));
+    assert.equal(first.data.created, true);
+    assert.equal(first.data.url, `https://community.test/#/work/${first.data.workId}`);
+    assert.deepEqual(c.calls.map((x) => `${x.method} ${x.url}`), ['POST /api/v1/assets', 'POST /api/v1/works', 'POST /api/v1/assets', `POST /api/v1/works/${first.data.workId}/versions`, `POST /api/v1/works/${first.data.workId}/submit`]);
+    assert.ok(c.calls.every((x) => x.auth === `Bearer ${TEST_TOKEN}`));
+    const work = c.works.get(first.data.workId);
+    assert.deepEqual(work.tags, ['Evan', 'Uno']);
+    assert.equal(work.body, '# Evan 摸头灯\n');
+    assert.deepEqual(work.versions[0].manifest, { projectId: ID, license: 'CC-BY-4.0', board: 'arduino-uno', projectVersion: '1.0.0' });
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, '.iterx/community.json'), 'utf8')), { [c.url]: { workId: first.data.workId } });
+
+    const again = await publish(dir, ['--category', '工具'], c.url);
+    assert.equal(again.error.code, 'VERSION_EXISTS');
+    const second = await publish(dir, ['--category', '工具', '--label', '1.1.0'], c.url);
+    assert.equal(second.ok, true);
+    assert.equal(second.data.created, false);
+    assert.equal(second.data.workId, first.data.workId);
+    assert.ok(second.warnings.some((w) => w.code === 'WORK_METADATA_KEPT'));
+    assert.equal(c.works.size, 1);
+  } finally { await c.close(); }
+});
+
+test('stale receipt or missing category fails before any network call', async () => {
+  const dir = await project();
+  const c = await fakeCommunity();
+  try {
+    assert.equal((await publish(dir, [], c.url)).error.code, 'USAGE');
+    writeFileSync(join(dir, 'src/main.ino'), 'void setup(){}\nvoid loop(){ }\n');
+    const r = await publish(dir, ['--category', '工具'], c.url);
+    assert.equal(r.error.code, 'RECEIPT_STALE');
+    assert.equal(c.calls.length, 0);
+  } finally { await c.close(); }
+});
+
+test('a community server error names the failing step and keeps the created work id for the retry', async () => {
+  const dir = await project();
+  const c = await fakeCommunity({ failProjectUpload: true });
+  try {
+    const r = await publish(dir, ['--category', '工具'], c.url);
+    assert.equal(r.error.code, 'INTERNAL_ERROR');
+    assert.match(r.error.message, /^upload project: /);
+    assert.deepEqual(r.error.details, { step: 'upload project', status: 500 });
+    assert.match(r.error.fix, /community server failed at "upload project"/);
+    // 作品在失败前已建好并记录：重试不会再建一个
+    assert.equal(c.works.size, 1);
+    assert.ok(JSON.parse(readFileSync(join(dir, '.iterx/community.json'), 'utf8'))[c.url].workId);
+  } finally { await c.close(); }
+});
+
+test('a work still pending review is withdrawn, updated with the new cover/body and version, then submitted again', async () => {
+  const dir = await project();
+  const c = await fakeCommunity({ review: true });
+  try {
+    const first = await publish(dir, ['--category', '工具', '--cover', 'docs/cover.png'], c.url);
+    assert.equal(first.data.state, 'pending');
+    writeFileSync(join(dir, 'README.md'), '# Evan 摸头灯\n\n## 外壳\n');
+    const second = await publish(dir, ['--category', '工具', '--cover', 'docs/cover.png', '--label', '1.1.0'], c.url);
+    assert.equal(second.ok, true, JSON.stringify(second.error));
+    const id = first.data.workId;
+    assert.deepEqual(c.calls.slice(5).map((x) => `${x.method} ${x.url}`), [`GET /api/v1/works/${id}`, `POST /api/v1/works/${id}/withdraw`, 'POST /api/v1/assets', `PUT /api/v1/works/${id}`, 'POST /api/v1/assets', `POST /api/v1/works/${id}/versions`, `POST /api/v1/works/${id}/submit`]);
+    const work = c.works.get(id);
+    assert.equal(work.state, 'pending');
+    assert.equal(work.body, '# Evan 摸头灯\n\n## 外壳\n');
+    assert.deepEqual(work.versions.map((v) => v.label), ['1.0.0', '1.1.0']);
+    assert.ok(second.warnings.some((w) => w.code === 'WORK_RESUBMITTED'));
+  } finally { await c.close(); }
+});
+
+test('a project imported from the community is published as a new work marked "forked from" its source version', async () => {
+  const c = await fakeCommunity();
+  try {
+    const original = await publish(await project(), ['--category', '工具'], c.url);
+    const fork = await project();
+    const record = (versionId) => writeFileSync(join(fork, 'docs/community-source.json'), `${JSON.stringify({ format: 'iterx-community-source-v1', versionId }, null, 2)}\n`);
+    record(original.data.versionId);
+    const r = await publish(fork, ['--category', '工具'], c.url);
+    assert.equal(r.ok, true, JSON.stringify(r.error));
+    assert.deepEqual(r.data.source, { id: original.data.versionId, workId: original.data.workId, title: 'evan-lamp', label: '1.0.0' });
+    assert.equal(c.works.get(r.data.workId).versions[0].sourceVersionId, original.data.versionId);
+    assert.match(r.data.text, /forked from evan-lamp 1\.0\.0/);
+
+    // 给自己的作品追加版本不再标注来源，也不再查询
+    const before = c.calls.length;
+    const next = await publish(fork, ['--category', '工具', '--label', '1.1.0'], c.url);
+    assert.equal(next.data.source, null);
+    assert.equal(c.works.get(r.data.workId).versions[1].sourceVersionId, undefined);
+    assert.ok(c.calls.slice(before).every((x) => !x.url.includes('/versions/')));
+
+    // 来源不可访问：照常发布，告警且不标注
+    const orphan = await project();
+    writeFileSync(join(orphan, 'docs/community-source.json'), JSON.stringify({ format: 'iterx-community-source-v1', versionId: randomUUID() }));
+    const lost = await publish(orphan, ['--category', '工具'], c.url);
+    assert.equal(lost.ok, true, JSON.stringify(lost.error));
+    assert.equal(lost.data.source, null);
+    assert.ok(lost.warnings.some((w) => w.code === 'SOURCE_UNAVAILABLE'));
+    assert.equal(c.works.get(lost.data.workId).versions[0].sourceVersionId, undefined);
+  } finally { await c.close(); }
+});
+
+test('the source record is read only in its exact format; dry-run shows it without any network call', async () => {
+  const dir = await project();
+  const id = randomUUID();
+  writeFileSync(join(dir, 'docs/community-source.json'), JSON.stringify({ format: 'other', versionId: id }));
+  assert.equal((await readProjectSnapshot(dir)).sourceVersionId, null);
+  writeFileSync(join(dir, 'docs/community-source.json'), JSON.stringify({ format: 'iterx-community-source-v1', versionId: id }));
+  assert.equal((await readProjectSnapshot(dir)).sourceVersionId, id);
+  const c = await fakeCommunity();
+  try {
+    const dry = await publish(dir, ['--category', '工具', '--dry-run'], c.url);
+    assert.equal(dry.data.sourceVersionId, id);
+    assert.equal(c.calls.length, 0);
+  } finally { await c.close(); }
+});
+
+const sha = (text) => createHash('sha256').update(text).digest('hex');
+
+test('--attach: each file is uploaded with its SHA-256 after the snapshot, and the version lists files in order (no assetId)', async () => {
+  const dir = await project();
+  writeFileSync(join(dir, 'build/firmware.bin'), 'BIN');
+  const outside = mkdtempSync(join(tmpdir(), 'iterx-attach-'));
+  writeFileSync(join(outside, 'evan-lamp-setup.zip'), 'PK-installer');
+  const c = await fakeCommunity();
+  try {
+    const r = await publish(dir, ['--category', '工具', '--attach', 'build/firmware.bin', '--attach', join(outside, 'evan-lamp-setup.zip')], c.url);
+    assert.equal(r.ok, true, JSON.stringify(r.error));
+    const id = r.data.workId;
+    assert.deepEqual(c.calls.map((x) => `${x.method} ${x.url}`), ['POST /api/v1/works', 'POST /api/v1/assets', 'POST /api/v1/assets', 'POST /api/v1/assets', `POST /api/v1/works/${id}/versions`, `POST /api/v1/works/${id}/submit`]);
+    const [project, bin, zip] = c.calls.slice(1, 4);
+    assert.match(project.raw, /filename="project\.iterx-project\.json"/);
+    assert.match(bin.raw, /filename="firmware\.bin"/);
+    assert.match(bin.raw, /\r\n\r\nBIN\r\n/);
+    assert.equal(bin.sha, sha('BIN'));
+    assert.match(zip.raw, /filename="evan-lamp-setup\.zip"/);
+    assert.equal(zip.sha, sha('PK-installer'));
+    const body = JSON.parse(c.calls[4].raw);
+    assert.deepEqual(body.files, ['asset-2', 'asset-3', 'asset-4']);
+    assert.equal('assetId' in body, false);
+    assert.deepEqual(r.data.attachments.map((f) => [f.filename, f.bytes]), [['firmware.bin', 3], ['evan-lamp-setup.zip', 12]]);
+
+    // 不带附件时版本也只用 files
+    await publish(dir, ['--category', '工具', '--label', '1.1.0'], c.url);
+    const plain = JSON.parse(c.calls.find((x, i) => i > 5 && x.url.endsWith('/versions')).raw);
+    assert.deepEqual(plain.files.length, 1);
+    assert.equal('assetId' in plain, false);
+  } finally { await c.close(); }
+});
+
+test('--attach --dry-run lists path, filename, bytes and sha256 without any network call', async () => {
+  const dir = await project();
+  writeFileSync(join(dir, 'build/firmware.bin'), 'BIN');
+  const c = await fakeCommunity();
+  try {
+    const dry = await publish(dir, ['--category', '工具', '--attach', 'build/firmware.bin', '--dry-run'], c.url);
+    assert.equal(dry.ok, true, JSON.stringify(dry.error));
+    assert.deepEqual(dry.data.attachments, [{ path: join(dir, 'build/firmware.bin'), filename: 'firmware.bin', bytes: 3, sha256: sha('BIN') }]);
+    assert.match(dry.data.text, /1 attachment\(s\): firmware\.bin/);
+    assert.equal(c.calls.length, 0);
+  } finally { await c.close(); }
+});
+
+test('--attach is validated locally before any network call (exit 2)', async () => {
+  const dir = await project();
+  writeFileSync(join(dir, 'build/firmware.bin'), 'BIN');
+  writeFileSync(join(dir, 'build/copy.bin'), 'BIN');
+  mkdirSync(join(dir, 'build/other'));
+  writeFileSync(join(dir, 'build/other/firmware.bin'), 'BIN2');
+  writeFileSync(join(dir, 'build/empty.bin'), '');
+  writeFileSync(join(dir, 'old.iterx-project.json'), '{}');
+  writeFileSync(join(dir, 'build/huge.bin'), '');
+  truncateSync(join(dir, 'build/huge.bin'), 100 * 1024 * 1024 + 1);
+  const many = Array.from({ length: 10 }, (_, i) => { writeFileSync(join(dir, `build/p${i}.bin`), `P${i}`); return ['--attach', `build/p${i}.bin`]; }).flat();
+  const c = await fakeCommunity();
+  const cases = [
+    [['--attach', 'build/missing.bin'], 'ATTACHMENT_INVALID', /cannot read attachment build\/missing\.bin \(ENOENT\)/],
+    [['--attach', 'build'], 'ATTACHMENT_INVALID', /is not a file/],
+    [['--attach', 'build/empty.bin'], 'ATTACHMENT_INVALID', /is empty/],
+    [['--attach', 'old.iterx-project.json'], 'ATTACHMENT_INVALID', /generated by iterx publish/],
+    [['--attach', 'docs/cover.png'], 'ATTACHMENT_INVALID', /images are not version files/],
+    [['--attach', 'build/firmware.bin', '--attach', 'build/firmware.bin'], 'ATTACHMENT_INVALID', /same content/],
+    [['--attach', 'build/firmware.bin', '--attach', 'build/copy.bin'], 'ATTACHMENT_INVALID', /same content/],
+    [['--attach', 'build/firmware.bin', '--attach', 'build/other/firmware.bin'], 'ATTACHMENT_INVALID', /same file name/],
+    [['--attach', 'build/huge.bin'], 'ATTACHMENT_TOO_LARGE', /at most 104857600 B/],
+    [many, 'TOO_MANY_ATTACHMENTS', /project snapshot plus 9 attachments \(got 10\)/],
+  ];
+  try {
+    for (const [argv, code, message] of cases) {
+      const r = await publish(dir, ['--category', '工具', ...argv], c.url);
+      assert.equal(r.error?.code, code, `${argv.join(' ')} → ${JSON.stringify(r.error)}`);
+      assert.match(r.error.message, message);
+      assert.ok(r.error.fix);
+      assert.equal(r.exitCode, 2);
+    }
+    assert.equal(c.calls.length, 0);
+  } finally { await c.close(); }
+});
+
+test('publish --images uploads up to 6 gallery images on initial draft creation, deduplicating SHA-256 with --cover', async () => {
+  const dir = await project();
+  writeFileSync(join(dir, 'docs/shot2.jpg'), 'JPG-2');
+  writeFileSync(join(dir, 'docs/shot3.webp'), 'WEBP-3');
+  const seven = Array.from({ length: 7 }, (_, i) => {
+    const rel = `docs/g${i}.png`;
+    writeFileSync(join(dir, rel), `IMG-${i}`);
+    return rel;
+  }).join(',');
+  const c = await fakeCommunity();
+  try {
+    const tooMany = await publish(dir, ['--category', '工具', '--images', seven], c.url);
+    assert.equal(tooMany.error?.code, 'TOO_MANY_IMAGES');
+    assert.equal(tooMany.exitCode, 2);
+    assert.equal(c.calls.length, 0);
+
+    const dry = await publish(dir, ['--category', '工具', '--cover', 'docs/cover.png', '--images', 'docs/cover.png,docs/shot2.jpg', '--dry-run'], c.url);
+    assert.equal(dry.ok, true, JSON.stringify(dry.error));
+    assert.deepEqual(dry.data.images.map((x) => x.filename), ['cover.png', 'shot2.jpg']);
+    assert.equal(c.calls.length, 0);
+
+    const live = await publish(dir, ['--category', '工具', '--cover', 'docs/cover.png', '--images', 'docs/cover.png,docs/shot2.jpg,docs/shot3.webp'], c.url);
+    assert.equal(live.ok, true, JSON.stringify(live.error));
+    const work = c.works.get(live.data.workId);
+    // cover.png 仅上传一次（asset-1），shot2.jpg（asset-2）、shot3.webp（asset-3）各一次
+    assert.equal(work.coverAssetId, 'asset-1');
+    assert.deepEqual(work.imageAssetIds, ['asset-1', 'asset-2', 'asset-3']);
+    assert.deepEqual(c.calls.map((x) => `${x.method} ${x.url}`), [
+      'POST /api/v1/assets',
+      'POST /api/v1/assets',
+      'POST /api/v1/assets',
+      'POST /api/v1/works',
+      'POST /api/v1/assets',
+      `POST /api/v1/works/${live.data.workId}/versions`,
+      `POST /api/v1/works/${live.data.workId}/submit`,
+    ]);
+  } finally { await c.close(); }
+});
+
+test('publish scans relative markdown images in README.md, deduplicates SHA-256, rewrites server body without mutating local or snapshot files', async () => {
+  const dir = await project();
+  writeFileSync(join(dir, 'docs/wiring.webp'), 'WEBP-wiring');
+  const md = [
+    '# Evan 摸头灯',
+    '',
+    '![封面实拍](docs/cover.png)',
+    '![接线图](./docs/wiring.webp "接线说明")',
+    '![重复封面](docs/cover.png)',
+    '',
+    '```md',
+    '![代码块跳过](docs/not-found.png)',
+    '```',
+    '',
+    '外链 ![外链](https://example.com/pic.png) 与 data ![内联](data:image/png;base64,AAAA) 保留原样。',
+    '',
+  ].join('\n');
+  const c = await fakeCommunity();
+  try {
+    // 缺失或越界的本地内嵌图片在联网前（含 --dry-run）即拦截
+    writeFileSync(join(dir, 'README.md'), '# 坏引用\n![缺图](docs/missing.png)\n');
+    const broken = await publish(dir, ['--category', '工具', '--dry-run'], c.url);
+    assert.equal(broken.error?.code, 'USAGE');
+    assert.equal(broken.exitCode, 2);
+    writeFileSync(join(dir, 'README.md'), '# 越界\n![越界](../secret.png)\n');
+    assert.equal((await publish(dir, ['--category', '工具', '--dry-run'], c.url)).error?.code, 'USAGE');
+    assert.equal(c.calls.length, 0);
+
+    // 正常带内嵌图的 dry-run 报告 inlineImages，零网络调用
+    writeFileSync(join(dir, 'README.md'), md);
+    const dry = await publish(dir, ['--category', '工具', '--cover', 'docs/cover.png', '--dry-run'], c.url);
+    assert.equal(dry.ok, true, JSON.stringify(dry.error));
+    assert.deepEqual(dry.data.inlineImages.map((x) => x.path), ['docs/cover.png', 'docs/wiring.webp']);
+    assert.equal(c.calls.length, 0);
+
+    // 正式发布：docs/cover.png 与 --cover 共享 SHA-256 仅传一次（asset-1），docs/wiring.webp 为 asset-2
+    const live = await publish(dir, ['--category', '工具', '--cover', 'docs/cover.png'], c.url);
+    assert.equal(live.ok, true, JSON.stringify(live.error));
+    const work = c.works.get(live.data.workId);
+    assert.equal(work.coverAssetId, 'asset-1');
+    assert.match(work.body, /!\[封面实拍\]\(\/api\/v1\/assets\/asset-1\)/);
+    assert.match(work.body, /!\[重复封面\]\(\/api\/v1\/assets\/asset-1\)/);
+    assert.match(work.body, /!\[接线图\]\(\/api\/v1\/assets\/asset-2 "接线说明"\)/);
+    assert.doesNotMatch(work.body, new RegExp(c.url));
+    assert.match(work.body, /!\[代码块跳过\]\(docs\/not-found\.png\)/);
+    assert.match(work.body, /!\[外链\]\(https:\/\/example\.com\/pic\.png\)/);
+    // 本地 README.md 与上传快照中的 README.md 均保持原相对路径，不被破坏
+    assert.equal(readFileSync(join(dir, 'README.md'), 'utf8'), md);
+    const snap = await readProjectSnapshot(dir);
+    assert.equal(JSON.parse(snap.content).files.find((f) => f.path === 'README.md')?.content, md);
+  } finally { await c.close(); }
+});
+
+test('publish INVALID_CATEGORY attaches available work category names and slugs to error.fix and error.details', async () => {
+  const dir = await project();
+  const c = await fakeCommunity({ validateCategory: true });
+  try {
+    const bySlug = await publish(dir, ['--category', 'tools'], c.url);
+    assert.equal(bySlug.ok, false);
+    assert.equal(bySlug.error.code, 'INVALID_CATEGORY');
+    assert.match(bySlug.error.fix, /工具/);
+    assert.match(bySlug.error.fix, /智能家居\/smart-home/);
+    assert.doesNotMatch(bySlug.error.fix, /work id is kept/);
+    assert.deepEqual(bySlug.error.details.categories.map((x) => [x.name, x.slug]), [['工具', 'tools'], ['智能家居', 'smart-home'], ['机器人', 'robotics']]);
+  } finally { await c.close(); }
+});
+
+test('CLI-043: 429 WRITE_RATE_LIMITED reports wait-and-retry guidance (with Retry-After) instead of fieldFix, and only claims workId is kept when recorded', async () => {
+  const dir1 = await project();
+  const c1 = await fakeCommunity({ rateLimitStep: 'create work', retryAfter: '45' });
+  try {
+    const r = await publish(dir1, ['--category', '工具'], c1.url);
+    assert.equal(r.ok, false);
+    assert.equal(r.error.code, 'WRITE_RATE_LIMITED');
+    assert.deepEqual(r.error.details, { step: 'create work', status: 429, retryAfter: 45 });
+    assert.match(r.error.fix, /rate limited at "create work" \(retry after 45s\); wait before retrying iterx publish without changing valid input fields/);
+    assert.doesNotMatch(r.error.fix, /fix the reported field/);
+    assert.doesNotMatch(r.error.fix, /work id is kept/);
+  } finally { await c1.close(); }
+
+  const dir2 = await project();
+  const c2 = await fakeCommunity({ rateLimitStep: 'create version' });
+  try {
+    const r = await publish(dir2, ['--category', '工具'], c2.url);
+    assert.equal(r.ok, false);
+    assert.equal(r.error.code, 'WRITE_RATE_LIMITED');
+    assert.deepEqual(r.error.details, { step: 'create version', status: 429 });
+    assert.match(r.error.fix, /rate limited at "create version"; wait before retrying iterx publish \(the work id is kept\) without changing valid input fields/);
+    assert.doesNotMatch(r.error.fix, /fix the reported field/);
+  } finally { await c2.close(); }
+
+  const dir3 = await project();
+  const c3 = await fakeCommunity();
+  try {
+    const r = await publish(dir3, ['--category', '工具', '--title', 'REJECT_FIELD'], c3.url);
+    assert.equal(r.ok, false);
+    assert.equal(r.error.code, 'VALIDATION_ERROR');
+    assert.equal(r.error.fix, 'fix the reported field, then retry iterx publish');
+  } finally { await c3.close(); }
+});
+
+test('CLI-046: deleting a stuck/pending work via iterx work delete --yes lets subsequent iterx publish create a fresh work', async () => {
+  const dir = await project();
+  const c = await fakeCommunity({ review: true });
+  try {
+    const first = await publish(dir, ['--category', '工具'], c.url);
+    assert.equal(first.ok, true, JSON.stringify(first.error));
+    const firstId = first.data.workId;
+    assert.equal(c.works.get(firstId)?.state, 'pending');
+
+    const del = await runWork({ cwd: dir, argv: ['delete', '--yes', '--json'], env: loggedIn({ ITERX_COMMUNITY_API_BASE: c.url }) });
+    assert.equal(del.ok, true, JSON.stringify(del.error));
+    assert.equal(del.data.workId, firstId);
+    assert.equal(del.data.localRecordCleared, true);
+
+    const second = await publish(dir, ['--category', '工具'], c.url);
+    assert.equal(second.ok, true, JSON.stringify(second.error));
+    assert.notEqual(second.data.workId, firstId);
+  } finally { await c.close(); }
+});
+
+test('CLI-050: iterx publish --version <ver> --json is NOT hijacked by top-level pkg.version (returns JSON USAGE with --label hint), while iterx --version and -v still print pkg.version', async () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const runCli = async (argv, env = {}) => {
+    let out = '';
+    let err = '';
+    const io = { stdout: { write: (s) => { out += s; } }, stderr: { write: (s) => { err += s; } } };
+    const code = await main(argv, io, loggedIn({ ...process.env, ITERX_NO_BRIDGE: '1', ...env }));
+    return { code, out, err };
+  };
+
+  // 顶层无子命令时 --version / -v 仍正常输出 CLI 版本号并返回 0
+  const vLong = await runCli(['--version']);
+  assert.equal(vLong.code, 0);
+  assert.equal(vLong.out, `${pkg.version}\n`);
+  const vShort = await runCli(['-v']);
+  assert.equal(vShort.code, 0);
+  assert.equal(vShort.out, `${pkg.version}\n`);
+
+  // 子命令 publish 之后误传 --version 0.1.0：绝不能静默输出 0.9.0 并返回 0，而必须返回 JSON USAGE 信封并提示 --label
+  const dir = await project();
+  const c = await fakeCommunity();
+  try {
+    const res = await runCli(['publish', '--cwd', dir, '--category', '工具', '--title', '测试', '--version', '0.1.0', '--json'], {
+      ITERX_COMMUNITY_API_BASE: c.url,
+    });
+    assert.equal(res.code, 2, `expected exit 2, got ${res.code} with stdout=${JSON.stringify(res.out)}`);
+    assert.notEqual(res.out.trim(), pkg.version);
+    const envl = JSON.parse(res.out);
+    assert.equal(envl.ok, false);
+    assert.equal(envl.error.code, 'USAGE');
+    assert.match(envl.error.fix, /--label <ver>/);
+    assert.equal(c.calls.length, 0);
+  } finally { await c.close(); }
+});
+
+test('CLI-065-1: publish without --notes detects starter template placeholder in iterx.json.description, warns, and uses project summary instead', async () => {
+  const blinkSpec = JSON.parse(readFileSync(new URL('../templates/blink/recipe.json', import.meta.url), 'utf8'));
+  const dir = await project();
+  const manifest = JSON.parse(readFileSync(join(dir, 'iterx.json'), 'utf8'));
+  manifest.name = '赛尔号·阿铁打 圆屏桌宠机器人';
+  manifest.description = blinkSpec.requirement;
+  writeFileSync(join(dir, 'iterx.json'), JSON.stringify(manifest, null, 2));
+
+  const c = await fakeCommunity();
+  try {
+    const res = await publish(dir, ['--category', '工具'], c.url);
+    assert.equal(res.ok, true, JSON.stringify(res.error));
+    assert.ok(res.warnings.some((w) => w.code === 'STARTER_DESCRIPTION_FALLBACK'), `expected STARTER_DESCRIPTION_FALLBACK warning, got ${JSON.stringify(res.warnings)}`);
+    const notes = c.works.get(res.data.workId).versions[0].notes;
+    assert.notEqual(notes, blinkSpec.requirement);
+    assert.equal(notes, '赛尔号·阿铁打 圆屏桌宠机器人 (arduino-uno)');
+
+    const explicit = await publish(dir, ['--category', '工具', '--label', '1.0.1', '--notes', '首版发布说明'], c.url);
+    assert.equal(explicit.ok, true, JSON.stringify(explicit.error));
+    assert.equal(explicit.warnings.some((w) => w.code === 'STARTER_DESCRIPTION_FALLBACK'), false);
+    assert.equal(c.works.get(res.data.workId).versions[1].notes, '首版发布说明');
+  } finally { await c.close(); }
+});

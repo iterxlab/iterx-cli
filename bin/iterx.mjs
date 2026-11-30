@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+/**
+ * [INPUT]: 依赖 src/cli.mjs 的 main(argv)，node:child_process 的 spawn，node:os 的信号编号表。
+ * [OUTPUT]: `iterx` 可执行入口（无导出）。
+ * [POS]: bin 的唯一文件。环境配置了 HTTP(S) 代理时以 NODE_USE_ENV_PROXY=1 重启自身一次，让 Node 自带 fetch
+ *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）。重启时把 localhost/127.0.0.1/::1
+ *        并入 NO_PROXY 与 no_proxy（保留用户原有条目），本机回环（桌面端桥接、测试假服务）永不经代理。
+ *        子进程被信号杀死时以 128+信号号退出（Ctrl-C → 130）；终端信号（SIGINT/SIGQUIT）本就发给整个前台进程组，
+ *        有终端时不再转发，避免子进程收到两次。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { spawn } from 'node:child_process';
+import { constants } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
+
+/** NO_PROXY ∪ no_proxy ∪ 回环。undici 先读小写 no_proxy，所以两个变量写成同一份。 */
+function noProxyWithLoopback(env) {
+  const items = [env.no_proxy, env.NO_PROXY].flatMap((v) => String(v ?? '').split(/[\s,]+/)).filter(Boolean);
+  return [...new Set([...items, ...LOOPBACK])].join(',');
+}
+
+function wantsProxyReexec(env) {
+  const proxy = env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy;
+  const [maj, min] = process.versions.node.split('.').map(Number);
+  const supported = maj >= 24 || (maj === 22 && min >= 21);
+  return Boolean(proxy && /^https?:\/\//i.test(proxy) && supported && env.NODE_USE_ENV_PROXY === undefined && env.ITERX_NO_PROXY_REEXEC !== '1');
+}
+
+/* ------------------------------------------------------------------ *
+ * 子进程监护：信号转发 + 退出码透传
+ * ------------------------------------------------------------------ */
+
+const TERMINAL_SIGNALS = new Set(['SIGINT', 'SIGQUIT']);
+const hasTerminal = () => Boolean(process.stdin.isTTY || process.stdout.isTTY || process.stderr.isTTY);
+
+function reexec(env) {
+  const noProxy = noProxyWithLoopback(env);
+  const child = spawn(process.execPath, ['--disable-warning=UNDICI-EHPA', ...process.execArgv, fileURLToPath(import.meta.url), ...process.argv.slice(2)], {
+    stdio: 'inherit', env: { ...env, NODE_USE_ENV_PROXY: '1', NO_PROXY: noProxy, no_proxy: noProxy },
+  });
+  for (const sig of ['SIGINT', 'SIGQUIT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, () => {
+      // 终端按键产生的信号已由内核发给整组（含子进程）；只有被单独 kill 本进程时才需要转发
+      if (TERMINAL_SIGNALS.has(sig) && hasTerminal()) return;
+      try { child.kill(sig); } catch { /* 已退出 */ }
+    });
+  }
+  child.on('exit', (code, signal) => { process.exitCode = signal ? 128 + (constants.signals[signal] ?? 0) : code ?? 0; });
+  child.on('error', (e) => { process.stderr.write(`iterx: cannot start: ${e.message}\n`); process.exitCode = 1; });
+}
+
+// `iterx ... --json | head` 等下游提前关闭管道：EPIPE 是正常结束，不打印未处理异常堆栈。
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (e) => {
+    if (e?.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+    throw e;
+  });
+}
+
+if (wantsProxyReexec(process.env)) reexec(process.env);
+else {
+  const { main } = await import('../src/cli.mjs');
+  process.exitCode = await main(process.argv.slice(2));
+}

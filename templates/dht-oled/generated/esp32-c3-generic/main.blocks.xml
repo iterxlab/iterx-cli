@@ -1,0 +1,392 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="arduino_declaration_group" x="340" y="20">
+    <statement name="INCLUDES">
+      <block type="arduino_include_raw">
+        <field name="CODE">#include &lt;Wire.h&gt;</field>
+      <next>
+      <block type="arduino_include_raw">
+        <field name="CODE">#include &lt;DHT.h&gt;</field>
+      <next>
+      <block type="arduino_include_raw">
+        <field name="CODE">#include &lt;Adafruit_GFX.h&gt;</field>
+      <next>
+      <block type="arduino_include_raw">
+        <field name="CODE">#include &lt;Adafruit_SSD1306.h&gt;</field>
+      </block>
+      </next>
+      </block>
+      </next>
+      </block>
+      </next>
+      </block>
+    </statement>
+    <statement name="DEFINES">
+      <block type="arduino_define_raw">
+        <field name="SEMANTIC_SUMMARY">DHT22 数据</field>
+        <data>{&quot;semanticSource&quot;:&quot;comment&quot;,&quot;semanticSummary&quot;:&quot;DHT22 数据&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="CODE">constexpr int DHT_PIN = 4;</field>
+      <next>
+      <block type="arduino_define_raw">
+        <field name="SEMANTIC_SUMMARY">OLED I2C SDA</field>
+        <data>{&quot;semanticSource&quot;:&quot;comment&quot;,&quot;semanticSummary&quot;:&quot;OLED I2C SDA&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="CODE">constexpr int SDA_PIN = 8;</field>
+      <next>
+      <block type="arduino_define_raw">
+        <field name="SEMANTIC_SUMMARY">OLED I2C SCL</field>
+        <data>{&quot;semanticSource&quot;:&quot;comment&quot;,&quot;semanticSummary&quot;:&quot;OLED I2C SCL&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="CODE">constexpr int SCL_PIN = 9;</field>
+      <next>
+      <block type="arduino_define_raw">
+        <field name="CODE">constexpr uint8_t OLED_ADDR = 0x3C;</field>
+      <next>
+      <block type="arduino_define_raw">
+        <field name="CODE">constexpr unsigned long READ_MS = 2000;</field>
+      </block>
+      </next>
+      </block>
+      </next>
+      </block>
+      </next>
+      </block>
+      </next>
+      </block>
+    </statement>
+    <statement name="GLOBALS">
+      <block type="arduino_global_raw">
+        <field name="CODE">DHT dht(DHT_PIN, DHT22);</field>
+      <next>
+      <block type="arduino_global_raw">
+        <field name="CODE">Adafruit_SSD1306 display(128, 64, &amp;Wire, -1);</field>
+      <next>
+      <block type="arduino_global_declaration">
+        <field name="SEMANTIC_SUMMARY">last Read 全局变量</field>
+        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;last Read 全局变量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="TYPE">unsigned long</field>
+        <field name="NAME">lastRead</field>
+        <field name="VALUE">0</field>
+      </block>
+      </next>
+      </block>
+      </next>
+      </block>
+    </statement>
+    <statement name="DECLARATIONS">
+      <block type="arduino_forward_declaration">
+        <field name="CODE">void showLine(const char *a, const char *b);</field>
+      </block>
+    </statement>
+  </block>
+  <block type="arduino_function_group" x="660" y="20">
+    <statement name="FUNCTIONS">
+      <block type="arduino_function_definition">
+        <field name="RETURN_TYPE">void</field>
+        <field name="NAME">showLine</field>
+        <field name="PARAMS">const char *a, const char *b</field>
+        <statement name="BODY">
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 display.clearDisplay</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">display</field>
+            <field name="METHOD">clearDisplay</field>
+            <field name="ARGS"></field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 display.setTextSize</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">display</field>
+            <field name="METHOD">setTextSize</field>
+            <field name="ARGS">2</field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 display.setTextColor</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">display</field>
+            <field name="METHOD">setTextColor</field>
+            <field name="ARGS">SSD1306_WHITE</field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 display.setCursor</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">display</field>
+            <field name="METHOD">setCursor</field>
+            <field name="ARGS">0, 0</field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 display.println</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">display</field>
+            <field name="METHOD">println</field>
+            <field name="ARGS">a</field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 display.println</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">display</field>
+            <field name="METHOD">println</field>
+            <field name="ARGS">b</field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">调用 display.display</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">display</field>
+            <field name="METHOD">display</field>
+            <field name="ARGS"></field>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+  <block type="arduino_setup" x="20" y="20">
+        <statement name="SETUP">
+          <block type="serial_begin">
+            <field name="SEMANTIC_SUMMARY">启动串口通信 115200 baud</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="BAUD">115200</field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">启动 Wire</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">Wire</field>
+            <field name="METHOD">begin</field>
+            <field name="ARGS">SDA_PIN, SCL_PIN</field>
+          <next>
+          <block type="arduino_method_call">
+            <field name="SEMANTIC_SUMMARY">启动 dht</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="RECEIVER">dht</field>
+            <field name="METHOD">begin</field>
+            <field name="ARGS"></field>
+          <next>
+          <block type="controls_if">
+            <value name="IF0">
+              <block type="logic_negate">
+                <value name="BOOL">
+                  <block type="arduino_raw_expression">
+                    <field name="CODE">display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="serial_print">
+                <field name="SEMANTIC_SUMMARY">打印到串口</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <value name="TEXT">
+                  <block type="text">
+                    <field name="TEXT">oled:missing</field>
+                  </block>
+                </value>
+                <field name="NEWLINE">TRUE</field>
+              </block>
+            </statement>
+          <next>
+          <block type="arduino_function_call">
+            <field name="SEMANTIC_SUMMARY">执行函数 showLine</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="NAME">showLine</field>
+            <field name="ARGS">&quot;iterx&quot;, &quot;ready&quot;</field>
+          <next>
+          <block type="serial_print">
+            <field name="SEMANTIC_SUMMARY">打印到串口</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="TEXT">
+              <block type="text">
+                <field name="TEXT">iterx:ready</field>
+              </block>
+            </value>
+            <field name="NEWLINE">TRUE</field>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+        </statement>
+  </block>
+  <block type="arduino_loop" x="20" y="400">
+        <statement name="LOOP">
+          <block type="arduino_variable_declaration">
+            <field name="SEMANTIC_SUMMARY">准备变量 now</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="TYPE">const unsigned long</field>
+            <field name="NAME">now</field>
+            <field name="VALUE">millis()</field>
+          <next>
+          <block type="arduino_raw_statement">
+            <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="CODE">if (now - lastRead &lt; READ_MS) return;</field>
+          <next>
+          <block type="arduino_assignment">
+            <field name="SEMANTIC_SUMMARY">设置 lastRead</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="TARGET">lastRead</field>
+            <field name="VALUE">now</field>
+          <next>
+          <block type="arduino_variable_declaration">
+            <field name="SEMANTIC_SUMMARY">准备变量 t</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="TYPE">const float</field>
+            <field name="NAME">t</field>
+            <field name="VALUE">dht.readTemperature()</field>
+          <next>
+          <block type="arduino_variable_declaration">
+            <field name="SEMANTIC_SUMMARY">准备变量 h</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="TYPE">const float</field>
+            <field name="NAME">h</field>
+            <field name="VALUE">dht.readHumidity()</field>
+          <next>
+          <block type="controls_if">
+            <value name="IF0">
+              <block type="logic_operation">
+                <field name="OP">OR</field>
+                <value name="A">
+                  <block type="arduino_raw_expression">
+                    <field name="CODE">isnan(t)</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="arduino_raw_expression">
+                    <field name="CODE">isnan(h)</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="serial_print">
+                <field name="SEMANTIC_SUMMARY">打印到串口</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <value name="TEXT">
+                  <block type="text">
+                    <field name="TEXT">dht:error</field>
+                  </block>
+                </value>
+                <field name="NEWLINE">TRUE</field>
+              <next>
+              <block type="arduino_function_call">
+                <field name="SEMANTIC_SUMMARY">执行函数 showLine</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="NAME">showLine</field>
+                <field name="ARGS">&quot;DHT&quot;, &quot;error&quot;</field>
+              <next>
+              <block type="arduino_return">
+                <field name="SEMANTIC_SUMMARY">结束当前函数</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="VALUE"></field>
+              </block>
+              </next>
+              </block>
+              </next>
+              </block>
+            </statement>
+          <next>
+          <block type="arduino_raw_statement">
+            <field name="SEMANTIC_SUMMARY">执行 Arduino 语句</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="CODE">char a[16], b[16];</field>
+          <next>
+          <block type="arduino_function_call">
+            <field name="SEMANTIC_SUMMARY">执行函数 snprintf</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="NAME">snprintf</field>
+            <field name="ARGS">a, sizeof a, &quot;%.1fC&quot;, t</field>
+          <next>
+          <block type="arduino_function_call">
+            <field name="SEMANTIC_SUMMARY">执行函数 snprintf</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="NAME">snprintf</field>
+            <field name="ARGS">b, sizeof b, &quot;%.0f%%&quot;, h</field>
+          <next>
+          <block type="arduino_function_call">
+            <field name="SEMANTIC_SUMMARY">执行函数 showLine</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="NAME">showLine</field>
+            <field name="ARGS">a, b</field>
+          <next>
+          <block type="serial_print">
+            <field name="SEMANTIC_SUMMARY">打印到串口</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="TEXT">
+              <block type="text">
+                <field name="TEXT">temp:</field>
+              </block>
+            </value>
+            <field name="NEWLINE">FALSE</field>
+          <next>
+          <block type="serial_print">
+            <field name="SEMANTIC_SUMMARY">打印到串口</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="TEXT">
+              <block type="variables_get">
+                <field name="VAR">t</field>
+              </block>
+            </value>
+            <field name="NEWLINE">FALSE</field>
+          <next>
+          <block type="serial_print">
+            <field name="SEMANTIC_SUMMARY">打印到串口</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="TEXT">
+              <block type="text">
+                <field name="TEXT"> hum:</field>
+              </block>
+            </value>
+            <field name="NEWLINE">FALSE</field>
+          <next>
+          <block type="serial_print">
+            <field name="SEMANTIC_SUMMARY">打印到串口</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="TEXT">
+              <block type="variables_get">
+                <field name="VAR">h</field>
+              </block>
+            </value>
+            <field name="NEWLINE">TRUE</field>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+        </statement>
+  </block>
+</xml>

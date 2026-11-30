@@ -1,0 +1,1787 @@
+{
+  "id": "1b3756bb-b1a8-4343-9521-d6cab6515c0c",
+  "slug": "iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c",
+  "part_id": "atmega168p-and-atmega328p-and-atmega328pb-a9438fbb",
+  "sku_id": "iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c",
+  "display_name": "Arduino Nano V3.x 通用核心板",
+  "kind": "MCU",
+  "subcategory": "arduino-compatible",
+  "is_full": false,
+  "vendor": "Arduino / 兼容厂",
+  "model_number": "ATmega328P / ATmega328PB / ATmega168P",
+  "summary": "Arduino Nano V3.x 兼容核心板，基于 ATmega328P/PB/168P，USB-Serial 桥 (CH340/FT232) 可选。",
+  "keywords": null,
+  "image_url": "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/sku_images/img_01.jpg",
+  "simulation_image_url": null,
+  "simulation_pin_map": null,
+  "datasheet_url": "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/doc-index.json",
+  "official_docs_link": "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/doc-index.json",
+  "taobao_image_urls": [
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/sku_images/img_01.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/sku_images/img_02.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/sku_images/img_03.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/sku_images/img_04.jpg",
+    "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/sku_images/img_05.jpg"
+  ],
+  "hardware_image_url": "https://assets.example.test/catalog-assets/sku/iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c/physical_assets/pcb_und_0017_20260515_233259_853_20260516_003210/pins_edited_pcb_und_0017_20260515_233259_853_20260516_003210.jpg",
+  "purchase_urls": [
+    {
+      "url": "https://item.taobao.com/item.htm?id=874476426810&skuId=5712152953818",
+      "channel": "taobao",
+      "price_cny": 13.53
+    }
+  ],
+  "power": {
+    "vcc_v": [5],
+    "power_source": "mixed",
+    "input_voltage_v": "USB 5V / VIN 7~12V"
+  },
+  "footprint": {
+    "size_mm": {
+      "h": 41.04,
+      "w": 18.18
+    },
+    "pin_pitch_mm": 2.54,
+    "outline_shape": "rectangle",
+    "coordinate_frame": "module_front_bottom_left_v1"
+  },
+  "pin_groups": [
+    {
+      "id": "J1",
+      "note": "Arduino Nano side header; order follows common Nano V3 silkscreen",
+      "pinout": [
+        {
+          "name": "TX1",
+          "slot": 1,
+          "index": 1,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 18.611,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "UART_TX",
+            "direction": "output"
+          },
+          "part_pin_id": "TX1",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "RX0",
+          "slot": 2,
+          "index": 2,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 26.182,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "UART_RX",
+            "direction": "input"
+          },
+          "part_pin_id": "RX0",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "RST",
+          "slot": 3,
+          "index": 3,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 33.823,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "RESET",
+            "direction": "input"
+          },
+          "part_pin_id": "RST",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "GND",
+          "slot": 4,
+          "index": 4,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 26.252,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "GND",
+            "direction": "ground"
+          },
+          "part_pin_id": "GND",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D2",
+          "slot": 5,
+          "index": 5,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 28.729,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "GPIO",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D2",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D3",
+          "slot": 6,
+          "index": 6,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 23.634,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "PWM",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D3",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D4",
+          "slot": 7,
+          "index": 7,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 18.54,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "GPIO",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D4",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D5",
+          "slot": 8,
+          "index": 8,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 31.205,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "PWM",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D5",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D6",
+          "slot": 9,
+          "index": 9,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 33.752,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "PWM",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D6",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D7",
+          "slot": 10,
+          "index": 10,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 21.087,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "GPIO",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D7",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D8",
+          "slot": 11,
+          "index": 11,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 23.705,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "GPIO",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D8",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D9",
+          "slot": 12,
+          "index": 12,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.991,
+            "y_mm": 36.37,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "PWM",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D9",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D10",
+          "slot": 13,
+          "index": 13,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 36.299,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "SPI_CS",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D10",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D11",
+          "slot": 14,
+          "index": 14,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 31.347,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "SPI_MOSI",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D11",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D12",
+          "slot": 15,
+          "index": 15,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 21.158,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "SPI_MISO",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D12",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        }
+      ],
+      "pitch_mm": 2.54
+    },
+    {
+      "id": "J2",
+      "note": "Arduino Nano opposite side header; order follows common Nano V3 silkscreen",
+      "pinout": [
+        {
+          "name": "VIN",
+          "slot": 16,
+          "index": 16,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.849,
+            "y_mm": 3.399,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "POWER_IN",
+            "direction": "power_in"
+          },
+          "part_pin_id": "VIN",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "GND",
+          "slot": 17,
+          "index": 17,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 28.8,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "GND",
+            "direction": "ground"
+          },
+          "part_pin_id": "GND_2",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "RST",
+          "slot": 18,
+          "index": 18,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.849,
+            "y_mm": 13.517,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "RESET",
+            "direction": "input"
+          },
+          "part_pin_id": "RST_2",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "5V",
+          "slot": 19,
+          "index": 19,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.849,
+            "y_mm": 10.969,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "POWER_IN",
+            "direction": "power_in"
+          },
+          "part_pin_id": "5V",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A7",
+          "slot": 20,
+          "index": 20,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.92,
+            "y_mm": 16.064,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "ANALOG",
+            "direction": "input"
+          },
+          "part_pin_id": "A7",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A6",
+          "slot": 21,
+          "index": 21,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 15.993,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "ANALOG",
+            "direction": "input"
+          },
+          "part_pin_id": "A6",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A5",
+          "slot": 22,
+          "index": 22,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.849,
+            "y_mm": 0.852,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "I2C_SCL",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "A5",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A4",
+          "slot": 23,
+          "index": 23,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 13.446,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "I2C_SDA",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "A4",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A3",
+          "slot": 24,
+          "index": 24,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 10.899,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "ANALOG",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "A3",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A2",
+          "slot": 25,
+          "index": 25,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 8.352,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "ANALOG",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "A2",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A1",
+          "slot": 26,
+          "index": 26,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 5.875,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "ANALOG",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "A1",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "A0",
+          "slot": 27,
+          "index": 27,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 3.328,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "ANALOG",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "A0",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "AREF",
+          "slot": 28,
+          "index": 28,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 16.627,
+            "y_mm": 0.781,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "ANALOG",
+            "direction": "input"
+          },
+          "part_pin_id": "AREF",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "3V3",
+          "slot": 29,
+          "index": 29,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.849,
+            "y_mm": 8.422,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "POWER_OUT",
+            "direction": "power_out"
+          },
+          "part_pin_id": "3V3",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        },
+        {
+          "name": "D13",
+          "slot": 30,
+          "index": 30,
+          "physical": {
+            "note": "S2_PHYSICAL_OUTPUT pcb_und_0017_20260515_233259_853_20260516_003210",
+            "x_mm": 0.849,
+            "y_mm": 5.946,
+            "name_visible": true,
+            "measurement_method": "cv"
+          },
+          "electrical": {
+            "role": "SPI_SCK",
+            "direction": "bidirectional"
+          },
+          "part_pin_id": "D13",
+          "source_note": "06-v2.1 fallback: pin identity inferred from local title/docs; physical coordinates pending S2_PHYSICAL"
+        }
+      ],
+      "pitch_mm": 2.54
+    }
+  ],
+  "part_model": {
+    "aliases": [
+      "Arduino Nano V3.x 通用核心板",
+      "atmega168p-and-atmega328p-and-atmega328pb-a9438fbb",
+      "ATmega328P / ATmega328PB / ATmega168P"
+    ],
+    "api_surfaces": {},
+    "application_scenarios": [],
+    "behavior_type": "mcu",
+    "category_id": "mcu",
+    "chip": "ATmega328P / ATmega328PB / ATmega168P",
+    "compatible_peripherals": [],
+    "data_version": "6",
+    "design_description": "Arduino Nano V3.x 兼容核心板，基于 ATmega328P/PB/168P，USB-Serial 桥 (CH340/FT232) 可选。",
+    "display_name": "Arduino Nano V3.x 通用核心板",
+    "evidence": {
+      "level": "image",
+      "source_refs": [
+        {
+          "note": "trusted_v6_local_asset",
+          "path": "assets/preview.jpg",
+          "source_type": "trusted_asset"
+        },
+        {
+          "note": "trusted_86_ecad_photo",
+          "path": "SKU/iterx-sku-978693708340-5933416389172-nano-328-type-c/catalog.json",
+          "source_type": "ecad_catalog"
+        },
+        {
+          "note": "copied_from_sku_images",
+          "path": "assets/preview.jpg",
+          "source_type": "ecad_image"
+        }
+      ],
+      "validated": true
+    },
+    "field_evidence": {
+      "ecad_catalog": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "trusted_v6_local_asset",
+            "path": "assets/preview.jpg",
+            "source_type": "trusted_asset"
+          },
+          {
+            "note": "trusted_86_ecad_photo",
+            "path": "SKU/iterx-sku-978693708340-5933416389172-nano-328-type-c/catalog.json",
+            "source_type": "ecad_catalog"
+          },
+          {
+            "note": "copied_from_sku_images",
+            "path": "assets/preview.jpg",
+            "source_type": "ecad_image"
+          }
+        ],
+        "validated": true
+      },
+      "pins": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "trusted_v6_local_asset",
+            "path": "assets/preview.jpg",
+            "source_type": "trusted_asset"
+          },
+          {
+            "note": "trusted_86_ecad_photo",
+            "path": "SKU/iterx-sku-978693708340-5933416389172-nano-328-type-c/catalog.json",
+            "source_type": "ecad_catalog"
+          },
+          {
+            "note": "copied_from_sku_images",
+            "path": "assets/preview.jpg",
+            "source_type": "ecad_image"
+          }
+        ],
+        "validated": true
+      },
+      "preview_asset": {
+        "level": "image",
+        "source_refs": [
+          {
+            "note": "trusted_v6_local_asset",
+            "path": "assets/preview.jpg",
+            "source_type": "trusted_asset"
+          },
+          {
+            "note": "trusted_86_ecad_photo",
+            "path": "SKU/iterx-sku-978693708340-5933416389172-nano-328-type-c/catalog.json",
+            "source_type": "ecad_catalog"
+          },
+          {
+            "note": "copied_from_sku_images",
+            "path": "assets/preview.jpg",
+            "source_type": "ecad_image"
+          }
+        ],
+        "validated": true
+      }
+    },
+    "form_factor": "module",
+    "id": "atmega168p-and-atmega328p-and-atmega328pb-a9438fbb",
+    "interfaces": [
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "inferred_from_ecad_pin_groups",
+        "pins": ["A0", "A1", "A2", "A3", "A6", "A7", "AREF"],
+        "protocol": "analog",
+        "role": "device",
+        "voltage": null
+      },
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "inferred_from_ecad_pin_groups",
+        "pins": ["D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "RST"],
+        "protocol": "gpio",
+        "role": "device",
+        "voltage": null
+      },
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "inferred_from_ecad_pin_groups",
+        "pins": ["A4", "A5"],
+        "protocol": "i2c",
+        "role": "device",
+        "voltage": null
+      },
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "inferred_from_ecad_pin_groups",
+        "pins": ["3V3", "5V", "GND", "VIN"],
+        "protocol": "power",
+        "role": "power_in",
+        "voltage": null
+      },
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "inferred_from_ecad_pin_groups",
+        "pins": ["D10", "D11", "D12", "D13"],
+        "protocol": "spi",
+        "role": "device",
+        "voltage": null
+      },
+      {
+        "address": "",
+        "bus": 0,
+        "notes": "inferred_from_ecad_pin_groups",
+        "pins": ["RX0", "TX1"],
+        "protocol": "usart",
+        "role": "device",
+        "voltage": null
+      }
+    ],
+    "lifecycle": {
+      "notes": "canonical_rebuild: sources=1; function=atmega168p+atmega328p+atmega328pb; shape=module:ordered-30-pins",
+      "review_status": "reviewed",
+      "status": "active"
+    },
+    "module": "Arduino Nano V3.x 通用核心板",
+    "power_profile": {
+      "current": {
+        "max": null,
+        "typical": null,
+        "unit": "mA"
+      },
+      "input_voltage": {
+        "max": 5,
+        "min": 5,
+        "unit": "V"
+      },
+      "logic_voltage": {
+        "nominal": 5,
+        "unit": "V"
+      },
+      "notes": "USB 5V / VIN 7~12V"
+    },
+    "schema_version": "2.5.0",
+    "simulation_models": [
+      {
+        "adapter": "web-component",
+        "asset_id": "wokwi-72776dcceab7d596",
+        "element": "wokwi-arduino-nano",
+        "engine": "wokwi",
+        "props": {},
+        "status": "runnable"
+      }
+    ],
+    "summary": "Arduino Nano V3.x 兼容核心板，基于 ATmega328P/PB/168P，USB-Serial 桥 (CH340/FT232) 可选。",
+    "tags": [
+      "arduino",
+      "arduino-compatible",
+      "atmega328",
+      "ecad_sku:iterx-sku-874274315601-5710057856235-nano-ft232-328pb-mini",
+      "ecad_sku:iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c",
+      "ecad_sku:iterx-sku-875142796279-5877624322798-nano-ch340-328pb-type-c",
+      "ecad_sku:iterx-sku-978693708340-5933416389172-nano-328-type-c",
+      "mcu",
+      "nano"
+    ],
+    "technical_specs": {
+      "schema_version": "1",
+      "specs": [
+        {
+          "group": "canonical",
+          "key": "canonical.source_count",
+          "label": "合并来源数",
+          "unit": "",
+          "value": 1,
+          "value_type": "number"
+        },
+        {
+          "group": "canonical",
+          "key": "canonical.signature",
+          "label": "Canonical 签名",
+          "unit": "",
+          "value": "atmega168p+atmega328p+atmega328pb|module:ordered-30-pins",
+          "value_type": "string"
+        }
+      ]
+    },
+    "typical_use_cases": [],
+    "visual_assets": {
+      "virtual": {
+        "path": "assets/virtual.png",
+        "sha256": "b39cab374fb5855ee58878cc3ab2d649c094241a7a9d2ab0620905347c7addaf",
+        "source": "apiyi",
+        "source_ref": "apiyi:atmega168p-and-atmega328p-and-atmega328pb-a9438fbb:1783769108"
+      }
+    }
+  },
+  "part_pins": {
+    "part_id": "atmega168p-and-atmega328p-and-atmega328pb-a9438fbb",
+    "pins": [
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "output",
+          "is_critical": false,
+          "role": "UART_TX",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "TX1",
+        "name": "TX1",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "TX",
+            "type": "usart"
+          }
+        ],
+        "type": "uart"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "input",
+          "is_critical": false,
+          "role": "UART_RX",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "RX0",
+        "name": "RX0",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "RX",
+            "type": "usart"
+          }
+        ],
+        "type": "uart"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "input",
+          "is_critical": false,
+          "role": "RESET",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "RST",
+        "name": "RST",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "RST",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "ground",
+          "is_critical": true,
+          "role": "GND",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "GND",
+        "name": "GND",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "GND",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D2",
+        "name": "D2",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D2",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "PWM",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D3",
+        "name": "D3",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D3",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D4",
+        "name": "D4",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D4",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "PWM",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D5",
+        "name": "D5",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D5",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "PWM",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D6",
+        "name": "D6",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D6",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D7",
+        "name": "D7",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D7",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "GPIO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D8",
+        "name": "D8",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D8",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "PWM",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D9",
+        "name": "D9",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "D9",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "SPI_CS",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D10",
+        "name": "D10",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "CS",
+            "type": "spi"
+          }
+        ],
+        "type": "spi"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "SPI_MOSI",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D11",
+        "name": "D11",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "MOSI",
+            "type": "spi"
+          }
+        ],
+        "type": "spi"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "SPI_MISO",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D12",
+        "name": "D12",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "MISO",
+            "type": "spi"
+          }
+        ],
+        "type": "spi"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "power_in",
+          "is_critical": true,
+          "role": "POWER_IN",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "VIN",
+        "name": "VIN",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "VIN",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "ground",
+          "is_critical": true,
+          "role": "GND",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "GND_2",
+        "name": "GND",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "GND",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "input",
+          "is_critical": false,
+          "role": "RESET",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "RST_2",
+        "name": "RST",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "RST_2",
+            "type": "gpio"
+          }
+        ],
+        "type": "gpio"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "power_in",
+          "is_critical": true,
+          "role": "POWER_IN",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "5V",
+        "name": "5V",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "5V",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "input",
+          "is_critical": false,
+          "role": "ANALOG",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A7",
+        "name": "A7",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "A7",
+            "type": "gpio"
+          }
+        ],
+        "type": "analog"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "input",
+          "is_critical": false,
+          "role": "ANALOG",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A6",
+        "name": "A6",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "A6",
+            "type": "gpio"
+          }
+        ],
+        "type": "analog"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "I2C_SCL",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A5",
+        "name": "A5",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "SCL",
+            "type": "i2c"
+          }
+        ],
+        "type": "i2c"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "I2C_SDA",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A4",
+        "name": "A4",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "SDA",
+            "type": "i2c"
+          }
+        ],
+        "type": "i2c"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "ANALOG",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A3",
+        "name": "A3",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "A3",
+            "type": "gpio"
+          }
+        ],
+        "type": "analog"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "ANALOG",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A2",
+        "name": "A2",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "A2",
+            "type": "gpio"
+          }
+        ],
+        "type": "analog"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "ANALOG",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A1",
+        "name": "A1",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "A1",
+            "type": "gpio"
+          }
+        ],
+        "type": "analog"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "ANALOG",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "A0",
+        "name": "A0",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "A0",
+            "type": "gpio"
+          }
+        ],
+        "type": "analog"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "input",
+          "is_critical": false,
+          "role": "ANALOG",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "AREF",
+        "name": "AREF",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "AREF",
+            "type": "gpio"
+          }
+        ],
+        "type": "analog"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "power_out",
+          "is_critical": false,
+          "role": "POWER_OUT",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "3V3",
+        "name": "3V3",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "3V3",
+            "type": "power"
+          }
+        ],
+        "type": "power"
+      },
+      {
+        "electrical": {
+          "alt": [],
+          "current_max": {
+            "unit": "mA",
+            "value": null
+          },
+          "description": "",
+          "direction": "bidirectional",
+          "is_critical": false,
+          "role": "SPI_SCK",
+          "voltage": {
+            "nominal": null,
+            "unit": "V"
+          }
+        },
+        "id": "D13",
+        "name": "D13",
+        "signals": [
+          {
+            "bus": 0,
+            "signal": "SCK",
+            "type": "spi"
+          }
+        ],
+        "type": "spi"
+      }
+    ],
+    "source": "document",
+    "version": "2.3.0"
+  },
+  "blocks": {
+    "slug": "iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c",
+    "blocks": [
+      {
+        "id": "iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c__call",
+        "args0": [
+          {
+            "name": "INSTANCE",
+            "type": "field_instance_dropdown",
+            "kind_filter": "MCU"
+          },
+          {
+            "name": "FN",
+            "type": "field_dropdown",
+            "options": [
+              ["read", "read"],
+              ["write", "write"]
+            ]
+          },
+          {
+            "mask": false,
+            "name": "ARG",
+            "type": "field_text_input",
+            "maxLen": 32,
+            "charset": "ascii_no_space"
+          }
+        ],
+        "colour": 180,
+        "tooltip": "Arduino Nano V3.x 通用核心板 - call",
+        "message0": "调用 %1 . %2 ( %3 )",
+        "message_en": "call %1 . %2 ( %3 )",
+        "nextStatement": null,
+        "previousStatement": null
+      },
+      {
+        "id": "iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c__call_value",
+        "args0": [
+          {
+            "name": "INSTANCE",
+            "type": "field_instance_dropdown",
+            "kind_filter": "MCU"
+          },
+          {
+            "name": "FN",
+            "type": "field_dropdown",
+            "options": [
+              ["read", "read"],
+              ["write", "write"]
+            ]
+          },
+          {
+            "mask": false,
+            "name": "ARG",
+            "type": "field_text_input",
+            "maxLen": 32,
+            "charset": "ascii_no_space"
+          }
+        ],
+        "colour": 180,
+        "output": "Number",
+        "tooltip": "Arduino Nano V3.x 通用核心板 - call_value",
+        "message0": "%1 . %2 ( %3 ) 的返回值",
+        "message_en": "value of %1 . %2 ( %3 )"
+      }
+    ],
+    "toolbox": "<category name=\"Arduino Nano V3.x 通用核心板\" colour=\"180\"><block type=\"iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c__call\"/><block type=\"iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c__call_value\"/></category>",
+    "code_gen": {
+      "language": "arduino",
+      "requires": [],
+      "auto_setup": [],
+      "generator_js": "// __auto-generated by ai-core/build-blocks; do not edit\nexport default function register(Blockly, Generator, ctx) {\n  const __slug = \"iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c\";\n  const __layer = 3;\n  const __pins = (ctx && ctx.archetypePins) || {};\n  const __instance = (ctx && ctx.instanceName) || \"type_1\";\n  Generator[\"iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c__call\"] = function (block) {\n    return `${__instance}.{{value:FN}}({{value:ARG}});\\n`;\n  };\n\n  Generator[\"iterx-sku-874476426810-5712152953818-nano-ch340-328p-type-c__call_value\"] = function (block) {\n    const code = `${__instance}.{{value:FN}}({{value:ARG}})`;\n    return [code, Generator.ORDER_FUNCTION_CALL];\n  };\n\n  if (Generator.addInclude) Generator.addInclude(\"EEPROM.h\", \"#include <EEPROM.h>\");\n}",
+      "include_headers": ["EEPROM.h"],
+      "init_snippet_template": "",
+      "loop_snippet_template": "EEPROM.read(0); // read EEPROM\nEEPROM.write(0, 0); // write EEPROM"
+    },
+    "display_name": "Arduino Nano V3.x 通用核心板",
+    "schemaVersion": "3.1.0",
+    "classification": {
+      "tag": "GENERIC",
+      "layer": 3
+    }
+  },
+  "driver": null,
+  "compatibility": [],
+  "tags": ["arduino", "nano", "atmega328"],
+  "specs": {
+    "adc": {
+      "bits": 10,
+      "count": 8,
+      "max_v": 5
+    },
+    "sram_kb": 2,
+    "flash_kb": 32,
+    "mcu_arch": "AVR",
+    "mcu_chip": "ATmega328P/ATmega328PB",
+    "clock_mhz": 16,
+    "eeprom_kb": 1,
+    "pwm_count": 6,
+    "core_count": 1,
+    "gpio_count": 22,
+    "interfaces": [
+      {
+        "type": "UART",
+        "count": 1
+      },
+      {
+        "type": "SPI",
+        "count": 1
+      },
+      {
+        "type": "I2C",
+        "count": 1
+      }
+    ],
+    "io_voltage_v": 5,
+    "onboard_features": ["usb-type-c", "led-builtin", "button-reset"],
+    "operating_temp_c": {
+      "max": 85,
+      "min": -40,
+      "unit": "C"
+    }
+  },
+  "deprecated": false,
+  "version": "3.0.0",
+  "source_note": "v2.3.0 迁移补全",
+  "created_at": "2026-05-17T13:13:31.587Z",
+  "updated_at": "2026-08-28T06:17:38.621Z",
+  "meta_ext": {
+    "catalog_entry_kind": "sku"
+  }
+}

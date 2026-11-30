@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "source": "catalog",
+      "id": "local-iterx-board-arduino-nano",
+      "instance_id": "nano-mcu",
+      "qty": 1,
+      "firmware_board_id": "arduino-nano-new",
+      "firmware_toolchain": "arduino-cli",
+      "protocol_config": {
+        "protocol": "gpio",
+        "parameters": {
+          "button_increment_pin": "D2",
+          "button_decrement_pin": "D3",
+          "oled_sda_pin": "D18",
+          "oled_scl_pin": "D19"
+        }
+      }
+    },
+    {
+      "source": "catalog",
+      "id": "ssd1306-2456fc00",
+      "sku_id": "iterx-sku-571499835788-5016190123581-0-96-oled",
+      "instance_id": "oled-ssd1306",
+      "qty": 1,
+      "protocol_config": {
+        "protocol": "i2c",
+        "bus": "0",
+        "i2c_address": "0x3C",
+        "clock_hz": 400000
+      }
+    },
+    {
+      "source": "catalog",
+      "id": "pushbutton-6mm-7025e56c",
+      "instance_id": "button-increment",
+      "qty": 1
+    },
+    {
+      "source": "catalog",
+      "id": "pushbutton-6mm-7025e56c",
+      "instance_id": "button-decrement",
+      "qty": 1
+    }
+  ],
+  "connections": [
+    {
+      "id": "conn-i2c",
+      "source": 0,
+      "target": 1,
+      "label": "D18/D19｜I2C"
+    },
+    {
+      "id": "conn-increment",
+      "source": 2,
+      "target": 0,
+      "label": "D2｜加 1"
+    },
+    {
+      "id": "conn-decrement",
+      "source": 3,
+      "target": 0,
+      "label": "D3｜减 1"
+    }
+  ],
+  "layout": {},
+  "notes": "真实目录件。主控选用的 Arduino Nano 目录件具有 verified 引脚能力。两个 6 mm 轻触按键均为 GPIO 输入，低电平有效，配合 Arduino 内部上拉；USB 5V 供电，不创建任何项目虚拟元件。OLED 的硬件 I2C 引脚由 Wire 库固定，不在源码中重新绑定。屏幕尺寸及制造针脚/几何资料缺失只作为待用户补充资料，不为制造更换方案。",
+  "version": "1.3.0",
+  "updated_at": "2026-09-30T14:27:07.138Z"
+}

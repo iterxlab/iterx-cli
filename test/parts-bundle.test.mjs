@@ -1,0 +1,130 @@
+/**
+ * ITERX_CATALOG_V5_BUNDLE：本地制作验证包（解压后的版本目录）。来源判定、核验与投影来自 cli-core（与桌面 catalog-sync 同一份）：
+ * 给了目录就读这个包、不连云端，结果与同一份记录经云端包得到的完全相同；remote 或未设走云端；off/none/0/false/URL 关闭云端；
+ * 清单没变用缓存的投影行（同桌面），被改坏的包整包拒收（PARTS_BUNDLE_INVALID，退出码 3），不回退别的来源；--source local 不受影响。
+ * 夹具由 helpers/catalog-v5 现场写出（writeCatalogBundleDir）。
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { syncApiCatalog } from '../src/parts/cloud.mjs';
+import { catalogBundleSource, loadBundleIndex } from '../src/parts/bundle.mjs';
+import { searchParts, getPart, openCatalog } from '../src/parts/service.mjs';
+import { run } from '../src/commands/parts.mjs';
+import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku, writeCatalogBundleDir } from './helpers/catalog-v5.mjs';
+
+const PARTS = [
+  part('oled-ssd1306', { name: 'SSD1306 OLED 0.96', chip: 'SSD1306', aliases: ['OLED 128x64'], library: 'Adafruit SSD1306' }),
+  part('oled-sh1106', { name: 'SH1106 OLED 1.3', chip: 'SH1106' }),
+  part('relay-1ch', { name: 'Relay module' }),
+];
+const SKUS = [sku('yx-1001', 'oled-ssd1306'), sku('yx-1002', 'oled-ssd1306', { price: 7.5 })];
+
+function setup(extra = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'iterx-bundle-'));
+  const bundle = writeCatalogBundleDir(join(root, 'releases', 'v1'), { parts: PARTS, skus: SKUS });
+  // 离线目录指向不存在的位置：只验证验证包/云端路径
+  const env = { HOME: root, ITERX_HOME: join(root, 'home'), ITERX_TOKEN: 'tok', ITERX_API_BASE: 'https://staging.example.test', ITERX_PARTS_DIR: join(root, 'no-offline-parts'), ITERX_CATALOG_V5_BUNDLE: bundle.dir, ...extra };
+  return { root, bundle, env };
+}
+
+/** 任何联网都算错：验证包路径不能碰云端。 */
+const noNetwork = async (url) => { throw new Error(`unexpected network call ${url}`); };
+
+test('source rules come from cli-core: directory / remote / disabled, directory resolved against cwd', () => {
+  assert.deepEqual(catalogBundleSource({}), { kind: 'remote' });
+  assert.deepEqual(catalogBundleSource({ ITERX_CATALOG_V5_BUNDLE: ' Remote ' }), { kind: 'remote' });
+  for (const value of ['off', 'none', '0', 'FALSE', 'https://tos.example/x']) assert.deepEqual(catalogBundleSource({ ITERX_CATALOG_V5_BUNDLE: value }), { kind: 'disabled', value });
+  const cwd = mkdtempSync(join(tmpdir(), 'iterx-bundle-cwd-'));
+  const local = catalogBundleSource({ ITERX_CATALOG_V5_BUNDLE: 'rel/v1' }, cwd);
+  assert.equal(local.kind, 'local');
+  assert.equal(local.dir, join(cwd, 'rel', 'v1'));
+});
+
+test('a bundle directory replaces the cloud: same rows, records and ranking as the same records through the signed package', async () => {
+  const { env } = setup();
+  const local = await searchParts({ env, query: 'SSD1306 0.96 OLED I2C', fetchImpl: noNetwork });
+  assert.equal(local.data.source, 'bundle');
+  assert.deepEqual(local.warnings.filter((w) => w.code !== 'PARTIAL_MATCH'), []);
+
+  // 同一份记录经云端签名包
+  const cloudEnv = { ...env, ITERX_CATALOG_V5_BUNDLE: 'remote', ITERX_HOME: join(env.HOME, 'cloud-home') };
+  const cloud = fakeCloud(buildCatalogPackage({ parts: PARTS, skus: SKUS }));
+  await syncApiCatalog(cloudEnv, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const remote = await searchParts({ env: cloudEnv, query: 'SSD1306 0.96 OLED I2C', fetchImpl: cloud.fetch });
+  assert.equal(remote.data.source, 'api');
+  assert.deepEqual(local.data.parts, remote.data.parts, 'bundle and cloud give the same hits in the same order');
+  assert.equal(local.data.parts[0].id, 'oled-ssd1306');
+
+  const opened = await openCatalog({ env, fetchImpl: noNetwork });
+  const openedCloud = await openCatalog({ env: cloudEnv, fetchImpl: cloud.fetch });
+  assert.deepEqual(opened.rows, openedCloud.rows, 'projected rows are identical');
+});
+
+test('get reads parts and SKUs from the bundle with procurement aggregated across SKUs', async () => {
+  const { env } = setup();
+  const r = await getPart({ env, id: 'oled-ssd1306', facts: 'procurement', fetchImpl: noNetwork });
+  assert.equal(r.data.source, 'bundle');
+  assert.deepEqual(r.data.procurement.skus.map((s) => s.sku_id).sort(), ['yx-1001', 'yx-1002']);
+  const skuGet = await getPart({ env, id: 'yx-1002', facts: 'procurement', fetchImpl: noNetwork });
+  assert.equal(skuGet.data.id, 'yx-1002');
+});
+
+test('an unchanged manifest reuses the cached projection (like the desktop); --refresh re-verifies and rejects a tampered bundle', async () => {
+  const { env, bundle } = setup();
+  const first = loadBundleIndex(env, bundle.dir);
+  assert.equal(first.cached, false);
+  assert.equal(first.manifestSha256, bundle.manifestSha256);
+  assert.match(first.etag, new RegExp(`^v5:${bundle.manifestSha256}\\+p\\d+$`));
+  const second = loadBundleIndex(env, bundle.dir);
+  assert.equal(second.cached, true);
+  assert.deepEqual(second.rows, first.rows);
+
+  writeFileSync(join(bundle.dir, 'skus.jsonl'), readFileSync(join(bundle.dir, 'skus.jsonl'), 'utf8').replace('yx-1002', 'yx-9999'));
+  await assert.rejects(searchParts({ env, query: 'oled', refresh: true, fetchImpl: noNetwork }), (e) => {
+    assert.equal(e.code, 'PARTS_BUNDLE_INVALID');
+    assert.equal(e.exit, 3);
+    assert.match(e.message, /skus\.jsonl/);
+    assert.match(e.fix, /ITERX_CATALOG_V5_BUNDLE/);
+    return true;
+  });
+});
+
+test('a directory without a manifest is PARTS_BUNDLE_INVALID even in auto mode (no silent fallback to the cloud or offline parts)', async () => {
+  const { env, root } = setup();
+  const missing = { ...env, ITERX_CATALOG_V5_BUNDLE: join(root, 'does-not-exist') };
+  await assert.rejects(searchParts({ env: missing, query: 'oled', fetchImpl: noNetwork }), (e) => e.code === 'PARTS_BUNDLE_INVALID' && e.exit === 3);
+});
+
+test('remote keeps the cloud path; off disables the cloud (auto → offline catalog, api → PARTS_CLOUD_DISABLED); --source local ignores the bundle', async () => {
+  const { env } = setup();
+  const cloud = fakeCloud(buildCatalogPackage({ parts: PARTS, skus: SKUS }));
+  const remoteEnv = { ...env, ITERX_CATALOG_V5_BUNDLE: 'remote' };
+  await syncApiCatalog(remoteEnv, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const remote = await searchParts({ env: remoteEnv, query: 'oled', fetchImpl: cloud.fetch });
+  assert.equal(remote.data.source, 'api');
+  assert.ok(cloud.count('release') >= 1);
+
+  const off = { ...env, ITERX_CATALOG_V5_BUNDLE: 'off' };
+  await assert.rejects(searchParts({ env: off, query: 'oled', fetchImpl: noNetwork }), (e) => e.code === 'PARTS_SOURCE_MISSING');
+  await assert.rejects(searchParts({ env: off, query: 'oled', source: 'api', fetchImpl: noNetwork }), (e) => e.code === 'PARTS_CLOUD_DISABLED' && e.exit === 3);
+
+  await assert.rejects(searchParts({ env, query: 'oled', source: 'local', fetchImpl: noNetwork }), (e) => e.code === 'PARTS_SOURCE_MISSING', '--source local only reads the offline catalog');
+});
+
+test('iterx parts sync verifies the bundle instead of downloading; off refuses to sync', async () => {
+  const { env, bundle } = setup();
+  const ctx = (argv, e = env) => ({ argv, env: e, cwd: e.HOME, json: true, flags: {}, io: {}, fetchImpl: noNetwork });
+  const synced = await run(ctx(['sync']));
+  assert.equal(synced.ok, true, JSON.stringify(synced));
+  assert.equal(synced.data.source, 'bundle');
+  assert.equal(synced.data.bundle, bundle.dir);
+  assert.deepEqual([synced.data.parts, synced.data.skus, synced.data.upToDate], [3, 2, false]);
+  const again = await run(ctx(['sync']));
+  assert.equal(again.data.upToDate, true);
+  const off = await run(ctx(['sync'], { ...env, ITERX_CATALOG_V5_BUNDLE: 'none' }));
+  assert.equal(off.ok, false);
+  assert.equal(off.error.code, 'PARTS_CLOUD_DISABLED');
+});

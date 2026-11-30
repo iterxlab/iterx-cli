@@ -1,0 +1,95 @@
+{
+  "$schema": "https://iterx.ai/schema/board.json",
+  "version": "1.0.0",
+  "meta": {
+    "name": "Nano按键计数器-闭环1",
+    "units": "mm",
+    "angleUnit": "deg",
+    "origin": "bottom-left",
+    "generator": "iterxAI/project-template",
+    "createdAt": "2026-09-30T13:13:36.555Z",
+    "updatedAt": "2026-09-30T14:27:07.145Z"
+  },
+  "intent": {
+    "version": "1.0.0",
+    "source": "board/intent.json",
+    "summary": "",
+    "requirements": [],
+    "connections": []
+  },
+  "networkDesign": {
+    "digest": "fnv1a64:09612b07b5ecb5a5",
+    "signatures": {},
+    "staleNetworkIds": ["net-5v", "net-decrement", "net-gnd", "net-increment", "net-scl", "net-sda"]
+  },
+  "designConstraints": {
+    "version": 1,
+    "pinAssignment": {
+      "signals": [
+        {
+          "id": "button-increment-input",
+          "networkId": "net-increment",
+          "endpointId": "endpoint-2a581a2102bd2b4b",
+          "function": "GPIO",
+          "direction": "input",
+          "candidatePinIds": ["nano-mcu/D2"],
+          "fixedPinId": "nano-mcu/D2",
+          "firmwareSymbol": "PIN_INCREMENT_BUTTON"
+        },
+        {
+          "id": "button-decrement-input",
+          "networkId": "net-decrement",
+          "endpointId": "endpoint-21aedf20fdd59960",
+          "function": "GPIO",
+          "direction": "input",
+          "candidatePinIds": ["nano-mcu/D3"],
+          "fixedPinId": "nano-mcu/D3",
+          "firmwareSymbol": "PIN_DECREMENT_BUTTON"
+        },
+        {
+          "id": "firmware-Wire-I2C_SDA",
+          "networkId": "net-sda",
+          "endpointId": "endpoint-2161152073f0dfea",
+          "function": "I2C_SDA",
+          "candidatePinIds": ["nano-mcu/D18"],
+          "fixedPinId": "nano-mcu/D18"
+        },
+        {
+          "id": "firmware-Wire-I2C_SCL",
+          "networkId": "net-scl",
+          "endpointId": "endpoint-2a0ab02078d914f5",
+          "function": "I2C_SCL",
+          "candidatePinIds": ["nano-mcu/D19"],
+          "fixedPinId": "nano-mcu/D19"
+        }
+      ],
+      "reservedPinIds": []
+    },
+    "placement": [],
+    "routing": []
+  },
+  "outline": {
+    "shape": "rect",
+    "width": 100,
+    "height": 100,
+    "cornerRadius": 2,
+    "cutouts": []
+  },
+  "designRules": {
+    "minTraceWidth": 0.4,
+    "minClearance": 0.4,
+    "minHoleClearance": 0.4,
+    "boardEdgeClearance": 0.5,
+    "minDrillDiameter": 0.8,
+    "minAnnularRing": 0.3,
+    "componentClearance": 0.6,
+    "routeAngle": "45"
+  },
+  "components": [],
+  "nets": [],
+  "traces": [],
+  "vias": [],
+  "drills": [],
+  "keepouts": [],
+  "copperZones": []
+}

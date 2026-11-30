@@ -1,0 +1,20 @@
+iterx-cli (@iterx/cli, the `iterx` CLI)
+Copyright 2026 iterxlab
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes the following third-party code:
+  - zod 3.25.76 — MIT License, Copyright (c) 2025 Colin McDonnell
+    (https://github.com/colinhacks/zod), bundled into
+    src/generated/cli-core.generated.js.
+
+npm dependencies, installed separately by npm:
+  - @iterx/builder — Apache License 2.0, Copyright 2026 iterxlab
+  - avr8js         — MIT License, Copyright (c) Uri Shaked  (https://github.com/wokwi/avr8js),
+                     optional dependency of @iterx/builder
+  - rp2040js       — MIT License, Copyright (c) Uri Shaked  (https://github.com/wokwi/rp2040js),
+                     optional dependency of @iterx/builder
+
+Toolchains, board platforms, libraries and simulators that @iterx/builder
+downloads at runtime are not part of this package and keep their own
+licenses; see THIRD_PARTY_NOTICES.md for the full list and the zod license text.

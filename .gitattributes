@@ -1,0 +1,4 @@
+# 测试锁住与桌面端一致的字节格式（LF 结尾），Windows 的 autocrlf 不得改写检出内容
+* text=auto eol=lf
+*.png binary
+*.svg text eol=lf

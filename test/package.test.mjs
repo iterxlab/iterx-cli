@@ -1,0 +1,82 @@
+// 打包回归：npm pack --dry-run 的文件清单只含运行时文件（无 test/fixtures、开发脚本），发布检查通过且无 git 安装生命周期脚本，create-iterx 只发布入口。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const npm = (args, cwd) => execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' }); // Node 拒绝不经 shell 启动 .cmd
+const packFiles = (cwd) => JSON.parse(npm(['pack', '--dry-run', '--json', '--ignore-scripts'], cwd))[0].files.map((f) => f.path);
+
+test('@iterx/cli tarball contains runtime files only', () => {
+  const files = packFiles(root);
+  for (const f of ['package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'bin/iterx.mjs', 'src/cli.mjs', 'src/commands/index.mjs',
+    'templates/boards.json', 'templates/_harness/AGENTS.md', 'skills/iterx-hardware/SKILL.md', 'templates/blink/generated/arduino-uno/main.ino']) {
+    assert.ok(files.includes(f), `tarball missing ${f}`);
+  }
+  for (const f of files) {
+    assert.doesNotMatch(f, /^(test|docs|scripts|create-iterx|node_modules)\//, `unexpected ${f}`);
+    assert.doesNotMatch(f, /^templates\/_desktop\//, `dev-only generator shipped: ${f}`);
+    assert.doesNotMatch(f, /^SPEC\.md$/, `internal spec should not be shipped: ${f}`);
+    assert.doesNotMatch(f, /^src\/.*\.d\.ts$/, `type declarations should not be shipped: ${f}`);
+    assert.doesNotMatch(f, /^src\/.*\/CLAUDE\.md$/, `internal GEB docs should not be shipped: ${f}`);
+    assert.doesNotMatch(f, /(^|\/)(fixtures|\.DS_Store)|\.log$|\.tgz$/, `unexpected ${f}`);
+  }
+});
+
+/** 运行打包或发布检查：返回 {status, problems[]}（problems 为 stderr 中的条目）。 */
+function checkPackage(env, extraArgs = []) {
+  try {
+    return { status: 0, out: execFileSync(process.execPath, [join(root, 'scripts/check-package.mjs'), ...extraArgs], { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'pipe'] }), problems: [] };
+  } catch (e) {
+    return { status: e.status, out: e.stdout, problems: String(e.stderr).split('\n').filter((l) => l.startsWith('  - ')).map((l) => l.slice(4)) };
+  }
+}
+
+test('package check passes offline without ITERX_DESKTOP_REPO (external contributor PR gate)', () => {
+  const { ITERX_DESKTOP_REPO: _desktop, ...env } = process.env;
+  const r = checkPackage(env);
+  assert.equal(r.status, 0, r.problems.join('\n') || r.out);
+});
+
+test('release check (--release) requires ITERX_DESKTOP_REPO for iterb lock comparison', () => {
+  const { ITERX_DESKTOP_REPO: _desktop, ...env } = process.env;
+  const { dependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const exact = /^\d+\.\d+\.\d+$/.test(dependencies['@iterx/builder']);
+  const r = checkPackage(env, ['--release']);
+  // --release 不给 ITERX_DESKTOP_REPO 时发布闸门必须拦下发布（无法核对桌面端版本），且除此之外没有别的问题。
+  assert.equal(r.status, 1, r.out);
+  assert.ok(r.problems.length > 0);
+  for (const p of r.problems) assert.match(p, /^ITERB_RELEASE_GATE: /, p);
+  assert.equal(r.problems.some((p) => /not an exact published npm version/.test(p)), !exact);
+  assert.ok(r.problems.some((p) => /set ITERX_DESKTOP_REPO/.test(p)), 'release check must require the desktop repo for the version comparison');
+});
+
+test('iterb release gate compares the desktop lock and rejects a patched desktop iterb', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'iterx-desktop-'));
+  try {
+    mkdirSync(join(dir, 'apps/desktop'), { recursive: true });
+    writeFileSync(join(dir, 'apps/desktop/package.json'), JSON.stringify({ dependencies: { '@iterx/builder': '0.2.0' } }));
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ pnpm: { patchedDependencies: { '@iterx/builder@0.2.0': 'patches/x.patch' } } }));
+    const r = checkPackage({ ...process.env, ITERX_DESKTOP_REPO: dir }, ['--release']);
+    assert.equal(r.status, 1);
+    assert.ok(r.problems.some((p) => /desktop locks @iterx\/builder "0.2.0" but the CLI locks/.test(p)), r.problems.join('\n'));
+    assert.ok(r.problems.some((p) => /desktop still patches @iterx\/builder@0.2.0/.test(p)), r.problems.join('\n'));
+    for (const p of r.problems) assert.match(p, /^ITERB_RELEASE_GATE: /, p);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('no git-install lifecycle scripts', () => {
+  // npm runs these for git dependencies; with them `npm install -g github:iterxlab/iterx-cli` installs an empty package.
+  const { scripts = {} } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  for (const s of ['prepare', 'prepack', 'preinstall', 'install', 'postinstall', 'build']) assert.ok(!scripts[s], `package.json must not define "${s}"`);
+});
+
+test('create-iterx tarball ships only its entry and Apache-2.0 legal files', () => {
+  const files = packFiles(join(root, 'create-iterx')).sort();
+  assert.deepEqual(files, ['LICENSE', 'NOTICE', 'README.md', 'index.mjs', 'package.json']);
+});

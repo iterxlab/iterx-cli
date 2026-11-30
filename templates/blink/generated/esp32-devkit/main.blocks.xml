@@ -1,0 +1,148 @@
+<xml xmlns="https://developers.google.com/blockly/xml">
+  <block type="arduino_declaration_group" x="340" y="20">
+    <statement name="INCLUDES">
+      <block type="arduino_include_raw">
+        <field name="CODE">#include &lt;Arduino.h&gt;</field>
+      </block>
+    </statement>
+    <statement name="DEFINES">
+      <block type="arduino_define_raw">
+        <field name="SEMANTIC_SUMMARY">板载 LED 与 LED1 红色通道</field>
+        <data>{&quot;semanticSource&quot;:&quot;comment&quot;,&quot;semanticSummary&quot;:&quot;板载 LED 与 LED1 红色通道&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="CODE">constexpr int LED_PIN = 2;</field>
+      <next>
+      <block type="arduino_define_raw">
+        <field name="SEMANTIC_SUMMARY">翻转间隔</field>
+        <data>{&quot;semanticSource&quot;:&quot;comment&quot;,&quot;semanticSummary&quot;:&quot;翻转间隔&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="CODE">constexpr unsigned long BLINK_MS = 500;</field>
+      </block>
+      </next>
+      </block>
+    </statement>
+    <statement name="GLOBALS">
+      <block type="arduino_global_declaration">
+        <field name="SEMANTIC_SUMMARY">led On 状态</field>
+        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;led On 状态&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="TYPE">bool</field>
+        <field name="NAME">ledOn</field>
+        <field name="VALUE">false</field>
+      <next>
+      <block type="arduino_global_declaration">
+        <field name="SEMANTIC_SUMMARY">last Toggle 全局变量</field>
+        <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticSummary&quot;:&quot;last Toggle 全局变量&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+        <field name="TYPE">unsigned long</field>
+        <field name="NAME">lastToggle</field>
+        <field name="VALUE">0</field>
+      </block>
+      </next>
+      </block>
+    </statement>
+  </block>
+  <block type="arduino_setup" x="20" y="20">
+        <statement name="SETUP">
+          <block type="serial_begin">
+            <field name="SEMANTIC_SUMMARY">启动串口通信 115200 baud</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="BAUD">115200</field>
+          <next>
+          <block type="pin_mode">
+            <field name="SEMANTIC_SUMMARY">配置引脚 LED_PIN</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="PIN">
+              <block type="variables_get">
+                <field name="VAR">LED_PIN</field>
+              </block>
+            </value>
+            <field name="MODE">OUTPUT</field>
+          <next>
+          <block type="serial_print">
+            <field name="SEMANTIC_SUMMARY">打印到串口</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <value name="TEXT">
+              <block type="text">
+                <field name="TEXT">iterx:ready</field>
+              </block>
+            </value>
+            <field name="NEWLINE">TRUE</field>
+          </block>
+          </next>
+          </block>
+          </next>
+          </block>
+        </statement>
+  </block>
+  <block type="arduino_loop" x="20" y="256">
+        <statement name="LOOP">
+          <block type="arduino_variable_declaration">
+            <field name="SEMANTIC_SUMMARY">准备变量 now</field>
+            <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+            <field name="TYPE">const unsigned long</field>
+            <field name="NAME">now</field>
+            <field name="VALUE">millis()</field>
+          <next>
+          <block type="controls_if">
+            <value name="IF0">
+              <block type="logic_compare">
+                <field name="OP">GTE</field>
+                <value name="A">
+                  <block type="arduino_raw_expression">
+                    <field name="CODE">now - lastToggle</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="variables_get">
+                    <field name="VAR">BLINK_MS</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="arduino_assignment">
+                <field name="SEMANTIC_SUMMARY">设置 lastToggle</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="TARGET">lastToggle</field>
+                <field name="VALUE">now</field>
+              <next>
+              <block type="arduino_assignment">
+                <field name="SEMANTIC_SUMMARY">设置 ledOn</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <field name="TARGET">ledOn</field>
+                <field name="VALUE">!ledOn</field>
+              <next>
+              <block type="digital_write">
+                <field name="SEMANTIC_SUMMARY">写入电平 LED_PIN</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <value name="PIN">
+                  <block type="variables_get">
+                    <field name="VAR">LED_PIN</field>
+                  </block>
+                </value>
+                <value name="VALUE">
+                  <block type="arduino_raw_expression">
+                    <field name="CODE">ledOn ? HIGH : LOW</field>
+                  </block>
+                </value>
+              <next>
+              <block type="serial_print">
+                <field name="SEMANTIC_SUMMARY">打印到串口</field>
+                <data>{&quot;semanticSource&quot;:&quot;rule&quot;,&quot;semanticDetail&quot;:&quot;&quot;}</data>
+                <value name="TEXT">
+                  <block type="arduino_raw_expression">
+                    <field name="CODE">ledOn ? &quot;led:on&quot; : &quot;led:off&quot;</field>
+                  </block>
+                </value>
+                <field name="NEWLINE">TRUE</field>
+              </block>
+              </next>
+              </block>
+              </next>
+              </block>
+              </next>
+              </block>
+            </statement>
+          </block>
+          </next>
+          </block>
+        </statement>
+  </block>
+</xml>

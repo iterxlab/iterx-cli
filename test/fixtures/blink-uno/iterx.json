@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 2,
+  "id": "0b7a3f2e-1c2d-4e5f-8a9b-blinkuno0001",
+  "name": "blink-uno",
+  "version": "0.1.0",
+  "description": "Minimal Uno blink",
+  "createdAt": 1790000000000,
+  "updatedAt": 1790000000000,
+  "stages": [
+    { "id": "select", "order": 1, "title": "方案", "file": "docs/01-selection.json", "kind": "json" },
+    { "id": "code", "order": 2, "title": "积木", "kind": "multi", "files": [{ "path": "src/main.ino", "kind": "code", "lang": "arduino" }] },
+    { "id": "connection", "order": 3, "title": "连接", "file": "board/netlist.json", "kind": "json" }
+  ],
+  "editMode": "blockly_driven",
+  "minAppVersion": "2.0.0",
+  "firmware": {
+    "schemaVersion": 1,
+    "boardId": "arduino-uno",
+    "framework": "arduino",
+    "backend": "arduino-cli",
+    "fqbn": "arduino:avr:uno",
+    "dependencies": [],
+    "transport": { "kind": "serial", "protocol": "arduino", "uploadBaudRate": 115200 }
+  },
+  "firmwareData": null
+}
