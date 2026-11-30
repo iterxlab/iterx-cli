@@ -89,6 +89,7 @@ iterx 是给你（外部 AI agent）调用的工具：你是大脑，iterx 只�
 - `references/commands.md` — 命令速查、信封、错误码与环境变量
 - `references/recipes.md` — 能力总览（CLI ↔ MCP）与常见任务配方（新建、加外设、换主控、编译/仿真失败、烧录、环境问题）
 - `references/troubleshooting.md` — 按 `error.code` 分类的处理办法（全部错误与告警码）
+- `references/device-models.md` — 仿真器件模型、文字探针、Wi-Fi/BLE 交互与各主控固件写法细节
 - `references/generated/rules.md` — 核心规则、工作方式与参考路由（与桌面端同一份）
 - `references/generated/hardware-design.md` — 选型、电气闭环、身份与连接
 - `references/generated/firmware-simulation.md` — 固件目标与源码、仿真验收计划、回执与无法验证

@@ -7,7 +7,7 @@
 ## 运行时
 - Node >= 22，纯 ESM JavaScript（`.mjs`/`"type":"module"`），JSDoc 注释类型，无构建步骤。
 - 尽量零运行时依赖；只用 node 内置模块（`node:util` parseArgs、`node:http`、`node:test`）。唯一运行时依赖 `@iterx/builder`（iterb：编译、烧录、串口、仿真）。
-  - `@iterx/builder` 锁 npm 精确版本 0.2.3，与桌面端 apps/desktop 同一版本、桌面端不打补丁（两边随包 iterb 同一实现摘要，运行时共用 ITERB_HOME）。外部贡献者离线运行 `npm run check:package`（核对运行时文件、正式 semver 与公开内容闸门）；维护者发版前经 `npm run check:release` / `prepublishOnly` 启用 `scripts/check-package.mjs --release` 的 `ITERB_RELEASE_GATE`（需 `ITERX_DESKTOP_REPO` 比对桌面锁版本与无补丁）。
+  - `@iterx/builder` 锁 npm 精确版本 0.2.5，与桌面端 apps/desktop 同一版本、桌面端不打补丁（两边随包 iterb 同一实现摘要，运行时共用 ITERB_HOME）。外部贡献者离线运行 `npm run check:package`（核对运行时文件、正式 semver 与公开内容闸门）；维护者发版前经 `npm run check:release` / `prepublishOnly` 启用 `scripts/check-package.mjs --release` 的 `ITERB_RELEASE_GATE`（需 `ITERX_DESKTOP_REPO` 比对桌面锁版本与无补丁）。
 - 规则只来自生成物：`src/generated/cli-core.generated.js`（+ `.d.ts`）由桌面端 `scripts/export-contracts.mjs --contracts=cli-core` 从 `packages/shared/src/cli-core/index.ts` 导出（元件库客户端、固件 registry 与依赖闸门、推荐档位与检索同分次序、运行网表组装、iterb 电路/场景/结果翻译、场景计划合同），`skills/iterx-hardware/references/generated/*.md` 由同一脚本 `--guidance-out` 导出；禁止手改，`npm run check:contracts`（需 `ITERX_DESKTOP_REPO`）以 `--check` 重跑导出器核对。
 - 测试：`node --test "test/*.test.mjs"`，每个模块在 `test/<module>.test.mjs`。需 Node 22，在仓库根执行。
 - bin：`bin/iterx.mjs` → `src/cli.mjs` 的 `main(argv)`。

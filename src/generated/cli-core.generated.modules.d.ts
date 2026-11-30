@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 ff3e92d13c5f1a12c5edb1ebfdcb3ebb1edae8589739c7787c1cc1b22f1c4137.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 0330a8edb19885a24ac1de211965b62cd8ff3d30aebc41764c1dfc6e43cc450f.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -82,7 +82,7 @@ export const LEGACY_SKU_VERSION: "3.0.0";
  * 21：part_model 透传 identity.no_chip 与 capability.protocol，商品版本卡带 visual.model_grade，商品 meta_ext.catalog_v5 透传 board_parts）：
  * 投影内容改变时加一，客户端据此在元件包未变时也重新导入。
  */
-export const CATALOG_V5_PROJECTION_REV: 21;
+export const CATALOG_V5_PROJECTION_REV: 22;
 export type V5AssetPurpose = 'image' | 'doc';
 export interface LegacyProjectionOptions {
     /**
@@ -2161,7 +2161,14 @@ export const V5SkuIdentitySchema: z.ZodObject<{
     part_id: z.ZodString;
     label: z.ZodString;
     brand: z.ZodOptional<z.ZodString>;
-    variant: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    variant: z.ZodOptional<z.ZodObject<{
+        pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+    }, "strip", z.ZodUnknown, z.objectOutputType<{
+        pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+    }, z.ZodUnknown, "strip">, z.objectInputType<{
+        pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+    }, z.ZodUnknown, "strip">>>;
+    pool_grade: z.ZodOptional<z.ZodEnum<["1", "2A", "2B", "3", "4"]>>;
     status: z.ZodEnum<["active", "deprecated", "merged"]>;
     owner: z.ZodObject<{
         type: z.ZodEnum<["official", "user"]>;
@@ -2240,7 +2247,10 @@ export const V5SkuIdentitySchema: z.ZodObject<{
         text?: string | undefined;
     }[] | undefined;
     brand?: string | undefined;
-    variant?: Record<string, unknown> | undefined;
+    variant?: z.objectOutputType<{
+        pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+    }, z.ZodUnknown, "strip"> | undefined;
+    pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
 }, {
     id: string;
     status: "active" | "deprecated" | "merged";
@@ -2271,7 +2281,10 @@ export const V5SkuIdentitySchema: z.ZodObject<{
         text?: string | undefined;
     }[] | undefined;
     brand?: string | undefined;
-    variant?: Record<string, unknown> | undefined;
+    variant?: z.objectInputType<{
+        pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+    }, z.ZodUnknown, "strip"> | undefined;
+    pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
 }>;
 export const V5OfferSchema: z.ZodObject<{
     vendor: z.ZodString;
@@ -2432,6 +2445,7 @@ export const V5PhysicalPinSchema: z.ZodEffects<z.ZodObject<{
     x_mm: z.ZodOptional<z.ZodNumber>;
     y_mm: z.ZodOptional<z.ZodNumber>;
     src: z.ZodOptional<z.ZodEnum<["measured", "drawing", "photo", "seller", "ai_guess", "estimate"]>>;
+    direction: z.ZodOptional<z.ZodEnum<["vertical_up", "vertical_down", "horizontal_out", "horizontal_in", "bare_hole", "smd_pad", "castellation", "edge_connector", "wire_lead", "terminal_side"]>>;
     hole_mm: z.ZodOptional<z.ZodNumber>;
     pad_mm: z.ZodOptional<z.ZodNumber>;
     pad_shape: z.ZodOptional<z.ZodEnum<["round", "square"]>>;
@@ -2443,6 +2457,7 @@ export const V5PhysicalPinSchema: z.ZodEffects<z.ZodObject<{
     group?: string | undefined;
     x_mm?: number | undefined;
     y_mm?: number | undefined;
+    direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
     hole_mm?: number | undefined;
     pad_mm?: number | undefined;
     pad_shape?: "round" | "square" | undefined;
@@ -2454,6 +2469,7 @@ export const V5PhysicalPinSchema: z.ZodEffects<z.ZodObject<{
     group?: string | undefined;
     x_mm?: number | undefined;
     y_mm?: number | undefined;
+    direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
     hole_mm?: number | undefined;
     pad_mm?: number | undefined;
     pad_shape?: "round" | "square" | undefined;
@@ -2465,6 +2481,7 @@ export const V5PhysicalPinSchema: z.ZodEffects<z.ZodObject<{
     group?: string | undefined;
     x_mm?: number | undefined;
     y_mm?: number | undefined;
+    direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
     hole_mm?: number | undefined;
     pad_mm?: number | undefined;
     pad_shape?: "round" | "square" | undefined;
@@ -2476,6 +2493,7 @@ export const V5PhysicalPinSchema: z.ZodEffects<z.ZodObject<{
     group?: string | undefined;
     x_mm?: number | undefined;
     y_mm?: number | undefined;
+    direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
     hole_mm?: number | undefined;
     pad_mm?: number | undefined;
     pad_shape?: "round" | "square" | undefined;
@@ -2563,6 +2581,7 @@ export const V5FootprintSchema: z.ZodObject<{
         x_mm: z.ZodOptional<z.ZodNumber>;
         y_mm: z.ZodOptional<z.ZodNumber>;
         src: z.ZodOptional<z.ZodEnum<["measured", "drawing", "photo", "seller", "ai_guess", "estimate"]>>;
+        direction: z.ZodOptional<z.ZodEnum<["vertical_up", "vertical_down", "horizontal_out", "horizontal_in", "bare_hole", "smd_pad", "castellation", "edge_connector", "wire_lead", "terminal_side"]>>;
         hole_mm: z.ZodOptional<z.ZodNumber>;
         pad_mm: z.ZodOptional<z.ZodNumber>;
         pad_shape: z.ZodOptional<z.ZodEnum<["round", "square"]>>;
@@ -2574,6 +2593,7 @@ export const V5FootprintSchema: z.ZodObject<{
         group?: string | undefined;
         x_mm?: number | undefined;
         y_mm?: number | undefined;
+        direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
         hole_mm?: number | undefined;
         pad_mm?: number | undefined;
         pad_shape?: "round" | "square" | undefined;
@@ -2585,6 +2605,7 @@ export const V5FootprintSchema: z.ZodObject<{
         group?: string | undefined;
         x_mm?: number | undefined;
         y_mm?: number | undefined;
+        direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
         hole_mm?: number | undefined;
         pad_mm?: number | undefined;
         pad_shape?: "round" | "square" | undefined;
@@ -2596,6 +2617,7 @@ export const V5FootprintSchema: z.ZodObject<{
         group?: string | undefined;
         x_mm?: number | undefined;
         y_mm?: number | undefined;
+        direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
         hole_mm?: number | undefined;
         pad_mm?: number | undefined;
         pad_shape?: "round" | "square" | undefined;
@@ -2607,6 +2629,7 @@ export const V5FootprintSchema: z.ZodObject<{
         group?: string | undefined;
         x_mm?: number | undefined;
         y_mm?: number | undefined;
+        direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
         hole_mm?: number | undefined;
         pad_mm?: number | undefined;
         pad_shape?: "round" | "square" | undefined;
@@ -2752,6 +2775,7 @@ export const V5FootprintSchema: z.ZodObject<{
         group?: string | undefined;
         x_mm?: number | undefined;
         y_mm?: number | undefined;
+        direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
         hole_mm?: number | undefined;
         pad_mm?: number | undefined;
         pad_shape?: "round" | "square" | undefined;
@@ -2818,6 +2842,7 @@ export const V5FootprintSchema: z.ZodObject<{
         group?: string | undefined;
         x_mm?: number | undefined;
         y_mm?: number | undefined;
+        direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
         hole_mm?: number | undefined;
         pad_mm?: number | undefined;
         pad_shape?: "round" | "square" | undefined;
@@ -7040,7 +7065,14 @@ export const V5SkuModulesSchema: z.ZodObject<{
         part_id: z.ZodString;
         label: z.ZodString;
         brand: z.ZodOptional<z.ZodString>;
-        variant: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        variant: z.ZodOptional<z.ZodObject<{
+            pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+        }, "strip", z.ZodUnknown, z.objectOutputType<{
+            pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+        }, z.ZodUnknown, "strip">, z.objectInputType<{
+            pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+        }, z.ZodUnknown, "strip">>>;
+        pool_grade: z.ZodOptional<z.ZodEnum<["1", "2A", "2B", "3", "4"]>>;
         status: z.ZodEnum<["active", "deprecated", "merged"]>;
         owner: z.ZodObject<{
             type: z.ZodEnum<["official", "user"]>;
@@ -7119,7 +7151,10 @@ export const V5SkuModulesSchema: z.ZodObject<{
             text?: string | undefined;
         }[] | undefined;
         brand?: string | undefined;
-        variant?: Record<string, unknown> | undefined;
+        variant?: z.objectOutputType<{
+            pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+        }, z.ZodUnknown, "strip"> | undefined;
+        pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     }, {
         id: string;
         status: "active" | "deprecated" | "merged";
@@ -7150,7 +7185,10 @@ export const V5SkuModulesSchema: z.ZodObject<{
             text?: string | undefined;
         }[] | undefined;
         brand?: string | undefined;
-        variant?: Record<string, unknown> | undefined;
+        variant?: z.objectInputType<{
+            pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+        }, z.ZodUnknown, "strip"> | undefined;
+        pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     }>;
     purchase: z.ZodOptional<z.ZodObject<{
         module: z.ZodLiteral<"purchase">;
@@ -7303,6 +7341,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             x_mm: z.ZodOptional<z.ZodNumber>;
             y_mm: z.ZodOptional<z.ZodNumber>;
             src: z.ZodOptional<z.ZodEnum<["measured", "drawing", "photo", "seller", "ai_guess", "estimate"]>>;
+            direction: z.ZodOptional<z.ZodEnum<["vertical_up", "vertical_down", "horizontal_out", "horizontal_in", "bare_hole", "smd_pad", "castellation", "edge_connector", "wire_lead", "terminal_side"]>>;
             hole_mm: z.ZodOptional<z.ZodNumber>;
             pad_mm: z.ZodOptional<z.ZodNumber>;
             pad_shape: z.ZodOptional<z.ZodEnum<["round", "square"]>>;
@@ -7314,6 +7353,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -7325,6 +7365,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -7336,6 +7377,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -7347,6 +7389,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -7492,6 +7535,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -7558,6 +7602,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -9677,7 +9722,10 @@ export const V5SkuModulesSchema: z.ZodObject<{
             text?: string | undefined;
         }[] | undefined;
         brand?: string | undefined;
-        variant?: Record<string, unknown> | undefined;
+        variant?: z.objectOutputType<{
+            pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+        }, z.ZodUnknown, "strip"> | undefined;
+        pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     };
     media?: {
         by: string;
@@ -9794,6 +9842,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -10152,7 +10201,10 @@ export const V5SkuModulesSchema: z.ZodObject<{
             text?: string | undefined;
         }[] | undefined;
         brand?: string | undefined;
-        variant?: Record<string, unknown> | undefined;
+        variant?: z.objectInputType<{
+            pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+        }, z.ZodUnknown, "strip"> | undefined;
+        pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     };
     media?: {
         by: string;
@@ -10269,6 +10321,7 @@ export const V5SkuModulesSchema: z.ZodObject<{
             group?: string | undefined;
             x_mm?: number | undefined;
             y_mm?: number | undefined;
+            direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
             hole_mm?: number | undefined;
             pad_mm?: number | undefined;
             pad_shape?: "round" | "square" | undefined;
@@ -12982,7 +13035,14 @@ export const V5SkuRecordSchema: z.ZodObject<{
             part_id: z.ZodString;
             label: z.ZodString;
             brand: z.ZodOptional<z.ZodString>;
-            variant: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            variant: z.ZodOptional<z.ZodObject<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, "strip", z.ZodUnknown, z.objectOutputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip">, z.objectInputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip">>>;
+            pool_grade: z.ZodOptional<z.ZodEnum<["1", "2A", "2B", "3", "4"]>>;
             status: z.ZodEnum<["active", "deprecated", "merged"]>;
             owner: z.ZodObject<{
                 type: z.ZodEnum<["official", "user"]>;
@@ -13061,7 +13121,10 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 text?: string | undefined;
             }[] | undefined;
             brand?: string | undefined;
-            variant?: Record<string, unknown> | undefined;
+            variant?: z.objectOutputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip"> | undefined;
+            pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
         }, {
             id: string;
             status: "active" | "deprecated" | "merged";
@@ -13092,7 +13155,10 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 text?: string | undefined;
             }[] | undefined;
             brand?: string | undefined;
-            variant?: Record<string, unknown> | undefined;
+            variant?: z.objectInputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip"> | undefined;
+            pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
         }>;
         purchase: z.ZodOptional<z.ZodObject<{
             module: z.ZodLiteral<"purchase">;
@@ -13245,6 +13311,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 x_mm: z.ZodOptional<z.ZodNumber>;
                 y_mm: z.ZodOptional<z.ZodNumber>;
                 src: z.ZodOptional<z.ZodEnum<["measured", "drawing", "photo", "seller", "ai_guess", "estimate"]>>;
+                direction: z.ZodOptional<z.ZodEnum<["vertical_up", "vertical_down", "horizontal_out", "horizontal_in", "bare_hole", "smd_pad", "castellation", "edge_connector", "wire_lead", "terminal_side"]>>;
                 hole_mm: z.ZodOptional<z.ZodNumber>;
                 pad_mm: z.ZodOptional<z.ZodNumber>;
                 pad_shape: z.ZodOptional<z.ZodEnum<["round", "square"]>>;
@@ -13256,6 +13323,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -13267,6 +13335,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -13278,6 +13347,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -13289,6 +13359,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -13434,6 +13505,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -13500,6 +13572,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -15619,7 +15692,10 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 text?: string | undefined;
             }[] | undefined;
             brand?: string | undefined;
-            variant?: Record<string, unknown> | undefined;
+            variant?: z.objectOutputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip"> | undefined;
+            pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
         };
         media?: {
             by: string;
@@ -15736,6 +15812,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -16094,7 +16171,10 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 text?: string | undefined;
             }[] | undefined;
             brand?: string | undefined;
-            variant?: Record<string, unknown> | undefined;
+            variant?: z.objectInputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip"> | undefined;
+            pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
         };
         media?: {
             by: string;
@@ -16211,6 +16291,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -16573,7 +16654,10 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 text?: string | undefined;
             }[] | undefined;
             brand?: string | undefined;
-            variant?: Record<string, unknown> | undefined;
+            variant?: z.objectOutputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip"> | undefined;
+            pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
         };
         media?: {
             by: string;
@@ -16690,6 +16774,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -17052,7 +17137,10 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 text?: string | undefined;
             }[] | undefined;
             brand?: string | undefined;
-            variant?: Record<string, unknown> | undefined;
+            variant?: z.objectInputType<{
+                pin_orientation: z.ZodOptional<z.ZodEnum<["vertical", "horizontal", "mixed", "unpopulated", "soldered_wire"]>>;
+            }, z.ZodUnknown, "strip"> | undefined;
+            pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
         };
         media?: {
             by: string;
@@ -17169,6 +17257,7 @@ export const V5SkuRecordSchema: z.ZodObject<{
                 group?: string | undefined;
                 x_mm?: number | undefined;
                 y_mm?: number | undefined;
+                direction?: "vertical_up" | "vertical_down" | "horizontal_out" | "horizontal_in" | "bare_hole" | "smd_pad" | "castellation" | "edge_connector" | "wire_lead" | "terminal_side" | undefined;
                 hole_mm?: number | undefined;
                 pad_mm?: number | undefined;
                 pad_shape?: "round" | "square" | undefined;
@@ -17565,6 +17654,7 @@ export const V5IndexRowSchema: z.ZodObject<{
     chips?: string[] | undefined;
     no_chip?: boolean | undefined;
     aliases?: string[] | undefined;
+    pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     model_grade?: "A" | "B" | "C" | undefined;
     modules?: Record<string, number> | undefined;
     subcategory_name?: string | undefined;
@@ -17583,7 +17673,6 @@ export const V5IndexRowSchema: z.ZodObject<{
     protocol_ready?: boolean | undefined;
     logic_ready?: boolean | undefined;
     physical_ready?: boolean | undefined;
-    pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
 }, {
     name: string;
     category: string;
@@ -17605,6 +17694,7 @@ export const V5IndexRowSchema: z.ZodObject<{
     chips?: string[] | undefined;
     no_chip?: boolean | undefined;
     aliases?: string[] | undefined;
+    pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     model_grade?: "A" | "B" | "C" | undefined;
     modules?: Record<string, number> | undefined;
     subcategory_name?: string | undefined;
@@ -17623,7 +17713,6 @@ export const V5IndexRowSchema: z.ZodObject<{
     protocol_ready?: boolean | undefined;
     logic_ready?: boolean | undefined;
     physical_ready?: boolean | undefined;
-    pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
 }>;
 export const V5ManifestSchema: z.ZodObject<{
     schema: z.ZodLiteral<"iterx.catalog-bundle/6">;
@@ -24876,6 +24965,7 @@ declare module 'cli-core:shared/ipc/iterb-runtime' {
 /**
  * [INPUT]: iterb runtimeInfo 与 simCapabilities 的版本化 JSON 合同。
  * [OUTPUT]: 运行包/API/实现身份及生命周期能力的跨进程校验；不按包版本或引擎名称推测支持。
+ *           2026-11-30：对齐 iterb a2e5a9b 能力表——deepSleep.nativeSources、按芯片的 lightSleep（IterbLightSleepCapabilitySchema：原生浅睡完整能力 / 不支持时 requires、stoppedBy）。
  *           2026-11-14：握手必需 home.windowsAscii（桌面撤掉自建的 ITERB_HOME alias，依赖 iterb 自己处理）。
  *           2026-11-12：握手必需 simulation.deepSleep / simulation.restarts；lifecycle 校验 deepSleep / lightSleep / firmwareRestart（HOST_CONTRACT §18）。
  * [POS]: shared/ipc 的 iterb 合同叶子；能力由引擎报告，桌面只校验与消费。
@@ -24952,6 +25042,8 @@ export const IterbDeepSleepCapabilitySchema: z.ZodDiscriminatedUnion<"supported"
     timerWakeup: z.ZodBoolean;
     gpioWakeup: z.ZodBoolean;
     wakeSources: z.ZodArray<z.ZodString, "many">;
+    /** 模拟器自己完成睡眠与唤醒的唤醒源（iterb a2e5a9b 起报出；空数组表示全部由替身托管）。 */
+    nativeSources: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
     inertSources: z.ZodArray<z.ZodString, "many">;
     unmodelledSources: z.ZodArray<z.ZodString, "many">;
     rtcMemoryPreserved: z.ZodBoolean;
@@ -24973,6 +25065,7 @@ export const IterbDeepSleepCapabilitySchema: z.ZodDiscriminatedUnion<"supported"
     rtcMemoryPreserved: boolean;
     wakeCause: boolean;
     pinHold: boolean;
+    nativeSources?: string[] | undefined;
     mitigation?: string | undefined;
 }, {
     level: string;
@@ -24988,6 +25081,7 @@ export const IterbDeepSleepCapabilitySchema: z.ZodDiscriminatedUnion<"supported"
     rtcMemoryPreserved: boolean;
     wakeCause: boolean;
     pinHold: boolean;
+    nativeSources?: string[] | undefined;
     mitigation?: string | undefined;
 }>, z.ZodObject<{
     supported: z.ZodLiteral<false>;
@@ -25003,6 +25097,72 @@ export const IterbDeepSleepCapabilitySchema: z.ZodDiscriminatedUnion<"supported"
     fastForward: false;
 }>]>;
 export type IterbDeepSleepCapability = z.infer<typeof IterbDeepSleepCapabilitySchema>;
+/**
+ * 浅睡眠（iterb a2e5a9b 起按芯片报出）：supported 时模拟器自己完成浅睡（native），wakeSources 之外的唤醒源或睡眠中的
+ * LEDC/RMT 波形让运行停在入睡时刻；不支持的芯片同样停下（stoppedBy），不接电路或非 esp-emu 引擎只给 reason。
+ */
+export const IterbLightSleepCapabilitySchema: z.ZodDiscriminatedUnion<"supported", [z.ZodObject<{
+    supported: z.ZodLiteral<true>;
+    requires: z.ZodLiteral<"circuit">;
+    level: z.ZodString;
+    via: z.ZodString;
+    native: z.ZodBoolean;
+    fastForward: z.ZodBoolean;
+    wakeSources: z.ZodArray<z.ZodString, "many">;
+    unmodelledSources: z.ZodArray<z.ZodString, "many">;
+    waveformsInSleep: z.ZodBoolean;
+    ramPreserved: z.ZodBoolean;
+    timeContinuous: z.ZodBoolean;
+    stoppedBy: z.ZodLiteral<"light-sleep-unsupported">;
+    reason: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    level: string;
+    supported: true;
+    native: boolean;
+    requires: "circuit";
+    via: string;
+    fastForward: boolean;
+    wakeSources: string[];
+    unmodelledSources: string[];
+    waveformsInSleep: boolean;
+    ramPreserved: boolean;
+    timeContinuous: boolean;
+    stoppedBy: "light-sleep-unsupported";
+    reason?: string | undefined;
+}, {
+    level: string;
+    supported: true;
+    native: boolean;
+    requires: "circuit";
+    via: string;
+    fastForward: boolean;
+    wakeSources: string[];
+    unmodelledSources: string[];
+    waveformsInSleep: boolean;
+    ramPreserved: boolean;
+    timeContinuous: boolean;
+    stoppedBy: "light-sleep-unsupported";
+    reason?: string | undefined;
+}>, z.ZodObject<{
+    supported: z.ZodLiteral<false>;
+    fastForward: z.ZodLiteral<false>;
+    requires: z.ZodOptional<z.ZodLiteral<"circuit">>;
+    stoppedBy: z.ZodOptional<z.ZodLiteral<"light-sleep-unsupported">>;
+    reason: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    supported: false;
+    fastForward: false;
+    reason?: string | undefined;
+    requires?: "circuit" | undefined;
+    stoppedBy?: "light-sleep-unsupported" | undefined;
+}, {
+    supported: false;
+    fastForward: false;
+    reason?: string | undefined;
+    requires?: "circuit" | undefined;
+    stoppedBy?: "light-sleep-unsupported" | undefined;
+}>]>;
+export type IterbLightSleepCapability = z.infer<typeof IterbLightSleepCapabilitySchema>;
 export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
     /** 外部调用者的独立 reset API；不是固件自行执行 esp_restart 的能力。 */
     reset: z.ZodObject<{
@@ -25024,6 +25184,8 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         timerWakeup: z.ZodBoolean;
         gpioWakeup: z.ZodBoolean;
         wakeSources: z.ZodArray<z.ZodString, "many">;
+        /** 模拟器自己完成睡眠与唤醒的唤醒源（iterb a2e5a9b 起报出；空数组表示全部由替身托管）。 */
+        nativeSources: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
         inertSources: z.ZodArray<z.ZodString, "many">;
         unmodelledSources: z.ZodArray<z.ZodString, "many">;
         rtcMemoryPreserved: z.ZodBoolean;
@@ -25045,6 +25207,7 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         rtcMemoryPreserved: boolean;
         wakeCause: boolean;
         pinHold: boolean;
+        nativeSources?: string[] | undefined;
         mitigation?: string | undefined;
     }, {
         level: string;
@@ -25060,6 +25223,7 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         rtcMemoryPreserved: boolean;
         wakeCause: boolean;
         pinHold: boolean;
+        nativeSources?: string[] | undefined;
         mitigation?: string | undefined;
     }>, z.ZodObject<{
         supported: z.ZodLiteral<false>;
@@ -25074,20 +25238,68 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         reason: string;
         fastForward: false;
     }>]>;
-    /** 浅睡眠：当前没有引擎接管（supported false）。 */
-    lightSleep: z.ZodObject<{
-        supported: z.ZodBoolean;
+    /** 浅睡眠：按芯片报出是否由模拟器原生完成，不能如实仿真时停在入睡时刻。 */
+    lightSleep: z.ZodDiscriminatedUnion<"supported", [z.ZodObject<{
+        supported: z.ZodLiteral<true>;
+        requires: z.ZodLiteral<"circuit">;
+        level: z.ZodString;
+        via: z.ZodString;
+        native: z.ZodBoolean;
         fastForward: z.ZodBoolean;
+        wakeSources: z.ZodArray<z.ZodString, "many">;
+        unmodelledSources: z.ZodArray<z.ZodString, "many">;
+        waveformsInSleep: z.ZodBoolean;
+        ramPreserved: z.ZodBoolean;
+        timeContinuous: z.ZodBoolean;
+        stoppedBy: z.ZodLiteral<"light-sleep-unsupported">;
         reason: z.ZodOptional<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
-        supported: boolean;
+        level: string;
+        supported: true;
+        native: boolean;
+        requires: "circuit";
+        via: string;
         fastForward: boolean;
+        wakeSources: string[];
+        unmodelledSources: string[];
+        waveformsInSleep: boolean;
+        ramPreserved: boolean;
+        timeContinuous: boolean;
+        stoppedBy: "light-sleep-unsupported";
         reason?: string | undefined;
     }, {
-        supported: boolean;
+        level: string;
+        supported: true;
+        native: boolean;
+        requires: "circuit";
+        via: string;
         fastForward: boolean;
+        wakeSources: string[];
+        unmodelledSources: string[];
+        waveformsInSleep: boolean;
+        ramPreserved: boolean;
+        timeContinuous: boolean;
+        stoppedBy: "light-sleep-unsupported";
         reason?: string | undefined;
-    }>;
+    }>, z.ZodObject<{
+        supported: z.ZodLiteral<false>;
+        fastForward: z.ZodLiteral<false>;
+        requires: z.ZodOptional<z.ZodLiteral<"circuit">>;
+        stoppedBy: z.ZodOptional<z.ZodLiteral<"light-sleep-unsupported">>;
+        reason: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        supported: false;
+        fastForward: false;
+        reason?: string | undefined;
+        requires?: "circuit" | undefined;
+        stoppedBy?: "light-sleep-unsupported" | undefined;
+    }, {
+        supported: false;
+        fastForward: false;
+        reason?: string | undefined;
+        requires?: "circuit" | undefined;
+        stoppedBy?: "light-sleep-unsupported" | undefined;
+    }>]>;
     /** 固件自己重启（panic、看门狗、esp_restart、深睡唤醒）是否在结果 boot.restarts 里报出；panics 为 boot.panics。 */
     firmwareRestart: z.ZodObject<{
         reported: z.ZodBoolean;
@@ -25199,6 +25411,7 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         rtcMemoryPreserved: boolean;
         wakeCause: boolean;
         pinHold: boolean;
+        nativeSources?: string[] | undefined;
         mitigation?: string | undefined;
     } | {
         supported: false;
@@ -25206,9 +25419,25 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         fastForward: false;
     };
     lightSleep: {
-        supported: boolean;
+        level: string;
+        supported: true;
+        native: boolean;
+        requires: "circuit";
+        via: string;
         fastForward: boolean;
+        wakeSources: string[];
+        unmodelledSources: string[];
+        waveformsInSleep: boolean;
+        ramPreserved: boolean;
+        timeContinuous: boolean;
+        stoppedBy: "light-sleep-unsupported";
         reason?: string | undefined;
+    } | {
+        supported: false;
+        fastForward: false;
+        reason?: string | undefined;
+        requires?: "circuit" | undefined;
+        stoppedBy?: "light-sleep-unsupported" | undefined;
     };
     firmwareRestart: {
         reported: boolean;
@@ -25257,6 +25486,7 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         rtcMemoryPreserved: boolean;
         wakeCause: boolean;
         pinHold: boolean;
+        nativeSources?: string[] | undefined;
         mitigation?: string | undefined;
     } | {
         supported: false;
@@ -25264,9 +25494,25 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         fastForward: false;
     };
     lightSleep: {
-        supported: boolean;
+        level: string;
+        supported: true;
+        native: boolean;
+        requires: "circuit";
+        via: string;
         fastForward: boolean;
+        wakeSources: string[];
+        unmodelledSources: string[];
+        waveformsInSleep: boolean;
+        ramPreserved: boolean;
+        timeContinuous: boolean;
+        stoppedBy: "light-sleep-unsupported";
         reason?: string | undefined;
+    } | {
+        supported: false;
+        fastForward: false;
+        reason?: string | undefined;
+        requires?: "circuit" | undefined;
+        stoppedBy?: "light-sleep-unsupported" | undefined;
     };
     firmwareRestart: {
         reported: boolean;
@@ -25315,6 +25561,7 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         rtcMemoryPreserved: boolean;
         wakeCause: boolean;
         pinHold: boolean;
+        nativeSources?: string[] | undefined;
         mitigation?: string | undefined;
     } | {
         supported: false;
@@ -25322,9 +25569,25 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         fastForward: false;
     };
     lightSleep: {
-        supported: boolean;
+        level: string;
+        supported: true;
+        native: boolean;
+        requires: "circuit";
+        via: string;
         fastForward: boolean;
+        wakeSources: string[];
+        unmodelledSources: string[];
+        waveformsInSleep: boolean;
+        ramPreserved: boolean;
+        timeContinuous: boolean;
+        stoppedBy: "light-sleep-unsupported";
         reason?: string | undefined;
+    } | {
+        supported: false;
+        fastForward: false;
+        reason?: string | undefined;
+        requires?: "circuit" | undefined;
+        stoppedBy?: "light-sleep-unsupported" | undefined;
     };
     firmwareRestart: {
         reported: boolean;
@@ -25373,6 +25636,7 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         rtcMemoryPreserved: boolean;
         wakeCause: boolean;
         pinHold: boolean;
+        nativeSources?: string[] | undefined;
         mitigation?: string | undefined;
     } | {
         supported: false;
@@ -25380,9 +25644,25 @@ export const IterbLifecycleSchema: z.ZodEffects<z.ZodObject<{
         fastForward: false;
     };
     lightSleep: {
-        supported: boolean;
+        level: string;
+        supported: true;
+        native: boolean;
+        requires: "circuit";
+        via: string;
         fastForward: boolean;
+        wakeSources: string[];
+        unmodelledSources: string[];
+        waveformsInSleep: boolean;
+        ramPreserved: boolean;
+        timeContinuous: boolean;
+        stoppedBy: "light-sleep-unsupported";
         reason?: string | undefined;
+    } | {
+        supported: false;
+        fastForward: false;
+        reason?: string | undefined;
+        requires?: "circuit" | undefined;
+        stoppedBy?: "light-sleep-unsupported" | undefined;
     };
     firmwareRestart: {
         reported: boolean;
@@ -36663,6 +36943,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             timerWakeup: z.ZodBoolean;
             gpioWakeup: z.ZodBoolean;
             wakeSources: z.ZodArray<z.ZodString, "many">;
+            nativeSources: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
             inertSources: z.ZodArray<z.ZodString, "many">;
             unmodelledSources: z.ZodArray<z.ZodString, "many">;
             rtcMemoryPreserved: z.ZodBoolean;
@@ -36683,6 +36964,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         }, {
             level: string;
@@ -36698,6 +36980,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         }>, z.ZodObject<{
             supported: z.ZodLiteral<false>;
@@ -36712,19 +36995,67 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             reason: string;
             fastForward: false;
         }>]>;
-        lightSleep: z.ZodObject<{
-            supported: z.ZodBoolean;
+        lightSleep: z.ZodDiscriminatedUnion<"supported", [z.ZodObject<{
+            supported: z.ZodLiteral<true>;
+            requires: z.ZodLiteral<"circuit">;
+            level: z.ZodString;
+            via: z.ZodString;
+            native: z.ZodBoolean;
             fastForward: z.ZodBoolean;
+            wakeSources: z.ZodArray<z.ZodString, "many">;
+            unmodelledSources: z.ZodArray<z.ZodString, "many">;
+            waveformsInSleep: z.ZodBoolean;
+            ramPreserved: z.ZodBoolean;
+            timeContinuous: z.ZodBoolean;
+            stoppedBy: z.ZodLiteral<"light-sleep-unsupported">;
             reason: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
         }, {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
-        }>;
+        }>, z.ZodObject<{
+            supported: z.ZodLiteral<false>;
+            fastForward: z.ZodLiteral<false>;
+            requires: z.ZodOptional<z.ZodLiteral<"circuit">>;
+            stoppedBy: z.ZodOptional<z.ZodLiteral<"light-sleep-unsupported">>;
+            reason: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
+        }, {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
+        }>]>;
         firmwareRestart: z.ZodObject<{
             reported: z.ZodBoolean;
             panics: z.ZodBoolean;
@@ -36835,6 +37166,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         } | {
             supported: false;
@@ -36842,9 +37174,25 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             fastForward: false;
         };
         lightSleep: {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
+        } | {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
         };
         firmwareRestart: {
             reported: boolean;
@@ -36893,6 +37241,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         } | {
             supported: false;
@@ -36900,9 +37249,25 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             fastForward: false;
         };
         lightSleep: {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
+        } | {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
         };
         firmwareRestart: {
             reported: boolean;
@@ -36951,6 +37316,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         } | {
             supported: false;
@@ -36958,9 +37324,25 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             fastForward: false;
         };
         lightSleep: {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
+        } | {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
         };
         firmwareRestart: {
             reported: boolean;
@@ -37009,6 +37391,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         } | {
             supported: false;
@@ -37016,9 +37399,25 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             fastForward: false;
         };
         lightSleep: {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
+        } | {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
         };
         firmwareRestart: {
             reported: boolean;
@@ -37162,6 +37561,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         } | {
             supported: false;
@@ -37169,9 +37569,25 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             fastForward: false;
         };
         lightSleep: {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
+        } | {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
         };
         firmwareRestart: {
             reported: boolean;
@@ -37261,6 +37677,7 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             rtcMemoryPreserved: boolean;
             wakeCause: boolean;
             pinHold: boolean;
+            nativeSources?: string[] | undefined;
             mitigation?: string | undefined;
         } | {
             supported: false;
@@ -37268,9 +37685,25 @@ export const SimCapabilitiesSchema: z.ZodObject<{
             fastForward: false;
         };
         lightSleep: {
-            supported: boolean;
+            level: string;
+            supported: true;
+            native: boolean;
+            requires: "circuit";
+            via: string;
             fastForward: boolean;
+            wakeSources: string[];
+            unmodelledSources: string[];
+            waveformsInSleep: boolean;
+            ramPreserved: boolean;
+            timeContinuous: boolean;
+            stoppedBy: "light-sleep-unsupported";
             reason?: string | undefined;
+        } | {
+            supported: false;
+            fastForward: false;
+            reason?: string | undefined;
+            requires?: "circuit" | undefined;
+            stoppedBy?: "light-sleep-unsupported" | undefined;
         };
         firmwareRestart: {
             reported: boolean;
@@ -51561,14 +51994,14 @@ export const PadElectricalSchema: z.ZodObject<{
      */
     tolerant5v: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
-    voltage?: [number, number] | undefined;
     direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+    voltage?: [number, number] | undefined;
     maxCurrentMa?: number | undefined;
     maxCurrentA?: number | undefined;
     tolerant5v?: boolean | undefined;
 }, {
-    voltage?: [number, number] | undefined;
     direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+    voltage?: [number, number] | undefined;
     maxCurrentMa?: number | undefined;
     maxCurrentA?: number | undefined;
     tolerant5v?: boolean | undefined;
@@ -51659,14 +52092,14 @@ export const PadSchema: z.ZodObject<{
          */
         tolerant5v: z.ZodOptional<z.ZodBoolean>;
     }, "strip", z.ZodTypeAny, {
-        voltage?: [number, number] | undefined;
         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+        voltage?: [number, number] | undefined;
         maxCurrentMa?: number | undefined;
         maxCurrentA?: number | undefined;
         tolerant5v?: boolean | undefined;
     }, {
-        voltage?: [number, number] | undefined;
         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+        voltage?: [number, number] | undefined;
         maxCurrentMa?: number | undefined;
         maxCurrentA?: number | undefined;
         tolerant5v?: boolean | undefined;
@@ -51688,8 +52121,8 @@ export const PadSchema: z.ZodObject<{
     } | undefined;
     rotation?: number | undefined;
     electrical?: {
-        voltage?: [number, number] | undefined;
         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+        voltage?: [number, number] | undefined;
         maxCurrentMa?: number | undefined;
         maxCurrentA?: number | undefined;
         tolerant5v?: boolean | undefined;
@@ -51719,8 +52152,8 @@ export const PadSchema: z.ZodObject<{
     } | undefined;
     rotation?: number | undefined;
     electrical?: {
-        voltage?: [number, number] | undefined;
         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+        voltage?: [number, number] | undefined;
         maxCurrentMa?: number | undefined;
         maxCurrentA?: number | undefined;
         tolerant5v?: boolean | undefined;
@@ -52904,14 +53337,14 @@ export const BoardComponentSchema: z.ZodObject<{
              */
             tolerant5v: z.ZodOptional<z.ZodBoolean>;
         }, "strip", z.ZodTypeAny, {
-            voltage?: [number, number] | undefined;
             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+            voltage?: [number, number] | undefined;
             maxCurrentMa?: number | undefined;
             maxCurrentA?: number | undefined;
             tolerant5v?: boolean | undefined;
         }, {
-            voltage?: [number, number] | undefined;
             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+            voltage?: [number, number] | undefined;
             maxCurrentMa?: number | undefined;
             maxCurrentA?: number | undefined;
             tolerant5v?: boolean | undefined;
@@ -52933,8 +53366,8 @@ export const BoardComponentSchema: z.ZodObject<{
         } | undefined;
         rotation?: number | undefined;
         electrical?: {
-            voltage?: [number, number] | undefined;
             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+            voltage?: [number, number] | undefined;
             maxCurrentMa?: number | undefined;
             maxCurrentA?: number | undefined;
             tolerant5v?: boolean | undefined;
@@ -52964,8 +53397,8 @@ export const BoardComponentSchema: z.ZodObject<{
         } | undefined;
         rotation?: number | undefined;
         electrical?: {
-            voltage?: [number, number] | undefined;
             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+            voltage?: [number, number] | undefined;
             maxCurrentMa?: number | undefined;
             maxCurrentA?: number | undefined;
             tolerant5v?: boolean | undefined;
@@ -52999,8 +53432,8 @@ export const BoardComponentSchema: z.ZodObject<{
         } | undefined;
         rotation?: number | undefined;
         electrical?: {
-            voltage?: [number, number] | undefined;
             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+            voltage?: [number, number] | undefined;
             maxCurrentMa?: number | undefined;
             maxCurrentA?: number | undefined;
             tolerant5v?: boolean | undefined;
@@ -53180,8 +53613,8 @@ export const BoardComponentSchema: z.ZodObject<{
         } | undefined;
         rotation?: number | undefined;
         electrical?: {
-            voltage?: [number, number] | undefined;
             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+            voltage?: [number, number] | undefined;
             maxCurrentMa?: number | undefined;
             maxCurrentA?: number | undefined;
             tolerant5v?: boolean | undefined;
@@ -60684,11 +61117,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
                 firmwareSymbol?: string | undefined;
@@ -60705,11 +61138,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 candidatePinIds?: string[] | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
@@ -60734,11 +61167,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
                 firmwareSymbol?: string | undefined;
@@ -60758,11 +61191,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 candidatePinIds?: string[] | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
@@ -62978,11 +63411,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
                 firmwareSymbol?: string | undefined;
@@ -63322,11 +63755,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 candidatePinIds?: string[] | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
@@ -64562,11 +64995,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
                 firmwareSymbol?: string | undefined;
@@ -64906,11 +65339,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 candidatePinIds?: string[] | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
@@ -66027,14 +66460,14 @@ export const BoardSchema: z.ZodObject<{
                  */
                 tolerant5v: z.ZodOptional<z.ZodBoolean>;
             }, "strip", z.ZodTypeAny, {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
             }, {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
@@ -66056,8 +66489,8 @@ export const BoardSchema: z.ZodObject<{
             } | undefined;
             rotation?: number | undefined;
             electrical?: {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
@@ -66087,8 +66520,8 @@ export const BoardSchema: z.ZodObject<{
             } | undefined;
             rotation?: number | undefined;
             electrical?: {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
@@ -66122,8 +66555,8 @@ export const BoardSchema: z.ZodObject<{
             } | undefined;
             rotation?: number | undefined;
             electrical?: {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
@@ -66303,8 +66736,8 @@ export const BoardSchema: z.ZodObject<{
             } | undefined;
             rotation?: number | undefined;
             electrical?: {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
@@ -67086,8 +67519,8 @@ export const BoardSchema: z.ZodObject<{
             } | undefined;
             rotation?: number | undefined;
             electrical?: {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
@@ -68561,11 +68994,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
                 firmwareSymbol?: string | undefined;
@@ -68716,8 +69149,8 @@ export const BoardSchema: z.ZodObject<{
             } | undefined;
             rotation?: number | undefined;
             electrical?: {
-                voltage?: [number, number] | undefined;
                 direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                voltage?: [number, number] | undefined;
                 maxCurrentMa?: number | undefined;
                 maxCurrentA?: number | undefined;
                 tolerant5v?: boolean | undefined;
@@ -69206,11 +69639,11 @@ export const BoardSchema: z.ZodObject<{
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 candidatePinIds?: string[] | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
@@ -69695,15 +70128,15 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
                 reverse_digits: z.ZodBoolean;
                 reverse_segments: z.ZodBoolean;
             }, "strict", z.ZodTypeAny, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }>, "many">;
@@ -69715,9 +70148,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -69729,9 +70162,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -69919,9 +70352,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -69997,9 +70430,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -70075,9 +70508,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -70153,9 +70586,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -70231,9 +70664,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -70309,9 +70742,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -70458,9 +70891,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -70562,9 +70995,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -70666,9 +71099,9 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -71054,15 +71487,15 @@ export const BoardNetlistSchema: z.ZodObject<{
                     reverse_digits: z.ZodBoolean;
                     reverse_segments: z.ZodBoolean;
                 }, "strict", z.ZodTypeAny, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }>, "many">;
@@ -71074,9 +71507,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71088,9 +71521,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71278,9 +71711,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71356,9 +71789,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71434,9 +71867,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71512,9 +71945,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71590,9 +72023,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71668,9 +72101,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71817,9 +72250,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -71921,9 +72354,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -72025,9 +72458,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -72252,9 +72685,9 @@ export const BoardNetlistSchema: z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -72561,15 +72994,15 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                     reverse_digits: z.ZodBoolean;
                     reverse_segments: z.ZodBoolean;
                 }, "strict", z.ZodTypeAny, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }>, "many">;
@@ -72581,9 +73014,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -72595,9 +73028,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -72785,9 +73218,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -72863,9 +73296,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -72941,9 +73374,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73019,9 +73452,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73097,9 +73530,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73175,9 +73608,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73324,9 +73757,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73428,9 +73861,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73532,9 +73965,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73759,9 +74192,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -73898,9 +74331,9 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -79044,7 +79477,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         }, {
             rows: number;
             shape: "round" | "rect";
@@ -79053,7 +79486,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         }>, {
             rows: number;
             shape: "round" | "rect";
@@ -79062,7 +79495,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         }, {
             rows: number;
             shape: "round" | "rect";
@@ -79071,7 +79504,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         }>;
     }, "strict", z.ZodTypeAny, {
         id: string;
@@ -79084,7 +79517,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         };
         frame: {
             x: number;
@@ -79103,7 +79536,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         };
         frame: {
             x: number;
@@ -79305,11 +79738,11 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
         }, "strict", z.ZodTypeAny, {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         }, {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         }>;
     }, "strict", z.ZodTypeAny, {
@@ -79323,7 +79756,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
         };
         camera: {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         };
     }, {
@@ -79337,7 +79770,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
         };
         camera: {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         };
     }>, z.ZodObject<{
@@ -79502,7 +79935,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         };
         frame: {
             x: number;
@@ -79556,7 +79989,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
         };
         camera: {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         };
     } | {
@@ -79643,7 +80076,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         };
         frame: {
             x: number;
@@ -79697,7 +80130,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
         };
         camera: {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         };
     } | {
@@ -79784,7 +80217,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         };
         frame: {
             x: number;
@@ -79838,7 +80271,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
         };
         camera: {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         };
     } | {
@@ -79925,7 +80358,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
             columns: number;
             colors: string[];
             order?: "row-major" | "column-major" | "serpentine" | undefined;
-            orientation?: "horizontal" | "vertical" | undefined;
+            orientation?: "vertical" | "horizontal" | undefined;
         };
         frame: {
             x: number;
@@ -79979,7 +80412,7 @@ export const CatalogVisualModelSchema: z.ZodEffects<z.ZodObject<{
         };
         camera: {
             count: number;
-            layout: "grid" | "horizontal" | "vertical";
+            layout: "vertical" | "horizontal" | "grid";
             roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
         };
     } | {
@@ -80374,7 +80807,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -80383,7 +80816,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>, {
                 rows: number;
                 shape: "round" | "rect";
@@ -80392,7 +80825,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -80401,7 +80834,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
             id: string;
@@ -80414,7 +80847,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -80433,7 +80866,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -80635,11 +81068,11 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
@@ -80653,7 +81086,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }, {
@@ -80667,7 +81100,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }>, z.ZodObject<{
@@ -80832,7 +81265,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -80886,7 +81319,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -80973,7 +81406,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -81027,7 +81460,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -81114,7 +81547,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -81168,7 +81601,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -81255,7 +81688,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -81309,7 +81742,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -81681,7 +82114,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -81690,7 +82123,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>, {
                 rows: number;
                 shape: "round" | "rect";
@@ -81699,7 +82132,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -81708,7 +82141,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
             id: string;
@@ -81721,7 +82154,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -81740,7 +82173,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -81942,11 +82375,11 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
@@ -81960,7 +82393,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }, {
@@ -81974,7 +82407,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }>, z.ZodObject<{
@@ -82139,7 +82572,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -82193,7 +82626,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -82280,7 +82713,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -82334,7 +82767,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -82421,7 +82854,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -82475,7 +82908,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -82562,7 +82995,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -82616,7 +83049,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -82988,7 +83421,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -82997,7 +83430,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>, {
                 rows: number;
                 shape: "round" | "rect";
@@ -83006,7 +83439,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -83015,7 +83448,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
             id: string;
@@ -83028,7 +83461,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -83047,7 +83480,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -83249,11 +83682,11 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
@@ -83267,7 +83700,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }, {
@@ -83281,7 +83714,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }>, z.ZodObject<{
@@ -83446,7 +83879,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -83500,7 +83933,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -83587,7 +84020,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -83641,7 +84074,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -83728,7 +84161,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -83782,7 +84215,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -83869,7 +84302,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -83923,7 +84356,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -84295,7 +84728,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -84304,7 +84737,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>, {
                 rows: number;
                 shape: "round" | "rect";
@@ -84313,7 +84746,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -84322,7 +84755,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
             id: string;
@@ -84335,7 +84768,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -84354,7 +84787,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -84556,11 +84989,11 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
@@ -84574,7 +85007,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }, {
@@ -84588,7 +85021,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }>, z.ZodObject<{
@@ -84753,7 +85186,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -84807,7 +85240,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -84894,7 +85327,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -84948,7 +85381,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -85035,7 +85468,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -85089,7 +85522,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -85176,7 +85609,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -85230,7 +85663,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -85602,7 +86035,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -85611,7 +86044,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>, {
                 rows: number;
                 shape: "round" | "rect";
@@ -85620,7 +86053,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }, {
                 rows: number;
                 shape: "round" | "rect";
@@ -85629,7 +86062,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
             id: string;
@@ -85642,7 +86075,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -85661,7 +86094,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -85863,11 +86296,11 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }, {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             }>;
         }, "strict", z.ZodTypeAny, {
@@ -85881,7 +86314,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }, {
@@ -85895,7 +86328,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         }>, z.ZodObject<{
@@ -86060,7 +86493,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -86114,7 +86547,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -86201,7 +86634,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -86255,7 +86688,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -86342,7 +86775,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -86396,7 +86829,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -86483,7 +86916,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
                 columns: number;
                 colors: string[];
                 order?: "row-major" | "column-major" | "serpentine" | undefined;
-                orientation?: "horizontal" | "vertical" | undefined;
+                orientation?: "vertical" | "horizontal" | undefined;
             };
             frame: {
                 x: number;
@@ -86537,7 +86970,7 @@ export const CatalogPartDesignModelSchema: z.ZodEffects<z.ZodObject<{
             };
             camera: {
                 count: number;
-                layout: "grid" | "horizontal" | "vertical";
+                layout: "vertical" | "horizontal" | "grid";
                 roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
             };
         } | {
@@ -88744,7 +89177,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -88753,7 +89186,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>, {
                     rows: number;
                     shape: "round" | "rect";
@@ -88762,7 +89195,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -88771,7 +89204,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
                 id: string;
@@ -88784,7 +89217,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -88803,7 +89236,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -89005,11 +89438,11 @@ const catalogPartObjectSchema: z.ZodObject<{
                     roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
                 }, "strict", z.ZodTypeAny, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
@@ -89023,7 +89456,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }, {
@@ -89037,7 +89470,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }>, z.ZodObject<{
@@ -89202,7 +89635,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -89256,7 +89689,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -89343,7 +89776,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -89397,7 +89830,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -89484,7 +89917,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -89538,7 +89971,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -89625,7 +90058,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -89679,7 +90112,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -90051,7 +90484,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -90060,7 +90493,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>, {
                     rows: number;
                     shape: "round" | "rect";
@@ -90069,7 +90502,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -90078,7 +90511,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
                 id: string;
@@ -90091,7 +90524,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -90110,7 +90543,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -90312,11 +90745,11 @@ const catalogPartObjectSchema: z.ZodObject<{
                     roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
                 }, "strict", z.ZodTypeAny, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
@@ -90330,7 +90763,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }, {
@@ -90344,7 +90777,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }>, z.ZodObject<{
@@ -90509,7 +90942,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -90563,7 +90996,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -90650,7 +91083,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -90704,7 +91137,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -90791,7 +91224,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -90845,7 +91278,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -90932,7 +91365,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -90986,7 +91419,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -91358,7 +91791,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -91367,7 +91800,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>, {
                     rows: number;
                     shape: "round" | "rect";
@@ -91376,7 +91809,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -91385,7 +91818,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
                 id: string;
@@ -91398,7 +91831,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -91417,7 +91850,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -91619,11 +92052,11 @@ const catalogPartObjectSchema: z.ZodObject<{
                     roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
                 }, "strict", z.ZodTypeAny, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
@@ -91637,7 +92070,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }, {
@@ -91651,7 +92084,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }>, z.ZodObject<{
@@ -91816,7 +92249,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -91870,7 +92303,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -91957,7 +92390,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -92011,7 +92444,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -92098,7 +92531,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -92152,7 +92585,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -92239,7 +92672,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -92293,7 +92726,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -92665,7 +93098,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -92674,7 +93107,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>, {
                     rows: number;
                     shape: "round" | "rect";
@@ -92683,7 +93116,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -92692,7 +93125,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
                 id: string;
@@ -92705,7 +93138,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -92724,7 +93157,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -92926,11 +93359,11 @@ const catalogPartObjectSchema: z.ZodObject<{
                     roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
                 }, "strict", z.ZodTypeAny, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
@@ -92944,7 +93377,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }, {
@@ -92958,7 +93391,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }>, z.ZodObject<{
@@ -93123,7 +93556,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -93177,7 +93610,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -93264,7 +93697,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -93318,7 +93751,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -93405,7 +93838,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -93459,7 +93892,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -93546,7 +93979,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -93600,7 +94033,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -93972,7 +94405,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -93981,7 +94414,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>, {
                     rows: number;
                     shape: "round" | "rect";
@@ -93990,7 +94423,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -93999,7 +94432,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
                 id: string;
@@ -94012,7 +94445,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -94031,7 +94464,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -94233,11 +94666,11 @@ const catalogPartObjectSchema: z.ZodObject<{
                     roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
                 }, "strict", z.ZodTypeAny, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
@@ -94251,7 +94684,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }, {
@@ -94265,7 +94698,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }>, z.ZodObject<{
@@ -94430,7 +94863,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -94484,7 +94917,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -94571,7 +95004,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -94625,7 +95058,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -94712,7 +95145,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -94766,7 +95199,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -94853,7 +95286,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -94907,7 +95340,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -96284,7 +96717,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -96293,7 +96726,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>, {
                     rows: number;
                     shape: "round" | "rect";
@@ -96302,7 +96735,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -96311,7 +96744,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
                 id: string;
@@ -96324,7 +96757,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -96343,7 +96776,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -96545,11 +96978,11 @@ const catalogPartObjectSchema: z.ZodObject<{
                     roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
                 }, "strict", z.ZodTypeAny, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
@@ -96563,7 +96996,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }, {
@@ -96577,7 +97010,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }>, z.ZodObject<{
@@ -96742,7 +97175,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -96796,7 +97229,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -96883,7 +97316,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -96937,7 +97370,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -97024,7 +97457,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -97078,7 +97511,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -97165,7 +97598,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -97219,7 +97652,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -98230,7 +98663,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -98239,7 +98672,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>, {
                     rows: number;
                     shape: "round" | "rect";
@@ -98248,7 +98681,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }, {
                     rows: number;
                     shape: "round" | "rect";
@@ -98257,7 +98690,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
                 id: string;
@@ -98270,7 +98703,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -98289,7 +98722,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -98491,11 +98924,11 @@ const catalogPartObjectSchema: z.ZodObject<{
                     roles: z.ZodOptional<z.ZodArray<z.ZodEnum<["rgb", "infrared", "depth", "auxiliary"]>, "many">>;
                 }, "strict", z.ZodTypeAny, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }, {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 }>;
             }, "strict", z.ZodTypeAny, {
@@ -98509,7 +98942,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }, {
@@ -98523,7 +98956,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             }>, z.ZodObject<{
@@ -98688,7 +99121,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -98742,7 +99175,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -98829,7 +99262,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -98883,7 +99316,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -98970,7 +99403,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -99024,7 +99457,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -99111,7 +99544,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                     columns: number;
                     colors: string[];
                     order?: "row-major" | "column-major" | "serpentine" | undefined;
-                    orientation?: "horizontal" | "vertical" | undefined;
+                    orientation?: "vertical" | "horizontal" | undefined;
                 };
                 frame: {
                     x: number;
@@ -99165,7 +99598,7 @@ const catalogPartObjectSchema: z.ZodObject<{
                 };
                 camera: {
                     count: number;
-                    layout: "grid" | "horizontal" | "vertical";
+                    layout: "vertical" | "horizontal" | "grid";
                     roles?: ("rgb" | "infrared" | "depth" | "auxiliary")[] | undefined;
                 };
             } | {
@@ -100316,7 +100749,7 @@ declare module 'cli-core:shared/models/delivery-checklist-audits' {
  */
 export { computeDeliveryBoardContractPreflight, resolveEffectiveMechanicalRelations, type DeliveryAssemblyVerificationInput, type DeliveryAuditItemDraft, type DeliveryBoardPreflightInput, type DeliveryCatalogSnapshot, type DeliveryChecklistAuditInput, type DeliveryCorruptFileInput, type DeliveryModuleInsertionCheck, type DeliverySelectionItemInput, type DeliveryVerificationSummaryInput, } from 'cli-core:shared/models/delivery-checklist-audit-types';
 export { auditBoardManufacturing, auditPinConnections, auditPinOrientations, } from 'cli-core:shared/models/delivery-checklist-electrical-audits';
-export { auditModelStructure, auditPhysicalSimulation, } from 'cli-core:shared/models/delivery-checklist-model-audits';
+export { auditModelStructure, auditPhysicalSimulation } from 'cli-core:shared/models/delivery-checklist-model-audits';
 export { auditAssembleability, auditStructuralConnectivity, } from 'cli-core:shared/models/delivery-checklist-assembly-audits';
 }
 
@@ -108380,11 +108813,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -108401,11 +108834,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -108430,11 +108863,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -108454,11 +108887,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -110713,11 +111146,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -111057,11 +111490,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -112297,11 +112730,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -112641,11 +113074,11 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -119295,11 +119728,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -119316,11 +119749,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -119345,11 +119778,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -119369,11 +119802,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -121628,11 +122061,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -121972,11 +122405,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -123212,11 +123645,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -123556,11 +123989,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -124796,11 +125229,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -125140,11 +125573,11 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -132016,11 +132449,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -132037,11 +132470,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -132066,11 +132499,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -132090,11 +132523,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -134310,11 +134743,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -134654,11 +135087,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -135894,11 +136327,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -136238,11 +136671,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             candidatePinIds?: string[] | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
@@ -137478,11 +137911,11 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 x: number;
                 y: number;
             } | undefined;
+            direction?: "input" | "output" | "bidirectional" | undefined;
             voltage?: {
                 min: number;
                 max: number;
             } | undefined;
-            direction?: "input" | "output" | "bidirectional" | undefined;
             fixedPinId?: string | undefined;
             preferredPinId?: string | undefined;
             firmwareSymbol?: string | undefined;
@@ -139231,6 +139664,7 @@ export const PinResourceSchema: z.ZodObject<{
     peripheralFunctions: Record<string, string[]>;
     componentRef: string;
     partPinId: string;
+    direction?: "input" | "output" | "bidirectional" | undefined;
     position?: {
         x: number;
         y: number;
@@ -139239,7 +139673,6 @@ export const PinResourceSchema: z.ZodObject<{
         min: number;
         max: number;
     } | undefined;
-    direction?: "input" | "output" | "bidirectional" | undefined;
     body?: {
         minX: number;
         minY: number;
@@ -139256,6 +139689,7 @@ export const PinResourceSchema: z.ZodObject<{
     evidence: "unknown" | "verified";
     componentRef: string;
     partPinId: string;
+    direction?: "input" | "output" | "bidirectional" | undefined;
     position?: {
         x: number;
         y: number;
@@ -139265,7 +139699,6 @@ export const PinResourceSchema: z.ZodObject<{
         max: number;
     } | undefined;
     reserved?: boolean | undefined;
-    direction?: "input" | "output" | "bidirectional" | undefined;
     body?: {
         minX: number;
         minY: number;
@@ -139348,11 +139781,11 @@ export const PinSignalRequirementSchema: z.ZodObject<{
         x: number;
         y: number;
     } | undefined;
+    direction?: "input" | "output" | "bidirectional" | undefined;
     voltage?: {
         min: number;
         max: number;
     } | undefined;
-    direction?: "input" | "output" | "bidirectional" | undefined;
     fixedPinId?: string | undefined;
     preferredPinId?: string | undefined;
     firmwareSymbol?: string | undefined;
@@ -139369,11 +139802,11 @@ export const PinSignalRequirementSchema: z.ZodObject<{
         x: number;
         y: number;
     } | undefined;
+    direction?: "input" | "output" | "bidirectional" | undefined;
     voltage?: {
         min: number;
         max: number;
     } | undefined;
-    direction?: "input" | "output" | "bidirectional" | undefined;
     candidatePinIds?: string[] | undefined;
     fixedPinId?: string | undefined;
     preferredPinId?: string | undefined;
@@ -139463,6 +139896,7 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
         peripheralFunctions: Record<string, string[]>;
         componentRef: string;
         partPinId: string;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         position?: {
             x: number;
             y: number;
@@ -139471,7 +139905,6 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         body?: {
             minX: number;
             minY: number;
@@ -139488,6 +139921,7 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
         evidence: "unknown" | "verified";
         componentRef: string;
         partPinId: string;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         position?: {
             x: number;
             y: number;
@@ -139497,7 +139931,6 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             max: number;
         } | undefined;
         reserved?: boolean | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         body?: {
             minX: number;
             minY: number;
@@ -139575,11 +140008,11 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             x: number;
             y: number;
         } | undefined;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         voltage?: {
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         fixedPinId?: string | undefined;
         preferredPinId?: string | undefined;
         firmwareSymbol?: string | undefined;
@@ -139596,11 +140029,11 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             x: number;
             y: number;
         } | undefined;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         voltage?: {
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         candidatePinIds?: string[] | undefined;
         fixedPinId?: string | undefined;
         preferredPinId?: string | undefined;
@@ -139616,6 +140049,7 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
         peripheralFunctions: Record<string, string[]>;
         componentRef: string;
         partPinId: string;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         position?: {
             x: number;
             y: number;
@@ -139624,7 +140058,6 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         body?: {
             minX: number;
             minY: number;
@@ -139652,11 +140085,11 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             x: number;
             y: number;
         } | undefined;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         voltage?: {
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         fixedPinId?: string | undefined;
         preferredPinId?: string | undefined;
         firmwareSymbol?: string | undefined;
@@ -139669,6 +140102,7 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
         evidence: "unknown" | "verified";
         componentRef: string;
         partPinId: string;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         position?: {
             x: number;
             y: number;
@@ -139678,7 +140112,6 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             max: number;
         } | undefined;
         reserved?: boolean | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         body?: {
             minX: number;
             minY: number;
@@ -139703,11 +140136,11 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             x: number;
             y: number;
         } | undefined;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         voltage?: {
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         candidatePinIds?: string[] | undefined;
         fixedPinId?: string | undefined;
         preferredPinId?: string | undefined;
@@ -139723,6 +140156,7 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
         peripheralFunctions: Record<string, string[]>;
         componentRef: string;
         partPinId: string;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         position?: {
             x: number;
             y: number;
@@ -139731,7 +140165,6 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         body?: {
             minX: number;
             minY: number;
@@ -139759,11 +140192,11 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             x: number;
             y: number;
         } | undefined;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         voltage?: {
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         fixedPinId?: string | undefined;
         preferredPinId?: string | undefined;
         firmwareSymbol?: string | undefined;
@@ -139776,6 +140209,7 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
         evidence: "unknown" | "verified";
         componentRef: string;
         partPinId: string;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         position?: {
             x: number;
             y: number;
@@ -139785,7 +140219,6 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             max: number;
         } | undefined;
         reserved?: boolean | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         body?: {
             minX: number;
             minY: number;
@@ -139810,11 +140243,11 @@ export const PinAssignmentProblemSchema: z.ZodEffects<z.ZodObject<{
             x: number;
             y: number;
         } | undefined;
+        direction?: "input" | "output" | "bidirectional" | undefined;
         voltage?: {
             min: number;
             max: number;
         } | undefined;
-        direction?: "input" | "output" | "bidirectional" | undefined;
         candidatePinIds?: string[] | undefined;
         fixedPinId?: string | undefined;
         preferredPinId?: string | undefined;
@@ -139887,9 +140320,9 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     load_pin_id: string;
                     ground_pin_id: string;
                     tiles: {
+                        row: number;
                         column: number;
                         digits: "rows" | "columns";
-                        row: number;
                         reverse_digits: boolean;
                         reverse_segments: boolean;
                     }[];
@@ -140020,9 +140453,9 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     load_pin_id: string;
                     ground_pin_id: string;
                     tiles: {
+                        row: number;
                         column: number;
                         digits: "rows" | "columns";
-                        row: number;
                         reverse_digits: boolean;
                         reverse_segments: boolean;
                     }[];
@@ -140149,9 +140582,9 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     load_pin_id: string;
                     ground_pin_id: string;
                     tiles: {
+                        row: number;
                         column: number;
                         digits: "rows" | "columns";
-                        row: number;
                         reverse_digits: boolean;
                         reverse_segments: boolean;
                     }[];
@@ -141433,11 +141866,11 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     x: number;
                     y: number;
                 } | undefined;
+                direction?: "input" | "output" | "bidirectional" | undefined;
                 voltage?: {
                     min: number;
                     max: number;
                 } | undefined;
-                direction?: "input" | "output" | "bidirectional" | undefined;
                 fixedPinId?: string | undefined;
                 preferredPinId?: string | undefined;
                 firmwareSymbol?: string | undefined;
@@ -141671,11 +142104,11 @@ export const PartPinAllocationSchema: z.ZodObject<Omit<{
     reserved: boolean;
     peripheralFunctions: Record<string, string[]>;
     firmwarePins: Record<string, string>;
+    direction?: "input" | "output" | "bidirectional" | undefined;
     voltage?: {
         min: number;
         max: number;
     } | undefined;
-    direction?: "input" | "output" | "bidirectional" | undefined;
     restrictions?: {
         kind: "usb" | "strapping" | "console-uart" | "flash-psram" | "onboard";
         note?: string | undefined;
@@ -141684,12 +142117,12 @@ export const PartPinAllocationSchema: z.ZodObject<Omit<{
 }, {
     functions: string[];
     evidence: "unknown" | "verified";
+    direction?: "input" | "output" | "bidirectional" | undefined;
     voltage?: {
         min: number;
         max: number;
     } | undefined;
     reserved?: boolean | undefined;
-    direction?: "input" | "output" | "bidirectional" | undefined;
     peripheralFunctions?: Record<string, string[]> | undefined;
     firmwarePins?: Record<string, string> | undefined;
     restrictions?: {
@@ -142929,15 +143362,15 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
                 reverse_digits: z.ZodBoolean;
                 reverse_segments: z.ZodBoolean;
             }, "strict", z.ZodTypeAny, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }>, "many">;
@@ -142949,9 +143382,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -142963,9 +143396,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143153,9 +143586,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143231,9 +143664,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143309,9 +143742,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143387,9 +143820,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143465,9 +143898,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143543,9 +143976,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143655,9 +144088,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -143776,9 +144209,9 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144036,15 +144469,15 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
                 reverse_digits: z.ZodBoolean;
                 reverse_segments: z.ZodBoolean;
             }, "strict", z.ZodTypeAny, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }>, "many">;
@@ -144056,9 +144489,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144070,9 +144503,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144260,9 +144693,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144338,9 +144771,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144416,9 +144849,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144494,9 +144927,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144572,9 +145005,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144650,9 +145083,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -144905,9 +145338,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145036,9 +145469,9 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145422,15 +145855,15 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
                 reverse_digits: z.ZodBoolean;
                 reverse_segments: z.ZodBoolean;
             }, "strict", z.ZodTypeAny, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }>, "many">;
@@ -145442,9 +145875,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145456,9 +145889,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145646,9 +146079,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145724,9 +146157,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145802,9 +146235,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145880,9 +146313,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -145958,9 +146391,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146036,9 +146469,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146148,9 +146581,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146269,9 +146702,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146528,15 +146961,15 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
                 reverse_digits: z.ZodBoolean;
                 reverse_segments: z.ZodBoolean;
             }, "strict", z.ZodTypeAny, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }, {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }>, "many">;
@@ -146548,9 +146981,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146562,9 +146995,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146752,9 +147185,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146830,9 +147263,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146908,9 +147341,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -146986,9 +147419,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -147064,9 +147497,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -147142,9 +147575,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -147397,9 +147830,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -147528,9 +147961,9 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             load_pin_id: string;
             ground_pin_id: string;
             tiles: {
+                row: number;
                 column: number;
                 digits: "rows" | "columns";
-                row: number;
                 reverse_digits: boolean;
                 reverse_segments: boolean;
             }[];
@@ -147938,15 +148371,15 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                     reverse_digits: z.ZodBoolean;
                     reverse_segments: z.ZodBoolean;
                 }, "strict", z.ZodTypeAny, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }>, "many">;
@@ -147958,9 +148391,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -147972,9 +148405,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148162,9 +148595,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148240,9 +148673,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148318,9 +148751,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148396,9 +148829,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148474,9 +148907,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148552,9 +148985,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148664,9 +149097,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -148785,9 +149218,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149044,15 +149477,15 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                     reverse_digits: z.ZodBoolean;
                     reverse_segments: z.ZodBoolean;
                 }, "strict", z.ZodTypeAny, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }>, "many">;
@@ -149064,9 +149497,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149078,9 +149511,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149268,9 +149701,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149346,9 +149779,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149424,9 +149857,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149502,9 +149935,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149580,9 +150013,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149658,9 +150091,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -149913,9 +150346,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150044,9 +150477,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150172,9 +150605,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150301,9 +150734,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150433,9 +150866,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150562,9 +150995,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150696,9 +151129,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150825,9 +151258,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -150957,9 +151390,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -151086,9 +151519,9 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -151481,15 +151914,15 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                     reverse_digits: z.ZodBoolean;
                     reverse_segments: z.ZodBoolean;
                 }, "strict", z.ZodTypeAny, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }>, "many">;
@@ -151501,9 +151934,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -151515,9 +151948,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -151705,9 +152138,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -151783,9 +152216,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -151861,9 +152294,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -151939,9 +152372,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152017,9 +152450,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152095,9 +152528,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152207,9 +152640,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152328,9 +152761,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152587,15 +153020,15 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                     reverse_digits: z.ZodBoolean;
                     reverse_segments: z.ZodBoolean;
                 }, "strict", z.ZodTypeAny, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }, {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }>, "many">;
@@ -152607,9 +153040,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152621,9 +153054,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152811,9 +153244,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152889,9 +153322,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -152967,9 +153400,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153045,9 +153478,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153123,9 +153556,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153201,9 +153634,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153456,9 +153889,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153587,9 +154020,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153732,9 +154165,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153861,9 +154294,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -153995,9 +154428,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -154124,9 +154557,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -154260,9 +154693,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -154389,9 +154822,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -154523,9 +154956,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -154652,9 +155085,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -154788,9 +155221,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -154917,9 +155350,9 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 load_pin_id: string;
                 ground_pin_id: string;
                 tiles: {
+                    row: number;
                     column: number;
                     digits: "rows" | "columns";
-                    row: number;
                     reverse_digits: boolean;
                     reverse_segments: boolean;
                 }[];
@@ -282219,7 +282652,7 @@ export function createResourceCapability(partial: {
 declare module 'cli-core:shared/product-assembly/schema' {
 /**
  * [INPUT]: zod 和项目实例、目录资产的稳定身份。
- * [OUTPUT]: 毫米装配、模型/无模型模块共用触点合同 ProductContactSchema（含可选逐触点插拔方向 matingDir）、模块尺寸逐轴来源与资料子包络（含不依赖板厚的模块级异形板框 outlineMm）、模型交互配置、显式主控内部服务件、参数化外壳与项目 IPC 合同；prepare 响应可选携带 CAD 运行时状态 cadRuntime；prepare/read 响应可选携带 PCBA 投影、有效资料视图与资料缺口；prepare 另可选携带载板现状事实 carrierBoard（ProductCarrierBoardFactsSchema，只作上下文）。
+ * [OUTPUT]: 毫米装配、模型/无模型模块共用触点合同 ProductContactSchema（含可选逐触点插拔方向 matingDir）、模块尺寸逐轴来源与资料子包络（含不依赖板厚的模块级异形板框 outlineMm）、模型交互配置、显式主控内部服务件、参数化外壳与项目 IPC 合同；prepare 响应可选携带 CAD 运行时状态 cadRuntime；prepare/read 响应可选携带 PCBA 投影、有效资料视图与资料缺口；prepare 另可选携带载板现状事实 carrierBoard（ProductCarrierBoardFactsSchema，只作上下文）；read 响应可选携带 structureError（ProductStructureErrorSchema：已保存结构读不出的错误码与可读原因）。
  * [POS]: 成品体验唯一装配合同；不拥有 BOM、电气网络或运行行为。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -353509,11 +353942,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -353530,11 +353963,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -353559,11 +353992,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -353583,11 +354016,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -355803,11 +356236,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -356147,11 +356580,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -357387,11 +357820,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -357731,11 +358164,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -358793,14 +359226,14 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         maxCurrentA: z.ZodOptional<z.ZodNumber>;
                         tolerant5v: z.ZodOptional<z.ZodBoolean>;
                     }, "strip", z.ZodTypeAny, {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
                     }, {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -358822,8 +359255,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -358853,8 +359286,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -358888,8 +359321,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -359069,8 +359502,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -359837,8 +360270,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -361312,11 +361745,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -361467,8 +361900,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -361957,11 +362390,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -362272,8 +362705,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -363747,11 +364180,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -363908,8 +364341,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -364398,11 +364831,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -365430,8 +365863,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -366905,11 +367338,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -367901,8 +368334,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -368391,11 +368824,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -369526,8 +369959,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -371001,11 +371434,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
                         firmwareSymbol?: string | undefined;
@@ -371997,8 +372430,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     rotation?: number | undefined;
                     electrical?: {
-                        voltage?: [number, number] | undefined;
                         direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                        voltage?: [number, number] | undefined;
                         maxCurrentMa?: number | undefined;
                         maxCurrentA?: number | undefined;
                         tolerant5v?: boolean | undefined;
@@ -372487,11 +372920,11 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             x: number;
                             y: number;
                         } | undefined;
+                        direction?: "input" | "output" | "bidirectional" | undefined;
                         voltage?: {
                             min: number;
                             max: number;
                         } | undefined;
-                        direction?: "input" | "output" | "bidirectional" | undefined;
                         candidatePinIds?: string[] | undefined;
                         fixedPinId?: string | undefined;
                         preferredPinId?: string | undefined;
@@ -404695,15 +405128,15 @@ export const EnclosureCandidateSummarySchema: z.ZodObject<{
     materialCount: z.ZodNumber;
 }, "strict", z.ZodTypeAny, {
     id: string;
-    fingerprint: string;
     direction: string;
+    fingerprint: string;
     sizeMm: [number, number, number];
     partCount: number;
     materialCount: number;
 }, {
     id: string;
-    fingerprint: string;
     direction: string;
+    fingerprint: string;
     sizeMm: [number, number, number];
     partCount: number;
     materialCount: number;
@@ -404721,15 +405154,15 @@ export const EnclosureCandidatesQualitySchema: z.ZodObject<{
         materialCount: z.ZodNumber;
     }, "strict", z.ZodTypeAny, {
         id: string;
-        fingerprint: string;
         direction: string;
+        fingerprint: string;
         sizeMm: [number, number, number];
         partCount: number;
         materialCount: number;
     }, {
         id: string;
-        fingerprint: string;
         direction: string;
+        fingerprint: string;
         sizeMm: [number, number, number];
         partCount: number;
         materialCount: number;
@@ -404755,8 +405188,8 @@ export const EnclosureCandidatesQualitySchema: z.ZodObject<{
     present: boolean;
     candidates: {
         id: string;
-        fingerprint: string;
         direction: string;
+        fingerprint: string;
         sizeMm: [number, number, number];
         partCount: number;
         materialCount: number;
@@ -404773,8 +405206,8 @@ export const EnclosureCandidatesQualitySchema: z.ZodObject<{
     present: boolean;
     candidates: {
         id: string;
-        fingerprint: string;
         direction: string;
+        fingerprint: string;
         sizeMm: [number, number, number];
         partCount: number;
         materialCount: number;
@@ -404926,6 +405359,18 @@ export const ProductRetiredShellSchema: z.ZodObject<{
     message: string;
 }>;
 export type ProductRetiredShell = z.infer<typeof ProductRetiredShellSchema>;
+/** 已保存的结构文件读不出（缺零件、被私改、格式过旧需迁移）：code 是 StructureFilesError 码，message 是给人看的原因。 */
+export const ProductStructureErrorSchema: z.ZodObject<{
+    code: z.ZodString;
+    message: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    code: string;
+    message: string;
+}, {
+    code: string;
+    message: string;
+}>;
+export type ProductStructureError = z.infer<typeof ProductStructureErrorSchema>;
 export const ProductAssemblyReadResSchema: z.ZodType<ProductAssemblyReadResult, z.ZodTypeDef, unknown>;
 /** E2b 候选预览：按 candidateId 编译候选 design 供离屏渲染，不写盘、不推进正式 version。 */
 export const ProductAssemblyCandidatePreviewRequestSchema: z.ZodObject<{
@@ -418506,11 +418951,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -418527,11 +418972,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -418556,11 +419001,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -418580,11 +419025,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -420800,11 +421245,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -421144,11 +421589,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -422384,11 +422829,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -422728,11 +423173,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -423790,14 +424235,14 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             maxCurrentA: z.ZodOptional<z.ZodNumber>;
                             tolerant5v: z.ZodOptional<z.ZodBoolean>;
                         }, "strip", z.ZodTypeAny, {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
                         }, {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -423819,8 +424264,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -423850,8 +424295,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -423885,8 +424330,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -424066,8 +424511,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -424834,8 +425279,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -426309,11 +426754,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -426464,8 +426909,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -426954,11 +427399,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -427269,8 +427714,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -428744,11 +429189,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -428905,8 +429350,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -429395,11 +429840,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -430427,8 +430872,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -431902,11 +432347,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -432898,8 +433343,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -433388,11 +433833,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -434523,8 +434968,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -435998,11 +436443,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -436994,8 +437439,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -437484,11 +437929,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -440746,8 +441191,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -442221,11 +442666,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
                             firmwareSymbol?: string | undefined;
@@ -443516,8 +443961,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         } | undefined;
                         rotation?: number | undefined;
                         electrical?: {
-                            voltage?: [number, number] | undefined;
                             direction?: "unknown" | "power_in" | "power_out" | "ground" | "input" | "output" | "nc" | "passive" | "bidirectional" | "switched_return" | undefined;
+                            voltage?: [number, number] | undefined;
                             maxCurrentMa?: number | undefined;
                             maxCurrentA?: number | undefined;
                             tolerant5v?: boolean | undefined;
@@ -444006,11 +444451,11 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 x: number;
                                 y: number;
                             } | undefined;
+                            direction?: "input" | "output" | "bidirectional" | undefined;
                             voltage?: {
                                 min: number;
                                 max: number;
                             } | undefined;
-                            direction?: "input" | "output" | "bidirectional" | undefined;
                             candidatePinIds?: string[] | undefined;
                             fixedPinId?: string | undefined;
                             preferredPinId?: string | undefined;
@@ -460892,6 +461337,7 @@ export type ProductAssemblyReadResult = {
     };
     projectionFallback?: ProductAssembly;
     retiredShell?: ProductRetiredShell;
+    structureError?: ProductStructureError;
     shellFitConflicts?: string[];
     exactInspectionPending?: true;
     hostNotes?: string[];
@@ -460980,7 +461426,8 @@ declare module 'cli-core:shared/product-assembly/structure-files' {
 /**
  * [INPUT]: 已编译装配（含唯一设计源）与按路径读取项目文件的函数、sha256 实现。
  * [OUTPUT]: 结构多文件布局：design/structure/assembly.json（装配与零件清单）+ parts/<零件>.json（每个零件一个构造节点）的拆分、合并与校验；
- *           retiredStructureFormat 识别已停用的外壳格式（V2 JSON 图、10-28 前 build123d Python 代码包），给出停用码与原文件清单供归档。
+ *           retiredStructureFormat 识别已停用的外壳格式（V2 JSON 图、10-28 前 build123d Python 代码包），给出停用码与原文件清单供归档；
+ *           guardStructureRead 把结构文件的格式失败（JSON 语法、Zod 合同）统一成 StructureFilesError（PRODUCT_STRUCTURE_INVALID + 可读原因 reason）。
  * [POS]: product-assembly 的持久化合同；只做纯数据转换，读写与原子提交由主进程服务完成。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -470567,8 +471014,17 @@ export type Sha256Fn = (text: string) => string;
 export function splitStructureFiles(assembly: ProductAssembly, sha256: Sha256Fn): Map<string, string>;
 export class StructureFilesError extends Error {
     readonly code: string;
-    constructor(code: string, message: string);
+    /** 给人看的原因（不带错误码）。 */
+    readonly reason: string;
+    constructor(code: string, 
+    /** 给人看的原因（不带错误码）。 */
+    reason: string);
 }
+/**
+ * 读结构文件时的格式失败（坏 JSON、旧合同）不是程序错误，而是“这份结构需要迁移或重新生成”：
+ * 统一成 StructureFilesError，宿主按结构读取失败如实显示，不把 ZodError 原文甩给用户。
+ */
+export function guardStructureRead<T>(read: () => T): T;
 export type RetiredStructureCode = 'CAD_SOURCE_V2_RETIRED' | 'CAD_SOURCE_PYTHON_RETIRED';
 export interface RetiredStructureFormat {
     code: RetiredStructureCode;
@@ -473625,6 +474081,7 @@ declare module 'cli-core:shared/simulation/iterb/device-catalog' {
  * [INPUT]: Generated iterb registry and the concrete device configuration.
  * [UPDATE 2026-11-15]: Descriptions carry `chips` (iterb 334a2fa: controller part numbers checked command by command).
  * [UPDATE 2026-11-16]: Descriptions carry optional `chipsBy` {param, values: {value: [chips]}} (HOST_CONTRACT §19); `chips` is their union.
+ * [UPDATE 2026-11-29]: Descriptions carry optional `actionArgs` (non-set action JSON Schemas) and `events` ({kind, description, requiresControlledClock?}), iterb b429266 / HOST_CONTRACT device description.
  * [UPDATE 2026-11-19]: Catalog carries `driverBypasses` (iterb simDriverBypasses(), HOST_CONTRACT §19.1), exported as iterbDriverBypasses.
  * [OUTPUT]: Browser-safe catalog (observations may declare the publish event field they arrive in, with a description) and strict JSON value validation for set actions.
  */
@@ -474191,6 +474648,11 @@ export const iterbDeviceCatalog: {
             published?: string | undefined;
         }[];
         level?: "library" | "device" | "interface" | undefined;
+        events?: {
+            kind: string;
+            description: string;
+            requiresControlledClock?: true | undefined;
+        }[] | undefined;
         chipsBy?: {
             values: Record<string, string[]>;
             param: string;
@@ -474199,6 +474661,7 @@ export const iterbDeviceCatalog: {
             by: string;
             pins: Record<string, unknown>;
         } | undefined;
+        actionArgs?: Record<string, Record<string, unknown>> | undefined;
         setParamsFrom?: "descriptor" | undefined;
     }[];
     revision: string;
@@ -474327,6 +474790,11 @@ export const iterbDeviceDescription: Map<string, {
         published?: string | undefined;
     }[];
     level?: "library" | "device" | "interface" | undefined;
+    events?: {
+        kind: string;
+        description: string;
+        requiresControlledClock?: true | undefined;
+    }[] | undefined;
     chipsBy?: {
         values: Record<string, string[]>;
         param: string;
@@ -474335,6 +474803,7 @@ export const iterbDeviceDescription: Map<string, {
         by: string;
         pins: Record<string, unknown>;
     } | undefined;
+    actionArgs?: Record<string, Record<string, unknown>> | undefined;
     setParamsFrom?: "descriptor" | undefined;
 }>;
 /** The instance bounds come from its declared creation parameters, or the catalog's creation defaults. */
@@ -474346,7 +474815,7 @@ export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/device-types.generated' {
-export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "sht3x", "aht", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6dso", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "led", "servo", "ws2812", "74hc595", "buffer", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint"];
+export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "sht3x", "aht", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6dso", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint"];
 }
 
 declare module 'cli-core:shared/simulation/iterb/devices' {
@@ -475930,7 +476399,7 @@ declare module 'cli-core:shared/simulation/iterb/types' {
  */
 import { ITERB_DEVICE_TYPES } from 'cli-core:shared/simulation/iterb/device-types.generated';
 export { ITERB_DEVICE_TYPES };
-export type IterbDeviceType = (typeof ITERB_DEVICE_TYPES)[number] | 'bus-gate';
+export type IterbDeviceType = (typeof ITERB_DEVICE_TYPES)[number];
 /** 彩色 TFT 控制器（MIPI DCS 指令集，iterb display/dcs.mjs）：帧为 rgb565be，state 带 on/sleep/inverted。 */
 export const ITERB_DCS_DISPLAY_TYPES: ReadonlySet<IterbDeviceType>;
 /**

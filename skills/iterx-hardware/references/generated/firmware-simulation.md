@@ -7,7 +7,7 @@ description: 在 IterxAI 中写固件、选固件目标、编译、做软件仿�
 
 # 固件与仿真
 
-一句话交付的固件与仿真主线见 `project-delivery.md` 主流程第 4、5 步；`rules.md` 的总纲与硬边界全程适用。器件模型与仿真引擎能力可通过 `iterx sim devices --json` 与 `iterx sim capabilities --board <id> --json` 查询，命令格式见 `../commands.md`。字段、枚举与写法以命令参数说明与结构化错误为准，本文不重复。
+一句话交付的固件与仿真主线见 `project-delivery.md` 主流程第 4、5 步；`rules.md` 的总纲与硬边界全程适用。器件与引擎细节在 `references/device-models.md`，用到时再读。字段、枚举与写法以命令参数说明与结构化错误为准，本文不重复。
 
 ## 目标与源码
 
@@ -35,7 +35,7 @@ Catalog 声明的外设库未进入 registry 时，先改用该元件的推荐�
 
 受限脚（启动脚、原生 USB、UART0、Flash/PSRAM、板载 LED/按键）由宿主默认避开，不足时才用并回执 `PIN_ASSIGNMENT_RESTRICTED_PIN`；不为避开而手写 `reservedPinIds` 或长候选清单。确需使用时写 `fixedPinId`，最终答复转述宿主的风险警告。
 
-行为只写入 `src/main.ino`，保留源码分区。不能为通过构建删除用户行为或换成占位实现；引擎不解码而需求要显示的屏幕，只在固件真实刷新处同步 `@iterx-sim` 遥测。屏幕游戏、动画与各主控的固件写法坑（增量重绘、AVR/RP2040 总线、深睡保持、SPI 构造、低有效输出顺序、灯链亮度、文本串口命令）见下文各项要点。
+行为只写入 `src/main.ino`，保留源码分区。不能为通过构建删除用户行为或换成占位实现；引擎不解码而需求要显示的屏幕，只在固件真实刷新处同步 `@iterx-sim` 遥测。屏幕游戏、动画与各主控的固件写法坑（增量重绘、AVR/RP2040 总线、深睡保持、SPI 构造、低有效输出顺序、灯链亮度、文本串口命令）见 `references/device-models.md`“固件写法”。
 
 屏幕游戏与动画增量重绘：只在初始化、切换界面时整屏绘制，每步只重画变化区域，缓冲屏每步只刷新一次，不逐像素画。整屏刷新期间读不到输入，仿真里滞后被放大到秒级；用户反馈按键/摇杆反应慢时先查是否整屏重画，再怀疑输入链路。
 
@@ -75,7 +75,7 @@ AVR 低有效输出先写关闭电平再设 `pinMode(..., OUTPUT)`；其他主�
 
 核验输入与输出的对应关系统一调用 `iterx verify simulation`，默认即行为验收；结论语义（blocked、unverifiable、uncovered_outputs）见其说明，能力以实际 inputContract 与回执为准，不按芯片名、串口桥接或无线库推断。unverifiable 不为此改固件、换已确认元件、新增需求外输出或降低需求，同一输入重复验证不会改变结果；uncovered_outputs 非空时补断言重验，不删元件。
 
-用户要求完成软件仿真时，网表就绪后最终调用 `iterx verify simulation`，不以 `target="connection"` 代替。指定按键序列、精确时长或定位已知问题时才用 `iterx sim run --plan`。返回 `SIM_SAFE_INPUT_UNAVAILABLE` 时：请求、需求或已读源码已能说明用的是 BluetoothSerial、BLE 还是 Wi-Fi 就直接用已有证据，否则只读确认所需的那段源码；只有原生合同拒绝的环节才列为无法验证，部分验证如实记下。不修改选型、固件或网表迎合检查。BLE 与各器件模型的仿真能力以 `iterx sim devices --json` 及本次 `inputContract` 为准。任何仿真控制在成功、失败、取消或超时后都确认运行态回到 idle。
+用户要求完成软件仿真时，网表就绪后最终调用 `iterx verify simulation`，不以 `target="connection"` 代替。指定按键序列、精确时长或定位已知问题时才用 `iterx sim run --plan`。返回 `SIM_SAFE_INPUT_UNAVAILABLE` 时：请求、需求或已读源码已能说明用的是 BluetoothSerial、BLE 还是 Wi-Fi 就直接用已有证据，否则只读确认所需的那段源码；只有原生合同拒绝的环节才列为无法验证，部分验证如实记下。不修改选型、固件或网表迎合检查。BLE 交互细节见 `references/device-models.md`。任何仿真控制在成功、失败、取消或超时后都确认运行态回到 idle。
 
 编程阶段只处理 `iterx check` 中与固件、源码相关的问题；不把尚未请求的连接、成板或制造问题反向变成固件阻断。只有用户当前明确要求跨阶段全项目审计时才处理全部问题。
 

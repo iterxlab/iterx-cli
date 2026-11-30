@@ -1,6 +1,6 @@
 {
   "name": "@iterx/cli",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "IterxAI hardware toolchain for AI agents: parts, check, build, flash, sim, preview, MCP",
   "keywords": [
     "iterx",
@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@iterx/builder": "0.2.3"
+    "@iterx/builder": "0.2.5"
   },
   "mcpName": "io.github.iterxlab/iterx"
 }

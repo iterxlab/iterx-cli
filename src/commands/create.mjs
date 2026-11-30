@@ -186,8 +186,8 @@ const j = (v) => `${JSON.stringify(v, null, 2)}\n`;
 /** Project (non-harness) files, byte-format-identical to the desktop's ProjectService.create — see src/project/scaffold.mjs. */
 export { projectFiles };
 
-/** 随 Skill 复制的参考：CLI 手写的命令/配方/错误码，加桌面端生成的规则（references/generated/，禁止手改）。 */
-const SKILL_REFS = ['commands', 'recipes', 'troubleshooting', 'generated/rules', 'generated/hardware-design', 'generated/firmware-simulation', 'generated/project-delivery', 'generated/board-delivery'];
+/** 随 Skill 复制的参考：CLI 手写的命令/配方/错误码/器件模型细节，加桌面端生成的规则（references/generated/，禁止手改）。 */
+const SKILL_REFS = ['commands', 'recipes', 'troubleshooting', 'device-models', 'generated/rules', 'generated/hardware-design', 'generated/firmware-simulation', 'generated/project-delivery', 'generated/board-delivery'];
 /** SKILL.md + references/*.md，写到给定目录前缀下。 */
 function skillFiles(prefix) {
   const out = { [`${prefix}/SKILL.md`]: skillText() };

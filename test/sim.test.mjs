@@ -350,8 +350,10 @@ test('sim devices / capabilities expose the iterb catalogue and the board capabi
   assert.equal(fake.calls.at(-1).req.platformVersion, '1.8.8');
 });
 
-test('the bundled iterb reports exactly the runtime features cli-core requires', async () => {
-  assert.deepEqual([...ITERB_REQUIRED_FEATURES].sort(), [...(await runtimeInfo()).features].sort());
+test('the bundled iterb satisfies every runtime feature cli-core requires', async () => {
+  const info = await runtimeInfo();
+  const missing = ITERB_REQUIRED_FEATURES.filter((f) => !info.features.includes(f));
+  assert.deepEqual(missing, [], `bundled @iterx/builder@${info.package.version} missing required features: ${missing.join(', ')}`);
 });
 
 // ---------------------------------------------------------------- 模拟器停机（iterb stoppedBy 'fault'）
