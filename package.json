@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@iterx/builder": "0.2.5"
+    "@iterx/builder": "github:iterxlab/iter-builder#dev"
   },
   "mcpName": "io.github.iterxlab/iterx"
 }

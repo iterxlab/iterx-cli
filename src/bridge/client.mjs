@@ -70,7 +70,7 @@ export function readConnection(env = process.env) {
     return { error: fail('BRIDGE_FILE_INVALID', `desktop bridge file missing port/token: ${file}`, { fix: 'restart the IterxAI desktop app to rewrite it', exit: EXIT.ENV, details: { file } }) };
   }
   if (info.version !== undefined && info.version !== 1) {
-    return { error: fail('BRIDGE_VERSION_UNSUPPORTED', `bridge protocol version ${info.version} not supported (expected 1)`, { fix: 'upgrade iterx: npm i -g @iterx/cli', exit: EXIT.ENV }) };
+    return { error: fail('BRIDGE_VERSION_UNSUPPORTED', `bridge protocol version ${info.version} not supported (expected 1)`, { fix: 'upgrade iterx: npm i -g github:iterxlab/iterx-cli', exit: EXIT.ENV }) };
   }
   if (info.pid !== undefined && !pidAlive(info.pid)) {
     return { error: fail('BRIDGE_STALE', `desktop process ${info.pid} is not running (stale ${file})`, { fix: FIX_START, exit: EXIT.ENV, details: { file, pid: info.pid } }) };

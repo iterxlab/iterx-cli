@@ -3,7 +3,7 @@
  *          core/config 的 runtimeDir、core/boards 的板卡表与 ./libraries 的依赖闸门。
  * [OUTPUT]: iterx 与 iterb 的唯一接缝：iterbContext、compile/flash/openSerial/listPorts、ensureFirmware（toolchain ensure：平台 + 工具 + 项目锁定库）、
  *           仿真 simulate / prepareSimulation / simCapabilities / simDevices、实现身份 iterbRuntime（首次使用核对 schema/API 与共享合同的必需能力）、
- *           package.json 与已加载 @iterx/builder 的版本偏移检测 iterbPackageVersionStatus（CLI-066）、
+ *           package.json / package-lock.json 与已加载 @iterx/builder 的版本来源对齐检测 iterbPackageVersionStatus（CLI-066，支持 github:iterxlab/iter-builder#(main|dev) 与 semver）、
  *           ITERB_HOME 规则 iterbHome，以及测试接缝 setIterbEngine（换掉 iterb 实现，默认套件因此不联网、不起模拟器）。
  * [POS]: toolchain 的引擎边界；编译、烧录、串口、端口、库、仿真全部经它进入 iterb。工具链与库装在 $ITERX_HOME/runtime/iterb
  *        （ITERB_HOME 显式给出时用它；与 IterxAI 运行时同一规则），不读写用户全局 Arduino15；平台版本钉桌面端 registry。
@@ -25,20 +25,48 @@ export const { IterError } = builder;
 export const ITERB_VERSION = builder.VERSION;
 export { ITERB_REQUIRED_FEATURES };
 
+const GITHUB_BUILDER_RE = /^github:iterxlab\/iter-builder#(main|dev)$/;
+const SEMVER_EXACT_RE = /^\d+\.\d+\.\d+(?:[-+].*)?$/;
+
+function readJsonSafe(file) {
+  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; }
+}
+
 /**
- * 核对 package.json 声明的 @iterx/builder 版本与当前进程实际加载版本是否一致（CLI-066）：
- * 若更新代码后未执行 `npm ci`/`npm install`，node_modules/@iterx/builder 会滞留在旧版并引发缓存分叉或协议告警。
+ * 核对 package.json 声明的 @iterx/builder 来源/版本与当前进程实际加载版本是否一致（CLI-066）：
+ * 若更新代码后未执行 `npm ci`/`npm install`，node_modules/@iterx/builder 会滞留在旧版并引发缓存分叉或协议告警；
+ * 对 `github:iterxlab/iter-builder#(main|dev)` 识别为受控 GitHub 钉住源，并在存在 package-lock.json 时核对锁定源与锁定版本。
  */
-export function iterbPackageVersionStatus({ pkgPath, loadedVersion } = {}) {
+export function iterbPackageVersionStatus({ pkgPath, lockPath, loadedVersion } = {}) {
   const pkgFile = pkgPath ?? new URL('../../package.json', import.meta.url);
-  let declared = null;
-  try {
-    declared = JSON.parse(readFileSync(pkgFile, 'utf8'))?.dependencies?.['@iterx/builder'] ?? null;
-  } catch { /* 读取失败时降级为未知 */ }
+  const declared = readJsonSafe(pkgFile)?.dependencies?.['@iterx/builder'] ?? null;
   const actual = loadedVersion ?? ITERB_VERSION;
-  const exact = typeof declared === 'string' && /^\d+\.\d+\.\d+(?:[-+].*)?$/.test(declared);
-  const drifted = Boolean(exact && actual && actual !== declared);
-  return { declared, actual, exact, drifted };
+  const githubMatch = typeof declared === 'string' ? GITHUB_BUILDER_RE.exec(declared) : null;
+  const exact = typeof declared === 'string' && SEMVER_EXACT_RE.test(declared);
+  const sourceKind = githubMatch ? 'github' : exact ? 'semver' : 'unpinned';
+  const branch = githubMatch?.[1] ?? null;
+  const pinned = sourceKind !== 'unpinned';
+
+  const resolvedLockFile = lockPath !== undefined
+    ? lockPath
+    : (pkgFile instanceof URL ? new URL('./package-lock.json', pkgFile) : path.join(path.dirname(pkgFile), 'package-lock.json'));
+  const lock = resolvedLockFile ? readJsonSafe(resolvedLockFile) : null;
+  const lockDeclared = lock?.packages?.['']?.dependencies?.['@iterx/builder'] ?? null;
+  const lockPkg = lock?.packages?.['node_modules/@iterx/builder'] ?? null;
+  const lockVersion = typeof lockPkg?.version === 'string' ? lockPkg.version : null;
+  const lockResolved = typeof lockPkg?.resolved === 'string' ? lockPkg.resolved : null;
+
+  let drifted = false;
+  if (sourceKind === 'semver') {
+    drifted = Boolean(actual && actual !== declared);
+  } else if (sourceKind === 'github') {
+    const lockSourceMismatch = Boolean(lockDeclared && lockDeclared !== declared);
+    const lockResolvedMismatch = Boolean(lockResolved && !lockResolved.includes('iterxlab/iter-builder'));
+    const lockVersionMismatch = Boolean(lockVersion && actual && actual !== lockVersion);
+    drifted = lockSourceMismatch || lockResolvedMismatch || lockVersionMismatch;
+  }
+
+  return { declared, actual, exact, pinned, sourceKind, branch, lockDeclared, lockVersion, drifted };
 }
 
 /* ------------------------------------------------------------------ *
@@ -74,15 +102,15 @@ export function iterbRuntime() {
     let raw;
     try { raw = await engine.runtimeInfo(); } catch (e) {
       if (!(e instanceof IterError)) throw e;
-      return { ok: false, error: fail('ITERB_RUNTIME_INCOMPATIBLE', `cannot read the iterb runtime identity: ${e.message}`, { fix: e.fix ?? 'reinstall the CLI: npm i -g @iterx/cli@latest', details: { code: e.code }, exit: EXIT.ENV }) };
+      return { ok: false, error: fail('ITERB_RUNTIME_INCOMPATIBLE', `cannot read the iterb runtime identity: ${e.message}`, { fix: e.fix ?? 'reinstall the CLI: npm i -g github:iterxlab/iterx-cli', details: { code: e.code }, exit: EXIT.ENV }) };
     }
     const parsed = IterbRuntimeInfoSchema.safeParse(raw);
     if (!parsed.success) {
-      return { ok: false, error: fail('ITERB_RUNTIME_INCOMPATIBLE', `the bundled iterb does not report the iterb.runtime/1 identity contract (${parsed.error.issues[0]?.message ?? 'invalid'})`, { fix: 'reinstall the CLI so it carries the iterb version it was released with: npm i -g @iterx/cli@latest', exit: EXIT.ENV }) };
+      return { ok: false, error: fail('ITERB_RUNTIME_INCOMPATIBLE', `the bundled iterb does not report the iterb.runtime/1 identity contract (${parsed.error.issues[0]?.message ?? 'invalid'})`, { fix: 'reinstall the CLI so it carries the iterb version it was released with: npm i -g github:iterxlab/iterx-cli', exit: EXIT.ENV }) };
     }
     const missing = ITERB_REQUIRED_FEATURES.filter((f) => !parsed.data.features.includes(f));
     if (missing.length) {
-      return { ok: false, error: fail('ITERB_RUNTIME_INCOMPATIBLE', `iterb ${parsed.data.package.version} lacks required features: ${missing.join(', ')}`, { fix: 'reinstall the CLI so it carries the iterb version it was released with: npm i -g @iterx/cli@latest', details: { missing, features: parsed.data.features }, exit: EXIT.ENV }) };
+      return { ok: false, error: fail('ITERB_RUNTIME_INCOMPATIBLE', `iterb ${parsed.data.package.version} lacks required features: ${missing.join(', ')}`, { fix: 'reinstall the CLI so it carries the iterb version it was released with: npm i -g github:iterxlab/iterx-cli', details: { missing, features: parsed.data.features }, exit: EXIT.ENV }) };
     }
     return { ok: true, info: parsed.data };
   })();

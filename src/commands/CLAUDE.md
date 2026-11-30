@@ -7,10 +7,10 @@ board.mjs: 成板与空间规划入口（plan|prototype|layout|board|generate|re
 bridge.mjs: `iterx bridge status` 桌面桥接在线探测（连接文件、pid、ping 延迟），离线退 3。
 build.mjs: `iterx build` 固件编译，桌面在线优先桥接，否则经 iterb 本地增量编译并写 build/receipt.json 与许可证提示。
 check.mjs: `iterx check` 整项目一致性检查，委托 verify.mjs 执行 `iterx verify project`。
-create.mjs: `iterx create` 项目脚手架创建入口，按模板与板型生成标准工程目录。
+create.mjs: `iterx create` 项目脚手架创建入口，按模板与板型生成标准工程目录（`ITERX_MCP_NPX` 写 `npx -y github:iterxlab/iterx-cli mcp`）。
 deliver.mjs: `iterx deliver check|confirm|reset` 最终交付前强阻断确认清单入口（7 项：针脚方向与弯针/未焊线索、插针连接、PCB/DRC、3D 模型结构、物理与电路模拟、可组装性、防散架连通性）；桌面/运行时在线走工作区 IPC，离线委托 project/delivery-offline.mjs，所有 JSON 成功与错误信封均携带 mode（online | offline），任一未过项退出码 4。
 devices.mjs: `iterx devices` 串口设备枚举与 VID:PID 板卡识别匹配。
-doctor.mjs: `iterx doctor` 环境体检（Node、ITERX_HOME、登录态、package.json 与 node_modules/@iterx/builder 版本对齐检查 iterb-package、iterb 实现身份与板卡仿真能力）。
+doctor.mjs: `iterx doctor` 环境体检（Node、ITERX_HOME、登录态、package.json/lockfile 与 node_modules/@iterx/builder 对齐检查 iterb-package（识别 github:iterxlab/iter-builder#(main|dev) 钉住源与 semver）、iterb 实现身份与板卡仿真能力）。
 feedback.mjs: `iterx feedback report` 向 IterxAI 留言板提交问题或能力缺口（与 MCP report_issue 共用）。
 flash.mjs: `iterx flash` 烧录入口，严格核对 build/receipt.json 的 sha256 与板卡匹配。
 index.mjs: 命令唯一注册表与按需动态加载器，被 CLI 分发器、帮助系统与 MCP 工具表共同消费。

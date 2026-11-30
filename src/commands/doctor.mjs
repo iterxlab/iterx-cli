@@ -94,16 +94,21 @@ export async function run(ctx) {
 
   // ---- @iterx/builder 包版本与 package.json 声明一致性（防拉代码未重装依赖导致版本偏移）
   const pkgStatus = iterbPackageVersionStatus({ loadedVersion: rt.ok ? rt.info.package.version : ITERB_VERSION });
+  const pkgLabel = pkgStatus.sourceKind === 'github'
+    ? `pinned GitHub source ${pkgStatus.declared}${pkgStatus.lockVersion ? ` (locked ${pkgStatus.lockVersion})` : ''}`
+    : pkgStatus.sourceKind === 'semver'
+      ? `package.json (${pkgStatus.declared})`
+      : `package.json (${pkgStatus.declared ?? 'unpinned'})`;
   checks.push(
     pkgStatus.drifted
       ? check(
           'iterb-package',
           'warn',
-          `loaded @iterx/builder ${pkgStatus.actual} differs from package.json ${pkgStatus.declared} (node_modules is out of sync and may trigger RUNTIME_ITERB_SEPARATE_HOME or protocol drift)`,
+          `loaded @iterx/builder ${pkgStatus.actual} differs from ${pkgLabel} (node_modules is out of sync and may trigger RUNTIME_ITERB_SEPARATE_HOME or protocol drift)`,
           `run \`npm ci\` (or \`npm install\`) in the CLI checkout so node_modules/@iterx/builder matches ${pkgStatus.declared}`,
           pkgStatus,
         )
-      : check('iterb-package', 'ok', `@iterx/builder ${pkgStatus.actual} matches package.json (${pkgStatus.declared ?? 'unpinned'})`, null, pkgStatus),
+      : check('iterb-package', 'ok', `@iterx/builder ${pkgStatus.actual} matches ${pkgLabel}`, null, pkgStatus),
   );
 
   // ---- 板卡仿真能力：平台已装才读（能力表在平台未装时会先装平台，doctor 不下载）

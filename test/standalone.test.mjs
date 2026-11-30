@@ -11,7 +11,7 @@ import { main } from '../src/cli.mjs';
 import { fakeIterbPlatform, fakeIterbSerial } from './helpers/fake-iterb.mjs';
 import { fakeSimulation } from './helpers/fake-iterb-sim.mjs';
 import { gateEnv } from './helpers/auth.mjs';
-import { ITERB_REQUIRED_FEATURES, iterbRuntime, setIterbEngine } from '../src/toolchain/iterb.mjs';
+import { ITERB_REQUIRED_FEATURES, iterbRuntime, iterbPackageVersionStatus, setIterbEngine } from '../src/toolchain/iterb.mjs';
 
 const tmp = (p = 'iterx-sa-') => mkdtemp(path.join(os.tmpdir(), p));
 
@@ -114,6 +114,10 @@ test('CLI-066: doctor detects @iterx/builder drift between package.json and load
   assert.equal(aligned.code, 0);
   const pkgOk = aligned.env.data.checks.find((c) => c.id === 'iterb-package');
   assert.equal(pkgOk?.status, 'ok', JSON.stringify(aligned.env.data.checks));
+  assert.equal(pkgOk?.pinned, true);
+  assert.equal(pkgOk?.sourceKind, 'github');
+  assert.equal(pkgOk?.branch, 'dev');
+  assert.doesNotMatch(pkgOk.message, /unpinned/);
   assert.equal(aligned.env.warnings.some((w) => w.code === 'DOCTOR_ITERB_PACKAGE'), false);
 
   const restore = setIterbEngine({
@@ -125,7 +129,55 @@ test('CLI-066: doctor detects @iterx/builder drift between package.json and load
   assert.equal(drifted.code, 0);
   const pkgWarn = drifted.env.data.checks.find((c) => c.id === 'iterb-package');
   assert.equal(pkgWarn?.status, 'warn', JSON.stringify(drifted.env.data.checks));
-  assert.match(pkgWarn.message, new RegExp(`0\\.2\\.2.*${declared.replace('.', '\\.')}`));
+  assert.match(pkgWarn.message, new RegExp(`0\\.2\\.2.*${declared.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
   assert.match(pkgWarn.fix, /npm ci|npm install/);
   assert.ok(drifted.env.warnings.some((w) => w.code === 'DOCTOR_ITERB_PACKAGE'));
+});
+
+test('iterbPackageVersionStatus recognizes github:iterxlab/iter-builder#(main|dev) as pinned and detects lock drift', async (t) => {
+  const dir = await tmp();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const pkgPath = path.join(dir, 'package.json');
+  const lockPath = path.join(dir, 'package-lock.json');
+
+  for (const branch of ['dev', 'main']) {
+    const spec = `github:iterxlab/iter-builder#${branch}`;
+    await writeFile(pkgPath, JSON.stringify({ dependencies: { '@iterx/builder': spec } }));
+    await writeFile(lockPath, JSON.stringify({
+      packages: {
+        '': { dependencies: { '@iterx/builder': spec } },
+        'node_modules/@iterx/builder': { version: '0.2.5', resolved: 'git+ssh://git@github.com/iterxlab/iter-builder.git#abc' },
+      },
+    }));
+    const ok = iterbPackageVersionStatus({ pkgPath, lockPath, loadedVersion: '0.2.5' });
+    assert.deepEqual(
+      { declared: ok.declared, pinned: ok.pinned, sourceKind: ok.sourceKind, branch: ok.branch, drifted: ok.drifted },
+      { declared: spec, pinned: true, sourceKind: 'github', branch, drifted: false },
+    );
+
+    const noLock = iterbPackageVersionStatus({ pkgPath, lockPath: null, loadedVersion: '0.2.5' });
+    assert.equal(noLock.pinned, true);
+    assert.equal(noLock.sourceKind, 'github');
+    assert.equal(noLock.drifted, false);
+
+    const versionDrift = iterbPackageVersionStatus({ pkgPath, lockPath, loadedVersion: '0.2.2' });
+    assert.equal(versionDrift.drifted, true);
+  }
+
+  // Lockfile source differs from package.json (e.g. switched #main -> #dev without npm install)
+  await writeFile(pkgPath, JSON.stringify({ dependencies: { '@iterx/builder': 'github:iterxlab/iter-builder#dev' } }));
+  await writeFile(lockPath, JSON.stringify({
+    packages: {
+      '': { dependencies: { '@iterx/builder': 'github:iterxlab/iter-builder#main' } },
+      'node_modules/@iterx/builder': { version: '0.2.5', resolved: 'git+ssh://git@github.com/iterxlab/iter-builder.git#abc' },
+    },
+  }));
+  assert.equal(iterbPackageVersionStatus({ pkgPath, lockPath, loadedVersion: '0.2.5' }).drifted, true);
+
+  // Semver vs caret unpinned
+  await writeFile(pkgPath, JSON.stringify({ dependencies: { '@iterx/builder': '0.2.5' } }));
+  assert.equal(iterbPackageVersionStatus({ pkgPath, lockPath: null, loadedVersion: '0.2.5' }).drifted, false);
+  assert.equal(iterbPackageVersionStatus({ pkgPath, lockPath: null, loadedVersion: '0.2.4' }).drifted, true);
+  await writeFile(pkgPath, JSON.stringify({ dependencies: { '@iterx/builder': '^0.2.5' } }));
+  assert.equal(iterbPackageVersionStatus({ pkgPath, lockPath: null, loadedVersion: '0.2.5' }).pinned, false);
 });

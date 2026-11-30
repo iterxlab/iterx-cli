@@ -228,7 +228,7 @@ export async function runSimulation(o) {
     let capabilities;
     try {
       const parsed = SimCapabilitiesSchema.strip().safeParse(await simCapabilities(env, board, { signal }));
-      if (!parsed.success) return fail('ITERB_CAPABILITIES_INCOMPATIBLE', 'iterb did not return a compatible simulation capabilities v1 contract', { fix: 'reinstall the CLI so it carries the iterb it was released with: npm i -g @iterx/cli@latest', exit: EXIT.ENV });
+      if (!parsed.success) return fail('ITERB_CAPABILITIES_INCOMPATIBLE', 'iterb did not return a compatible simulation capabilities v1 contract', { fix: 'reinstall the CLI so it carries the iterb it was released with: npm i -g github:iterxlab/iterx-cli', exit: EXIT.ENV });
       capabilities = parsed.data;
     } catch (e) { return iterbError(e, board); }
     if (!capabilities.engine) return fail('SIM_ENGINE_UNAVAILABLE', `${board.id} (${board.fqbn}) has no iterb simulator: ${capabilities.reason ?? 'no engine for this chip'}`, { fix: 'build and flash still work (`iterx build`, `iterx flash`); simulate on a board iterb supports (`iterx sim capabilities --board <id>`)', exit: EXIT.ENV });

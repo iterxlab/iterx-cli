@@ -12,7 +12,7 @@
 
 | 码 | 处理 |
 |---|---|
-| `USAGE`、`UNKNOWN_COMMAND`、`UNKNOWN_HARNESS`、`UNKNOWN_RECIPE`、`RULE_TOPIC_INVALID`、`COMMAND_LOAD_FAILED`、`INTERNAL` | 跑 `iterx help <cmd> --json` 修正参数。字符串选项缺值（如 `--timeout` 结尾）也是 `USAGE`；以 `-` 开头的值写成 `--opt=-x`。`COMMAND_LOAD_FAILED` 是安装损坏：请用户重装 `npm i -g @iterx/cli@latest`。`UNKNOWN_COMMAND` 会在 `details.suggestions` 里给出相近的命令。`INTERNAL` 加 `--verbose` 复现一次，再把堆栈告诉用户 |
+| `USAGE`、`UNKNOWN_COMMAND`、`UNKNOWN_HARNESS`、`UNKNOWN_RECIPE`、`RULE_TOPIC_INVALID`、`COMMAND_LOAD_FAILED`、`INTERNAL` | 跑 `iterx help <cmd> --json` 修正参数。字符串选项缺值（如 `--timeout` 结尾）也是 `USAGE`；以 `-` 开头的值写成 `--opt=-x`。`COMMAND_LOAD_FAILED` 是安装损坏：请用户重装 `npm i -g github:iterxlab/iterx-cli`。`UNKNOWN_COMMAND` 会在 `details.suggestions` 里给出相近的命令。`INTERNAL` 加 `--verbose` 复现一次，再把堆栈告诉用户 |
 | `PATH_NOT_FOUND`、`FILE_NOT_FOUND`、`NOT_A_DIRECTORY`、`FILE_TOO_LARGE` | 路径或文件不对，确认后重试 |
 | `CONFIRMATION_REQUIRED` | 不可逆写操作缺少显式确认（如 `iterx work delete` 未传 `--yes`，退出码 2）：先用 `--dry-run` 确认目标作品，征得用户明确同意后加 `--yes` 执行 |
 
@@ -109,7 +109,7 @@
 | `COMPILER_WARNING`、`FLASH_NEARLY_FULL`（告警） | 记录下来；Flash 空间将满时告诉用户 |
 | `BUILD_MISSING`、`BUILD_ARTIFACT_MISSING`、`RECEIPT_MISSING`、`RECEIPT_INVALID`、`RECEIPT_STALE`、`RECEIPT_NOT_UPDATED`、`LOCAL_RECEIPT_FAILED` | 重新跑 `iterx build`。**不要手改 `build/`** |
 | `TOOLCHAIN_BUSY`、`LOCK_TIMEOUT` | 另一个 iterx 进程正在下载/安装同一组件（或持有同一把锁）。等它结束后重跑原命令；持锁进程已退出的锁会自动回收，不要手动删 |
-| `ITERB_RUNTIME_INCOMPATIBLE` | CLI 随带的 iterb 不报 `iterb.runtime/1` 身份或缺必需能力（build.lockedLibraries、simulation.artifact、simulation.capabilities.v1、simulation.seed、simulation.deepSleep、simulation.restarts、signal.abort）：安装损坏或版本不配，请用户重装 `npm i -g @iterx/cli@latest` |
+| `ITERB_RUNTIME_INCOMPATIBLE` | CLI 随带的 iterb 不报 `iterb.runtime/1` 身份或缺必需能力（build.lockedLibraries、simulation.artifact、simulation.capabilities.v1、simulation.seed、simulation.deepSleep、simulation.restarts、signal.abort）：安装损坏或版本不配，请用户重装 `npm i -g github:iterxlab/iterx-cli` |
 
 ## 仿真
 
@@ -154,11 +154,11 @@
 | `DESKTOP_TOO_OLD` | 正在运行的桌面端太旧，缺少对应桥接能力（如网页工作台 `ui.serve` 或窗口录屏 `window.record`）：请用户更新并重启 IterxAI 桌面版；若是 `iterx preview` 可退出桌面端改用 IterxAI 运行时，只要静态接线图时用 `iterx render --out wiring.svg` |
 | `RECORD_ALREADY_ACTIVE`、`RECORD_NOT_ACTIVE`、`FFMPEG_NOT_FOUND`、`FFMPEG_ENCODE_FAILED` | `iterx record` 桌面窗口录屏错误：`RECORD_ALREADY_ACTIVE` 先 `iterx record stop` 再开始新录屏；`RECORD_NOT_ACTIVE` 当前没有进行中的录屏；`FFMPEG_NOT_FOUND` 请用户安装 `ffmpeg`（或更新包含受管编码器的桌面端）；`FFMPEG_ENCODE_FAILED` 检查输出目录可写与参数后重试 |
 | `RUNTIME_UNAVAILABLE`、`RUNTIME_INSTALL_FAILED` | preview 首次需要从 npm 下载 IterxAI 运行时：检查网络与 npm 访问后重试 `iterx runtime install`；需要 Node ≥ 22 |
-| `RUNTIME_START_FAILED`、`RUNTIME_START_TIMEOUT`、`RUNTIME_PROTOCOL_MISMATCH`、`RUNTIME_DIR_INVALID`、`RUNTIME_ITERB_MISMATCH` | 运行时起不来或与 CLI 版本不配（协议 1 的旧运行时不托管 iterb，要 `iterx runtime install` 升级）：按 fix 查看 `~/.iterx/app/logs/main.log`、更新 CLI（`npm i -g @iterx/cli`）或重装运行时；不要伪造预览地址 |
+| `RUNTIME_START_FAILED`、`RUNTIME_START_TIMEOUT`、`RUNTIME_PROTOCOL_MISMATCH`、`RUNTIME_DIR_INVALID`、`RUNTIME_ITERB_MISMATCH` | 运行时起不来或与 CLI 版本不配（协议 1 的旧运行时不托管 iterb，要 `iterx runtime install` 升级）：按 fix 查看 `~/.iterx/app/logs/main.log`、更新 CLI（`npm i -g github:iterxlab/iterx-cli`）或重装运行时；不要伪造预览地址 |
 | `RUNTIME_ITERB_SEPARATE_HOME`（告警） | 运行时随包的 iterb 与 CLI 的不是同一实现（摘要不同），各用各的工具链/库/模拟器缓存目录，首次会再下载一份。照常继续；要共用就装同一批发布的 CLI 与运行时 |
 | `RUNTIME_STAGE_UNKNOWN` | 阶段名不对：用 `iterx preview --help` 列出的阶段 |
 | `TOOL_ROUTE_UNAVAILABLE`、`UNKNOWN_TOOL` | 桌面端产品工具只有 `tool list` 标 `bridgeRunnable:true` 的（只读查询、项目验收、软件仿真）能经 `iterx tool run` / MCP `tool_run` 运行，其余（写文件、烧录、需审批）在执行前就被拒绝、什么都没做：改用 `error.fix` 给出的独立 iterx 命令（写文件用 `iterx project write` / `patch` / `delete`），名字不对先 `iterx tool list --json` |
-| `COMMAND_UNAVAILABLE` | MCP 工具对应的命令模块缺失或加载失败（安装损坏）：请用户 `npm i -g @iterx/cli@latest` 重装 |
+| `COMMAND_UNAVAILABLE` | MCP 工具对应的命令模块缺失或加载失败（安装损坏）：请用户 `npm i -g github:iterxlab/iterx-cli` 重装 |
 | `BRIDGE_PEER_MISMATCH` | 连接文件 `desktop.json` 过期，端口被别的程序占用（桌面端已退出，pid/端口被复用）：请用户重启 IterxAI 桌面版，或加 `--local` 走本地 |
 | `PREVIEW_URL_INVALID` | 桌面端或运行时返回的工作台地址不是 http(s)，iterx 拒绝打开。请用户更新 IterxAI 桌面版，或 `iterx runtime install` 重装运行时 |
 | `OPEN_FAILED` | 告警：系统浏览器没能启动（登录照常进行，链接与验证码已打印）。把 `data.url` / `data.loginUrl` 交给用户手动打开 |

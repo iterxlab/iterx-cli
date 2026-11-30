@@ -38,12 +38,12 @@ SOFTWARE.
 
 ## 2. npm dependencies
 
-Installed by npm from the registry; not contained in this package. Each ships its
+Installed separately by npm; not contained in this package. Each ships its
 own license file.
 
 | Package | Version | License | Copyright | Source |
 | --- | --- | --- | --- | --- |
-| `@iterx/builder` | 0.2.5 | Apache-2.0 | Copyright 2026 iterxlab | npm `@iterx/builder` |
+| `@iterx/builder` | 0.2.5 | Apache-2.0 | Copyright 2026 iterxlab | https://github.com/iterxlab/iter-builder |
 | `avr8js` | 0.21.1 (optional, via `@iterx/builder`) | MIT | Copyright (c) 2019-2025 Uri Shaked | https://github.com/wokwi/avr8js |
 | `rp2040js` | 1.3.3 (optional, via `@iterx/builder`) | MIT | Copyright (c) 2021 Uri Shaked | https://github.com/wokwi/rp2040js |
 

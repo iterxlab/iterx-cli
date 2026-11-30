@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
+import { isAllowedBuilderSpec, isExactReleaseBuilderSpec, iterbReleaseGates } from '../scripts/check-package.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const npm = (args, cwd) => execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' }); // Node 拒绝不经 shell 启动 .cmd
@@ -44,14 +45,48 @@ test('package check passes offline without ITERX_DESKTOP_REPO (external contribu
 test('release check (--release) requires ITERX_DESKTOP_REPO for iterb lock comparison', () => {
   const { ITERX_DESKTOP_REPO: _desktop, ...env } = process.env;
   const { dependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const exact = /^\d+\.\d+\.\d+$/.test(dependencies['@iterx/builder']);
+  const exact = isExactReleaseBuilderSpec(dependencies['@iterx/builder']);
   const r = checkPackage(env, ['--release']);
   // --release 不给 ITERX_DESKTOP_REPO 时发布闸门必须拦下发布（无法核对桌面端版本），且除此之外没有别的问题。
   assert.equal(r.status, 1, r.out);
   assert.ok(r.problems.length > 0);
   for (const p of r.problems) assert.match(p, /^ITERB_RELEASE_GATE: /, p);
-  assert.equal(r.problems.some((p) => /not an exact published npm version/.test(p)), !exact);
+  assert.equal(r.problems.some((p) => /not an exact pinned source/.test(p)), !exact);
   assert.ok(r.problems.some((p) => /set ITERX_DESKTOP_REPO/.test(p)), 'release check must require the desktop repo for the version comparison');
+});
+
+test('iterb package & release gates allow github:iterxlab/iter-builder#(main|dev) or semver and catch mismatches', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+
+  for (const ok of ['github:iterxlab/iter-builder#main', 'github:iterxlab/iter-builder#dev', '0.2.5', '^0.2.5']) {
+    assert.equal(isAllowedBuilderSpec(ok), true, `expected allowed: ${ok}`);
+  }
+  for (const bad of ['file:../iter-builder', 'github:other/iter-builder#dev', 'github:iterxlab/iter-builder#feature', 'github:iterxlab/iter-builder', 'git+https://github.com/iterxlab/iter-builder.git#dev', '*', '']) {
+    assert.equal(isAllowedBuilderSpec(bad), false, `expected rejected: ${bad}`);
+    assert.equal(isExactReleaseBuilderSpec(bad), false, `expected release rejected: ${bad}`);
+  }
+  assert.equal(isExactReleaseBuilderSpec('^0.2.5'), false, 'caret semver is rejected by release gate');
+  assert.equal(isExactReleaseBuilderSpec('github:iterxlab/iter-builder#dev'), true);
+  assert.equal(isExactReleaseBuilderSpec('github:iterxlab/iter-builder#main'), true);
+
+  const dir = mkdtempSync(join(tmpdir(), 'iterx-desktop-'));
+  try {
+    mkdirSync(join(dir, 'apps/desktop'), { recursive: true });
+    writeFileSync(join(dir, 'apps/desktop/package.json'), JSON.stringify({ dependencies: { '@iterx/builder': 'github:iterxlab/iter-builder#dev' } }));
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({}));
+    assert.deepEqual(iterbReleaseGates({ dependencies: { '@iterx/builder': 'github:iterxlab/iter-builder#dev' } }, { ITERX_DESKTOP_REPO: dir }), []);
+
+    const branchMismatch = iterbReleaseGates({ dependencies: { '@iterx/builder': 'github:iterxlab/iter-builder#main' } }, { ITERX_DESKTOP_REPO: dir });
+    assert.equal(branchMismatch.length, 1);
+    assert.match(branchMismatch[0], /^ITERB_RELEASE_GATE: desktop locks @iterx\/builder "github:iterxlab\/iter-builder#dev" but the CLI locks "github:iterxlab\/iter-builder#main"/);
+
+    writeFileSync(join(dir, 'apps/desktop/package.json'), JSON.stringify({ dependencies: { '@iterx/builder': 'github:iterxlab/iter-builder#main' } }));
+    assert.deepEqual(iterbReleaseGates({ dependencies: { '@iterx/builder': 'github:iterxlab/iter-builder#main' } }, { ITERX_DESKTOP_REPO: dir }), []);
+
+    const fileRejected = iterbReleaseGates({ dependencies: { '@iterx/builder': 'file:../iter-builder' } }, { ITERX_DESKTOP_REPO: dir });
+    assert.ok(fileRejected.some((g) => /not an exact pinned source/.test(g)), fileRejected.join('\n'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('iterb release gate compares the desktop lock and rejects a patched desktop iterb', async () => {

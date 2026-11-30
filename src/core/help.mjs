@@ -57,7 +57,7 @@ export const ENV_VARS = [
 ];
 
 export const QUICK_START = [
-  'npm i -g @iterx/cli',
+  'npm i -g github:iterxlab/iterx-cli',
   'iterx create my-lamp --board uno      # project + config/skill for Codex, Claude Code, Trae, WorkBuddy',
   'cd my-lamp && iterx doctor             # what is installed / missing, with fixes',
   'iterx check && iterx build && iterx sim run',
@@ -112,7 +112,7 @@ export const COMMAND_HELP = {
       ['iterx setup codex', 'AGENTS.md, .agents/skills/iterx-hardware and .codex/config.toml'],
       ['iterx setup all --dry-run', 'preview files for every agent'],
     ],
-    notes: ['Use a global install (npm i -g @iterx/cli): generated MCP configs point at the installed iterx.'],
+    notes: ['Use a global install (npm i -g github:iterxlab/iterx-cli): generated MCP configs point at the installed iterx.'],
     related: ['create', 'mcp'],
   },
   doctor: {

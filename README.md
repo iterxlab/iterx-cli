@@ -8,8 +8,8 @@
 
 > **English Quick Start:** `iterx` is an agent-first, LLM-free hardware toolchain (parts lookup, checks, build, simulate, preview, flash, serial monitor, 49-tool MCP server). Every command is non-interactive and returns a JSON envelope with an actionable `fix` on failure.
 > ```bash
-> npm i -g @iterx/cli        # Requires Node.js >= 22
-> iterx login                # Free IterxAI web account (OAuth device code)
+> npm i -g github:iterxlab/iterx-cli#main   # Requires Node.js >= 22 (use #dev for dev branch)
+> iterx login                                # Free IterxAI web account (OAuth device code)
 > iterx create my-app --board uno && cd my-app
 > iterx doctor --json && iterx build && iterx sim run --plan sim/smoke.plan.json
 > ```
@@ -33,16 +33,15 @@
 需要 Node.js ≥ 22 和一个 IterxAI 账号（`iterx login` 在网页注册/登录）。不需要 IterxAI 桌面端。
 
 ```bash
-npm i -g @iterx/cli                              # 全局安装 iterx（或 pnpm add -g @iterx/cli）
+npm i -g github:iterxlab/iterx-cli#main                          # 全局安装 iterx（稳定分支，或 pnpm add -g github:iterxlab/iterx-cli#main）
+npm i -g github:iterxlab/iterx-cli#dev                           # 全局安装开发分支
 iterx --version
 
-npx -y @iterx/cli --version                      # 不安装，临时运行
-npx -y @iterx/cli create my-robot --board uno    # 不安装，直接建项目
+npx -y github:iterxlab/iterx-cli --version                       # 不安装，临时运行
+npx -y github:iterxlab/iterx-cli create my-robot --board uno     # 不安装，直接建项目
 ```
 
-需要配置 agent（`iterx init/setup`）时请用**全局安装**：PATH 上的 `iterx`（POSIX 为 npm 的符号链接，Windows 为 npm 的 `iterx.cmd`）正是本安装时，生成的 MCP 配置写 `iterx mcp`；否则（开发检出、PATH 上是另一份 iterx）写当前 `node` 与 `iterx` 入口的绝对路径，`npx` 缓存目录可能被清理。升级：`npm i -g @iterx/cli@latest`。
-
-开发分支：`npm i -g github:iterxlab/iterx-cli#dev`。
+需要配置 agent（`iterx init/setup`）时请用**全局安装**：PATH 上的 `iterx`（POSIX 为 npm 的符号链接，Windows 为 npm 的 `iterx.cmd`）正是本安装时，生成的 MCP 配置写 `iterx mcp`；否则（开发检出、PATH 上是另一份 iterx）写当前 `node` 与 `iterx` 入口的绝对路径，`npx` 缓存目录可能被清理。升级：`npm i -g github:iterxlab/iterx-cli#main`（开发分支：`npm i -g github:iterxlab/iterx-cli#dev`）。
 
 ### 独立运行（只有 Node 22 和一个 IterxAI 账号，没有桌面端、不需要 arduino-cli）
 
@@ -53,7 +52,7 @@ iterx toolchain ensure --board esp32-devkit      # 下载并校验工具链 + �
 iterx build && iterx sim run --plan sim/smoke.plan.json
 ```
 
-编译、烧录、串口与仿真全部经 [@iterx/builder](https://www.npmjs.com/package/@iterx/builder)（iterb）执行，工具链、库与模拟器都在 `$ITERB_HOME`（默认 `$ITERX_HOME/runtime/iterb`，与 IterxAI 运行时同一规则），不碰用户全局环境：
+编译、烧录、串口与仿真全部经 [@iterx/builder](https://github.com/iterxlab/iter-builder)（iterb）执行，工具链、库与模拟器都在 `$ITERB_HOME`（默认 `$ITERX_HOME/runtime/iterb`，与 IterxAI 运行时同一规则），不碰用户全局环境：
 
 | 组件 | 来源与校验 | 位置 |
 |---|---|---|

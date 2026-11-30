@@ -250,7 +250,7 @@ export async function resolveRuntime(env, { report = () => {} } = {}) {
 function protocolError(version, protocol) {
   return protocol < RUNTIME_PROTOCOL
     ? runtimeError('RUNTIME_PROTOCOL_MISMATCH', `IterxAI runtime ${version} speaks protocol ${protocol}; this CLI needs protocol ${RUNTIME_PROTOCOL} (typed verification reports)`, UPGRADE_FIX)
-    : runtimeError('RUNTIME_PROTOCOL_MISMATCH', `IterxAI runtime ${version} speaks protocol ${protocol}, newer than this CLI (${RUNTIME_PROTOCOL})`, 'update the CLI: npm i -g @iterx/cli@latest');
+    : runtimeError('RUNTIME_PROTOCOL_MISMATCH', `IterxAI runtime ${version} speaks protocol ${protocol}, newer than this CLI (${RUNTIME_PROTOCOL})`, 'update the CLI: npm i -g github:iterxlab/iterx-cli');
 }
 function assertProtocol(manifest) {
   if (manifest.protocol !== RUNTIME_PROTOCOL) throw protocolError(manifest.version, manifest.protocol);
@@ -274,7 +274,7 @@ export async function runtimeIterbHome(env, runtimeIterb) {
     warning: {
       code: 'RUNTIME_ITERB_SEPARATE_HOME',
       message: `the IterxAI runtime bundles iterb ${runtimeIterb.package?.version ?? '?'} (implementation ${runtimeDigest.slice(0, 12)}), the CLI runs ${cli.ok ? `iterb ${cli.info.package.version} (implementation ${cliDigest.slice(0, 12)})` : 'an unreadable iterb'}; different implementations do not share toolchain, library and simulator caches, so the runtime uses ${home} (first use downloads its own copy)`,
-      fix: 'install the CLI and runtime released together (same exact iterb), e.g. npm i -g @iterx/cli@latest && iterx runtime install',
+      fix: 'install the CLI and runtime released together (same exact iterb), e.g. npm i -g github:iterxlab/iterx-cli && iterx runtime install',
     },
   };
 }

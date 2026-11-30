@@ -68,7 +68,7 @@ function commandTarget(p) {
  * 否则（开发检出、未全局安装、PATH 上是另一份 iterx）回退本机 node + bin 绝对路径。ITERX_MCP_NPX=1 写 npx，ITERX_MCP_ABSOLUTE=1 强制绝对路径。
  */
 export function mcpServer(env = process.env) {
-  if (env.ITERX_MCP_NPX) return { command: 'npx', args: ['-y', '@iterx/cli', 'mcp'] };
+  if (env.ITERX_MCP_NPX) return { command: 'npx', args: ['-y', 'github:iterxlab/iterx-cli', 'mcp'] };
   if (env.ITERX_MCP_ABSOLUTE !== '1') {
     const onPath = whichOnPath('iterx', env);
     const mine = real(BIN);

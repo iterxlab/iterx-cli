@@ -63,7 +63,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   try { mod = await loadCommand(name); } catch (e) {
     const envl = fail('COMMAND_LOAD_FAILED', `${name}: ${e.message}`, {
       exit: EXIT.ERROR, details: flags.verbose ? e?.stack : undefined,
-      fix: `this iterx install is incomplete or broken: reinstall it (npm i -g @iterx/cli@latest); if it persists, report it with the output of \`iterx doctor --json\` and \`iterx ${name} --verbose\``,
+      fix: `this iterx install is incomplete or broken: reinstall it (npm i -g github:iterxlab/iterx-cli); if it persists, report it with the output of \`iterx doctor --json\` and \`iterx ${name} --verbose\``,
     });
     render(envl, { json, io }); return exitCodeOf(envl);
   }
@@ -99,7 +99,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     // 参数解析器抛的 USAGE 信封原样返回；其余是 iterx 自身的缺陷。
     result = e?.envelope ?? fail('INTERNAL', e?.message ?? String(e), {
       details: flags.verbose ? e?.stack : undefined,
-      fix: `iterx hit an internal error: rerun with --verbose for the stack trace and report it together with the output of \`iterx doctor --json\`; upgrading may already fix it (npm i -g @iterx/cli@latest)`,
+      fix: `iterx hit an internal error: rerun with --verbose for the stack trace and report it together with the output of \`iterx doctor --json\`; upgrading may already fix it (npm i -g github:iterxlab/iterx-cli)`,
     });
   }
   // USAGE 错误的 error.fix 必须指向被调用的（子）命令：外部 agent 逐字执行它。

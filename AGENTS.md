@@ -8,6 +8,8 @@
 - 权限、支付、数据迁移及打包发布按实际风险保留必要保护；正式发布仍须满足对应阶段的同 SHA、同产物和目标环境验收，不能用普通开发检查代替。
 - 失败先定位根因，不靠删除测试、跳过用例或放宽断言制造通过；环境或既有失败明确说明，不顺带扩展成无关修复。
 
+2026-12-01（GitHub 源与 main/dev 双分支收口）：`@iterx/builder` 依赖在 `dev` 分支切换为 `github:iterxlab/iter-builder#dev`（同步 `main` 时对应 `#main` 或精确 semver）；`scripts/check-package.mjs` 与 `iterbReleaseGates` 放行 `github:iterxlab/iter-builder#(main|dev)` 与 npm semver 且继续强制 `--release` 对齐桌面端 `apps/desktop/package.json` 的精确来源/版本；`iterbPackageVersionStatus` 与 `iterx doctor` 将 `github:iterxlab/iter-builder#(main|dev)` 识别为钉住 GitHub 源并结合 `package-lock.json` 检测偏移；所有 CLI/Skill/README/错误修复建议与文档链接统一指向 `github:iterxlab/iterx-cli` 与 `https://github.com/iterxlab/iter-builder`（保留 `package.json` `name: "@iterx/cli"` 与 `server.json`）。
+
 2026-11-30（0.10.0 发版同步）：升级 `@iterx/cli@0.10.0`、`create-iterx@0.1.6`（`^0.10.0`）与 `server.json@0.10.0`，`@iterx/builder` 精确锁升级至 `0.2.5`（对齐桌面端）；同步桌面端最新 `src/generated/cli-core.generated.*` 与 `skills/iterx-hardware/references/generated/*.md`，并补齐随包 CLI 适配版 `skills/iterx-hardware/references/device-models.md`（纳入 `SKILL.md` 与 `create.mjs` `SKILL_REFS`）消除 `firmware-simulation.md` 死链。
 
 2026-11-30（开源收口与交付门禁）：新增 `iterx deliver check|confirm|reset` 交付前 7 项阻断清单与离线检查（`src/commands/deliver.mjs`、`src/project/delivery-offline.mjs`）及只读 MCP 工具 `delivery_check`（共 49 个 MCP 工具）；`bridge/runtime.mjs` 与 `bridge/workspace.mjs` 加固回环 origin 校验（`assertLoopbackOrigin`）、`appDir` 0700、`runtime.json` 属主与 0600 权限校验及 `ITERX_RUNTIME_VERSION`/`ITERX_RUNTIME_PACKAGE` 白名单校验；`package.json` `files` 排除 `src/**/*.d.ts`、`src/**/CLAUDE.md` 与 `SPEC.md`；`check:package` 离线零私有仓直通，`ITERB_RELEASE_GATE` 拆入 `npm run check:release` / `prepublishOnly`；补齐 `.github/workflows/ci.yml`、`CODE_OF_CONDUCT.md`、组织级 `SECURITY.md` 与 `@iterx/runtime` / 自动上报透明披露。
@@ -31,7 +33,7 @@ src/ - CLI 实现 (12子目录: feedback/ AI 留言板（auto.mjs 默认开启�
 skills/ - 随包 Agent Skill：iterx-hardware（SKILL.md + references/：commands、recipes、troubleshooting、device-models；references/generated/ 为生成的 rules/hardware-design/firmware-simulation/project-delivery/board-delivery）
 templates/ - `iterx create` 项目模板（blink、dht-oled、boards.json、_harness/ 各 agent 配置；_desktop/generate.mts 开发生成脚本不随包发布）
 test/ - node:test 回归，每模块一个 <module>.test.mjs（默认全离线、不触碰真实 ~/.iterx；含 runtime 安全回归、deliver 交付门禁回归与外部贡献者无桌面仓 check:package 回归；跨仓合同需 ITERX_DESKTOP_REPO；真编译/仿真需 ITERX_E2E=1）
-scripts/ - 打包与发布检查 check-package.mjs（默认 `npm run check:package` 面向外部 PR 与 CI，离线零私有仓核对运行时文件、create-iterx LICENSE/NOTICE、@iterx/builder 正式 semver 与公开内容闸门；`--release` 供 `npm run check:release` / `prepublishOnly` 启用 ITERB_RELEASE_GATE）与合同核对 check-contracts.mjs（需 ITERX_DESKTOP_REPO）；均不随包发布
+scripts/ - 打包与发布检查 check-package.mjs（默认 `npm run check:package` 面向外部 PR 与 CI，离线零私有仓核对运行时文件、create-iterx LICENSE/NOTICE、@iterx/builder 允许来源 `github:iterxlab/iter-builder#(main|dev)` 或已发布 semver 与公开内容闸门；`--release` 供 `npm run check:release` / `prepublishOnly` 启用 ITERB_RELEASE_GATE）与合同核对 check-contracts.mjs（需 ITERX_DESKTOP_REPO）；均不随包发布
 aliases/ - 裸名别名包 iterx-cli、iterxai、iterxai-cli、iterx-mcp（publish.mjs 随带根 LICENSE/NOTICE 及完整 author/bugs/repository 元数据）
 create-iterx/ - `npm create iterx` 薄委托包（依赖 @iterx/cli；随包带根 LICENSE 与 NOTICE 副本及完整元数据）
 docs/ - 架构说明（ARCHITECTURE.md）
@@ -39,17 +41,22 @@ docs/ - 架构说明（ARCHITECTURE.md）
 
 <config>
 SPEC.md - 所有模块共同遵守的合同（不随 npm 打包）：信封、退出码、命令树、项目文件、桥接协议、安全
-package.json - bin、engines、依赖（@iterx/builder 精确 semver）与 files 发布白名单（排除 src/**/*.d.ts、src/**/CLAUDE.md、SPEC.md、templates/_desktop）；mcpName 供 MCP 官方 registry 核验
+package.json - `name: "@iterx/cli"`、bin、engines、依赖（`dev` 分支锁 `@iterx/builder: github:iterxlab/iter-builder#dev`，允许 `github:iterxlab/iter-builder#(main|dev)` 或已发布 semver）与 files 发布白名单（排除 src/**/*.d.ts、src/**/CLAUDE.md、SPEC.md、templates/_desktop）；mcpName 供 MCP 官方 registry 核验
 server.json - MCP 官方 registry 条目 io.github.iterxlab/iterx；版本与 mcpName 由 check-package 对齐 package.json
 LICENSE - Apache-2.0
 NOTICE - Apache-2.0 §4(d) 署名：版权 iterxlab，列出打包的 zod 与 npm 依赖
-THIRD_PARTY_NOTICES.md - 第三方与运行时下载组件清单：打包代码（zod MIT 全文）、npm 依赖（@iterx/builder 0.2.5）、iterb 工具链、闭源 @iterx/runtime（UNLICENSED）与云端目录 Ed25519 验签信任锚
+THIRD_PARTY_NOTICES.md - 第三方与运行时下载组件清单：打包代码（zod MIT 全文）、npm 依赖（@iterx/builder 0.2.5，来源 `https://github.com/iterxlab/iter-builder`）、iterb 工具链、闭源 @iterx/runtime（UNLICENSED）与云端目录 Ed25519 验签信任锚
 CONTRIBUTING.md - 贡献规则：Apache-2.0 入站=出站、DCO 签名、离线 PR 检查、生成规则问题提 Issue（无需私有仓库）
 CODE_OF_CONDUCT.md - Contributor Covenant v2.1 行为准则
 SECURITY.md - 组织级漏洞报告渠道（GitHub Private Vulnerability Reporting + security@iterx.ai + https://www.iterx.ai/contact）与安全/数据出站边界（凭据、回环校验、烧录、@iterx/runtime、自动上报开关）
-README.md - 主文档（含英文快速开始、账号与自动上报透明披露、49 个 MCP 工具表、本地与云端、开源范围）
+README.md - 主文档（含英文快速开始、GitHub `#main`/`#dev` 安装说明、账号与自动上报透明披露、49 个 MCP 工具表、本地与云端、开源范围）
 CLAUDE.md - 同本文件，供 Claude Code 读取
 </config>
+
+分支与安装约定
+- 远端 `origin` 指向 `https://github.com/iterxlab/iterx-cli.git`；双分支约定：`main` 为稳定/生产分支（`#main`），`dev` 为日常开发分支（`#dev`）。日常改动先在 `dev` 开发与验证，确认稳定后再合并到 `main`。
+- CLI 安装与升级入口统一指向 GitHub：`npm i -g github:iterxlab/iterx-cli#main`（稳定分支）或 `npm i -g github:iterxlab/iterx-cli#dev`（开发分支）；保留 `package.json` `"name": "@iterx/cli"` 与 `server.json` 合法身份不变。
+- `@iterx/builder` 依赖跟随分支：`dev` 分支锁 `github:iterxlab/iter-builder#dev`，同步到 `main` 时切回 `github:iterxlab/iter-builder#main` 或同步版本；`npm run check:release` 的 `ITERB_RELEASE_GATE` 要求 CLI 与桌面端 `apps/desktop/package.json` 锁完全相同的来源/精确版本且无本地补丁。npm registry 禁止依赖包含 `github:` 源，未来若将 `@iterx/cli` 发布到 npm，需在 `npm publish` 前临时将 `@iterx/builder` 切回精确的已发布 semver 版本。
 
 架构决策
 iterx 是给 AI agent 调用的工具，自身不含任何 AI 功能，不调用 LLM，不消耗 AI 额度；CLI 不搭 AI 脚手架（无 AI 命令/工具/级别）。大脑是用户的 harness（Codex / Claude Code / Trae / WorkBuddy）或桌面端内嵌 Codex。

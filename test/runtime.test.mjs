@@ -124,7 +124,7 @@ test('runtime: an older protocol (2: verify replies were tool envelopes) asks to
   const s = await setup('9.0.0');
   process.env.FAKE_RUNTIME_PROTOCOL = '4';
   try {
-    await assert.rejects(ensureRuntime(s.env, { apiBase: API, token: null }), (e) => e.code === 'RUNTIME_PROTOCOL_MISMATCH' && /npm i -g @iterx\/cli@latest/.test(e.fix));
+    await assert.rejects(ensureRuntime(s.env, { apiBase: API, token: null }), (e) => e.code === 'RUNTIME_PROTOCOL_MISMATCH' && /npm i -g github:iterxlab\/iterx-cli/.test(e.fix));
     assert.equal(existsSync(connectionPath(s.env)), false, 'mismatched runtime is stopped');
   } finally {
     delete process.env.FAKE_RUNTIME_PROTOCOL;

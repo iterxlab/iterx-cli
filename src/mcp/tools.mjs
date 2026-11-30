@@ -649,10 +649,10 @@ export async function callTool(name, args, opts = {}) {
   if (tool.handler) return toResult(withWarnings(observe(await tool.handler(args, { ...opts, load })), opts.loginWarnings));
   let mod;
   try { mod = await load(tool.command); } catch (e) {
-    return errorResult('COMMAND_UNAVAILABLE', `command module "${tool.command}" failed to load: ${e?.message ?? e}`, `ensure src/commands/${tool.command}.mjs exists in this iterx install (npm i -g @iterx/cli@latest), then retry`);
+    return errorResult('COMMAND_UNAVAILABLE', `command module "${tool.command}" failed to load: ${e?.message ?? e}`, `ensure src/commands/${tool.command}.mjs exists in this iterx install (npm i -g github:iterxlab/iterx-cli), then retry`);
   }
   if (!mod || typeof mod.run !== 'function') {
-    return errorResult('COMMAND_UNAVAILABLE', `command module "${tool.command}" is not available`, `upgrade iterx (npm i -g @iterx/cli@latest), or run \`iterx ${tool.command} --json\` directly`);
+    return errorResult('COMMAND_UNAVAILABLE', `command module "${tool.command}" is not available`, `upgrade iterx (npm i -g github:iterxlab/iterx-cli), or run \`iterx ${tool.command} --json\` directly`);
   }
   let cwd = resolve(opts.cwd || process.cwd(), args.projectPath || '.');
   // 会话里刚建/拉取/操作过的工程（opts.state.activeProject）：模型常忘了给 projectPath，而 MCP 服务的工作目录不在工程里——此时沿用它，不让每次都报 PROJECT_NOT_FOUND。
@@ -710,9 +710,9 @@ async function runCommand(mod, command, argv, cwd, opts) {
 async function runBridgeTool(a, opts) {
   let mod;
   try { mod = await opts.load('tool'); } catch (e) {
-    return { ok: false, status: 'error', data: null, error: { code: 'COMMAND_UNAVAILABLE', message: `command module "tool" failed to load: ${e?.message ?? e}`, fix: 'npm i -g @iterx/cli@latest, then retry' }, warnings: [] };
+    return { ok: false, status: 'error', data: null, error: { code: 'COMMAND_UNAVAILABLE', message: `command module "tool" failed to load: ${e?.message ?? e}`, fix: 'npm i -g github:iterxlab/iterx-cli, then retry' }, warnings: [] };
   }
-  if (!mod || typeof mod.run !== 'function') return { ok: false, status: 'error', data: null, error: { code: 'COMMAND_UNAVAILABLE', message: 'command module "tool" is not available', fix: 'npm i -g @iterx/cli@latest, then retry' }, warnings: [] };
+  if (!mod || typeof mod.run !== 'function') return { ok: false, status: 'error', data: null, error: { code: 'COMMAND_UNAVAILABLE', message: 'command module "tool" is not available', fix: 'npm i -g github:iterxlab/iterx-cli, then retry' }, warnings: [] };
   const cwd = resolve(opts.cwd || process.cwd(), a.projectPath || '.');
   const listed = await runCommand(mod, 'tool', ['list'], cwd, opts);
   if (!listed.ok) return listed;
