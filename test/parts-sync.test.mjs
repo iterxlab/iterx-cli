@@ -39,7 +39,7 @@ test('sync downloads the signed package once, then only renews while the version
   assert.equal(first.status, 'complete');
   assert.deepEqual(first.counts, { parts: 2, skus: 1 });
   assert.deepEqual(first.records.map((r) => r.id).sort(), ['oled-ssd1306', 'relay-1ch']);
-  assert.equal(cloud.calls[0].url, 'https://staging.example.test/api/v1/catalog-cloud/release');
+  assert.equal(cloud.calls[0].url, 'https://staging.example.test/api/v1/catalog-cloud/release?contract=visual-pin-map-v3');
   assert.equal(cloud.calls[0].auth, 'Bearer tok');
   assert.ok(existsSync(apiCachePaths(e).cacheFile));
 

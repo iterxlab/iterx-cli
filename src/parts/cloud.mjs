@@ -5,7 +5,7 @@
  *           以及与本地制作验证包（bundle.mjs）共用的 primitives/projectBundle/indexOf/readPopularity；型号选型记录与 SKU 查询表分开，型号详情聚合关联商品采购链接。
  *           核对版本时顺带刷新真实使用聚合（/v1/catalog-cloud/popularity，单独缓存，读取时挂到索引行参与常用度，失败保留上一份并在 sync 结果里如实报告）。
  *           版本与包请求拒绝重定向，只允许 HTTPS 或本机回环 HTTP；完整校验发布指针并绑定签名 key_id。
- * [POS]: parts 的 v5 云端数据源，与桌面端同一条路：登录后经 /v1/catalog-cloud/release 取当前签名版本与私有桶限时地址，
+ * [POS]: parts 的 v5 云端数据源，与桌面端同一条路：登录后经 /v1/catalog-cloud/release?contract=visual-pin-map-v3 取当前签名版本与私有桶限时地址，
  *        下载 .iterxlib → openCatalogPackage 核官方签名、清单哈希与全部记录 → projectCatalogV5Rows 投影成旧格式行（任一行不过旧传输合同整包拒收，与桌面导入同一规则）、型号行挂 v5 索引行（withCatalogIndexRow，与桌面目录同一规则）→ 缓存投影行；条目与紧凑记录读取时由行推出。
  *        读包、校验与投影全部来自 shared 生成产物，本文件只做网络、缓存与锁；被 service.mjs、commands/parts、commands/doctor 消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -26,6 +26,7 @@ export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
 const CACHE_VERSION = 4;
 const PRODUCTION_ORIGIN = 'https://api.iterx.ai';
+const CATALOG_CLIENT_CONTRACT = 'visual-pin-map-v3';
 const RELEASE_TIMEOUT_MS = 15_000;
 const PACKAGE_TIMEOUT_MS = 180_000;
 /** 精简包现行约 10MB；留足余量又挡住异常响应。 */
@@ -84,7 +85,7 @@ function isTransportUrl(value) {
 async function fetchRelease(env, { fetchImpl, timeoutMs }) {
   const { token } = authState(env);
   if (!token) throw catalogError('PARTS_LOGIN_REQUIRED', 'sign in to download the IterxAI parts catalog');
-  const url = `${apiBase(env)}/v1/catalog-cloud/release`;
+  const url = `${apiBase(env)}/v1/catalog-cloud/release?contract=${CATALOG_CLIENT_CONTRACT}`;
   if (!isTransportUrl(url)) throw catalogError('PARTS_API_UNAVAILABLE', 'cloud catalog authentication requires HTTPS (HTTP is allowed only on loopback)');
   let res;
   try {
