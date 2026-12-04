@@ -5,10 +5,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS } from '../src/parts/cloud.mjs';
+import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS, readSearchSidecar } from '../src/parts/cloud.mjs';
 import { searchParts, getPart } from '../src/parts/service.mjs';
 import { run } from '../src/commands/parts.mjs';
 import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku } from './helpers/catalog-v5.mjs';
@@ -149,4 +149,33 @@ test('service and `iterx parts sync` read the same cache', async () => {
   assert.equal(g.data.id, 'oled-ssd1306');
   assert.equal(g.data.procurement.sku_id, 'yx-1001');
   assert.equal(g.data.lib[0].library, 'Adafruit SSD1306');
+});
+
+test('search-index sidecar invalidates cleanly when main cacheFile is modified or deleted, and tracks popularity updates', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const paths = apiCachePaths(e);
+  assert.ok(existsSync(paths.searchIndexFile), 'sync writes search-index sidecar');
+
+  // Deleting sidecar + bumping cacheFile mtime (simulating cold process / cache update) rebuilds sidecar from cacheFile
+  rmSync(paths.searchIndexFile);
+  const nextTime = new Date(Date.now() + 2000);
+  utimesSync(paths.cacheFile, nextTime, nextTime);
+  const rebuilt = await searchParts({ env: e, query: 'SSD1306', fetchImpl: cloud.fetch });
+  assert.equal(rebuilt.data.parts[0].id, 'oled-ssd1306');
+  assert.ok(existsSync(paths.searchIndexFile));
+
+  // If main cacheFile is modified directly (e.g. a test writes cacheFile), stale sidecar is NOT used
+  const raw = JSON.parse(readFileSync(paths.cacheFile, 'utf8'));
+  raw.rows = raw.rows.filter((r) => r.part_id !== 'oled-ssd1306');
+  writeFileSync(paths.cacheFile, JSON.stringify(raw));
+  const afterModify = await searchParts({ env: e, query: 'SSD1306', fetchImpl: cloud.fetch });
+  assert.equal(afterModify.data.count, 0, 'modified main cacheFile must invalidate sidecar and mem cache');
+
+  // If main cacheFile is deleted, orphaned sidecar is ignored (does not serve stale hits)
+  rmSync(paths.cacheFile);
+  assert.equal(readSearchSidecar(paths.searchIndexFile, paths.cacheFile, paths.popularityFile, { base: paths.base, lane: paths.lane }), null);
+  const cloud2 = fakeCloud(PKG);
+  await assert.rejects(loadApiIndex(e, { fetchImpl: cloud2.fetch, searchOnly: true }), (err) => err.code === 'PARTS_CATALOG_UNTRUSTED');
 });

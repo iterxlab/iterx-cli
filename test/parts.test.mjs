@@ -14,7 +14,7 @@ import { computeMaturity } from '../src/parts/maturity.mjs';
 import { loadLocalIndex, localRow, toRecord } from '../src/parts/catalog.mjs';
 import { apiBase, extractSkuPitchMm, syncApiCatalog } from '../src/parts/cloud.mjs';
 import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku } from './helpers/catalog-v5.mjs';
-import { searchParts, getPart } from '../src/parts/service.mjs';
+import { searchParts, batchSearchParts, getPart, batchGetParts } from '../src/parts/service.mjs';
 import { command as partsCommand, run } from '../src/commands/parts.mjs';
 import { run as runRules } from '../src/commands/rules.mjs';
 
@@ -445,4 +445,98 @@ test('CLI-048: parts parse errors return subcommand-specific usage in error.fix 
   assert.equal(unknownSubFlag.error.fix, partsCommand.usage);
   const unknownSub = await run(ctx(['frob']));
   assert.equal(unknownSub.error.fix, partsCommand.usage);
+});
+
+test('batch-search & batch-get: positional, --queries/--queries-file, --ids/--ids-file, partial failures & usage fix', async () => {
+  const { env, root } = fixture();
+  const e2 = { ...env, ITERX_TOKEN: 'tok', ITERX_API_BASE: 'https://api.example.com/' };
+  const parts = [
+    part('oled-ssd1306', { name: 'SSD1306 OLED模块', chip: 'SSD1306', library: 'U8g2' }),
+    part('sht40-temp', { name: 'SHT40 温湿度传感器', chip: 'SHT40', library: 'Adafruit SHT4x' }),
+  ];
+  const skus = [sku('yx-1', 'oled-ssd1306'), sku('yx-2', 'sht40-temp')];
+  const cloud = fakeCloud(buildCatalogPackage({ parts, skus }));
+  await syncApiCatalog(e2, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+
+  // Service-level batchSearchParts & batchGetParts
+  const bs = await batchSearchParts({ env: e2, queries: ['ssd1306', 'sht40', 'zzz-none'], fetchImpl: cloud.fetch });
+  assert.equal(bs.data.source, 'api');
+  assert.equal(bs.data.count, 3);
+  assert.equal(bs.data.results[0].parts[0].id, 'oled-ssd1306');
+  assert.equal(bs.data.results[1].parts[0].id, 'sht40-temp');
+  assert.equal(bs.data.results[2].count, 0);
+  assert.ok(bs.warnings.some((w) => w.code === 'NO_MATCH' && w.query === 'zzz-none'));
+
+  const bg = await batchGetParts({ env: e2, ids: ['oled-ssd1306', 'yx-2', 'missing-xyz'], facts: 'pins,procurement', fetchImpl: cloud.fetch });
+  assert.equal(bg.data.count, 3);
+  assert.equal(bg.data.found, 2);
+  assert.equal(bg.data.missing, 1);
+  assert.equal(bg.data.results[0].ok, true);
+  assert.equal(bg.data.results[0].id, 'oled-ssd1306');
+  assert.equal(bg.data.results[1].ok, true);
+  assert.equal(bg.data.results[1].id, 'yx-2');
+  assert.equal(bg.data.results[2].ok, false);
+  assert.equal(bg.data.results[2].error.code, 'PART_NOT_FOUND');
+  assert.match(bg.data.results[2].error.fix, /iterx parts (get|search)/);
+
+  // CLI batch-search with positional, --queries, --queries-file
+  const ctx = (argv, extra = {}) => ({ argv, env: e2, cwd: root, json: true, flags: {}, io: {}, fetchImpl: cloud.fetch, ...extra });
+  const cliPos = await run(ctx(['batch-search', 'ssd1306', 'sht40', '--limit', '2', '--json']));
+  assert.equal(cliPos.ok, true);
+  assert.equal(cliPos.data.results.length, 2);
+  const cliJson = await run(ctx(['batch-search', '--queries', '["ssd1306","sht40"]', '--json']));
+  assert.equal(cliJson.ok, true);
+  assert.deepEqual(cliJson.data.results.map((r) => r.parts[0].id), ['oled-ssd1306', 'sht40-temp']);
+
+  const qFile = join(root, 'queries.json');
+  const idFile = join(root, 'ids.json');
+  writeFileSync(qFile, JSON.stringify(['ssd1306', 'sht40']));
+  writeFileSync(idFile, JSON.stringify(['oled-ssd1306', 'sht40-temp']));
+  const cliQFile = await run(ctx(['batch-search', '--queries-file', 'queries.json', '--json']));
+  assert.equal(cliQFile.ok, true);
+  assert.equal(cliQFile.data.count, 2);
+
+  const cliGetFile = await run(ctx(['batch-get', '--ids-file', 'ids.json', '--facts', 'pins', '--json']));
+  assert.equal(cliGetFile.ok, true);
+  assert.equal(cliGetFile.data.found, 2);
+
+  // USAGE errors point to batch-search / batch-get
+  const badBs = await run(ctx(['batch-search']));
+  assert.equal(badBs.exitCode, 2);
+  assert.match(badBs.error.fix, /^iterx parts batch-search /);
+  const badBg = await run(ctx(['batch-get']));
+  assert.equal(badBg.exitCode, 2);
+  assert.match(badBg.error.fix, /^iterx parts batch-get /);
+  const conflictBs = await run(ctx(['batch-search', 'oled', '--queries', '["oled"]']));
+  assert.equal(conflictBs.exitCode, 2);
+});
+
+test('regression: search-index sidecar preserves pin_groups shape without injecting "true" and getPart fallback preserves pitchMm tie-break', async () => {
+  const { env } = fixture();
+  const e2 = { ...env, ITERX_TOKEN: 'tok', ITERX_API_BASE: 'https://api.example.com/' };
+  const parts = [
+    part('st7789-135x240-eightpin-display', { name: 'ST7789 135x240 显示板', chip: 'ST7789', library: 'Adafruit ST7735 and ST7789 Library' }),
+    part('st7789v-114-135x240-spi-8p', { name: 'ST7789V 1.14英寸135x240 IPS八针屏', chip: 'ST7789V', library: 'Adafruit ST7735 and ST7789 Library' }),
+  ];
+  const skus = [
+    sku('yx-88268', 'st7789-135x240-eightpin-display', {
+      footprint: { mount: 'hole', outline: { w_mm: 32, h_mm: 18, src: 'estimate' }, pins: [{ part_pin: 'VCC', x_mm: 26.9, y_mm: 13.425, src: 'estimate' }, { part_pin: 'SDA', x_mm: 26.9, y_mm: 12.175, src: 'estimate' }] },
+    }),
+    sku('yx-70736', 'st7789v-114-135x240-spi-8p', {
+      footprint: { mount: 'header', pitch_mm: 2.54, outline: { w_mm: 28, h_mm: 31.4, src: 'estimate' }, pins: [{ part_pin: 'VCC', x_mm: 6.963, y_mm: 26.345, src: 'estimate' }, { part_pin: 'SDA', x_mm: 9.503, y_mm: 26.345, src: 'estimate' }] },
+    }),
+  ];
+  const cloud = fakeCloud(buildCatalogPackage({ parts, skus }));
+  await syncApiCatalog(e2, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+
+  // pin_groups on SKU rows must not match literal "true"
+  const searchTrue = await searchParts({ env: e2, query: 'true', fetchImpl: cloud.fetch });
+  assert.equal(searchTrue.data.total, 0);
+
+  // getPart PART_NOT_FOUND fallback candidates must match searchParts order (2.54mm yx-70736 ahead of 1.25mm yx-88268)
+  const expectedOrder = (await searchParts({ env: e2, query: 'st7789 显示', fetchImpl: cloud.fetch })).data.parts.map((p) => p.id);
+  let fallbackErr;
+  try { await getPart({ env: e2, id: 'st7789 显示', fetchImpl: cloud.fetch }); } catch (e) { fallbackErr = e; }
+  assert.equal(fallbackErr.code, 'PART_NOT_FOUND');
+  assert.deepEqual(fallbackErr.details.candidates, expectedOrder);
 });
