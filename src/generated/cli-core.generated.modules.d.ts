@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 9735a227a9508bd8f6964c85ef9ecc74b28e0a26db53b6d2a85fc50e227e1247.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 f3b5ec7b2ebe92108537b95ee7b5ec796699e542d5690fcd0417f8ac96debba4.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -30875,6 +30875,7 @@ export const IterxCliBridgeRecordStopDataSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     width: number;
     height: number;
+    sizeBytes: number;
     durationMs: number;
     outputPath: string;
     fps: number;
@@ -30882,10 +30883,10 @@ export const IterxCliBridgeRecordStopDataSchema: z.ZodObject<{
     encodedFrames: number;
     compositorFrames: number;
     droppedFrames: number;
-    sizeBytes: number;
 }, {
     width: number;
     height: number;
+    sizeBytes: number;
     durationMs: number;
     outputPath: string;
     fps: number;
@@ -30893,7 +30894,6 @@ export const IterxCliBridgeRecordStopDataSchema: z.ZodObject<{
     encodedFrames: number;
     compositorFrames: number;
     droppedFrames: number;
-    sizeBytes: number;
 }>;
 export type IterxCliBridgeRecordStopData = z.infer<typeof IterxCliBridgeRecordStopDataSchema>;
 }
@@ -91722,13 +91722,13 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         id: string;
         active_level: "high" | "low";
-        signal_pin_id: string;
         bias: "external" | "pull-up" | "pull-down";
+        signal_pin_id: string;
     }, {
         id: string;
         active_level: "high" | "low";
-        signal_pin_id: string;
         bias: "external" | "pull-up" | "pull-down";
+        signal_pin_id: string;
     }>, "many">>;
     /**
      * 运行时投影：已采用 design/constraints.json 中以本元件为输出（componentRef）的 digitalOutputs 规则（驱动针的有效电平）。
@@ -91845,8 +91845,8 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
     digital_inputs?: {
         id: string;
         active_level: "high" | "low";
-        signal_pin_id: string;
         bias: "external" | "pull-up" | "pull-down";
+        signal_pin_id: string;
     }[] | undefined;
     digital_outputs?: {
         id: string;
@@ -91949,8 +91949,8 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
     digital_inputs?: {
         id: string;
         active_level: "high" | "low";
-        signal_pin_id: string;
         bias: "external" | "pull-up" | "pull-down";
+        signal_pin_id: string;
     }[] | undefined;
     digital_outputs?: {
         id: string;
@@ -92053,8 +92053,8 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
     digital_inputs?: {
         id: string;
         active_level: "high" | "low";
-        signal_pin_id: string;
         bias: "external" | "pull-up" | "pull-down";
+        signal_pin_id: string;
     }[] | undefined;
     digital_outputs?: {
         id: string;
@@ -93081,13 +93081,13 @@ export const BoardNetlistSchema: z.ZodObject<{
         }, "strict", z.ZodTypeAny, {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }, {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }>, "many">>;
         /**
          * 运行时投影：已采用 design/constraints.json 中以本元件为输出（componentRef）的 digitalOutputs 规则（驱动针的有效电平）。
@@ -93204,8 +93204,8 @@ export const BoardNetlistSchema: z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -93308,8 +93308,8 @@ export const BoardNetlistSchema: z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -93412,8 +93412,8 @@ export const BoardNetlistSchema: z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -93639,8 +93639,8 @@ export const BoardNetlistSchema: z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -94588,13 +94588,13 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
         }, "strict", z.ZodTypeAny, {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }, {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }>, "many">>;
         /**
          * 运行时投影：已采用 design/constraints.json 中以本元件为输出（componentRef）的 digitalOutputs 规则（驱动针的有效电平）。
@@ -94711,8 +94711,8 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -94815,8 +94815,8 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -94919,8 +94919,8 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -95146,8 +95146,8 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -95285,8 +95285,8 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
         digital_inputs?: {
             id: string;
             active_level: "high" | "low";
-            signal_pin_id: string;
             bias: "external" | "pull-up" | "pull-down";
+            signal_pin_id: string;
         }[] | undefined;
         digital_outputs?: {
             id: string;
@@ -164754,8 +164754,8 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
             digital_inputs?: {
                 id: string;
                 active_level: "high" | "low";
-                signal_pin_id: string;
                 bias: "external" | "pull-up" | "pull-down";
+                signal_pin_id: string;
             }[] | undefined;
             digital_outputs?: {
                 id: string;
@@ -507100,6 +507100,9 @@ export function normalizeChipName(chip: string): string;
  * - BH1750 → BH1750FVI：ROHM 环境光传感器只有 BH1750FVI 一个型号（ROHM BH1750FVI 数据手册 Rev.D 2011.11，产品名
  *   “Digital 16bit Serial Output Type Ambient Light Sensor IC BH1750FVI”，FVI 为 WSOF6I 封装代号；订货号 BH1750FVI-TR 是卷带），
  *   “BH1750” 是该芯片的简称，不是另一颗手册不同的芯片。
+ * - RC522 → MFRC522：NXP MFRC522 数据手册 Rev. 3.9，常见 RFID 读卡模块目录简写为 RC522，与 MFRC522 为同一颗芯片（wave0-sim-coverage-gap #42）。
+ * - NRF24L01P → NRF24L01+：Nordic Semiconductor nRF24L01+ Product Specification v1.0 订货代码 nRF24L01P（P 即 Plus 后缀）。
+ * - ADS1256IDB → ADS1256：TI ADS1256 SBAS288K Package Option Addendum，I 为工业温区、DB 为 SSOP-28 封装后缀，硅片与寄存器完全一致。
  */
 export const CHIP_PACKAGE_ALIASES: ReadonlyMap<string, string>;
 /** 归一并按封装别名换成数据手册型号。 */
@@ -507164,7 +507167,7 @@ import type { NetlistComponent } from 'cli-core:shared/models/board-netlist';
  * i2c：SDA/SCL；spi：MOSI/SCK/CS（MISO 可选）；dcs：彩屏 MOSI/SCK/DC（CS/RST 可选）；
  * onewire：单根 DQ；sync-serial：HX711 类 DOUT/SCK；shift：74HC595 DS/SHCP/STCP；uart / color-freq 见 peripheral-chips。
  */
-export type ChipBus = 'i2c' | 'spi' | 'dcs' | 'onewire' | 'sync-serial' | 'tm1637' | 'shift' | 'i2s' | PeripheralChipBus;
+export type ChipBus = 'i2c' | 'spi' | 'dcs' | 'onewire' | 'sync-serial' | 'tm1637' | 'ht1621b' | 'shift' | 'i2s' | PeripheralChipBus;
 export type ChipDeviceIdentity = {
     chip: string;
     /** I2C 版（或唯一版本）的 iterb 类型。 */
@@ -507545,127 +507548,10 @@ declare module 'cli-core:shared/simulation/iterb/device-action-args' {
 /**
  * [INPUT]: 依赖 Zod 和指定 iterb 提交生成的设备动作参数快照。
  * [OUTPUT]: 提供采样参数校验、输入示例和未绑定器件的采样合同。
- * [POS]: 场景写入和运行按目标器件共用采样合同。绿光通道只属于 MAX30105。
+ * [POS]: 场景写入和运行按目标器件共用采样合同。MAX30100 为 16 位必填 {ir,red}，绿光通道只属于 MAX30105。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
-const devices: {
-    max30102: {
-        push: {
-            type: string;
-            required: string[];
-            properties: {
-                samples: {
-                    type: string;
-                    items: {
-                        type: string;
-                        properties: {
-                            red: {
-                                anyOf: ({
-                                    type: string;
-                                    minimum: number;
-                                    maximum: number;
-                                    pattern?: undefined;
-                                } | {
-                                    type: string;
-                                    pattern: string;
-                                    minimum?: undefined;
-                                    maximum?: undefined;
-                                })[];
-                            };
-                            ir: {
-                                anyOf: ({
-                                    type: string;
-                                    minimum: number;
-                                    maximum: number;
-                                    pattern?: undefined;
-                                } | {
-                                    type: string;
-                                    pattern: string;
-                                    minimum?: undefined;
-                                    maximum?: undefined;
-                                })[];
-                            };
-                        };
-                        additionalProperties: boolean;
-                    };
-                };
-            };
-        };
-    };
-    max30105: {
-        push: {
-            type: string;
-            required: string[];
-            properties: {
-                samples: {
-                    type: string;
-                    items: {
-                        type: string;
-                        properties: {
-                            red: {
-                                anyOf: ({
-                                    type: string;
-                                    minimum: number;
-                                    maximum: number;
-                                    pattern?: undefined;
-                                } | {
-                                    type: string;
-                                    pattern: string;
-                                    minimum?: undefined;
-                                    maximum?: undefined;
-                                })[];
-                            };
-                            ir: {
-                                anyOf: ({
-                                    type: string;
-                                    minimum: number;
-                                    maximum: number;
-                                    pattern?: undefined;
-                                } | {
-                                    type: string;
-                                    pattern: string;
-                                    minimum?: undefined;
-                                    maximum?: undefined;
-                                })[];
-                            };
-                            green: {
-                                anyOf: ({
-                                    type: string;
-                                    minimum: number;
-                                    maximum: number;
-                                    pattern?: undefined;
-                                } | {
-                                    type: string;
-                                    pattern: string;
-                                    minimum?: undefined;
-                                    maximum?: undefined;
-                                })[];
-                            };
-                        };
-                        additionalProperties: boolean;
-                    };
-                };
-            };
-        };
-    };
-    "i2s-mic": {
-        samples: {
-            type: string;
-            required: string[];
-            properties: {
-                data: {
-                    type: string;
-                    items: {
-                        type: string;
-                        minimum: number;
-                        maximum: number;
-                    };
-                };
-            };
-        };
-    };
-};
 export const IterbUnboundSampleArgsSchemas: {
     samples: z.ZodObject<{
         data: z.ZodArray<z.ZodNumber, "many">;
@@ -507692,7 +507578,110 @@ export const IterbUnboundSampleArgsSchemas: {
         }[];
     }>;
 };
-export type IterbSampleDeviceType = keyof typeof devices;
+const sampleDevices: {
+    'i2s-mic': {
+        action: string;
+        schema: z.ZodObject<{
+            data: z.ZodArray<z.ZodNumber, "many">;
+        }, "strict", z.ZodTypeAny, {
+            data: number[];
+        }, {
+            data: number[];
+        }>;
+        description: string;
+        example: {
+            data: number[];
+        };
+    };
+    max30100: {
+        action: string;
+        schema: z.ZodObject<{
+            samples: z.ZodArray<z.ZodObject<{
+                ir: z.ZodNumber;
+                red: z.ZodNumber;
+            }, "strict", z.ZodTypeAny, {
+                red: number;
+                ir: number;
+            }, {
+                red: number;
+                ir: number;
+            }>, "many">;
+        }, "strict", z.ZodTypeAny, {
+            samples: {
+                red: number;
+                ir: number;
+            }[];
+        }, {
+            samples: {
+                red: number;
+                ir: number;
+            }[];
+        }>;
+        description: string;
+        example: {
+            samples: {
+                ir: number;
+                red: number;
+            }[];
+        };
+    };
+    max30102: {
+        action: string;
+        schema: z.ZodObject<{
+            samples: z.ZodArray<z.ZodObject<{
+                [k: string]: z.ZodOptional<z.ZodUnion<[z.ZodNumber, z.ZodString]>>;
+            }, "strict", z.ZodTypeAny, {
+                [x: string]: string | number | undefined;
+            }, {
+                [x: string]: string | number | undefined;
+            }>, "many">;
+        }, "strict", z.ZodTypeAny, {
+            samples: {
+                [x: string]: string | number | undefined;
+            }[];
+        }, {
+            samples: {
+                [x: string]: string | number | undefined;
+            }[];
+        }>;
+        description: string;
+        example: {
+            samples: {
+                red: number;
+                ir: number;
+            }[];
+        };
+    };
+    max30105: {
+        action: string;
+        schema: z.ZodObject<{
+            samples: z.ZodArray<z.ZodObject<{
+                [k: string]: z.ZodOptional<z.ZodUnion<[z.ZodNumber, z.ZodString]>>;
+            }, "strict", z.ZodTypeAny, {
+                [x: string]: string | number | undefined;
+            }, {
+                [x: string]: string | number | undefined;
+            }>, "many">;
+        }, "strict", z.ZodTypeAny, {
+            samples: {
+                [x: string]: string | number | undefined;
+            }[];
+        }, {
+            samples: {
+                [x: string]: string | number | undefined;
+            }[];
+        }>;
+        description: string;
+        example: {
+            samples: {
+                red: number;
+                ir: number;
+                green: number;
+            }[];
+        };
+    };
+};
+export type IterbSampleDeviceType = keyof typeof sampleDevices;
 export function iterbSampleActionInput(type: string, action?: string): {
     action: string;
     schema: z.ZodObject<{
@@ -507705,6 +507694,38 @@ export function iterbSampleActionInput(type: string, action?: string): {
     description: string;
     example: {
         data: number[];
+    };
+    type: IterbSampleDeviceType;
+} | {
+    action: string;
+    schema: z.ZodObject<{
+        samples: z.ZodArray<z.ZodObject<{
+            ir: z.ZodNumber;
+            red: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            red: number;
+            ir: number;
+        }, {
+            red: number;
+            ir: number;
+        }>, "many">;
+    }, "strict", z.ZodTypeAny, {
+        samples: {
+            red: number;
+            ir: number;
+        }[];
+    }, {
+        samples: {
+            red: number;
+            ir: number;
+        }[];
+    }>;
+    description: string;
+    example: {
+        samples: {
+            ir: number;
+            red: number;
+        }[];
     };
     type: IterbSampleDeviceType;
 } | {
@@ -508478,7 +508499,7 @@ export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/device-types.generated' {
-export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "sht3x", "aht", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6dso", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint"];
+export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint"];
 }
 
 declare module 'cli-core:shared/simulation/iterb/devices' {
@@ -508527,6 +508548,8 @@ export type IterbProjection = {
     tiles: Max7219Tile[];
 } | {
     kind: 'tm1637';
+} | {
+    kind: 'ht1621b';
 } | {
     kind: 'lcd';
     columns: number;
@@ -509077,6 +509100,7 @@ declare module 'cli-core:shared/simulation/iterb/output-properties' {
  * [UPDATE 2026-11-08]: 同一位号多路驱动输出公布 channels.<通道>.<属性>（children 严格校验两级子路径），与 outputs.ts 的通道证据逐键对应。
  * [UPDATE 2026-11-19]: 每个属性带值种类 value（list/record 另带元素/字段种类），可断言清单按它给路径与写法，不再从含义文字猜类型；
  *           并口 HD44780 不公布恒为 true 的 display_backlight（只有带背光状态的型号才有）。
+ * [UPDATE 2026-12-04]: ht1621b 公布 display_on / lit_segments / ram / bias / commons / tone_on / tone_hz。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import type { IterbDeviceBinding } from 'cli-core:shared/simulation/iterb/circuit';
@@ -510058,12 +510082,13 @@ declare module 'cli-core:shared/simulation/iterb/types' {
  * [UPDATE 2026-11-17]: esp-emu 1.1.0：结果带 fault（IterbFirmwareFault，模拟器停机时与 stoppedBy ITERB_STOPPED_BY_FAULT 同时出现）；clock.idleFastForward 随 idle alarm v4 删除。
  * [UPDATE 2026-11-12]: 启动事实 boot.restarts / boot.panics（每次不是上电的启动与崩溃，HOST_CONTRACT §18.3）与深度睡眠事实 sleep（IterbSleepFacts）。
  * [UPDATE 2026-11-11]: 仿真结果的随机数事实 IterbRandomFacts（HOST_CONTRACT §17，运行种子是否作用在固件硬件随机数上）。
+ * [UPDATE 2026-12-04]: 同步 iter-builder 6a7432f（218 设备）：ili9486 并入 ITERB_DCS_DISPLAY_TYPES；ht1621b 声明为 C 层段码液晶输出与 display 会话模块。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { ITERB_DEVICE_TYPES } from 'cli-core:shared/simulation/iterb/device-types.generated';
 export { ITERB_DEVICE_TYPES };
 export type IterbDeviceType = (typeof ITERB_DEVICE_TYPES)[number];
-/** 彩色 TFT 控制器（MIPI DCS 指令集，iterb display/dcs.mjs）：帧为 rgb565be，state 带 on/sleep/inverted。 */
+/** 彩色 TFT 控制器（MIPI DCS 指令集，iterb display/dcs.mjs 与 ili9486.mjs）：帧为 rgb565be，state 带 on/sleep/inverted。 */
 export const ITERB_DCS_DISPLAY_TYPES: ReadonlySet<IterbDeviceType>;
 /**
  * 整帧显示设备（iterb 设备目录里观测有 frame 的类型）：彩屏（ITERB_DCS_DISPLAY_TYPES）与单色 OLED 控制器。
