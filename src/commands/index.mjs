@@ -23,6 +23,7 @@ export const registry = {
   monitor: './monitor.mjs',
   sim: './sim.mjs',
   verify: './verify.mjs',
+  'dev-verify': './dev-verify.mjs',
   preview: './preview.mjs',
   runtime: './runtime.mjs',
   render: './render.mjs',

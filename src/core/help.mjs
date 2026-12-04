@@ -18,7 +18,7 @@ export const GROUPS = [
   { id: 'start', title: 'Get started', commands: ['create', 'init', 'setup', 'doctor', 'toolchain'] },
   { id: 'design', title: 'Parts & rules', commands: ['parts', 'rules'] },
   { id: 'project', title: 'Project', commands: ['status', 'project', 'netlist', 'sync', 'check'] },
-  { id: 'verify', title: 'Build, simulate, verify & preview', commands: ['build', 'sim', 'verify', 'render', 'preview', 'runtime'] },
+  { id: 'verify', title: 'Build, simulate, verify & preview', commands: ['build', 'sim', 'verify', 'dev-verify', 'render', 'preview', 'runtime'] },
   { id: 'make', title: 'PCB, 3D enclosure & final delivery gate (desktop engine, no desktop window needed)', commands: ['board', 'assembly', 'deliver'] },
   { id: 'share', title: 'Community', commands: ['pull', 'publish', 'work'] },
   { id: 'feedback', title: 'Feedback board', commands: ['feedback'] },
@@ -246,6 +246,23 @@ export const COMMAND_HELP = {
       '--timeout cancels the verification on the host (VERIFY_TIMEOUT, exit 3).',
     ],
     related: ['sim', 'check', 'board', 'assembly'],
+  },
+  'dev-verify': {
+    options: [
+      ['[path]', 'project directory (default: current directory)'],
+      ['--board <id>', 'override the project board for build and sim'],
+      ['--plan <file>', 'SimScenarioPlan JSON path for sim (default: sim/smoke.plan.json if present, else 2s free run)'],
+      ['--skip-sim', 'skip the simulation stage'],
+      ['--with-board', 'also run read-only board space plan summary'],
+      ['--with-assembly', 'also run read-only assembly inspect summary'],
+      ['--local', 'force local iterb build and sim (skip desktop bridge)'],
+    ],
+    examples: [
+      ['iterx dev-verify --json', 'run check -> build -> sim in one shot and return stage timings'],
+      ['iterx dev-verify --with-board --with-assembly --local --json', 'include read-only board plan and assembly summary'],
+    ],
+    notes: ['Development convenience pipeline; does not replace official `iterx verify <target>`.'],
+    related: ['check', 'build', 'sim', 'verify'],
   },
   sync: {
     options: [['--dry-run', 'show the derived-field changes without writing']],

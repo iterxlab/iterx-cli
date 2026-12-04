@@ -5,10 +5,11 @@
 assembly.mjs: 三维外壳、装配与标准件库入口（11 子命令：prepare|read|inspect|simulate|generate|undo|candidates|preview-candidate|installation-choices|inspect-installation|standard-parts），经工作区 IPC 无窗口调用桌面/运行时 product-assembly:*、按需冻结 product-cad:prepare-source 与 standard-parts:list|get（含公制配孔规格 holeSpec 与 set-screw 提醒），冲突未过退 4（ASSEMBLY_CHECK_FAILED）。
 board.mjs: 成板与空间规划入口（plan|prototype|layout|board|generate|reroute），经工作区 IPC 投影为与桌面 generate_board 相同的请求（含 preserve|search|adjust、outline-scale、outline-scales、layout-placement、resume-manufacturing，CLI-060）；summarizeBoardResult 完整保留桌面回执字段（prototype 细节、boardMounting、qualityHandoff、webGeometryConfirmation、unverifiedPadAcceptance、manufacturingContinuation、blockingIssues 与非阻断 FIRMWARE_EVIDENCE 等 warnings）；失败时从多段中文阻断文本提取稳定机器短码并映射下一步指引（CLI-054），不再自动触发固件验收。
 bridge.mjs: `iterx bridge status` 桌面桥接在线探测（连接文件、pid、ping 延迟），离线退 3。
-build.mjs: `iterx build` 固件编译，桌面在线优先桥接，否则经 iterb 本地增量编译并写 build/receipt.json 与许可证提示。
+build.mjs: `iterx build` 固件编译，桌面在线优先桥接（支持采纳桌面合法构建回执免二次重编），否则经 iterb 固定 `.iterx/build` 增量编译并写 build/receipt.json 与许可证提示；支持 `--with-sim` 同进程预准备仿真产物。
 check.mjs: `iterx check` 整项目一致性检查，委托 verify.mjs 执行 `iterx verify project`。
 create.mjs: `iterx create` 项目脚手架创建入口，按模板与板型生成标准工程目录（`ITERX_MCP_NPX` 写 `npx -y github:iterxlab/iterx-cli mcp`）。
 deliver.mjs: `iterx deliver check|confirm|reset` 最终交付前强阻断确认清单入口（7 项：针脚方向与弯针/未焊线索、插针连接、PCB/DRC、3D 模型结构、物理与电路模拟、可组装性、防散架连通性）；桌面/运行时在线走工作区 IPC，离线委托 project/delivery-offline.mjs，所有 JSON 成功与错误信封均携带 mode（online | offline），任一未过项退出码 4。
+dev-verify.mjs: `iterx dev-verify` 开发期一站式联检入口，串联 `check -> build -> sim` 与可选只读 `board`/`assembly` 摘要检查。
 devices.mjs: `iterx devices` 串口设备枚举与 VID:PID 板卡识别匹配。
 doctor.mjs: `iterx doctor` 环境体检（Node、ITERX_HOME、登录态、package.json/lockfile 与 node_modules/@iterx/builder 对齐检查 iterb-package（识别 github:iterxlab/iter-builder#(main|dev) 钉住源与 semver）、iterb 实现身份与板卡仿真能力）。
 feedback.mjs: `iterx feedback report` 向 IterxAI 留言板提交问题或能力缺口（与 MCP report_issue 共用）。
@@ -21,7 +22,7 @@ mcp.mjs: `iterx mcp` 启动 stdio JSON-RPC 2.0 MCP 服务器或列出工具清�
 monitor.mjs: `iterx monitor` 有界串口监听，支持 --until 正则匹配与 --timeout 超时退出。
 netlist.mjs: `iterx netlist connect|disconnect|pins` 接线辅助，锁内执行接线 v2 迁移与针脚校验。
 open.mjs: `iterx open` 拉起或连接桌面端并在窗口中打开当前工程。
-parts.mjs: `iterx parts search|get|sync|add|remove` 元件检索、同步、采用与原位替换（子命令用法错误定向提示）。
+parts.mjs: `iterx parts search|get|batch-search|batch-get|sync|add|remove` 元件检索（支持 L1 进程内缓存与 L2 紧凑索引 sidecar）、批量查件、同步、采用与原位替换（子命令用法错误定向提示）。
 preview.mjs: `iterx preview` 在桌面端或无窗口运行时提供项目预览与指定阶段路由（ITERX_NO_BRIDGE=1 跳过桌面桥接直接回落无头运行时，CLI-068）。
 project.mjs: `iterx project write|patch|delete|mutate` 规范项目文件事务写入口，经桥接或运行时提交。
 publish.mjs: `iterx publish` 社区首发与不可变版本追加（工程快照、封面/图库/正文图片去重上传与附件流式上传；未传 --notes 且 manifest.description 命中起步模板占位需求时告警并回退项目名摘要）。
