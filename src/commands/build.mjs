@@ -1,31 +1,60 @@
 /**
- * `iterx build [--board <id>] [--local]`：从 cwd 向上找项目根（iterx.json，realpath）；桌面端在线则委托桥接 build，
- * 否则用 iterb（toolchain/iterb.mjs，工具链在 $ITERX_HOME/runtime/iterb）本地编译 src/main.ino 到 build/，解析 gcc 诊断，
- * 写 build/receipt.json（boardId/fqbn/sourceSha256+sourceDigest+firmwareDigest/artifacts/toolchain/size）。
- * 缺库：编译前检查声明库，编译后识别缺头文件 → LIBRARY_MISSING（退出码 3）+ 可直接运行的安装命令。
- * 桥接 build 不写 CLI 回执：本地回执已新鲜则只附 RECEIPT_NOT_UPDATED；否则本地补编写回执（via "desktop+local"）。
- * 桥接 build 失败（库表拒绝、组件服务不可达、编译错误）一律本地重编，附 DESKTOP_BUILD_FAILED。
- * 成功结果的 data.licenses：板卡核心 + 实际链接库的许可证与分发义务（cli-core firmwareLicenseNotice，只提醒不拦截）；
- * 本地编译总带，桥接结果在本地回执新鲜时按回执补上。
+ * [INPUT]: 依赖 toolchain/common 的参数解析/项目板卡解析/桥接委托、toolchain/project 的回执读写、toolchain/libraries 的许可证提醒、
+ *          toolchain/compile 的 compileLocal/adoptDesktopBuild/replaceArtifacts 与 sim/iterb-sim 的 prepareSimulationArtifact。
+ * [OUTPUT]: 提供 `iterx build [--board <id>] [--local] [--with-sim] [--json]` 命令入口，及辅助函数 desktopFailure、mergeDesktopAndLocal、annotateBridged、replaceArtifacts。
+ * [POS]: commands 的固件编译命令：桌面在线优先桥接（优先复用桌面 .iterx-build/firmware-build-receipt.json 与产物写回 build/receipt.json 避免二次重编；
+ *        仅当桌面未产出有效回执或桥接失败时才回落本地 iterb 增量编译）；支持 `--with-sim` 在同进程内连续执行主固件构建与仿真产物准备（复用 deviceBuild 与 objcache）。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { parseCmdArgs, resolveProjectBoard, tryBridge } from '../toolchain/common.mjs';
 import { readReceipt, receiptSourceState, RECEIPT_PATH } from '../toolchain/project.mjs';
 import { buildLicenses } from '../toolchain/libraries.mjs';
-import { compileLocal, replaceArtifacts } from '../toolchain/compile.mjs';
+import { compileLocal, adoptDesktopBuild, replaceArtifacts } from '../toolchain/compile.mjs';
+import { prepareSimulationArtifact } from '../sim/iterb-sim.mjs';
 
 export { replaceArtifacts };
 
 /** 本地编译（主固件，写 build/receipt.json）。 */
 const buildLocal = (ctx, board, root) => compileLocal({ env: ctx.env, board, root });
 
+function preserveDeviceBuild(target, source) {
+  if (source?._deviceBuild && target && typeof target === 'object') {
+    Object.defineProperty(target, '_deviceBuild', { value: source._deviceBuild, enumerable: false });
+  }
+  return target;
+}
+
 export const command = {
   name: 'build',
   summary: 'Compile firmware (desktop bridge if running, else local iterb) and write build/receipt.json',
-  usage: 'iterx build [--board <id>] [--local] [--json]',
+  usage: 'iterx build [--board <id>] [--local] [--with-sim] [--json]',
 };
 
+async function withSimIfRequested(ctx, values, board, root, res) {
+  if (!values['with-sim'] || !res?.ok) return res;
+  const simRes = await prepareSimulationArtifact({
+    env: ctx.env,
+    root,
+    board,
+    deviceBuild: res._deviceBuild ?? null,
+    signal: ctx.signal,
+  });
+  if (!simRes.ok) return simRes;
+  const warnings = [...(res.warnings ?? []), ...(simRes.warnings ?? [])];
+  const simSummary = simRes.data?.prepared
+    ? `sim prepared (${simRes.data.engine}, ${simRes.data.adoptedDeviceBuild ? 'reused device build' : 'built'}, ${simRes.data.artifacts} artifact(s))`
+    : `sim skipped (${simRes.data?.reason ?? 'unavailable'})`;
+  const text = typeof res.data?.text === 'string' ? `${res.data.text}\n${simSummary}` : simSummary;
+  return {
+    ...res,
+    status: warnings.length ? 'warn' : res.status,
+    data: { ...res.data, sim: simRes.data, text },
+    warnings,
+  };
+}
+
 export async function run(ctx) {
-  const a = parseCmdArgs(ctx.argv, { board: { type: 'string' }, local: { type: 'boolean' } }, command);
+  const a = parseCmdArgs(ctx.argv, { board: { type: 'string' }, local: { type: 'boolean' }, 'with-sim': { type: 'boolean' } }, command);
   if (a.error) return a.error;
   const pb = await resolveProjectBoard(ctx.cwd, a.values.board, { requireManifest: true });
   if (pb.error) return pb.error;
@@ -40,15 +69,22 @@ export async function run(ctx) {
         // 一律本地再编一次——编译错误本地会以 CLI 诊断格式复现，环境问题则被绕开。
         const local = await buildLocal(ctx, board, root);
         const w = { code: 'DESKTOP_BUILD_FAILED', message: `desktop build failed (${desktopFailure(annotated)}); built locally instead`, fix: 'iterx build --local --json  # skips the desktop round trip' };
-        return { ...local, status: local.ok ? 'warn' : local.status, warnings: [...(local.warnings ?? []), w] };
+        return withSimIfRequested(ctx, a.values, board, root, preserveDeviceBuild({ ...local, status: local.ok ? 'warn' : local.status, warnings: [...(local.warnings ?? []), w] }, local));
       }
-      if (annotated.data?.receipt?.state === 'fresh') return annotated;
-      // 桌面端编译成功但不写 CLI 回执：本地补编一次写 build/receipt.json，否则后续 sim/flash 只能报 BUILD_MISSING/RECEIPT_STALE。
+      if (annotated.data?.receipt?.state === 'fresh') return withSimIfRequested(ctx, a.values, board, root, annotated);
+      // 桌面端编出有效 .iterx-build/firmware-build-receipt.json 时直接验签并同步回执，避免二次编译；
+      // 仅当桌面未产出有效回执/产物时才回落本地补编一次写 build/receipt.json。
+      const desktopInfo = { job: annotated.data?.job ?? null, generatedFiles: annotated.data?.generatedFiles ?? null };
+      const adopted = await adoptDesktopBuild(root, board, desktopInfo);
+      if (adopted) {
+        const warnings = [...(adopted.warnings ?? []), ...(annotated.warnings ?? []).filter((w) => w?.code !== 'RECEIPT_NOT_UPDATED')];
+        return withSimIfRequested(ctx, a.values, board, root, { ...adopted, status: warnings.length ? 'warn' : 'ok', warnings });
+      }
       const local = await buildLocal(ctx, board, root);
-      return mergeDesktopAndLocal(annotated, local);
+      return withSimIfRequested(ctx, a.values, board, root, mergeDesktopAndLocal(annotated, local));
     }
   }
-  return buildLocal(ctx, board, root);
+  return withSimIfRequested(ctx, a.values, board, root, await buildLocal(ctx, board, root));
 }
 
 /** 桌面端编译失败的一句话原因：任务事件里的错误消息优先，其次信封错误。 */
@@ -65,7 +101,7 @@ export function mergeDesktopAndLocal(desktop, local) {
   const desktopInfo = { job: desktop.data?.job ?? null, generatedFiles: desktop.data?.generatedFiles ?? null };
   if (local?.ok) {
     const warnings = [...(local.warnings ?? []), ...(desktop.warnings ?? []).filter((w) => w?.code !== 'RECEIPT_NOT_UPDATED')];
-    return { ...local, status: warnings.length ? 'warn' : 'ok', data: { ...local.data, via: 'desktop+local', desktop: desktopInfo }, warnings };
+    return preserveDeviceBuild({ ...local, status: warnings.length ? 'warn' : 'ok', data: { ...local.data, via: 'desktop+local', desktop: desktopInfo }, warnings }, local);
   }
   const reason = local?.error ? `${local.error.code}: ${local.error.message}` : 'unknown error';
   return {
