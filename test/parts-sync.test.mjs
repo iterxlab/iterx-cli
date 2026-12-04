@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS, readSearchSidecar } from '../src/parts/cloud.mjs';
+import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS, readSearchSidecar, readGetSidecar } from '../src/parts/cloud.mjs';
 import { searchParts, getPart } from '../src/parts/service.mjs';
 import { run } from '../src/commands/parts.mjs';
 import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku } from './helpers/catalog-v5.mjs';
@@ -176,6 +176,31 @@ test('search-index sidecar invalidates cleanly when main cacheFile is modified o
   // If main cacheFile is deleted, orphaned sidecar is ignored (does not serve stale hits)
   rmSync(paths.cacheFile);
   assert.equal(readSearchSidecar(paths.searchIndexFile, paths.cacheFile, paths.popularityFile, { base: paths.base, lane: paths.lane }), null);
+  assert.equal(readGetSidecar(paths.getIndexFile, paths.cacheFile, { base: paths.base, lane: paths.lane }, 'api'), null);
   const cloud2 = fakeCloud(PKG);
   await assert.rejects(loadApiIndex(e, { fetchImpl: cloud2.fetch, searchOnly: true }), (err) => err.code === 'PARTS_CATALOG_UNTRUSTED');
+});
+
+test('cloud get-index sidecar is written by sync, rebuilt from existing cacheFile when absent, and invalidated on cacheFile mutation', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const paths = apiCachePaths(e);
+  assert.ok(existsSync(paths.getIndexFile), 'sync writes get-index sidecar');
+
+  // Remove get-index sidecar and bump cacheFile mtime (simulating cold process with legacy cacheFile) -> rebuilt automatically
+  rmSync(paths.getIndexFile);
+  const t1 = new Date(Date.now() + 2000);
+  utimesSync(paths.cacheFile, t1, t1);
+  const g1 = await getPart({ env: e, id: 'oled-ssd1306', facts: 'pins,procurement', fetchImpl: cloud.fetch });
+  assert.equal(g1.data.id, 'oled-ssd1306');
+  assert.equal(g1.data.procurement.sku_id, 'yx-1001');
+  assert.ok(existsSync(paths.getIndexFile), 'getPart rebuilds missing get-index sidecar from existing cacheFile');
+
+  // Direct mutation of cacheFile invalidates get-index sidecar
+  const raw = JSON.parse(readFileSync(paths.cacheFile, 'utf8'));
+  raw.rows = raw.rows.filter((r) => r.part_id !== 'oled-ssd1306');
+  writeFileSync(paths.cacheFile, JSON.stringify(raw));
+  assert.equal(readGetSidecar(paths.getIndexFile, paths.cacheFile, { base: paths.base, lane: paths.lane }, 'api'), null);
+  await assert.rejects(getPart({ env: e, id: 'oled-ssd1306', fetchImpl: cloud.fetch }), (err) => err.code === 'PART_NOT_FOUND');
 });

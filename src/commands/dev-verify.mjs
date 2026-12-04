@@ -67,6 +67,9 @@ function summarizeStageData(stage, data) {
   if (stage === 'board') {
     return {
       ...(data.mode ? { mode: data.mode } : {}),
+      ...(data.boardStatus ? { boardStatus: data.boardStatus } : {}),
+      ...(data.traceCount !== undefined ? { traceCount: data.traceCount } : {}),
+      ...(data.jlcReady !== undefined ? { jlcReady: data.jlcReady } : {}),
       ...(data.routing ? { routing: data.routing } : {}),
       ...(data.blockingIssues?.length ? { blockingIssues: data.blockingIssues.length } : {}),
     };

@@ -1,9 +1,10 @@
 /**
  * [INPUT]: 依赖 bridge/workspace 的 openWorkspaceProject（桌面端或运行时的同一份 board:generate / board:plan-space IPC）、
- *          bridge/args、bridge/desktop 的 realPath、project/load 的项目根、core/output、core/progress，以及项目 docs/01-selection.json（只读计算 boardMounting）。
+ *          bridge/args、bridge/desktop 的 realPath、project/load 的项目根、project/board-status 的成板阶段判定（classifyBoardStatus/readProjectBoardFacts）、core/output、core/progress，以及项目 docs/01-selection.json（只读计算 boardMounting）。
  * [OUTPUT]: 对外提供 command、run(ctx)、boardGenerateRequest、boardPlanRequest、summarizeBoardResult：`iterx board generate`
  *           只读空间规划/初版/布局布线/成板/重新布线/只补制造文件，完整保留桌面回执字段（prototype 细节、boardMounting、qualityHandoff、
- *           webGeometryConfirmation、unverifiedPadAcceptance、blockingIssues、manufacturingContinuation 与非阻断 warnings 如 FIRMWARE_EVIDENCE / BOARD_FOOTPRINT_UPDATED）。
+ *           webGeometryConfirmation、unverifiedPadAcceptance、blockingIssues、manufacturingContinuation 与非阻断 warnings 如 FIRMWARE_EVIDENCE / BOARD_FOOTPRINT_UPDATED），
+ *           并显式输出 boardStatus（'prototype-only' | 'routed' | 'jlc-ready' | 'none'）、traceCount 与 jlcReady 防止把 0 走线初版混同于可打板成板。
  * [POS]: commands 的成板入口。算法、门禁与写盘全在桌面端服务里（与桌面「成板」按钮同一份代码），本文件只把参数投影成与桌面
  *        generate_board 工具相同的 IPC 请求（layout 带 autoroute 与可选 layout_placement、prototype_placement 支持 preserve|search|adjust 与 outline_scale、
  *        resume_manufacturing → handoffOnly + step manufacturing、plan → board:plan-space 支持 outlines/outline_scales/planning_placement，CLI-060），
@@ -18,6 +19,7 @@ import { openWorkspaceProject } from '../bridge/workspace.mjs';
 import { parse, usage } from '../bridge/args.mjs';
 import { realPath } from '../bridge/desktop.mjs';
 import { findProjectRoot } from '../project/load.mjs';
+import { classifyBoardStatus, readProjectBoardFacts } from '../project/board-status.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { progressReporter } from '../core/progress.mjs';
 
@@ -284,17 +286,79 @@ function warningEntry(message) {
   return { code: m ? m[1] : 'BOARD_WARNING', message };
 }
 
-export function summarizeBoardResult(root, result, { boardMounting } = {}) {
+function deriveBoardReadiness(result, files, stages, blocking, diskBoard) {
+  const isProto = result.mode === 'prototype' || result.prototype?.routing === 'not-performed';
+  let traceCount = null;
+  if (isProto) {
+    traceCount = 0;
+  } else if (Array.isArray(result.board?.traces)) {
+    traceCount = result.board.traces.length;
+  } else if (Array.isArray(result.board?.tracks)) {
+    traceCount = result.board.tracks.length;
+  } else {
+    for (const s of stages) {
+      if (typeof s?.summary?.traces === 'number') { traceCount = s.summary.traces; break; }
+      if (typeof s?.summary?.traceCount === 'number') { traceCount = s.summary.traceCount; break; }
+    }
+    if (traceCount === null && diskBoard?.hasBoardFile && !diskBoard.boardInvalid && typeof diskBoard.traceCount === 'number') {
+      traceCount = diskBoard.traceCount;
+    }
+  }
+
+  let drcErrorCount = null;
+  if (Array.isArray(result.board?.drcResult?.issues)) {
+    drcErrorCount = result.board.drcResult.issues.filter((i) => i?.severity === 'error').length;
+  } else if (blocking.shown.length > 0 || blocking.omitted > 0) {
+    drcErrorCount = blocking.shown.length + blocking.omitted;
+  } else {
+    for (const s of stages) {
+      if (typeof s?.summary?.drcErrors === 'number') { drcErrorCount = s.summary.drcErrors; break; }
+    }
+    if (drcErrorCount === null && typeof diskBoard?.drcErrorCount === 'number') {
+      drcErrorCount = diskBoard.drcErrorCount;
+    }
+  }
+
+  const jlcFileWritten = files.some((f) => f.kind === 'jlc' || /(?:^|\/)iterxai-jlc-ready\.zip$/i.test(f.path));
+  const jlcStageReady = stages.some((s) => s.id === 'jlc' && s.status === 'ready');
+  const allowsDiskJlc = !isProto && result.mode !== 'layout' && result.mode !== 'reroute';
+  const jlcZipExists = jlcFileWritten || jlcStageReady || Boolean(allowsDiskJlc && diskBoard?.hasJlcZip);
+  const boardExists = files.some((f) => f.path === 'board/board.json' || f.kind === 'board')
+    || Boolean(result.board)
+    || Boolean(diskBoard?.hasBoardFile);
+  const manufacturingBlocked = Boolean(result.manufacturingContinuation && result.manufacturingContinuation.status !== 'ready');
+  const routingConnectedNets = typeof result.report?.routingCompletion?.connectedNets === 'number'
+    ? result.report.routingCompletion.connectedNets
+    : null;
+
+  return classifyBoardStatus({
+    mode: isProto ? 'prototype' : result.mode,
+    ok: result.ok !== false,
+    boardExists,
+    boardInvalid: Boolean(!files.some((f) => f.path === 'board/board.json' || f.kind === 'board') && !result.board && diskBoard?.boardInvalid),
+    traceCount,
+    drcErrorCount,
+    jlcZipExists,
+    manufacturingBlocked,
+    routingConnectedNets,
+  });
+}
+
+export function summarizeBoardResult(root, result, { boardMounting, diskBoard } = {}) {
   const files = (result.files ?? []).map((f) => ({ path: f.relativePath, kind: f.kind, bytes: f.bytes }));
   const stages = (result.jlcPipeline?.stages ?? []).map((s) => ({ id: s.id, status: s.status, summary: s.summary }));
   const mounting = result.boardMounting ?? boardMounting;
   const qualityHandoff = buildQualityHandoff(result);
   const blocking = extractBlockingIssues(result);
   const warnings = collectWarnings(result);
+  const readiness = deriveBoardReadiness(result, files, stages, blocking, diskBoard);
   return {
     root,
     mode: result.mode,
     generatedAt: result.generatedAt,
+    boardStatus: readiness.boardStatus,
+    traceCount: readiness.traceCount,
+    jlcReady: readiness.jlcReady,
     files,
     stages,
     routing: result.report?.routingCompletion ?? null,
@@ -316,6 +380,7 @@ export function summarizeBoardResult(root, result, { boardMounting } = {}) {
 
 function text(data, host) {
   const lines = [`${data.mode} via ${host}: ${data.files.length} file(s) written`];
+  lines.push(`  boardStatus: ${data.boardStatus}${data.traceCount !== null ? ` (${data.traceCount} trace(s))` : ''}, jlcReady: ${data.jlcReady ? 'yes' : 'no'}`);
   for (const s of data.stages) lines.push(`  ${s.id.padEnd(7)} ${s.status}${s.summary ? `  ${JSON.stringify(s.summary)}` : ''}`);
   if (data.routing) lines.push(`  routing ${data.routing.status}: ${data.routing.connectedNets}/${data.routing.requiredNets} nets`);
   if (data.prototype) {
@@ -386,7 +451,8 @@ async function generate(ctx, root, req) {
   const ws = await openWorkspaceProject(ctx, root, { report: reporter });
   try {
     const result = await ws.invoke('board:generate', req);
-    return withHostWarnings(report(root, result, ws.host, { boardMounting }), ws);
+    const diskBoard = await readProjectBoardFacts(root);
+    return withHostWarnings(report(root, result, ws.host, { boardMounting, diskBoard }), ws);
   } finally {
     ws.close();
   }

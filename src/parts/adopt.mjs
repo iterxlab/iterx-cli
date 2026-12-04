@@ -46,39 +46,46 @@ function indexRows(rows) {
  * @param {{env:Record<string,string|undefined>, cwd?:string, source?:'auto'|'api'|'local', refresh?:boolean, fetchImpl?:typeof fetch, onProgress?:Function}} o
  */
 export async function openAdoptionCatalog(o) {
-  const cat = await openCatalog(o);
-  if (!cat.rows || cat.kind === 'local') {
+  const cat = await openCatalog({ ...o, lazyEntries: true });
+  if (cat.kind === 'local' || (!cat.lookup && !cat.rows)) {
     throw new PartsError('PARTS_ADOPT_UNAVAILABLE', 'the offline parts catalog has no full part rows, so a part cannot be adopted into a project (no selection snapshot / part_pins)', {
       fix: 'iterx parts sync --json (download the cloud catalog), then rerun', exit: 3,
     });
   }
-  const byKey = indexRows(cat.rows);
-  const reader = { getPart: async (id) => byKey.get(id) ?? null };
-  const records = cat.skuEntries ? [...cat.records, ...[...cat.skuEntries.values()].map((entry) => toRecord(entry, cat.kind))] : cat.records;
+  const byKey = cat.lookup ? null : indexRows(cat.rows);
+  const hasKey = (k) => (cat.lookup ? cat.lookup.hasRowKey(k) : byKey.has(k));
+  const getRow = (k) => (cat.lookup ? cat.lookup.getRow(k) : (byKey.get(k) ?? null));
+  const reader = { getPart: async (id) => getRow(id) };
+  const records = cat.lookup
+    ? cat.lookup.lookupRecords
+    : (cat.skuEntries ? [...cat.records, ...[...cat.skuEntries.values()].map((entry) => toRecord(entry, cat.kind))] : cat.records);
 
   /** 目录 id 精确命中优先；否则按型号/别名/芯片名/唯一前缀解析（与 parts get 同一规则）；默认自动绑定 Part 的默认 SKU（noSku 关闭）。 */
   async function resolve(ref, { noSku = false } = {}) {
     const key = String(ref ?? '').trim();
     if (!key) throw new PartsError('USAGE', 'missing part id or model', { fix: 'iterx parts add <catalog id|model>, e.g. iterx parts add ssd1306-b5ac51d2', exit: 2 });
-    let id = byKey.has(key) ? key : null;
+    let id = hasKey(key) ? key : null;
     if (!id) {
       const { rec, candidates } = resolveId(records, key);
       if (rec) id = rec.id;
       else {
         let suggest = candidates;
-        if (!suggest?.length) suggest = createSearcher(cat)(key, { limit: 5 }).hits.map((h) => h.rec.id);
+        if (!suggest?.length) {
+          const searchInput = !cat.rows && typeof cat.getSearchInput === 'function' ? cat.getSearchInput() : cat;
+          suggest = searchInput?.rows ? createSearcher(searchInput)(key, { limit: 5 }).hits.map((h) => h.rec.id) : [];
+        }
         throw new PartsError(candidates?.length ? 'PART_AMBIGUOUS' : 'PART_NOT_FOUND', candidates?.length ? `"${key}" matches several parts` : `part not found: ${key}`, {
           fix: suggest.length ? `pick one id and rerun: iterx parts add ${suggest[0]}  (candidates: ${suggest.join(', ')})` : `iterx parts search "${key}"`, details: { candidates: suggest },
         });
       }
     }
-    const row = byKey.get(id) ?? null;
-    const partRow = row?.sku_id ? (byKey.get(row.part_id) ?? null) : row;
+    const row = getRow(id);
+    const partRow = row?.sku_id ? getRow(row.part_id) : row;
     if (noSku && row?.sku_id && partRow) {
       id = partRow.part_id || partRow.slug || partRow.id;
     } else if (!noSku && row && !row.sku_id) {
       const defaultSkuKey = row.meta_ext?.default_sku_slug ?? row.meta_ext?.catalog_v5?.index?.default_sku ?? null;
-      const skuRow = defaultSkuKey ? byKey.get(defaultSkuKey) : null;
+      const skuRow = defaultSkuKey ? getRow(defaultSkuKey) : null;
       const parentId = row.part_id || row.slug || row.id;
       if (skuRow?.sku_id && (!skuRow.part_id || skuRow.part_id === parentId)) id = defaultSkuKey;
     }

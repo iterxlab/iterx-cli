@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncApiCatalog } from '../src/parts/cloud.mjs';
+import { syncApiCatalog, scanJsonRowsOffsets, readGetSidecar } from '../src/parts/cloud.mjs';
 import { catalogBundleSource, loadBundleIndex } from '../src/parts/bundle.mjs';
-import { searchParts, getPart, openCatalog } from '../src/parts/service.mjs';
+import { searchParts, getPart, batchGetParts, openCatalog } from '../src/parts/service.mjs';
+import { openAdoptionCatalog } from '../src/parts/adopt.mjs';
 import { createSearcher } from '../src/parts/search.mjs';
 import { run } from '../src/commands/parts.mjs';
 import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku, writeCatalogBundleDir } from './helpers/catalog-v5.mjs';
@@ -149,4 +150,60 @@ test('bundle search-index sidecar gives 100% identical results to full bundle lo
   assert.notEqual(b2.manifestSha256, bundle.manifestSha256);
   const afterUpdate = await searchParts({ env, query: 'SSD1306', fetchImpl: noNetwork });
   assert.equal(afterUpdate.data.count, 0);
+});
+
+test('bundle get-index byte-offset sidecar matches full load across get/batch-get/adopt and handles JSON escapes & invalidation', async () => {
+  const { env, bundle } = setup();
+  const full = loadBundleIndex(env, bundle.dir);
+  const cacheDir = join(env.ITERX_HOME, 'cache');
+  const cacheFile = join(cacheDir, (await import('node:fs')).readdirSync(cacheDir).find((f) => f.endsWith('.json') && !f.includes('.search-index.') && !f.includes('.get-index.')));
+  const getIndexFile = cacheFile.replace(/\.json$/, '.get-index.json');
+  assert.ok(existsSync(getIndexFile), 'loadBundleIndex writes *.get-index.json sidecar');
+
+  // Verify direct offset-backed lookup returns 100% identical part & SKU entries to full bundle
+  const sidecar = readGetSidecar(getIndexFile, cacheFile, { dir: bundle.dir, etag: full.etag, manifestSha256: full.manifestSha256 }, 'bundle');
+  assert.ok(sidecar?.lookup?.offsetBacked);
+  const directPart = sidecar.lookup.resolveEntry('oled-ssd1306');
+  assert.equal(directPart.part.id, 'oled-ssd1306');
+  assert.deepEqual(directPart.procurement.skus.map((s) => s.sku_id).sort(), ['yx-1001', 'yx-1002']);
+  const directSku = sidecar.lookup.resolveEntry('yx-1002');
+  assert.equal(directSku.catalogId, 'yx-1002');
+
+  // getPart (--facts all, --full, alias, SKU), batchGetParts, and openAdoptionCatalog all work seamlessly
+  const gAll = await getPart({ env, id: 'oled-ssd1306', facts: 'all', fetchImpl: noNetwork });
+  const gFull = await getPart({ env, id: 'OLED 128x64', full: true, fetchImpl: noNetwork });
+  assert.equal(gAll.data.id, 'oled-ssd1306');
+  assert.ok(Array.isArray(gAll.data.pins) && gAll.data.pins.length > 0);
+  assert.equal(gAll.data.procurement.skus.length, 2);
+  assert.equal(gFull.data.part.id, 'oled-ssd1306');
+
+  const bg = await batchGetParts({ env, ids: ['oled-ssd1306', 'yx-1002', 'missing-xyz'], facts: 'pins,procurement', fetchImpl: noNetwork });
+  assert.equal(bg.data.found, 2);
+  assert.equal(bg.data.missing, 1);
+  assert.equal(bg.data.results[0].id, 'oled-ssd1306');
+  assert.equal(bg.data.results[1].id, 'yx-1002');
+
+  const adoptCat = await openAdoptionCatalog({ env, fetchImpl: noNetwork });
+  const adopted = await adoptCat.resolve('oled-ssd1306');
+  assert.equal(adopted.partId, 'oled-ssd1306');
+
+  // scanJsonRowsOffsets handles pretty-printed JSON, escaped quotes/backslashes, nested "rows":[ strings, and UTF-8
+  const tricky = {
+    version: 1,
+    note: 'fake "rows":[1,2] \\"escaped\\" 中文',
+    nested: { rows: [{ ignored: true }] },
+    rows: [
+      { id: 'r1', text: 'line "with" \\\\ quotes 中文🚀' },
+      { id: 'r2', arr: [{ a: 1 }, { b: ']}' }] },
+    ],
+  };
+  const prettyBuf = Buffer.from(JSON.stringify(tricky, null, 2), 'utf8');
+  const offs = scanJsonRowsOffsets(prettyBuf);
+  assert.equal(offs.length, 2);
+  assert.deepEqual(JSON.parse(prettyBuf.subarray(offs[0][0], offs[0][0] + offs[0][1]).toString('utf8')), tricky.rows[0]);
+  assert.deepEqual(JSON.parse(prettyBuf.subarray(offs[1][0], offs[1][0] + offs[1][1]).toString('utf8')), tricky.rows[1]);
+
+  // Deleting main cacheFile invalidates get-index sidecar immediately
+  rmSync(cacheFile);
+  assert.equal(readGetSidecar(getIndexFile, cacheFile, { dir: bundle.dir, etag: full.etag, manifestSha256: full.manifestSha256 }, 'bundle'), null);
 });
