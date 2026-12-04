@@ -808,6 +808,23 @@ test('perf/track1: desktop bridge build with valid .iterx-build receipt adopts a
     assert.equal(existsSync(join(proj, 'build', 'main.ino.hex')), true);
     assert.equal(existsSync(join(proj, 'build', 'main.ino.elf')), true);
 
+    // Lock contention during adoptDesktopBuild must preserve ok:false and status:'error' (never overwrite status to 'ok'/'warn')
+    const { adoptDesktopBuild } = await import('../src/toolchain/compile.mjs');
+    const { mergeAdoptedDesktop } = await import('../src/commands/build.mjs');
+    const { resolveBoard } = await import('../src/core/boards.mjs');
+    const locked = await adoptDesktopBuild(proj, resolveBoard('arduino-uno'), null, async () => {
+      throw Object.assign(new Error('locked'), { code: 'LOCK_TIMEOUT', holder: { pid: 12345 } });
+    });
+    assert.equal(locked?.ok, false);
+    assert.equal(locked?.status, 'error');
+    assert.equal(locked?.error?.code, 'PROJECT_LOCKED');
+    assert.equal(locked?.exitCode, 3);
+    const mergedLocked = mergeAdoptedDesktop(locked, { warnings: [{ code: 'RECEIPT_NOT_UPDATED', message: 'stale' }] });
+    assert.equal(mergedLocked.ok, false);
+    assert.equal(mergedLocked.status, 'error');
+    assert.equal(mergedLocked.error?.code, 'PROJECT_LOCKED');
+    assert.equal(mergedLocked.exitCode, 3);
+
     // Tampered desktop artifact sha256 must be rejected and safely fall back to local build
     writeFileSync(join(proj, 'src', 'main.ino'), 'void setup(){}\nvoid loop(){ delay(99); }\n');
     writeFileSync(join(proj, '.iterx-build', 'artifacts', 'iter-builder', 'arduino-uno', 'firmware.hex'), 'tampered');

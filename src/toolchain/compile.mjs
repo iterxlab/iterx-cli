@@ -120,7 +120,7 @@ async function compileLocked(o, onDeviceBuild) {
  * 桌面端桥接编成功后，复用桌面写入的 `.iterx-build/firmware-build-receipt.json` 与产物同步写入 `build/` 和 `build/receipt.json`，
  * 消除“桌面编一遍 + 本地补回执再编一遍”的双重编译。仅当桌面回执、源码摘要、板卡和全部产物字节 SHA-256 严格一致时采用；否则返回 null 由调用方回退本地编。
  */
-export async function adoptDesktopBuild(root, board, desktopInfo = null) {
+export async function adoptDesktopBuild(root, board, desktopInfo = null, lockProject = withMigratedProject) {
   const desktopRoot = path.resolve(root, '.iterx-build');
   const receiptFile = path.join(desktopRoot, 'firmware-build-receipt.json');
   let desktopReceipt;
@@ -131,7 +131,7 @@ export async function adoptDesktopBuild(root, board, desktopInfo = null) {
   if (!Array.isArray(desktopReceipt.files) || !desktopReceipt.files.length) return null;
 
   try {
-    return await withMigratedProject(root, async (migration) => {
+    return await lockProject(root, async (migration) => {
       const src = await firmwareSourceDigest(root);
       if (!src.sourceDigest || desktopReceipt.sourceDigest !== src.sourceDigest) return null;
       if ((desktopReceipt.companionDigest ?? null) !== (src.companionDigest ?? null)) return null;

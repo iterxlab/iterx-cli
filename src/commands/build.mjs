@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 toolchain/common 的参数解析/项目板卡解析/桥接委托、toolchain/project 的回执读写、toolchain/libraries 的许可证提醒、
  *          toolchain/compile 的 compileLocal/adoptDesktopBuild/replaceArtifacts 与 sim/iterb-sim 的 prepareSimulationArtifact。
- * [OUTPUT]: 提供 `iterx build [--board <id>] [--local] [--with-sim] [--json]` 命令入口，及辅助函数 desktopFailure、mergeDesktopAndLocal、annotateBridged、replaceArtifacts。
+ * [OUTPUT]: 提供 `iterx build [--board <id>] [--local] [--with-sim] [--json]` 命令入口，及辅助函数 desktopFailure、mergeDesktopAndLocal、mergeAdoptedDesktop、annotateBridged、replaceArtifacts。
  * [POS]: commands 的固件编译命令：桌面在线优先桥接（优先复用桌面 .iterx-build/firmware-build-receipt.json 与产物写回 build/receipt.json 避免二次重编；
  *        仅当桌面未产出有效回执或桥接失败时才回落本地 iterb 增量编译）；支持 `--with-sim` 在同进程内连续执行主固件构建与仿真产物准备（复用 deviceBuild 与 objcache）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -77,8 +77,8 @@ export async function run(ctx) {
       const desktopInfo = { job: annotated.data?.job ?? null, generatedFiles: annotated.data?.generatedFiles ?? null };
       const adopted = await adoptDesktopBuild(root, board, desktopInfo);
       if (adopted) {
-        const warnings = [...(adopted.warnings ?? []), ...(annotated.warnings ?? []).filter((w) => w?.code !== 'RECEIPT_NOT_UPDATED')];
-        return withSimIfRequested(ctx, a.values, board, root, { ...adopted, status: warnings.length ? 'warn' : 'ok', warnings });
+        if (!adopted.ok) return adopted;
+        return withSimIfRequested(ctx, a.values, board, root, mergeAdoptedDesktop(adopted, annotated));
       }
       const local = await buildLocal(ctx, board, root);
       return withSimIfRequested(ctx, a.values, board, root, mergeDesktopAndLocal(annotated, local));
@@ -91,6 +91,16 @@ export async function run(ctx) {
 export function desktopFailure(env) {
   const ev = env?.error?.details?.event ?? env?.data?.job?.event ?? null;
   return ev?.error?.message || ev?.error?.kind || env?.error?.message || 'unknown error';
+}
+
+/**
+ * 合并桌面端已采纳的本地回执结果与桥接告警；失败信封（如 PROJECT_LOCKED）原样透传，绝不改写 status。
+ * @param {any} adopted adoptDesktopBuild 信封 @param {any} annotated annotateBridged 结果
+ */
+export function mergeAdoptedDesktop(adopted, annotated) {
+  if (!adopted?.ok) return adopted;
+  const warnings = [...(adopted.warnings ?? []), ...(annotated?.warnings ?? []).filter((w) => w?.code !== 'RECEIPT_NOT_UPDATED')];
+  return { ...adopted, status: warnings.length ? 'warn' : 'ok', warnings };
 }
 
 /**
