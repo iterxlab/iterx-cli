@@ -368,6 +368,7 @@ describe('toolchain via bridge', () => {
   test('设计二: a desktop without bridge feature project.wiring-v2 gets no project action (DESKTOP_TOO_OLD, exit 3); global actions still pass', async () => {
     const home = tmpHome();
     const proj = await projectWithReceipt();
+    await fakeIterbPlatform(home);
     const fb = await startFakeBridge({ home, wiringV2: false });
     try {
       const r = await cli(['open', proj, '--no-launch', '--json'], { ITERX_HOME: home });
@@ -376,7 +377,7 @@ describe('toolchain via bridge', () => {
       assert.match(r.json.error.message, /project\.wiring-v2/);
       assert.ok(r.json.error.fix);
       // build 的既有策略：桌面端编译失败就本地编译并告警；旧桌面端同样收不到 build
-      const built = await cli(['build', '--cwd', proj, '--json'], { ITERX_HOME: home });
+      const built = await cli(['build', '--cwd', proj, '--json'], { ITERX_HOME: home, PATH: process.env.PATH });
       assert.ok(built.json.warnings.some((w) => w.code === 'DESKTOP_BUILD_FAILED' && /project\.wiring-v2/.test(w.message)), built.out);
       assert.equal(fb.requests.some((q) => q.action === 'build' || q.action === 'project.open'), false, 'project actions never reach the old desktop');
       assert.equal((await call('tool.list', {}, { env: { ITERX_HOME: home } })).ok, true, 'actions without a project path are not gated');
