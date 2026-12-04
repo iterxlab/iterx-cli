@@ -11,7 +11,7 @@
 import { parseArgs } from 'node:util';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { searchParts, batchSearchParts, getPart, batchGetParts, PartsError } from '../parts/service.mjs';
-import { syncApiCatalog, readSyncStatus, apiCachePaths, apiBase, catalogLane } from '../parts/cloud.mjs';
+import { syncApiCatalog, readSyncStatus, readCacheSummary, apiBase, catalogLane } from '../parts/cloud.mjs';
 import { catalogBundleSource, loadBundleIndex } from '../parts/bundle.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { existsSync, readFileSync } from 'node:fs';
@@ -45,14 +45,9 @@ const OPTIONS = {
   ref: { type: 'string' }, role: { type: 'string' }, replace: { type: 'boolean' }, 'no-sku': { type: 'boolean' },
 };
 
-/** 本机缓存的云端元件库版本（不发请求）。 */
+/** 本机缓存的云端元件库版本（不发请求；优先读紧凑 sidecar 摘要）。 */
 function cacheSummary(env) {
-  const { cacheFile, base, lane } = apiCachePaths(env);
-  if (!existsSync(cacheFile)) return null;
-  try {
-    const c = JSON.parse(readFileSync(cacheFile, 'utf8'));
-    return { base, lane: c.lane ?? lane, manifest: c.manifestSha256?.slice(0, 12), parts: c.counts?.parts ?? 0, skus: c.counts?.skus ?? 0, fetchedAt: c.fetchedAt, cacheFile };
-  } catch { return null; }
+  return readCacheSummary(env);
 }
 
 const SYNC_FIX = {

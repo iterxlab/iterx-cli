@@ -200,3 +200,15 @@ test('string options without a value (or swallowing the next flag) are USAGE exi
     assert.ok(r.env.error.fix);
   }
 });
+
+test('--version --json emits a pure JSON envelope and --json=false keeps human mode', async () => {
+  const v = await run(['--version', '--json']);
+  assert.equal(v.code, 0);
+  assert.equal(v.out.trimEnd().split(/\r?\n/).length, 1);
+  assert.equal(v.env.ok, true);
+  assert.match(v.env.data.version, /^\d+\.\d+\.\d+/);
+
+  const plain = await run(['--version', '--json=false']);
+  assert.equal(plain.code, 0);
+  assert.match(plain.out.trim(), /^\d+\.\d+\.\d+/);
+});

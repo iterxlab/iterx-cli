@@ -440,3 +440,80 @@ test('projectSimulationTrialRequest & trialOutcome match cli-core schemas', () =
   assert.equal(out.data.verdict, 'would-fail');
   assert.match(out.data.text, /would-fail/);
 });
+
+test('iterx check --json emits strictly one pure JSON envelope line on stdout even when console/progress diagnostics occur', async () => {
+  const s = await runtimeSetup();
+  try {
+    s.rt.scriptIpc(s.home, {
+      'project:open': { value: { status: 'opened', path: s.project } },
+      'project:verify': {
+        events: [progress('consistency', 'started'), progress('consistency', 'finished', 'passed')],
+        ...runtimeReply(verificationRun('project', 'passed'), ['.iterx/verification/project.json']),
+      },
+    });
+    const runStrict = async (argv, deps) => {
+      let out = '', err = '';
+      const io = { stdout: { write: (x) => { out += x; } }, stderr: { write: (x) => { err += x; } } };
+      const code = await main(['--cwd', s.project, ...argv], io, gateEnv(argv, { ...s.env, ITERX_NO_BRIDGE: '1' }), deps);
+      const nonEmptyLines = out.trimEnd().split(/\r?\n/).filter(Boolean);
+      assert.equal(nonEmptyLines.length, 1, `expected single JSON line on stdout, got:\n${out}`);
+      const parsed = JSON.parse(out);
+      return { code, json: parsed, out, err };
+    };
+
+    // Passed check with streamed runtime progress events -> progress on stderr, pure single-line JSON on stdout
+    const passed = await runStrict(['check', '--json']);
+    assert.equal(passed.code, 0);
+    assert.equal(passed.json.ok, true);
+    assert.equal(passed.json.data.target, 'project');
+    assert.ok(passed.err.includes('"phase":"verify"'));
+
+    // Stray console.log/info/debug during --json (e.g. from auth/deps) is diverted to stderr, never polluting stdout
+    const noisy = await runStrict(['check', '--json'], {
+      verifyLogin: async () => {
+        console.log('STRAY_CONSOLE_LOG_DIAGNOSTIC');
+        console.info('STRAY_CONSOLE_INFO_DIAGNOSTIC');
+        console.debug('STRAY_CONSOLE_DEBUG_DIAGNOSTIC');
+        return { ok: true, data: { id: 'u1', email: 'a@b.test' } };
+      },
+    });
+    assert.equal(noisy.code, 0);
+    assert.equal(noisy.json.ok, true);
+    assert.doesNotMatch(noisy.out, /STRAY_CONSOLE/);
+    // When token check cache is fresh, verifyLogin might be skipped; also verify with uncached login env
+    const uncachedHome = mkdtempSync(join(tmpdir(), 'iterx-noisy-check-'));
+    try {
+      let out2 = '', err2 = '';
+      const io2 = { stdout: { write: (x) => { out2 += x; } }, stderr: { write: (x) => { err2 += x; } } };
+      const code2 = await main(
+        ['--cwd', s.project, 'check', '--json'],
+        io2,
+        { ITERX_HOME: uncachedHome, ITERX_TOKEN: 'tok', ITERX_NO_BRIDGE: '1', ITERX_RUNTIME_DIR: s.rt.dir },
+        {
+          verifyLogin: async () => {
+            console.log('STRAY_DIAG_LINE');
+            console.info('STRAY_INFO_LINE');
+            return { ok: true, data: { id: 'u1', email: 'a@b.test' } };
+          },
+        },
+      );
+      const lines2 = out2.trimEnd().split(/\r?\n/).filter(Boolean);
+      assert.equal(lines2.length, 1, `expected single JSON line on stdout, got:\n${out2}`);
+      assert.doesNotMatch(out2, /STRAY_DIAG_LINE|STRAY_INFO_LINE/);
+      assert.match(err2, /STRAY_DIAG_LINE/);
+      assert.match(err2, /STRAY_INFO_LINE/);
+      assert.equal(typeof JSON.parse(out2).ok, 'boolean');
+      assert.ok([0, 3, 4].includes(code2));
+    } finally {
+      await stopRuntime({ ITERX_HOME: uncachedHome });
+      await rmRetry(uncachedHome);
+    }
+
+    // Usage error on check --json is also strictly single-line JSON
+    const bad = await runStrict(['check', '--local', '--json']);
+    assert.equal(bad.code, 2);
+    assert.equal(bad.json.error.code, 'USAGE');
+  } finally {
+    await s.cleanup();
+  }
+});

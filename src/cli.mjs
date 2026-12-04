@@ -1,11 +1,12 @@
 /**
  * [INPUT]: 依赖 commands/index 的注册表与懒加载，core/usage 的 USAGE fix 校正，core/output 的信封与渲染，core/help 的帮助数据，core/capabilities 的登录关卡，core/evan 的 TTY 形象。
  * [OUTPUT]: 对外提供 main(argv, io, env, deps) → 退出码；deps.signal 透传为 ctx.signal。
- * [POS]: CLI 分发器：全局 flags（--version/-v 仅在无子命令或位于子命令前生效，不劫持子命令参数） → help/--version → 登录关卡 → 命令 run(ctx) → 渲染。命令抛出的 e.envelope（参数 USAGE）原样返回，
- *        其余异常为 INTERNAL；COMMAND_LOAD_FAILED / INTERNAL 都带 error.fix（重装或附 `iterx doctor --json` 报告）。
+ * [POS]: CLI 分发器：全局 flags（--version/-v 仅在无子命令或位于子命令前生效，不劫持子命令参数） → help/--version → 登录关卡 → 命令 run(ctx) → 渲染。
+ *        `--json` 模式下（除长驻 stdio 协议命令 mcp）全程守卫 stdout，将任何意外 console.log/info/debug/dir/table 或直接 stdout 写入改道至 stderr，确保 stdout 严格只输出单条合法 JSON 信封。
+ *        命令抛出的 e.envelope（参数 USAGE）原样返回，其余异常为 INTERNAL；COMMAND_LOAD_FAILED / INTERNAL 都带 error.fix（重装或附 `iterx doctor --json` 报告）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { parseArgs } from 'node:util';
+import { parseArgs, format } from 'node:util';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { registry, loadCommand } from './commands/index.mjs';
@@ -17,6 +18,79 @@ import { observeOutcome, drainAutoReports } from './feedback/auto.mjs';
 import { scopeUsageEnvelope } from './core/usage.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+let jsonGuardDepth = 0;
+let savedConsole = null;
+let savedProcessStdoutWrite = null;
+
+function guardedIo(io) {
+  const stderr = io?.stderr ?? process.stderr;
+  const redirect = (...args) => {
+    try { return stderr?.write ? stderr.write(...args) : true; } catch { return true; }
+  };
+  return {
+    ...io,
+    stdout: { isTTY: io?.stdout?.isTTY, write: redirect },
+    stderr,
+  };
+}
+
+/** `--json` 期间将意外 console/stdout 诊断改道至 stderr，退出后恢复，使最终 render() 写出唯一单行 JSON 信封。 */
+async function withJsonStdoutGuard(enabled, io, fn) {
+  if (!enabled) return fn(io);
+  const stderr = io?.stderr ?? process.stderr;
+  const toStderr = (...args) => {
+    try { stderr.write(`${format(...args)}\n`); } catch { /* stderr closed */ }
+  };
+  const isProcessStdout = io?.stdout === process.stdout;
+  if (jsonGuardDepth === 0) {
+    savedConsole = {
+      log: console.log,
+      info: console.info,
+      debug: console.debug,
+      dir: console.dir,
+      table: console.table,
+    };
+    console.log = toStderr;
+    console.info = toStderr;
+    console.debug = toStderr;
+    console.dir = (obj) => toStderr(obj);
+    console.table = (data) => toStderr(data);
+    if (isProcessStdout) {
+      savedProcessStdoutWrite = process.stdout.write;
+      process.stdout.write = (chunk, encoding, cb) => {
+        try {
+          if (typeof encoding === 'function') return stderr.write(chunk, encoding);
+          return stderr.write(chunk, encoding, cb);
+        } catch {
+          const done = typeof encoding === 'function' ? encoding : cb;
+          if (typeof done === 'function') done();
+          return true;
+        }
+      };
+    }
+  }
+  jsonGuardDepth += 1;
+  try {
+    return await fn(guardedIo(io));
+  } finally {
+    jsonGuardDepth -= 1;
+    if (jsonGuardDepth === 0) {
+      if (savedConsole) {
+        console.log = savedConsole.log;
+        console.info = savedConsole.info;
+        console.debug = savedConsole.debug;
+        console.dir = savedConsole.dir;
+        console.table = savedConsole.table;
+        savedConsole = null;
+      }
+      if (savedProcessStdoutWrite) {
+        process.stdout.write = savedProcessStdoutWrite;
+        savedProcessStdoutWrite = null;
+      }
+    }
+  }
+}
 
 function splitGlobal(argv) {
   const { values, positionals, tokens } = parseArgs({
@@ -35,11 +109,15 @@ function splitGlobal(argv) {
  */
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, env = process.env, deps = {}) {
   const { flags, positionals, cmdIndex } = splitGlobal(argv);
-  const json = Boolean(flags.json);
-  if (flags.version) { io.stdout.write(pkg.version + '\n'); return 0; }
+  const json = flags.json === true || flags.json === 'true';
+  if (flags.version) {
+    if (json) { render(ok({ version: pkg.version }), { json, io }); return 0; }
+    io.stdout.write(pkg.version + '\n'); return 0;
+  }
   let [name, ...rest] = positionals;
   // `iterx help [command]` ≡ `iterx [command] --help`
   if (name === 'help') { flags.help = true; name = rest[0]; }
+  const guardJson = json && name !== 'mcp';
   const listCommands = async () => {
     const commands = [];
     for (const n of Object.keys(registry)) {
@@ -48,7 +126,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     return commands;
   };
   if (!name) {
-    const commands = await listCommands();
+    const commands = await withJsonStdoutGuard(guardJson, io, () => listCommands());
     if (!flags.help) {
       const envl = fail('USAGE', 'missing command', { fix: json ? 'iterx --help --json' : 'iterx help', exit: EXIT.USAGE, details: json ? { commands: commands.map((c) => c.name) } : undefined });
       if (!json) io.stderr.write(evanPortrait(io.stderr, GREETING) + renderOverview(overviewData(pkg.version, commands)) + '\n');
@@ -60,7 +138,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     return EXIT.OK;
   }
   let mod;
-  try { mod = await loadCommand(name); } catch (e) {
+  try { mod = await withJsonStdoutGuard(guardJson, io, () => loadCommand(name)); } catch (e) {
     const envl = fail('COMMAND_LOAD_FAILED', `${name}: ${e.message}`, {
       exit: EXIT.ERROR, details: flags.verbose ? e?.stack : undefined,
       fix: `this iterx install is incomplete or broken: reinstall it (npm i -g github:iterxlab/iterx-cli); if it persists, report it with the output of \`iterx doctor --json\` and \`iterx ${name} --verbose\``,
@@ -83,7 +161,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   let gateWarnings = [];
   if (requiresLogin(name)) {
     const agent = !(io.stdout?.isTTY) || json;
-    const gate = await requireLogin(env, { agent, verify: deps.verifyLogin });
+    const gate = await withJsonStdoutGuard(guardJson, io, () => requireLogin(env, { agent, verify: deps.verifyLogin }));
     if (!gate.ok) { render(gate.error, { json, io }); return exitCodeOf(gate.error); }
     gateWarnings = gate.warnings;
   }
@@ -93,17 +171,18 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     const envl = scopeUsageEnvelope(fail('USAGE', '--cwd needs a value (a directory)', { fix: '--cwd <dir>', exit: EXIT.USAGE }), mod.command, cmdArgv);
     render(envl, { json, io }); return exitCodeOf(envl);
   }
-  const ctx = { argv: cmdArgv, flags, cwd: path.resolve(flags.cwd ?? process.cwd()), env, io, json, deps, signal: deps.signal };
-  let result;
-  try { result = await mod.run(ctx); } catch (e) {
-    // 参数解析器抛的 USAGE 信封原样返回；其余是 iterx 自身的缺陷。
-    result = e?.envelope ?? fail('INTERNAL', e?.message ?? String(e), {
-      details: flags.verbose ? e?.stack : undefined,
-      fix: `iterx hit an internal error: rerun with --verbose for the stack trace and report it together with the output of \`iterx doctor --json\`; upgrading may already fix it (npm i -g github:iterxlab/iterx-cli)`,
-    });
-  }
+  let result = await withJsonStdoutGuard(guardJson, io, async (cmdIo) => {
+    const ctx = { argv: cmdArgv, flags, cwd: path.resolve(flags.cwd ?? process.cwd()), env, io: cmdIo, json, deps, signal: deps.signal };
+    try { return await mod.run(ctx); } catch (e) {
+      // 参数解析器抛的 USAGE 信封原样返回；其余是 iterx 自身的缺陷。
+      return e?.envelope ?? fail('INTERNAL', e?.message ?? String(e), {
+        details: flags.verbose ? e?.stack : undefined,
+        fix: `iterx hit an internal error: rerun with --verbose for the stack trace and report it together with the output of \`iterx doctor --json\`; upgrading may already fix it (npm i -g github:iterxlab/iterx-cli)`,
+      });
+    }
+  });
   // USAGE 错误的 error.fix 必须指向被调用的（子）命令：外部 agent 逐字执行它。
-  result = scopeUsageEnvelope(result, mod.command, ctx.argv);
+  result = scopeUsageEnvelope(result, mod.command, cmdArgv);
   if (result === undefined) {
     // 长驻命令（mcp/preview --follow）自行输出；关卡警告走 stderr。
     for (const w of gateWarnings) io.stderr.write(`warn ${w.code}: ${w.message}${w.fix ? ` (fix: ${w.fix})` : ''}\n`);
@@ -113,8 +192,8 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     result = { ...result, warnings: [...gateWarnings, ...(result.warnings || [])], status: result.ok ? 'warn' : result.status };
   }
   // 已知信号上的自动留言（搜不到元件、板型无模板、引擎能力限制）：异步发送，回执里加一句“已自动记录”，退出前最多等 1.5 s。
-  result = observeOutcome({ tool: name, env, surface: 'cli', version: pkg.version }, result);
+  result = await withJsonStdoutGuard(guardJson, io, () => observeOutcome({ tool: name, env, surface: 'cli', version: pkg.version }, result));
   render(result, { json, io });
-  await drainAutoReports();
+  await withJsonStdoutGuard(guardJson, io, () => drainAutoReports());
   return exitCodeOf(result);
 }

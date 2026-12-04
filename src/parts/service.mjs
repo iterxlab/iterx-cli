@@ -66,7 +66,7 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
   if (bundle?.kind === 'local') {
     try {
       const r = loadBundleIndex(env, bundle.dir, { refresh, searchOnly, lazyEntries });
-      return { kind: 'bundle', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, dir: bundle.dir, cached: r.cached, warnings };
+      return { kind: 'bundle', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, getSearchInput: r.getSearchInput, dir: bundle.dir, cached: r.cached, warnings };
     } catch (e) {
       if (!e.code) throw e;
       throw new PartsError(e.code, e.message, { fix: e.fix, exit: 3, details: { bundle: bundle.dir } });
@@ -81,7 +81,7 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
     try {
       const r = await loadApiIndex(env, { refresh, fetchImpl, budgetMs: syncBudgetMs(env, source, budgetMs), onProgress, searchOnly, lazyEntries });
       if (r.stale) warnings.push({ code: 'PARTS_CATALOG_STALE', message: `using the cached parts catalog from ${r.stale.fetchedAt} (${STALE_TEXT[r.stale.reason] ?? STALE_TEXT.unverified}${r.stale.background ? '; a background sync is refreshing it' : ''})`, fix: r.stale.reason === 'login_required' ? 'iterx login' : 'iterx parts sync --json' });
-      return { kind: 'api', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, cached: r.cached, warnings };
+      return { kind: 'api', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, getSearchInput: r.getSearchInput, cached: r.cached, warnings };
     } catch (e) {
       if (e.code === 'PARTS_CATALOG_SYNCING') {
         syncing = e.progress;
@@ -138,14 +138,15 @@ export function compactHit(h, full = false) {
 
 const SEARCHER_BY_ROWS = new WeakMap();
 
-/** 复用同进程内存里的检索器与近期查询结果（按 cat.rows 引用自动随缓存更新失效）。 */
+/** 复用同进程内存里的检索器与近期查询结果（按 rows 引用自动随缓存更新失效；偏移索引按需才加载 search sidecar）。 */
 function getSearcher(cat) {
-  if (!cat.rows) return createSearcher(cat);
-  let cached = SEARCHER_BY_ROWS.get(cat.rows);
+  const target = !cat.rows && typeof cat.getSearchInput === 'function' ? cat.getSearchInput() : cat;
+  if (!target?.rows) return createSearcher(target);
+  let cached = SEARCHER_BY_ROWS.get(target.rows);
   if (!cached) {
-    const searchInput = cat.lookup
-      ? { rows: cat.rows, records: cat.lookup.getSearchRecords() }
-      : cat;
+    const searchInput = target.lookup?.getSearchRecords
+      ? { rows: target.rows, records: target.lookup.getSearchRecords() }
+      : target;
     const rawSearch = createSearcher(searchInput);
     const queryCache = new Map();
     cached = (q, opts = {}) => {
@@ -161,7 +162,7 @@ function getSearcher(cat) {
       if (queryCache.size > 64) queryCache.delete(queryCache.keys().next().value);
       return { ...res, hits: [...res.hits], missing: [...res.missing] };
     };
-    SEARCHER_BY_ROWS.set(cat.rows, cached);
+    SEARCHER_BY_ROWS.set(target.rows, cached);
   }
   return cached;
 }
@@ -218,10 +219,25 @@ export async function batchSearchParts({ env, cwd, queries, board, kind, limit =
   return { data, warnings };
 }
 
-/** 在记录中解析 id：精确 id → 精确别名/芯片（唯一）→ 唯一前缀。 */
+const EXACT_ID_INDEX = new WeakMap();
+
+function exactIdMap(records) {
+  let map = EXACT_ID_INDEX.get(records);
+  if (!map) {
+    map = new Map();
+    for (const r of records) {
+      const k = r.id.toLowerCase();
+      if (!map.has(k)) map.set(k, r);
+    }
+    EXACT_ID_INDEX.set(records, map);
+  }
+  return map;
+}
+
+/** 在记录中解析 id：精确 id（O(1) 哈希索引）→ 精确别名/芯片（唯一）→ 唯一前缀。 */
 export function resolveId(records, id) {
   const l = id.toLowerCase();
-  let r = records.find((x) => x.id.toLowerCase() === l);
+  const r = exactIdMap(records).get(l);
   if (r) return { rec: r };
   const aliases = records.filter((x) => x.aliases.some((a) => a.toLowerCase() === l) || x.chip.toLowerCase() === l || x.name.toLowerCase() === l);
   // 商品沿用型号别名；型号简称仍解析到型号，具体变体用其独立 SKU ID 或唯一名称读取。
@@ -360,7 +376,7 @@ export async function batchGetParts({ env, cwd, ids, facts, full = false, source
   const warnings = [...cat.warnings];
   let found = 0;
   let missing = 0;
-  const results = list.map((id) => {
+  const runAll = () => list.map((id) => {
     const res = resolveCatalogEntry(cat, lookupRecords, id, factList, full);
     if (res.ok) {
       found += 1;
@@ -371,6 +387,7 @@ export async function batchGetParts({ env, cwd, ids, facts, full = false, source
     warnings.push({ code: res.code, id, message: res.message, fix: res.fix });
     return { query: id, ok: false, error: { code: res.code, message: res.message, fix: res.fix, ...(res.details ? { details: res.details } : {}) } };
   });
+  const results = cat.lookup?.withReader ? cat.lookup.withReader(runAll) : runAll();
   return {
     data: { source: cat.kind, count: results.length, found, missing, results },
     warnings,
@@ -384,9 +401,10 @@ export async function batchGetParts({ env, cwd, ids, facts, full = false, source
  */
 export async function createPartLookup({ env = process.env, cwd = process.cwd(), source, budgetMs = 20_000 } = {}) {
   let cat;
-  try { cat = await openCatalog({ env, cwd, source, budgetMs }); } catch { return null; }
+  try { cat = await openCatalog({ env, cwd, source, budgetMs, lazyEntries: true }); } catch { return null; }
   const byKey = new Map();
   for (const r of cat.records) {
+    if (r.part_id !== undefined) continue;
     byKey.set(r.id.toLowerCase(), r);
     for (const a of r.aliases || []) if (!byKey.has(String(a).toLowerCase())) byKey.set(String(a).toLowerCase(), r);
   }
@@ -394,7 +412,9 @@ export async function createPartLookup({ env = process.env, cwd = process.cwd(),
     const rec = byKey.get(String(id).toLowerCase());
     if (!rec) return null;
 
-    const entry = cat.entries ? cat.entries.get(rec.id) : loadLocalPart(cat.dir, rec.dirName || rec.id);
+    const entry = cat.lookup
+      ? cat.lookup.resolveEntry(rec.id)
+      : (cat.entries ? cat.entries.get(rec.id) : loadLocalPart(cat.dir, rec.dirName || rec.id));
     if (!entry) return undefined;
     return { ...entry.part, pins: entry.pins };
   };

@@ -385,3 +385,58 @@ test('CLI-065-2: iterx sync locks declared library from 选型/ part snapshot ap
   assert.ok(untrustedWarn, JSON.stringify(res2.env.warnings));
   assert.match(untrustedWarn.message, /ENV1.*NonRegistrySensorLib@1\.0\.0/);
 });
+
+test('status command explicitly distinguishes none, prototype-only, routed, and jlc-ready while preserving data.board', async () => {
+  const dir = await copyFixture(BLINK);
+  try {
+    // 1. No board/board.json -> none
+    const none = await cli(['status', '--cwd', dir]);
+    assert.equal(none.code, 0);
+    assert.equal(none.env.data.board.boardId, 'arduino-uno');
+    assert.equal(none.env.data.boardStatus, 'none');
+    assert.equal(none.env.data.traceCount, 0);
+    assert.equal(none.env.data.jlcReady, false);
+    assert.equal(none.env.data.pcb.exists, false);
+
+    // 2. traces === 0 (even with stale jlc zip) -> prototype-only
+    await mkdir(join(dir, 'board/jlc'), { recursive: true });
+    await writeFile(join(dir, 'board/board.json'), JSON.stringify({ traces: [], vias: [] }));
+    await writeFile(join(dir, 'board/jlc/iterxai-jlc-ready.zip'), 'stale');
+    const proto = await cli(['status', '--cwd', dir]);
+    assert.equal(proto.code, 0);
+    assert.equal(proto.env.data.boardStatus, 'prototype-only');
+    assert.equal(proto.env.data.traceCount, 0);
+    assert.equal(proto.env.data.jlcReady, false);
+
+    // 3. traces > 0 without jlc zip -> routed
+    await rm(join(dir, 'board/jlc/iterxai-jlc-ready.zip'));
+    await writeFile(join(dir, 'board/board.json'), JSON.stringify({ traces: [{ id: 't1' }, { id: 't2' }], vias: [{ id: 'v1' }], drcResult: { issues: [] } }));
+    const routed = await cli(['status', '--cwd', dir]);
+    assert.equal(routed.code, 0);
+    assert.equal(routed.env.data.boardStatus, 'routed');
+    assert.equal(routed.env.data.traceCount, 2);
+    assert.equal(routed.env.data.jlcReady, false);
+    assert.equal(routed.env.data.pcb.viaCount, 1);
+
+    // 4. traces > 0 + jlc zip + DRC error -> still routed (jlcReady false)
+    await writeFile(join(dir, 'board/jlc/iterxai-jlc-ready.zip'), 'zip-bytes');
+    await writeFile(join(dir, 'board/board.json'), JSON.stringify({ traces: [{ id: 't1' }, { id: 't2' }], vias: [], drcResult: { issues: [{ severity: 'error', code: 'CLEARANCE' }] } }));
+    const drcBlocked = await cli(['status', '--cwd', dir]);
+    assert.equal(drcBlocked.code, 0);
+    assert.equal(drcBlocked.env.data.boardStatus, 'routed');
+    assert.equal(drcBlocked.env.data.traceCount, 2);
+    assert.equal(drcBlocked.env.data.jlcReady, false);
+    assert.equal(drcBlocked.env.data.pcb.drcErrorCount, 1);
+
+    // 5. traces > 0 + 0 DRC errors + jlc zip -> jlc-ready
+    await writeFile(join(dir, 'board/board.json'), JSON.stringify({ traces: [{ id: 't1' }, { id: 't2' }], vias: [], drcResult: { issues: [{ severity: 'warn', code: 'SILK' }] } }));
+    const ready = await cli(['status', '--cwd', dir]);
+    assert.equal(ready.code, 0);
+    assert.equal(ready.env.data.boardStatus, 'jlc-ready');
+    assert.equal(ready.env.data.traceCount, 2);
+    assert.equal(ready.env.data.jlcReady, true);
+    assert.equal(ready.env.data.pcb.drcErrorCount, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

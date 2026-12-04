@@ -512,3 +512,93 @@ test('CLI-060: board generate and MCP generate_board accept desktop adjust place
     await s.cleanup();
   }
 });
+
+test('board generate explicitly distinguishes prototype-only, routed, and jlc-ready in JSON data (boardStatus/traceCount/jlcReady)', async () => {
+  const s = await setup();
+  try {
+    // 1. prototype mode -> always prototype-only (traceCount 0, jlcReady false) even if stale jlc zip exists on disk
+    mkdirSync(join(s.project, 'board', 'jlc'), { recursive: true });
+    writeFileSync(join(s.project, 'board', 'jlc', 'iterxai-jlc-ready.zip'), 'stale-zip');
+    writeFileSync(join(s.project, 'board', 'board.json'), JSON.stringify({ traces: [], vias: [] }));
+    s.rt.scriptIpc(s.home, {
+      'project:open': { value: { status: 'opened', path: s.project } },
+      'board:generate': {
+        value: {
+          ok: true,
+          mode: 'prototype',
+          generatedAt: '2026-12-04T00:00:00.000Z',
+          files: [file(s.project, 'board/board.json', 'board')],
+          prototype: { candidateCount: 2, routing: 'not-performed' },
+        },
+      },
+    });
+    const proto = await cli(['board', 'generate', s.project, '--mode', 'prototype', '--json'], s.env);
+    assert.equal(proto.code, 0);
+    assert.equal(proto.json.data.boardStatus, 'prototype-only');
+    assert.equal(proto.json.data.traceCount, 0);
+    assert.equal(proto.json.data.jlcReady, false);
+
+    // 2. layout mode with traces > 0 but no JLC zip written -> routed (jlcReady false, ignoring stale zip on disk)
+    writeFileSync(join(s.project, 'board', 'board.json'), JSON.stringify({ traces: [{ id: 't1' }, { id: 't2' }, { id: 't3' }], vias: [], drcResult: { issues: [] } }));
+    s.rt.scriptIpc(s.home, {
+      'project:open': { value: { status: 'opened', path: s.project } },
+      'board:generate': {
+        value: {
+          ok: true,
+          mode: 'layout',
+          generatedAt: '2026-12-04T00:01:00.000Z',
+          files: [file(s.project, 'board/board.json', 'board')],
+          jlcPipeline: { stages: [{ id: 'board', status: 'ready', summary: { traces: 3, drcErrors: 0 } }] },
+          report: { routingCompletion: { status: 'passed', requiredNets: 2, connectedNets: 2 } },
+        },
+      },
+    });
+    const routed = await cli(['board', 'generate', s.project, '--mode', 'layout', '--json'], s.env);
+    assert.equal(routed.code, 0);
+    assert.equal(routed.json.data.boardStatus, 'routed');
+    assert.equal(routed.json.data.traceCount, 3);
+    assert.equal(routed.json.data.jlcReady, false);
+
+    // 3. generate mode with traces > 0, 0 DRC errors, and JLC zip written -> jlc-ready (jlcReady true)
+    s.rt.scriptIpc(s.home, {
+      'project:open': { value: { status: 'opened', path: s.project } },
+      'board:generate': {
+        value: {
+          ok: true,
+          mode: 'generate',
+          generatedAt: '2026-12-04T00:02:00.000Z',
+          files: [file(s.project, 'board/board.json', 'board'), file(s.project, 'board/jlc/iterxai-jlc-ready.zip', 'jlc')],
+          jlcPipeline: { stages: [{ id: 'board', status: 'ready', summary: { traces: 12, drcErrors: 0 } }, { id: 'jlc', status: 'ready' }] },
+          report: { routingCompletion: { status: 'passed', requiredNets: 4, connectedNets: 4 } },
+        },
+      },
+    });
+    const jlc = await cli(['board', 'generate', s.project, '--json'], s.env);
+    assert.equal(jlc.code, 0);
+    assert.equal(jlc.json.data.boardStatus, 'jlc-ready');
+    assert.equal(jlc.json.data.traceCount, 12);
+    assert.equal(jlc.json.data.jlcReady, true);
+
+    // 4. generate mode returning 0 traces must still report prototype-only (never routed/jlc-ready)
+    writeFileSync(join(s.project, 'board', 'board.json'), JSON.stringify({ traces: [], vias: [] }));
+    s.rt.scriptIpc(s.home, {
+      'project:open': { value: { status: 'opened', path: s.project } },
+      'board:generate': {
+        value: {
+          ok: true,
+          mode: 'generate',
+          generatedAt: '2026-12-04T00:03:00.000Z',
+          files: [file(s.project, 'board/board.json', 'board'), file(s.project, 'board/jlc/iterxai-jlc-ready.zip', 'jlc')],
+          jlcPipeline: { stages: [{ id: 'board', status: 'ready', summary: { traces: 0, drcErrors: 0 } }] },
+        },
+      },
+    });
+    const zeroTraces = await cli(['board', 'generate', s.project, '--json'], s.env);
+    assert.equal(zeroTraces.code, 0);
+    assert.equal(zeroTraces.json.data.boardStatus, 'prototype-only');
+    assert.equal(zeroTraces.json.data.traceCount, 0);
+    assert.equal(zeroTraces.json.data.jlcReady, false);
+  } finally {
+    await s.cleanup();
+  }
+});

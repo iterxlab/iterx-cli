@@ -3,9 +3,9 @@
 > L2 | 父级: ../../CLAUDE.md
 
 catalog.mjs: 读取离线 canonical Part，生成索引与紧凑记录（含 defaultSku 与排针间距 pitchMm）；云端投影复用记录形状。
-adopt.mjs: 目录采用接缝 openAdoptionCatalog；默认自动绑定 Part 的默认 SKU（--no-sku 关闭），为主控板推导 firmwareBoardId，交 cli-core adoptCatalogPart 生成选型条目、网表成员事实与 选型/ 快照（采用结果原样返回；part_pins 只供换件映射与回执，网表不落盘 part_model/part_pins）。
-bundle.mjs: 本地制作验证包（ITERX_CATALOG_V5_BUNDLE）数据源：来源判定（目录 / remote / 关闭）、目录核验、etag 与投影来自 cli-core（与桌面 catalog-sync 同一份），清单没变复用缓存投影行，核验失败 PARTS_BUNDLE_INVALID 不回退；service 在 auto/api 时先于云端使用，parts sync / doctor 按同一来源报告。
-cloud.mjs: 下载签名目录并原子缓存；extractSkuPitchMm 从默认 SKU 的 footprint.pin_pitch_mm、一致 pin_groups[].pitch_mm 或单列标准网格坐标提取排针间距；投影（projectBundle：shared projectCatalogV5Rows + 整包拒收 + 挂索引行）、indexOf、readPopularity 与 bundle.mjs 共用；读包与投影交给 ../generated/cli-core.generated.js（桌面 shared 生成，禁止手改），网络失败保留根因。
+adopt.mjs: 目录采用接缝 openAdoptionCatalog；走 lazyEntries 字节偏移索引按需读取单行，默认自动绑定 Part 的默认 SKU（--no-sku 关闭），为主控板推导 firmwareBoardId，交 cli-core adoptCatalogPart 生成选型条目、网表成员事实与 选型/ 快照（采用结果原样返回；part_pins 只供换件映射与回执，网表不落盘 part_model/part_pins）。
+bundle.mjs: 本地制作验证包（ITERX_CATALOG_V5_BUNDLE）数据源：来源判定（目录 / remote / 关闭）、目录核验、etag 与投影来自 cli-core（与桌面 catalog-sync 同一份），清单没变复用缓存投影行与紧凑 sidecar（searchOnly 读 `*.search-index.json`，lazyEntries 读字节偏移 `*.get-index.json` 按需 `pread` 单行，免全量解析 120MB JSON），核验失败 PARTS_BUNDLE_INVALID 不回退；service 在 auto/api 时先于云端使用，parts sync / doctor 按同一来源报告。
+cloud.mjs: 下载签名目录并分块原子缓存（writeCacheWithRowOffsets 边写边记录逐行字节偏移）；提供 scanJsonRowsOffsets / writeGetSidecar / readGetSidecar / readCacheSummary（`*.get-index.json` 字节偏移索引 + `fstatSync` 一致性校验 + `pread` 单行读取），extractSkuPitchMm 从默认 SKU 的 footprint.pin_pitch_mm、一致 pin_groups[].pitch_mm 或单列标准网格坐标提取排针间距；投影（projectBundle：shared projectCatalogV5Rows + 整包拒收 + 挂索引行）、indexOf、readPopularity 与 bundle.mjs 共用；读包与投影交给 ../generated/cli-core.generated.js（桌面 shared 生成，禁止手改），网络失败保留根因。
 maturity.mjs: 根据针脚、板卡能力、仿真模型与采购事实推导连续成熟度，供目录记录和服务层消费。
 search.mjs: 调用共享选型引擎（第二段复核窗口 nextCatalogRescoreBatch 与桌面同一规则，--kind/--board 是可用性过滤），同分次序在 shared catalogSelectionTieBreak（推荐档位 → 分级元件池×常用度）与池级完全相同时软优选标准 2.54mm 排针间距（pitchPreferenceRank：2.54mm > >=2.0mm > 未知 > <2.0mm 细间距），每行附 shared catalogRowRecommendation 推荐档位与 catalogRowPoolTier 池级（pool：tier/facts/missing/note，软偏好不过滤；compactHit 输出并带 pool_rule）；映射目录记录并按板型与种类过滤。
 service.mjs: 统一云端和离线数据源，提供搜索、详情（search 与 get 均输出已知的 default_sku 与 pitch_mm）与同步预算，向命令层返回错误和恢复步骤。
