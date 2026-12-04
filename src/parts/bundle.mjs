@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { catalogV5BundleEtag, catalogV5BundleManifestSha256, catalogV5BundleSource, readCatalogV5BundleDir } from '../generated/cli-core.generated.js';
-import { apiCachePaths, indexOf, primitives, projectBundle, readPopularity } from './cloud.mjs';
+import { apiCachePaths, buildRowLookup, fileStatSig, indexOf, memCacheGet, memCacheSet, primitives, projectBundle, readPopularity, readSearchSidecar, writeSearchSidecar } from './cloud.mjs';
 import { cacheDir } from './catalog.mjs';
 import { writeAtomic } from '../core/fsx.mjs';
 
@@ -41,6 +41,10 @@ function cacheFile(env, dir) {
   return join(cacheDir(env), `parts-v5-bundle-${createHash('sha256').update(dir).digest('hex').slice(0, 12)}.json`);
 }
 
+function searchIndexFile(env, dir) {
+  return join(cacheDir(env), `parts-v5-bundle-${createHash('sha256').update(dir).digest('hex').slice(0, 12)}.search-index.json`);
+}
+
 function readCache(file, dir, etag) {
   try {
     const c = JSON.parse(readFileSync(file, 'utf8'));
@@ -50,9 +54,9 @@ function readCache(file, dir, etag) {
 
 /**
  * 打开本地制作验证包。常用度与桌面一样取最近一次从云端拉到的聚合（同一 API base 的缓存，没有就不用），只是排序信号。
- * @param {Record<string,string|undefined>} env @param {string} dir 版本目录绝对路径 @param {{refresh?:boolean}} [o]
+ * @param {Record<string,string|undefined>} env @param {string} dir 版本目录绝对路径 @param {{refresh?:boolean, searchOnly?:boolean, lazyEntries?:boolean}} [o]
  */
-export function loadBundleIndex(env, dir, { refresh = false } = {}) {
+export function loadBundleIndex(env, dir, { refresh = false, searchOnly = false, lazyEntries = false } = {}) {
   let manifestSha256;
   try {
     manifestSha256 = catalogV5BundleManifestSha256(dirReader(dir), primitives.sha256);
@@ -61,9 +65,49 @@ export function loadBundleIndex(env, dir, { refresh = false } = {}) {
   }
   const etag = catalogV5BundleEtag(manifestSha256);
   const file = cacheFile(env, dir);
-  const popularity = readPopularity(apiCachePaths(env));
+  const sidecarPath = searchIndexFile(env, dir);
+  const apiPaths = apiCachePaths(env);
+  const cacheSig = fileStatSig(file).sig;
+  const popSig = fileStatSig(apiPaths.popularityFile).sig;
+
+  if (!refresh && cacheSig !== '0:0') {
+    const memFull = memCacheGet(`bundle:full:${file}:${cacheSig}:${popSig}:${etag}`);
+    if (memFull) return { ...memFull, etag, dir, cached: true, complete: true };
+    if (searchOnly) {
+      const memSearch = memCacheGet(`bundle:search:${file}:${cacheSig}:${popSig}:${etag}`);
+      if (memSearch) return { ...memSearch, etag, dir, cached: true, complete: true };
+      const sidecar = readSearchSidecar(sidecarPath, file, apiPaths.popularityFile, { dir, etag, manifestSha256 });
+      if (sidecar) {
+        const res = { rows: sidecar.rows, records: sidecar.records, manifestSha256: sidecar.manifestSha256, counts: sidecar.counts, fetchedAt: sidecar.fetchedAt };
+        if (!sidecar.popularityApplied) {
+          writeSearchSidecar(sidecarPath, file, apiPaths.popularityFile, res.rows, res.records, { dir, etag, manifestSha256, counts: res.counts, fetchedAt: res.fetchedAt });
+        }
+        memCacheSet(`bundle:search:${file}:${cacheSig}:${popSig}:${etag}`, res);
+        return { ...res, etag, dir, cached: true, complete: true };
+      }
+    }
+    if (lazyEntries && !searchOnly) {
+      const memLazy = memCacheGet(`bundle:lazy:${file}:${cacheSig}:${popSig}:${etag}`);
+      if (memLazy) return { ...memLazy, etag, dir, cached: true, complete: true };
+    }
+  }
+
+  const popularity = readPopularity(apiPaths);
   const cached = refresh ? null : readCache(file, dir, etag);
-  if (cached) return indexOf(cached, { etag, dir, cached: true, complete: true }, popularity, 'bundle');
+  if (cached) {
+    if (lazyEntries && !searchOnly) {
+      const lookup = buildRowLookup(cached.rows, 'bundle');
+      const res = { rows: cached.rows, lookup, records: lookup.lookupRecords, manifestSha256: cached.manifestSha256, counts: cached.counts };
+      if (cacheSig !== '0:0') memCacheSet(`bundle:lazy:${file}:${cacheSig}:${popSig}:${etag}`, res);
+      return { ...res, etag, dir, cached: true, complete: true };
+    }
+    const full = indexOf(cached, { etag, dir, cached: true, complete: true }, popularity, 'bundle');
+    if (cacheSig !== '0:0') {
+      memCacheSet(`bundle:full:${file}:${cacheSig}:${popSig}:${etag}`, full);
+      writeSearchSidecar(sidecarPath, file, apiPaths.popularityFile, full.rows, full.records, { dir, etag, manifestSha256: cached.manifestSha256, counts: cached.counts, fetchedAt: cached.fetchedAt });
+    }
+    return full;
+  }
   let bundle;
   let rows;
   try {
@@ -74,5 +118,11 @@ export function loadBundleIndex(env, dir, { refresh = false } = {}) {
   }
   const fresh = { version: CACHE_VERSION, dir, etag, manifestSha256: bundle.manifestSha256, counts: { parts: bundle.parts.length, skus: bundle.skus.length }, fetchedAt: new Date().toISOString(), rows };
   try { writeAtomic(file, JSON.stringify(fresh)); } catch { /* 缓存不可写不影响本次结果 */ }
-  return indexOf(fresh, { etag, dir, cached: false, complete: true }, popularity, 'bundle');
+  const full = indexOf(fresh, { etag, dir, cached: false, complete: true }, popularity, 'bundle');
+  const freshSig = fileStatSig(file).sig;
+  if (freshSig !== '0:0') {
+    memCacheSet(`bundle:full:${file}:${freshSig}:${popSig}:${etag}`, full);
+    writeSearchSidecar(sidecarPath, file, apiPaths.popularityFile, full.rows, full.records, { dir, etag, manifestSha256: fresh.manifestSha256, counts: fresh.counts, fetchedAt: fresh.fetchedAt });
+  }
+  return full;
 }

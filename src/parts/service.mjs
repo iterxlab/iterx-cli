@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 ./catalog.mjs 的离线目录、./cloud.mjs 的云端 v5 元件库索引、./search.mjs 的检索器、./maturity.mjs 的成熟度。
- * [OUTPUT]: 对外提供 PartsError、openCatalog、searchParts、getPart、createPartLookup、projectPart、parseFacts、resolveId、compactHit、syncBudgetMs。
+ * [OUTPUT]: 对外提供 PartsError、openCatalog、searchParts、batchSearchParts、getPart、batchGetParts、createPartLookup、projectPart、parseFacts、resolveId、compactHit、syncBudgetMs。
  * [POS]: parts 服务层：选择数据源（ITERX_CATALOG_V5_BUNDLE 给了目录时先于云端读本地制作验证包（./bundle.mjs，与桌面同一优先级），否则 auto：先走云端 v5 元件库——登录后下载官方签名包，与桌面端同一份数据——未登录、网络或后端失败回退离线 canonical 目录；
  *        默认源可用 ITERX_PARTS_SOURCE=auto|api|local 固定）。CLI 侧的登录关卡在分发器/MCP 里统一处理（core/capabilities.mjs）。
  *        首次下载在预算内前台进行，超时交给后台 `iterx parts sync`，期间报 PARTS_CATALOG_SYNCING；元件库整包核验，要么完整可用、要么不用，没有半份目录。
@@ -27,7 +27,7 @@ export function syncBudgetMs(env, source, override) {
   return source === 'api' ? 60_000 : 30_000;
 }
 
-const SYNC_FIX = 'iterx parts sync --json   (one-time ~10 MB signed catalog download), then rerun';
+const SYNC_FIX = 'iterx parts sync --json   # one-time ~10 MB signed catalog download, then rerun';
 
 function syncingMessage(prog) {
   return `the parts catalog is still downloading${prog?.background ? ' (a background sync is finishing it)' : ''}`;
@@ -42,9 +42,9 @@ const STALE_TEXT = {
 
 /** 云端元件库失败 → 回退或报错时的修复建议。 */
 function apiFix(code) {
-  if (code === 'PARTS_LOGIN_REQUIRED') return 'iterx login, then rerun';
-  if (code === 'PARTS_CATALOG_UNPUBLISHED') return 'the cloud catalog for this backend has no release yet; use --source local or another ITERX_API_BASE';
-  return 'check network / ITERX_API_BASE and retry (`iterx parts sync --json`), or use --source local';
+  if (code === 'PARTS_LOGIN_REQUIRED') return 'iterx login  # sign in, then rerun';
+  if (code === 'PARTS_CATALOG_UNPUBLISHED') return 'iterx parts search "<query>" --source local --json  # or point ITERX_API_BASE at a backend with a published catalog';
+  return 'iterx parts sync --json  # check network / ITERX_API_BASE, or use --source local';
 }
 
 const BUNDLE_DISABLED_FIX = 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote to use the cloud catalog, or set it to an unpacked catalog version directory';
@@ -53,20 +53,20 @@ const BUNDLE_DISABLED_FIX = 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote t
  * 数据源优先级（auto/api，与桌面端元件库同步同一规则）：ITERX_CATALOG_V5_BUNDLE 给了目录 → 读这个已核验的本地制作验证包，不连云端；
  * 写 remote 或未设 → 云端 v5 元件库（auto 失败回退离线目录）；写 off/none/0/false/URL → 不连云端（auto 用离线目录，api 报 PARTS_CLOUD_DISABLED）。
  * --source local 始终是离线 canonical 目录。
- * @param {{env:Record<string,string|undefined>, cwd?:string, source?:'auto'|'api'|'local', refresh?:boolean, fetchImpl?:typeof fetch, budgetMs?:number, onProgress?:Function}} o
- * @returns {Promise<{kind:'api'|'bundle'|'local', records:any[], dir?:string, entries?:Map<string,any>, cached:boolean, warnings:any[]}>}
+ * @param {{env:Record<string,string|undefined>, cwd?:string, source?:'auto'|'api'|'local', refresh?:boolean, fetchImpl?:typeof fetch, budgetMs?:number, onProgress?:Function, searchOnly?:boolean, lazyEntries?:boolean}} o
+ * @returns {Promise<{kind:'api'|'bundle'|'local', records:any[], dir?:string, entries?:Map<string,any>, lookup?:any, cached:boolean, warnings:any[]}>}
  */
-export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl, budgetMs, onProgress }) {
+export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl, budgetMs, onProgress, searchOnly = false, lazyEntries = false }) {
   const warnings = [];
   source = source || env.ITERX_PARTS_SOURCE || 'auto';
-  if (!['auto', 'api', 'local'].includes(source)) throw new PartsError('USAGE', `invalid --source ${source}`, { fix: 'use --source auto|api|local', exit: 2 });
+  if (!['auto', 'api', 'local'].includes(source)) throw new PartsError('USAGE', `invalid --source ${source}`, { fix: 'iterx parts search "<query>" --source auto --json  # allowed: auto|api|local', exit: 2 });
   let syncing = null;
   let apiError = null;
   const bundle = source === 'local' ? null : catalogBundleSource(env, cwd);
   if (bundle?.kind === 'local') {
     try {
-      const r = loadBundleIndex(env, bundle.dir, { refresh });
-      return { kind: 'bundle', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, dir: bundle.dir, cached: r.cached, warnings };
+      const r = loadBundleIndex(env, bundle.dir, { refresh, searchOnly, lazyEntries });
+      return { kind: 'bundle', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, dir: bundle.dir, cached: r.cached, warnings };
     } catch (e) {
       if (!e.code) throw e;
       throw new PartsError(e.code, e.message, { fix: e.fix, exit: 3, details: { bundle: bundle.dir } });
@@ -79,9 +79,9 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
   }
   if (source !== 'local' && bundle?.kind === 'remote') {
     try {
-      const r = await loadApiIndex(env, { refresh, fetchImpl, budgetMs: syncBudgetMs(env, source, budgetMs), onProgress });
+      const r = await loadApiIndex(env, { refresh, fetchImpl, budgetMs: syncBudgetMs(env, source, budgetMs), onProgress, searchOnly, lazyEntries });
       if (r.stale) warnings.push({ code: 'PARTS_CATALOG_STALE', message: `using the cached parts catalog from ${r.stale.fetchedAt} (${STALE_TEXT[r.stale.reason] ?? STALE_TEXT.unverified}${r.stale.background ? '; a background sync is refreshing it' : ''})`, fix: r.stale.reason === 'login_required' ? 'iterx login' : 'iterx parts sync --json' });
-      return { kind: 'api', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, cached: r.cached, warnings };
+      return { kind: 'api', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, cached: r.cached, warnings };
     } catch (e) {
       if (e.code === 'PARTS_CATALOG_SYNCING') {
         syncing = e.progress;
@@ -100,7 +100,7 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
     if (apiError) throw new PartsError('PARTS_SOURCE_MISSING', `${apiError.message}; no offline parts catalog is available`, { fix: `${apiError.fix}; or export ITERX_PARTS_DIR=<path to offline parts>`, exit: apiError.exit, details: { cause: apiError.code } });
     if (syncing) throw new PartsError('PARTS_CATALOG_SYNCING', syncingMessage(syncing), { fix: SYNC_FIX, exit: 3, details: syncing });
     throw new PartsError('PARTS_SOURCE_MISSING', env.ITERX_PARTS_DIR ? `ITERX_PARTS_DIR not found: ${env.ITERX_PARTS_DIR}` : 'no parts catalog available (Catalog API unreachable and no offline parts dir)', {
-      fix: 'check network / ITERX_API_BASE and run `iterx parts sync`, or export ITERX_PARTS_DIR=<path to offline parts dir>', exit: 3,
+      fix: 'iterx parts sync --json  # or set ITERX_PARTS_DIR=<path to offline parts dir>', exit: 3,
     });
   }
   const r = loadLocalIndex(env, dir, { refresh });
@@ -136,9 +136,36 @@ export function compactHit(h, full = false) {
   return o;
 }
 
+const SEARCHER_BY_ROWS = new WeakMap();
+
+/** 复用同进程内存里的检索器与近期查询结果（按 cat.rows 引用自动随缓存更新失效）。 */
+function getSearcher(cat) {
+  if (!cat.rows || cat.lookup) return createSearcher(cat);
+  let cached = SEARCHER_BY_ROWS.get(cat.rows);
+  if (!cached) {
+    const rawSearch = createSearcher(cat);
+    const queryCache = new Map();
+    cached = (q, opts = {}) => {
+      const key = `${q}\0${opts.board ?? ''}\0${opts.kind ?? ''}\0${opts.limit ?? 10}`;
+      if (queryCache.has(key)) {
+        const hit = queryCache.get(key);
+        queryCache.delete(key);
+        queryCache.set(key, hit);
+        return { ...hit, hits: [...hit.hits], missing: [...hit.missing] };
+      }
+      const res = rawSearch(q, opts);
+      queryCache.set(key, res);
+      if (queryCache.size > 64) queryCache.delete(queryCache.keys().next().value);
+      return { ...res, hits: [...res.hits], missing: [...res.missing] };
+    };
+    SEARCHER_BY_ROWS.set(cat.rows, cached);
+  }
+  return cached;
+}
+
 export async function searchParts({ env, cwd, query, board, kind, limit = 10, full = false, source, refresh, fetchImpl, onProgress }) {
-  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress });
-  const search = createSearcher(cat);
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true });
+  const search = getSearcher(cat);
   const { total, hits, partial, missing } = search(query, { board, kind, limit });
   const data = { query, board: board || undefined, source: cat.kind, total, count: hits.length, parts: hits.map((h) => compactHit(h, full)) };
   if (hits.length) data.pool_rule = CATALOG_POOL_RULE;
@@ -146,8 +173,46 @@ export async function searchParts({ env, cwd, query, board, kind, limit = 10, fu
     data.partial = true;
     cat.warnings.push({ code: 'PARTIAL_MATCH', message: `no part in the catalog is named by: ${missing.join(', ')}; results match the other words only`, fix: 'drop or rephrase those words (a chip name or a shorter Chinese keyword), or treat the part as not in the catalog: use your knowledge or a project virtual part, and file one brief MCP report_issue (category missing_part) without stopping' });
   }
-  if (!hits.length) cat.warnings.push({ code: 'NO_MATCH', message: `no parts match "${query}"${board ? ` for board ${board}` : ''}`, fix: board ? `iterx parts search "${query}" (without --board)` : 'try an English chip name or a shorter Chinese keyword' });
+  if (!hits.length) cat.warnings.push({ code: 'NO_MATCH', message: `no parts match "${query}"${board ? ` for board ${board}` : ''}`, fix: board ? `iterx parts search "${query}" --json` : 'iterx parts search "<chip name or shorter keyword>" --json' });
   return { data, warnings: cat.warnings };
+}
+
+const MAX_BATCH_SIZE = 64;
+
+export async function batchSearchParts({ env, cwd, queries, board, kind, limit = 10, full = false, source, refresh, fetchImpl, onProgress }) {
+  const list = Array.isArray(queries) ? queries.map((q) => String(q ?? '').trim()).filter(Boolean) : [];
+  if (!list.length || list.length !== (queries?.length ?? 0)) {
+    throw new PartsError('USAGE', 'batch-search requires 1 to 64 non-empty queries', { fix: 'iterx parts batch-search "oled ssd1306" "sht40" --json', exit: 2 });
+  }
+  if (list.length > MAX_BATCH_SIZE) {
+    throw new PartsError('USAGE', `too many queries (${list.length}, max ${MAX_BATCH_SIZE})`, { fix: `pass at most ${MAX_BATCH_SIZE} queries to iterx parts batch-search`, exit: 2 });
+  }
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true });
+  const search = getSearcher(cat);
+  const warnings = [...cat.warnings];
+  const results = list.map((query) => {
+    const { total, hits, partial, missing } = search(query, { board, kind, limit });
+    const item = { query, total, count: hits.length, parts: hits.map((h) => compactHit(h, full)) };
+    if (partial) {
+      item.partial = true;
+      item.missing = missing;
+      warnings.push({ code: 'PARTIAL_MATCH', query, message: `[${query}] no part in the catalog is named by: ${missing.join(', ')}; results match the other words only`, fix: 'drop or rephrase those words (a chip name or a shorter Chinese keyword), or treat the part as not in the catalog: use your knowledge or a project virtual part, and file one brief MCP report_issue (category missing_part) without stopping' });
+    }
+    if (!hits.length) {
+      warnings.push({ code: 'NO_MATCH', query, message: `no parts match "${query}"${board ? ` for board ${board}` : ''}`, fix: board ? `iterx parts search "${query}" --json` : 'iterx parts search "<chip name or shorter keyword>" --json' });
+    }
+    return item;
+  });
+  const anyHits = results.some((r) => r.count > 0);
+  const data = {
+    source: cat.kind,
+    ...(board ? { board } : {}),
+    ...(kind ? { kind } : {}),
+    count: results.length,
+    results,
+    ...(anyHits ? { pool_rule: CATALOG_POOL_RULE } : {}),
+  };
+  return { data, warnings };
 }
 
 /** 在记录中解析 id：精确 id → 精确别名/芯片（唯一）→ 唯一前缀。 */
@@ -229,30 +294,84 @@ export function parseFacts(s) {
   return list;
 }
 
-export async function getPart({ env, cwd, id, facts, full = false, source, refresh, fetchImpl, onProgress }) {
-  const factList = parseFacts(facts);
-  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress });
-  const lookupRecords = cat.skuEntries ? [...cat.records, ...[...cat.skuEntries.values()].map((entry) => toRecord(entry, 'api'))] : cat.records;
+const LOOKUP_RECORDS_BY_CAT = new WeakMap();
+
+function lookupRecordsOf(cat) {
+  if (cat.lookup) return cat.lookup.lookupRecords;
+  if (!cat.skuEntries) return cat.records;
+  let cached = LOOKUP_RECORDS_BY_CAT.get(cat.records);
+  if (!cached) {
+    cached = [...cat.records, ...[...cat.skuEntries.values()].map((entry) => toRecord(entry, 'api'))];
+    LOOKUP_RECORDS_BY_CAT.set(cat.records, cached);
+  }
+  return cached;
+}
+
+function resolveCatalogEntry(cat, lookupRecords, id, factList, full) {
   const { rec, candidates } = resolveId(lookupRecords, id);
   if (!rec) {
     let suggest = candidates;
-    if (!suggest?.length) suggest = createSearcher(cat)(id, { limit: 5 }).hits.map((h) => h.rec.id);
-    throw new PartsError(candidates?.length ? 'PART_AMBIGUOUS' : 'PART_NOT_FOUND', candidates?.length ? `"${id}" matches several parts` : `part not found: ${id}`, {
-      fix: suggest.length ? `iterx parts get ${suggest[0]}  (candidates: ${suggest.join(', ')})` : `iterx parts search "${id}"`, details: { candidates: suggest },
-    });
+    if (!suggest?.length) suggest = getSearcher(cat)(id, { limit: 5 }).hits.map((h) => h.rec.id);
+    return {
+      ok: false,
+      code: candidates?.length ? 'PART_AMBIGUOUS' : 'PART_NOT_FOUND',
+      message: candidates?.length ? `"${id}" matches several parts` : `part not found: ${id}`,
+      fix: suggest.length ? `iterx parts get ${suggest[0]} --json  # candidates: ${suggest.join(', ')}` : `iterx parts search "${id}" --json`,
+      details: { candidates: suggest },
+    };
   }
   let entry;
-  // 云端与本地制作验证包都是投影行（条目已在内存），离线目录按需读 Part 文件
-  if (cat.entries) entry = cat.entries.get(rec.id) || cat.skuEntries?.get(rec.id);
+  if (cat.lookup) entry = cat.lookup.resolveEntry(rec.id);
+  else if (cat.entries) entry = resolveProcurement(cat.entries.get(rec.id) || cat.skuEntries?.get(rec.id), cat.skuEntries);
   else entry = loadLocalPart(cat.dir, rec.dirName || rec.id);
-  if (!entry) throw new PartsError('PART_NOT_FOUND', `part ${rec.id} indexed but data missing`, { fix: 'iterx parts get <id> --refresh' });
-  if (cat.entries) entry = resolveProcurement(entry, cat.skuEntries);
+  if (!entry) {
+    return { ok: false, code: 'PART_NOT_FOUND', message: `part ${rec.id} indexed but data missing`, fix: 'iterx parts sync --refresh --json' };
+  }
   const defaultSku = entry.catalogId ? null : (entry.procurement?.sku_id || entry.index?.default_sku || null);
   const pitchMm = entry.procurement?.pitch_mm ?? null;
-  const data = full
+  const payload = full
     ? { source: cat.kind, ...(entry.catalogId ? { id: entry.catalogId, part_id: entry.partId } : {}), ...(defaultSku ? { default_sku: defaultSku } : {}), ...(pitchMm != null ? { pitch_mm: pitchMm } : {}), maturity: computeMaturity(entry.part, entry.pins, entry.procurement), part: entry.part, pins: entry.pins, procurement: entry.procurement, path: entry.dir }
     : { source: cat.kind, ...projectPart(entry, factList) };
-  return { data, warnings: cat.warnings };
+  return { ok: true, data: payload };
+}
+
+export async function getPart({ env, cwd, id, facts, full = false, source, refresh, fetchImpl, onProgress }) {
+  const factList = parseFacts(facts);
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, lazyEntries: true });
+  const res = resolveCatalogEntry(cat, lookupRecordsOf(cat), id, factList, full);
+  if (!res.ok) throw new PartsError(res.code, res.message, { fix: res.fix, details: res.details });
+  return { data: res.data, warnings: cat.warnings };
+}
+
+export async function batchGetParts({ env, cwd, ids, facts, full = false, source, refresh, fetchImpl, onProgress }) {
+  const factList = parseFacts(facts);
+  const list = Array.isArray(ids) ? ids.map((x) => String(x ?? '').trim()).filter(Boolean) : [];
+  if (!list.length || list.length !== (ids?.length ?? 0)) {
+    throw new PartsError('USAGE', 'batch-get requires 1 to 64 non-empty part ids', { fix: 'iterx parts batch-get <id1> <id2> --json', exit: 2 });
+  }
+  if (list.length > MAX_BATCH_SIZE) {
+    throw new PartsError('USAGE', `too many ids (${list.length}, max ${MAX_BATCH_SIZE})`, { fix: `pass at most ${MAX_BATCH_SIZE} ids to iterx parts batch-get`, exit: 2 });
+  }
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, lazyEntries: true });
+  const lookupRecords = lookupRecordsOf(cat);
+  const warnings = [...cat.warnings];
+  let found = 0;
+  let missing = 0;
+  const results = list.map((id) => {
+    const res = resolveCatalogEntry(cat, lookupRecords, id, factList, full);
+    if (res.ok) {
+      found += 1;
+      const { source: _s, ...rest } = res.data;
+      return { query: id, ok: true, ...rest };
+    }
+    missing += 1;
+    warnings.push({ code: res.code, id, message: res.message, fix: res.fix });
+    return { query: id, ok: false, error: { code: res.code, message: res.message, fix: res.fix, ...(res.details ? { details: res.details } : {}) } };
+  });
+  return {
+    data: { source: cat.kind, count: results.length, found, missing, results },
+    warnings,
+  };
 }
 
 /**

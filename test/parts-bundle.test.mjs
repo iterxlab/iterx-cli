@@ -6,12 +6,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { syncApiCatalog } from '../src/parts/cloud.mjs';
 import { catalogBundleSource, loadBundleIndex } from '../src/parts/bundle.mjs';
 import { searchParts, getPart, openCatalog } from '../src/parts/service.mjs';
+import { createSearcher } from '../src/parts/search.mjs';
 import { run } from '../src/commands/parts.mjs';
 import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku, writeCatalogBundleDir } from './helpers/catalog-v5.mjs';
 
@@ -127,4 +128,25 @@ test('iterx parts sync verifies the bundle instead of downloading; off refuses t
   const off = await run(ctx(['sync'], { ...env, ITERX_CATALOG_V5_BUNDLE: 'none' }));
   assert.equal(off.ok, false);
   assert.equal(off.error.code, 'PARTS_CLOUD_DISABLED');
+});
+
+test('bundle search-index sidecar gives 100% identical results to full bundle load and stays valid across manifest changes', async () => {
+  const { env, bundle } = setup();
+  const full = loadBundleIndex(env, bundle.dir);
+  const fullHits = createSearcher(full)('SSD1306 oled', { limit: 10 });
+  const sidecarSearch = await searchParts({ env, query: 'SSD1306 oled', fetchImpl: noNetwork });
+  assert.equal(sidecarSearch.data.total, fullHits.total);
+  assert.equal(sidecarSearch.data.parts.length, fullHits.hits.length);
+  for (let i = 0; i < fullHits.hits.length; i++) {
+    assert.equal(sidecarSearch.data.parts[i].id, fullHits.hits[i].rec.id);
+    assert.equal(sidecarSearch.data.parts[i].score, Math.round(fullHits.hits[i].score * 10) / 10);
+    assert.deepEqual(sidecarSearch.data.parts[i].recommendation, fullHits.hits[i].recommendation);
+    assert.deepEqual(sidecarSearch.data.parts[i].pool, fullHits.hits[i].pool);
+  }
+
+  // Replacing the bundle manifest invalidates both mem cache and sidecar
+  const b2 = writeCatalogBundleDir(bundle.dir, { parts: PARTS.slice(1), skus: [] });
+  assert.notEqual(b2.manifestSha256, bundle.manifestSha256);
+  const afterUpdate = await searchParts({ env, query: 'SSD1306', fetchImpl: noNetwork });
+  assert.equal(afterUpdate.data.count, 0);
 });

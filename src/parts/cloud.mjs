@@ -2,7 +2,8 @@
  * [INPUT]: 依赖 ../generated/cli-core.generated.js（shared 生成的读包、验签、清单与记录校验、旧格式投影）、./catalog.mjs 的 toRecord/cacheDir、
  *          core/capabilities 的 authState、core/config 的 DEFAULT_API_BASE、core/fsx 的 writeAtomic/withLock/lockHolder、node:crypto 与 node:zlib。
  * [OUTPUT]: 对外提供云端元件库数据源：apiBase/catalogLane/apiCachePaths/syncApiCatalog/loadApiIndex/readSyncStatus/startBackgroundSync/extractSkuPitchMm/normalizeApiPart/resolveProcurement，
- *           以及与本地制作验证包（bundle.mjs）共用的 primitives/projectBundle/indexOf/readPopularity；型号选型记录与 SKU 查询表分开，型号详情聚合关联商品采购链接。
+ *           以及与本地制作验证包（bundle.mjs）共用的 primitives/projectBundle/indexOf/readPopularity、二级内存与紧凑检索索引 sidecar 缓存（memCacheGet/memCacheSet/writeSearchSidecar/readSearchSidecar/fileStatSig）及按需单件查找（buildRowLookup）。
+ *           型号选型记录与 SKU 查询表分开，型号详情聚合关联商品采购链接。
  *           核对版本时顺带刷新真实使用聚合（/v1/catalog-cloud/popularity，单独缓存，读取时挂到索引行参与常用度，失败保留上一份并在 sync 结果里如实报告）。
  *           版本与包请求拒绝重定向，只允许 HTTPS 或本机回环 HTTP；完整校验发布指针并绑定签名 key_id。
  * [POS]: parts 的 v5 云端数据源，与桌面端同一条路：登录后经 /v1/catalog-cloud/release?contract=visual-pin-map-v3 取当前签名版本与私有桶限时地址，
@@ -10,7 +11,7 @@
  *        读包、校验与投影全部来自 shared 生成产物，本文件只做网络、缓存与锁；被 service.mjs、commands/parts、commands/doctor 消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { createHash, createPublicKey, verify } from 'node:crypto';
@@ -25,6 +26,10 @@ import { writeAtomic, withLock, lockHolder } from '../core/fsx.mjs';
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
 const CACHE_VERSION = 4;
+/** 1：紧凑检索索引 sidecar 版本（仅含 searchParts 所需最小行与记录，不含大体积 part_pins/part_model 全量树）。 */
+const SEARCH_INDEX_VERSION = 1;
+const MAX_MEM_CACHE = 4;
+const MEM_CACHE = new Map();
 const PRODUCTION_ORIGIN = 'https://api.iterx.ai';
 const CATALOG_CLIENT_CONTRACT = 'visual-pin-map-v3';
 const RELEASE_TIMEOUT_MS = 15_000;
@@ -67,7 +72,15 @@ export function apiCachePaths(env) {
   const base = apiBase(env);
   const h = createHash('sha256').update(base).digest('hex').slice(0, 12);
   const dir = cacheDir(env);
-  return { base, lane: catalogLane(env), cacheFile: join(dir, `parts-v5-${h}.json`), checkedFile: join(dir, `parts-v5-${h}.checked`), lockFile: join(dir, `parts-v5-${h}.lock`), popularityFile: join(dir, `parts-v5-${h}.popularity.json`) };
+  return {
+    base,
+    lane: catalogLane(env),
+    cacheFile: join(dir, `parts-v5-${h}.json`),
+    searchIndexFile: join(dir, `parts-v5-${h}.search-index.json`),
+    checkedFile: join(dir, `parts-v5-${h}.checked`),
+    lockFile: join(dir, `parts-v5-${h}.lock`),
+    popularityFile: join(dir, `parts-v5-${h}.popularity.json`),
+  };
 }
 
 // ── 版本授权与下载 ────────────────────────────────────────────────────────
@@ -302,14 +315,327 @@ export function resolveProcurement(entry, skuEntries) {
   return { ...entry, procurement: { ...entry.procurement, skus, purchase_urls: purchase_urls.length ? purchase_urls : null } };
 }
 
+function readCheckedAt(p, fetchedAt) {
+  let checkedAt = Date.parse(fetchedAt);
+  try { const t = Date.parse(readFileSync(p.checkedFile, 'utf8').trim()); if (t > checkedAt) checkedAt = t; } catch { /* 没有复验记录 */ }
+  return checkedAt;
+}
+
 function readCache(p) {
   try {
     const c = JSON.parse(readFileSync(p.cacheFile, 'utf8'));
     if (c.version !== CACHE_VERSION || c.base !== p.base || !Array.isArray(c.rows)) return null;
-    let checkedAt = Date.parse(c.fetchedAt);
-    try { const t = Date.parse(readFileSync(p.checkedFile, 'utf8').trim()); if (t > checkedAt) checkedAt = t; } catch { /* 没有复验记录 */ }
-    return { ...c, checkedAt };
+    return { ...c, checkedAt: readCheckedAt(p, c.fetchedAt) };
   } catch { return null; }
+}
+
+/** 文件存在性、mtimeMs 与 size 签名（缺失或不可读返回 0:0）。 */
+export function fileStatSig(filePath) {
+  try {
+    const s = statSync(filePath);
+    return { exists: true, mtimeMs: s.mtimeMs, size: s.size, sig: `${s.mtimeMs}:${s.size}` };
+  } catch {
+    return { exists: false, mtimeMs: 0, size: 0, sig: '0:0' };
+  }
+}
+
+/** 进程内 LRU + WeakRef 缓存读取：命中即提升为最近使用，跳过 JSON.parse 与 indexOf 重算。 */
+export function memCacheGet(key) {
+  const entry = MEM_CACHE.get(key);
+  if (!entry) return undefined;
+  const val = entry.strong ?? entry.ref?.deref();
+  if (!val) { MEM_CACHE.delete(key); return undefined; }
+  MEM_CACHE.delete(key);
+  MEM_CACHE.set(key, entry);
+  return val;
+}
+
+export function memCacheSet(key, val) {
+  if (MEM_CACHE.has(key)) MEM_CACHE.delete(key);
+  MEM_CACHE.set(key, { strong: val, ref: new WeakRef(val) });
+  while (MEM_CACHE.size > MAX_MEM_CACHE) {
+    const oldest = MEM_CACHE.keys().next().value;
+    MEM_CACHE.delete(oldest);
+  }
+}
+
+// ── 紧凑检索索引 Sidecar ──────────────────────────────────────────────────
+const PERIPHERAL_POWER_PIN_RE = /^\+?(?:3V3|3\.3V|V3V3|V3_3|5V|V5)(?:_?OUT)?$/iu;
+const COMPACT_ROW_KEYS = [
+  'id', 'slug', 'part_id', 'sku_id', 'kind', 'subcategory', 'display_name',
+  'is_full', 'version', 'deprecated', 'model_number', 'keywords', 'tags',
+  'vendor', 'summary', 'specs', 'power', 'product_identity', 'form_factor',
+  'catalog_ref', 'name', 'model', 'category', 'cat',
+];
+const COMPACT_MODEL_KEYS = [
+  'id', 'display_name', 'chip', 'aliases', 'category_id', 'form_factor',
+  'product_identity', 'integration_policy', 'catalog_ref', 'part_id',
+];
+const SELECTION_INDEX_FIELDS = [
+  'part_id', 'category', 'subcategory', 'subcategory_name', 'name',
+  'subcategory_name_en', 'aliases', 'chip', 'search_text', 'star_specs',
+  'input_v', 'logic_v', 'sku_count', 'can_wire', 'can_flash',
+  'can_simulate', 'has_3d', 'can_board', 'usage_users', 'board_src',
+];
+const RECORD_ARRAY_KEYS = ['aliases', 'tags', 'interfaces', 'fqbns', 'libs', 'missing', 'codes', 'platforms'];
+const RECORD_NULL_KEYS = ['voltage', 'sim', 'status', 'defaultSku', 'pitchMm'];
+
+function pinMaskOf(partPins) {
+  if (!partPins) return -1;
+  let pp = partPins;
+  if (typeof pp === 'string') { try { pp = JSON.parse(pp); } catch { return -1; } }
+  let pins = pp?.pins;
+  if (typeof pins === 'string') { try { pins = JSON.parse(pins); } catch { return -1; } }
+  if (!Array.isArray(pins)) return -1;
+  let mask = 0;
+  for (const rawPin of pins) {
+    let p = rawPin;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch { continue; } }
+    if (!p || typeof p !== 'object') continue;
+    if (p.id || p.name) mask |= 1;
+    if (p.allocation?.evidence === 'verified') mask |= 2;
+    const label = typeof p.id === 'string' ? p.id : (typeof p.name === 'string' ? p.name : '');
+    if (p.type === 'power_out' || p.electrical?.role === 'POWER_OUT'
+      || (typeof p.type === 'string' && p.type.startsWith('power') && PERIPHERAL_POWER_PIN_RE.test(label))) {
+      mask |= 4;
+    }
+    if (mask === 7) break;
+  }
+  return mask;
+}
+
+const PIN_TEMPLATES = Array.from({ length: 8 }, (_, mask) => {
+  if (mask === 0) return Object.freeze({ pins: Object.freeze([]) });
+  const pin = { id: '1', name: '1', type: (mask & 4) ? 'power_out' : 'io' };
+  if (mask & 2) pin.allocation = Object.freeze({ evidence: 'verified' });
+  if (mask & 4) pin.electrical = Object.freeze({ role: 'POWER_OUT' });
+  return Object.freeze({ pins: Object.freeze([Object.freeze(pin)]) });
+});
+
+function compactModelForSearch(m) {
+  if (!m || typeof m !== 'object') return undefined;
+  const cm = {};
+  for (const k of COMPACT_MODEL_KEYS) if (m[k] !== undefined && m[k] !== null) cm[k] = m[k];
+  if (Array.isArray(m.interfaces) && m.interfaces.length) {
+    const kinds = m.interfaces.map((i) => (i && i.kind ? { kind: i.kind } : {}));
+    if (kinds.some((x) => x.kind)) cm.interfaces = kinds;
+  }
+  return cm;
+}
+
+function sameCompactModel(a, b) {
+  if (!a || !b) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function compactRecordsForSearch(records) {
+  return records.map((rec) => {
+    const out = { ...rec };
+    for (const k of RECORD_ARRAY_KEYS) if (Array.isArray(out[k]) && out[k].length === 0) delete out[k];
+    for (const k of RECORD_NULL_KEYS) if (out[k] === null || out[k] === undefined) delete out[k];
+    if (out.chip === '') delete out.chip;
+    if (out.kind === '') delete out.kind;
+    if (out.form === '') delete out.form;
+    if (out.summary === '') delete out.summary;
+    if (out.category === '') delete out.category;
+    if (out.subcategory === '') delete out.subcategory;
+    if (out.subcategoryEn === '') delete out.subcategoryEn;
+    return out;
+  });
+}
+
+function hydrateRecord(rec) {
+  for (const k of RECORD_ARRAY_KEYS) if (rec[k] === undefined) rec[k] = [];
+  for (const k of RECORD_NULL_KEYS) if (rec[k] === undefined) rec[k] = null;
+  for (const k of ['chip', 'kind', 'form', 'summary', 'category', 'subcategory', 'subcategoryEn']) {
+    if (rec[k] === undefined) rec[k] = '';
+  }
+  return rec;
+}
+
+function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
+  const models = {};
+  for (const r of rows) {
+    if (!r.sku_id && r.part_model && r.part_id) {
+      const cm = compactModelForSearch(r.part_model);
+      if (cm) models[r.part_id] = cm;
+    }
+  }
+  const compactRows = rows.map((r) => {
+    const out = {};
+    for (const k of COMPACT_ROW_KEYS) if (r[k] !== undefined && r[k] !== null) out[k] = r[k];
+    if (r.footprint) out.fp = 1;
+    if (Array.isArray(r.pin_groups) || typeof r.pin_groups === 'string') out.pg = 1;
+    if (r.part_model) {
+      const cm = compactModelForSearch(r.part_model);
+      const parentCm = r.part_id ? models[r.part_id] : null;
+      if (parentCm && sameCompactModel(cm, parentCm)) out.pm = r.part_id;
+      else if (cm) out.part_model = cm;
+    }
+    const mask = pinMaskOf(r.part_pins);
+    if (mask >= 0) out.pp = mask;
+    if (r.meta_ext && typeof r.meta_ext === 'object') {
+      const me = {};
+      if (r.meta_ext.firmware_board !== undefined) me.firmware_board = r.meta_ext.firmware_board;
+      const v5 = r.meta_ext.catalog_v5;
+      if (v5 && typeof v5 === 'object') {
+        const cv5 = {};
+        if (v5.part_id !== undefined) cv5.part_id = v5.part_id;
+        if (v5.pool_grade !== undefined) cv5.pool_grade = v5.pool_grade;
+        if (v5.version?.pool_grade !== undefined) cv5.version = { pool_grade: v5.version.pool_grade };
+        if (v5.index && typeof v5.index === 'object') {
+          const idx = {};
+          for (const k of SELECTION_INDEX_FIELDS) if (v5.index[k] !== undefined) idx[k] = v5.index[k];
+          cv5.index = idx;
+        }
+        me.catalog_v5 = cv5;
+      }
+      if (Object.keys(me).length) out.meta_ext = me;
+    }
+    return out;
+  });
+  return {
+    version: SEARCH_INDEX_VERSION,
+    projectionRev: CATALOG_V5_PROJECTION_REV,
+    ...meta,
+    cacheMtimeMs: cacheStat.mtimeMs,
+    cacheSize: cacheStat.size,
+    popularityMtimeMs: popStat.mtimeMs,
+    popularitySize: popStat.size,
+    models,
+    rows: compactRows,
+    records: compactRecordsForSearch(records),
+  };
+}
+
+export function writeSearchSidecar(sidecarFile, cacheFile, popularityFile, rows, records, meta) {
+  try {
+    const cacheStat = fileStatSig(cacheFile);
+    if (!cacheStat.exists) return;
+    const popStat = fileStatSig(popularityFile);
+    writeAtomic(sidecarFile, JSON.stringify(buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat)));
+  } catch { /* sidecar 写入失败不影响主功能 */ }
+}
+
+export function readSearchSidecar(sidecarFile, cacheFile, popularityFile, expectedMeta) {
+  const cacheStat = fileStatSig(cacheFile);
+  if (!cacheStat.exists) return null;
+  let s;
+  try { s = JSON.parse(readFileSync(sidecarFile, 'utf8')); } catch { return null; }
+  if (!s || s.version !== SEARCH_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV) return null;
+  if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return null;
+  for (const [k, v] of Object.entries(expectedMeta)) {
+    if (v !== undefined && s[k] !== v) return null;
+  }
+  if (!Array.isArray(s.rows) || !Array.isArray(s.records)) return null;
+  const models = s.models || {};
+  let rows = s.rows.map((r) => {
+    if (r.fp) { r.footprint = true; delete r.fp; }
+    if (r.pg) { r.pin_groups = true; delete r.pg; }
+    if (typeof r.pm === 'string') { r.part_model = models[r.pm]; delete r.pm; }
+    if (typeof r.pp === 'number') { r.part_pins = PIN_TEMPLATES[r.pp]; delete r.pp; }
+    return r;
+  });
+  const popStat = fileStatSig(popularityFile);
+  if (popStat.mtimeMs !== s.popularityMtimeMs || popStat.size !== s.popularitySize) {
+    rows = withUsage(rows, readPopularity({ popularityFile }));
+  }
+  const records = s.records.map(hydrateRecord);
+  return {
+    rows,
+    records,
+    manifestSha256: s.manifestSha256,
+    counts: s.counts,
+    fetchedAt: s.fetchedAt,
+    cacheSig: cacheStat.sig,
+    popSig: popStat.sig,
+    popularityApplied: popStat.mtimeMs === s.popularityMtimeMs && popStat.size === s.popularitySize,
+  };
+}
+
+/** 按需单件查找索引：只构建轻量 ID/别名表（~3ms），按需才归一化命中的 Part 与其 SKU，免对 8,835 行全量计算。 */
+export function buildRowLookup(rows, source = 'api') {
+  const partRows = new Map();
+  const skuRowsByKey = new Map();
+  const skuRowsByPartId = new Map();
+  const skuRowsById = new Map();
+  const resolved = new Map();
+  const asArr = (x) => (Array.isArray(x) ? x : []);
+
+  for (const row of rows) {
+    if (row.sku_id) {
+      if (row.slug) skuRowsByKey.set(row.slug, row);
+      skuRowsByKey.set(row.sku_id, row);
+      skuRowsById.set(row.sku_id, row);
+      if (row.part_id) {
+        let list = skuRowsByPartId.get(row.part_id);
+        if (!list) { list = []; skuRowsByPartId.set(row.part_id, list); }
+        list.push(row);
+      }
+    } else {
+      const id = row.part_model?.id || row.part_id || row.slug;
+      if (id) partRows.set(id, row);
+    }
+  }
+
+  const lookupRecords = [];
+  for (const [id, row] of partRows) {
+    const pm = row.part_model || {};
+    lookupRecords.push({
+      id,
+      name: pm.display_name || pm.module || id,
+      chip: pm.chip || '',
+      aliases: asArr(pm.aliases).filter((a) => typeof a === 'string' && a !== id),
+    });
+  }
+  for (const [skuId, row] of skuRowsById) {
+    const pm = row.part_model || {};
+    const pid = pm.id || row.part_id || row.slug;
+    lookupRecords.push({
+      id: skuId,
+      part_id: row.part_id || null,
+      name: row.display_name || skuId,
+      chip: pm.chip || '',
+      aliases: asArr(pm.aliases).filter((a) => typeof a === 'string' && a !== pid),
+    });
+  }
+
+  const resolveEntry = (id) => {
+    if (resolved.has(id)) return resolved.get(id);
+    const pr = partRows.get(id);
+    if (pr) {
+      const defaultSkuKey = pr.meta_ext?.default_sku_slug || pr.meta_ext?.catalog_v5?.index?.default_sku;
+      const base = normalizeApiPart(pr, (defaultSkuKey && skuRowsByKey.get(defaultSkuKey)) || null);
+      base.index = pr.meta_ext?.catalog_v5?.index ?? null;
+      base.identity = pr.part_id || pr.slug;
+      const variants = skuRowsByPartId.get(base.identity || base.part.id) || [];
+      let out = base;
+      if (variants.length) {
+        const skus = variants.map((sr) => {
+          const se = normalizeApiPart(sr, sr);
+          return { ...se.procurement, name: sr.display_name || sr.sku_id, part_id: sr.part_id || null };
+        });
+        const purchase_urls = skus.flatMap((sku) => (sku.purchase_urls || []).map((offer) => (
+          typeof offer === 'string' ? { url: offer, sku_id: sku.sku_id } : { ...offer, sku_id: sku.sku_id }
+        )));
+        out = { ...base, procurement: { ...base.procurement, skus, purchase_urls: purchase_urls.length ? purchase_urls : null } };
+      }
+      resolved.set(id, out);
+      return out;
+    }
+    const sr = skuRowsById.get(id);
+    if (sr) {
+      const out = normalizeApiPart(sr, sr);
+      out.catalogId = sr.sku_id;
+      out.partId = sr.part_id || null;
+      out.name = sr.display_name || sr.sku_id;
+      resolved.set(id, out);
+      return out;
+    }
+    return null;
+  };
+
+  return { lookupRecords, resolveEntry, source };
 }
 
 /** 缓存就是这一版：清单哈希、投影修订与环境都对上。 */
@@ -348,7 +674,18 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
     const release = await fetchRelease(env, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, left()) });
     const popularityStatus = await refreshPopularity(env, p, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, left()) });
     const cache = readCache(p);
-    if (!refresh && isCurrent(cache, release, p.lane)) { touch(p); return indexOf(cache, { status: 'current', popularity: popularityStatus }, readPopularity(p)); }
+    if (!refresh && isCurrent(cache, release, p.lane)) {
+      touch(p);
+      const pop = readPopularity(p);
+      const idx = indexOf(cache, { status: 'current', popularity: popularityStatus, fetchedAt: cache.fetchedAt, lane: cache.lane, projectionRev: cache.projectionRev }, pop);
+      const cacheSig = fileStatSig(p.cacheFile).sig;
+      const popSig = fileStatSig(p.popularityFile).sig;
+      if (cacheSig !== '0:0') {
+        memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, idx);
+        writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, idx.rows, idx.records, { base: p.base, lane: p.lane, manifestSha256: cache.manifestSha256, counts: cache.counts, fetchedAt: cache.fetchedAt });
+      }
+      return idx;
+    }
     const bytes = await downloadPackage(release, { fetchImpl, onProgress, signal: AbortSignal.timeout(Math.min(PACKAGE_TIMEOUT_MS, left())) });
     const { trust, bundle } = openCatalogPackage(bytes, { lane: p.lane, primitives, keys });
     if (trust.kind !== 'official') throw catalogError('PARTS_CATALOG_UNTRUSTED', `cloud catalog signature rejected: ${trust.reason}`);
@@ -356,7 +693,14 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
     if (bundle.manifestSha256 !== release.pointer.manifest_sha256) throw catalogError('PARTS_CATALOG_UNTRUSTED', 'cloud catalog package does not match its release record');
     const fresh = { version: CACHE_VERSION, base: p.base, lane: p.lane, manifestSha256: bundle.manifestSha256, projectionRev: CATALOG_V5_PROJECTION_REV, counts: { parts: bundle.parts.length, skus: bundle.skus.length }, fetchedAt: new Date().toISOString(), rows: projectBundle(bundle) };
     try { writeAtomic(p.cacheFile, JSON.stringify(fresh)); touch(p); } catch { /* 缓存不可写不影响本次结果 */ }
-    return indexOf(fresh, { status: 'complete', popularity: popularityStatus }, readPopularity(p));
+    const idx = indexOf(fresh, { status: 'complete', popularity: popularityStatus, fetchedAt: fresh.fetchedAt, lane: fresh.lane, projectionRev: fresh.projectionRev }, readPopularity(p));
+    const cacheSig = fileStatSig(p.cacheFile).sig;
+    const popSig = fileStatSig(p.popularityFile).sig;
+    if (cacheSig !== '0:0') {
+      memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, idx);
+      writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, idx.rows, idx.records, { base: p.base, lane: p.lane, manifestSha256: fresh.manifestSha256, counts: fresh.counts, fetchedAt: fresh.fetchedAt });
+    }
+    return idx;
   };
   try {
     return await withLock(p.lockFile, run, { waitMs: Number.isFinite(deadline) ? left() : LOCK_STALE_MS, staleMs: LOCK_STALE_MS, pollMs: 250 });
@@ -386,30 +730,122 @@ export function startBackgroundSync(env, { spawnImpl = spawn } = {}) {
 /**
  * 打开云端元件库索引：缓存一小时内直接用；过期问一次版本，没变续期，变了先用旧缓存并在后台拉新版；
  * 没有缓存就在 budgetMs 内前台下载，超时交给后台并抛 PARTS_CATALOG_SYNCING。fetchImpl 被注入（测试）时不派生后台进程。
+ * - `searchOnly: true` 优先命中进程内 LRU 与紧凑 sidecar（`*.search-index.json`），冷启免读 40MB+ 全量投影 JSON；
+ * - `lazyEntries: true` 按需构建轻量 lookup（免对 8,835 行全量做 normalize/computeMaturity）。
  */
-export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs = Infinity, onProgress, now = Date.now(), background = true, spawnImpl } = {}) {
+export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs = Infinity, onProgress, now = Date.now(), background = true, spawnImpl, searchOnly = false, lazyEntries = false } = {}) {
   const p = apiCachePaths(env);
   const bg = () => (background && !fetchImpl ? startBackgroundSync(env, spawnImpl ? { spawnImpl } : undefined) : false);
   fetchImpl = fetchImpl || globalThis.fetch;
-  const cache = readCache(p);
-  const fromCache = (stale) => indexOf(cache, { cached: true, complete: true, ...(stale ? { stale: { fetchedAt: cache.fetchedAt, ...stale } } : {}) }, readPopularity(p));
-  if (cache && !refresh) {
-    if (cache.lane === p.lane && cache.projectionRev === CATALOG_V5_PROJECTION_REV && now - cache.checkedAt < API_TTL_MS) return fromCache();
-    try {
-      const release = await fetchRelease(env, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, budgetMs) });
-      await refreshPopularity(env, p, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, budgetMs) });
-      if (isCurrent(cache, release, p.lane)) { touch(p); return fromCache(); }
-      return fromCache({ reason: 'changed', background: readSyncStatus(env).running || bg() });
-    } catch (e) {
-      return fromCache({ reason: e.code === 'PARTS_LOGIN_REQUIRED' ? 'login_required' : 'unverified', error: e.message });
+
+  const returnWithMeta = (base, stale) => ({
+    ...base,
+    cached: true,
+    complete: true,
+    ...(stale ? { stale: { fetchedAt: base.fetchedAt, ...stale } } : {}),
+  });
+
+  if (!refresh) {
+    const cacheSig = fileStatSig(p.cacheFile).sig;
+    const popSig = fileStatSig(p.popularityFile).sig;
+    let base = cacheSig !== '0:0' ? memCacheGet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`) : undefined;
+    if (!base && searchOnly && cacheSig !== '0:0') {
+      base = memCacheGet(`api:search:${p.cacheFile}:${cacheSig}:${popSig}`);
+    }
+    if (!base && lazyEntries && !searchOnly && cacheSig !== '0:0') {
+      base = memCacheGet(`api:lazy:${p.cacheFile}:${cacheSig}:${popSig}`);
+    }
+    if (!base && searchOnly && cacheSig !== '0:0') {
+      const sidecar = readSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, { base: p.base, lane: p.lane });
+      if (sidecar) {
+        base = {
+          rows: sidecar.rows,
+          records: sidecar.records,
+          manifestSha256: sidecar.manifestSha256,
+          counts: sidecar.counts,
+          fetchedAt: sidecar.fetchedAt,
+          lane: p.lane,
+          projectionRev: CATALOG_V5_PROJECTION_REV,
+        };
+        if (!sidecar.popularityApplied) {
+          writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+        }
+        memCacheSet(`api:search:${p.cacheFile}:${cacheSig}:${popSig}`, base);
+      }
+    }
+
+    let rawCache = null;
+    if (!base) {
+      rawCache = readCache(p);
+      if (rawCache) {
+        const pop = readPopularity(p);
+        if (lazyEntries && !searchOnly) {
+          const rows = withUsage(rawCache.rows, pop);
+          const lookup = buildRowLookup(rows, 'api');
+          base = {
+            rows,
+            lookup,
+            records: lookup.lookupRecords,
+            manifestSha256: rawCache.manifestSha256,
+            counts: rawCache.counts,
+            fetchedAt: rawCache.fetchedAt,
+            lane: rawCache.lane,
+            projectionRev: rawCache.projectionRev,
+          };
+          if (cacheSig !== '0:0') memCacheSet(`api:lazy:${p.cacheFile}:${cacheSig}:${popSig}`, base);
+        } else {
+          const full = indexOf(rawCache, { fetchedAt: rawCache.fetchedAt, lane: rawCache.lane, projectionRev: rawCache.projectionRev }, pop);
+          if (cacheSig !== '0:0') {
+            memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, full);
+            writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: rawCache.manifestSha256, counts: rawCache.counts, fetchedAt: rawCache.fetchedAt });
+          }
+          base = full;
+        }
+      }
+    }
+
+    if (base) {
+      const checkedAt = readCheckedAt(p, base.fetchedAt);
+      if (base.lane === p.lane && base.projectionRev === CATALOG_V5_PROJECTION_REV && now - checkedAt < API_TTL_MS) {
+        return returnWithMeta(base);
+      }
+      try {
+        const release = await fetchRelease(env, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, budgetMs) });
+        await refreshPopularity(env, p, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, budgetMs) });
+        const newPopSig = fileStatSig(p.popularityFile).sig;
+        if (newPopSig !== popSig) {
+          // 常用度刚刷新：只对当前行重挂 usage，免重解析主缓存
+          const pop = readPopularity(p);
+          const rows = withUsage(base.rows, pop);
+          base = base.entries
+            ? indexOf({ ...base, rows }, { fetchedAt: base.fetchedAt, lane: base.lane, projectionRev: base.projectionRev }, pop)
+            : { ...base, rows, ...(base.lookup ? { lookup: buildRowLookup(rows, 'api') } : {}) };
+          if (cacheSig !== '0:0') {
+            const tag = base.entries ? 'full' : (base.lookup ? 'lazy' : 'search');
+            memCacheSet(`api:${tag}:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
+            if (base.records && !base.lookup) {
+              writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+            }
+          }
+        }
+        if (isCurrent(base, release, p.lane)) { touch(p); return returnWithMeta(base); }
+        return returnWithMeta(base, { reason: 'changed', background: readSyncStatus(env).running || bg() });
+      } catch (e) {
+        return returnWithMeta(base, { reason: e.code === 'PARTS_LOGIN_REQUIRED' ? 'login_required' : 'unverified', error: e.message });
+      }
     }
   }
+
   const started = Date.now();
   try {
     const r = await syncApiCatalog(env, { fetchImpl, refresh, onProgress, deadline: Number.isFinite(budgetMs) ? started + budgetMs : Infinity });
     return { ...r, cached: false, complete: true };
   } catch (e) {
-    if (cache) return fromCache({ reason: 'refresh_incomplete', error: e.message });
+    const fallback = readCache(p);
+    if (fallback) {
+      const idx = indexOf(fallback, { cached: true, complete: true, stale: { fetchedAt: fallback.fetchedAt, reason: 'refresh_incomplete', error: e.message } }, readPopularity(p));
+      return idx;
+    }
     const timedOut = e.code === 'PARTS_CATALOG_SYNCING' || e.name === 'TimeoutError' || e.name === 'AbortError';
     if (!timedOut) throw e;
     throw catalogError('PARTS_CATALOG_SYNCING', `parts catalog download still in progress after ${Math.round((Date.now() - started) / 1000)}s`, { progress: { background: readSyncStatus(env).running || bg() } });
