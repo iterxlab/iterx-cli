@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import { desktopRepo, exporterArgs } from '../scripts/check-contracts.mjs';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm, realpath } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, realpath, stat, utimes } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -617,6 +617,93 @@ test('CLI-058: stageSketch, sync, check, build and sim support project-local src
     assert.equal(bad.env.error.code, 'DEPENDENCY_UNDECLARED');
     assert.equal(bad.env.error.details.issue.code, 'HEADER_UNAVAILABLE');
     assert.equal(bad.env.error.details.issue.include, 'definitely_missing_header.h');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('perf/track1: stageSketch uses fixed .iterx/stage/main, preserves mtime on unchanged bytes, prunes removed companions, and maps Windows/POSIX paths', async () => {
+  const dir = await makeProject('#include "sub/helper.h"\nvoid setup(){}\nvoid loop(){}\n');
+  try {
+    await mkdir(path.join(dir, 'src', 'sub'), { recursive: true });
+    await writeFile(path.join(dir, 'src', 'sub', 'helper.h'), '#pragma once\nint h();\n');
+    await writeFile(path.join(dir, 'src', 'sub', 'helper.cpp'), '#include "helper.h"\nint h(){ return 1; }\n');
+
+    const { stageSketch } = await import('../src/toolchain/project.mjs');
+    const s1 = await stageSketch(dir);
+    assert.match(s1.sketchDir.replaceAll('\\', '/'), /\.iterx\/stage\/main$/);
+    const mainFile = path.join(s1.sketchDir, 'main.ino');
+    const helperFile = path.join(s1.sketchDir, 'sub', 'helper.h');
+    const past = new Date(Date.now() - 60_000);
+    await utimes(mainFile, past, past);
+    await utimes(helperFile, past, past);
+    const m1 = (await stat(mainFile)).mtimeMs;
+    const h1 = (await stat(helperFile)).mtimeMs;
+    await s1.cleanup();
+    assert.equal(existsSync(mainFile), true, 'cleanup() keeps .iterx/stage for incremental hits');
+
+    // Second stage with identical bytes must NOT rewrite files (mtime preserved)
+    const s2 = await stageSketch(dir);
+    assert.equal((await stat(mainFile)).mtimeMs, m1);
+    assert.equal((await stat(helperFile)).mtimeMs, h1);
+
+    // mapFile handles forward/backslashes and Windows case differences
+    assert.equal(s2.mapFile(`${s2.sketchDir.replaceAll('/', '\\')}\\sub\\helper.cpp`), 'src/sub/helper.cpp');
+    if (process.platform === 'win32') {
+      assert.equal(s2.mapFile(`${s2.sketchDir.toUpperCase()}/main.ino`), 'src/main.ino');
+    }
+
+    // Removing companion files prunes stale files & empty subdirectories
+    await rm(path.join(dir, 'src', 'sub'), { recursive: true, force: true });
+    await writeFile(path.join(dir, 'src', 'main.ino'), 'void setup(){}\nvoid loop(){}\n');
+    const s3 = await stageSketch(dir);
+    assert.equal(existsSync(path.join(s3.sketchDir, 'sub')), false, 'empty stale subdir must be pruned');
+    assert.ok((await stat(mainFile)).mtimeMs > m1, 'modified main.ino gets updated');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('perf/track1: build uses fixed .iterx/build, skips recompile/link on no-change rebuild, keeps internal files out of build/, and --with-sim passes deviceBuild', async (t) => {
+  const dir = await makeProject();
+  const home = await tmpHome();
+  try {
+    const plat = await fakeIterbPlatform(home);
+    const env = { ITERX_HOME: home };
+
+    const b1 = await runCli(['build', '--local', '--cwd', dir], env);
+    assert.equal(b1.code, 0, JSON.stringify(b1.env));
+    assert.equal(existsSync(path.join(dir, '.iterx', 'build', 'link.stamp.json')), true);
+    assert.equal(existsSync(path.join(dir, '.iterx', 'device-build.json')), true);
+    // build/ must only contain firmware artifacts + receipt.json, never .iterx/build internals
+    for (const internal of ['build.options.json', 'link.stamp.json', 'compile_commands.json', 'includes.cache.json']) {
+      assert.equal(existsSync(path.join(dir, 'build', internal)), false, `build/ must not contain ${internal}`);
+    }
+    const logAfterFirst = await readFile(plat.log, 'utf8');
+    assert.match(logAfterFirst, /^compile /m);
+    assert.match(logAfterFirst, /^link /m);
+
+    // Second build with no changes: zero compile and zero link calls (link.stamp.json skipped link!)
+    await writeFile(plat.log, '');
+    const b2 = await runCli(['build', '--local', '--cwd', dir], env);
+    assert.equal(b2.code, 0, JSON.stringify(b2.env));
+    const logAfterSecond = await readFile(plat.log, 'utf8');
+    assert.equal(/^compile /m.test(logAfterSecond), false, `expected 0 compiles on no-change rebuild, got:\n${logAfterSecond}`);
+    assert.equal(/^link /m.test(logAfterSecond), false, `expected link skipped on no-change rebuild, got:\n${logAfterSecond}`);
+
+    // --with-sim runs prepareSimulation in the same process with deviceBuild
+    const { fakeSimulation } = await import('./helpers/fake-iterb-sim.mjs');
+    const fakeSim = fakeSimulation({ serial: 'ok\n' });
+    t.after(fakeSim.restore);
+    const b3 = await runCli(['build', '--local', '--with-sim', '--cwd', dir], env);
+    assert.equal(b3.code, 0, JSON.stringify(b3.env));
+    assert.equal(b3.env.data.sim.prepared, true);
+    assert.equal(b3.env.data.sim.engine, 'avr8js');
+    const prep = fakeSim.calls.find((c) => c.kind === 'prepare');
+    assert.ok(prep, 'prepareSimulation must be called by --with-sim');
+    assert.ok(prep.req.deviceBuild?.identity?.schema, 'deviceBuild must be passed to prepareSimulation');
+    assert.match(prep.req.buildDir.replaceAll('\\', '/'), /\.iterx\/sim\/build$/);
   } finally {
     await rm(dir, { recursive: true, force: true });
     await rm(home, { recursive: true, force: true });

@@ -1,15 +1,15 @@
 /**
  * [INPUT]: 依赖 node:fs/crypto、core/boards 的板卡解析、project/sources 的固件源码摘要与附属源码收集、core/fsx 的原子写与 project/load 的项目根定位。
- * [OUTPUT]: 对外提供 RECEIPT_PATH、DESKTOP_DERIVED_SOURCES、readManifest、boardIdOf、sha256File、resolveProjectRoot、
- *           realPathOf、sourceSha256、receiptSourceState、collectArtifacts、writeReceipt、readReceipt、verifyReceipt 与 stageSketch。
- * [POS]: toolchain 的项目文件与草图暂存边界：把 src/main.ino 与 src/ 下的本地头文件/附属 C·C++·汇编文件一并暂存为标准 Arduino sketch 目录（CLI-058），
- *        并统一读写和校验 build/receipt.json 构建回执。
+ * [OUTPUT]: 对外提供 RECEIPT_PATH、DEVICE_BUILD_PATH、DESKTOP_DERIVED_SOURCES、readManifest、boardIdOf、sha256File、resolveProjectRoot、
+ *           realPathOf、sourceSha256、receiptSourceState、collectArtifacts、writeReceipt、readReceipt、verifyReceipt、
+ *           writeDeviceBuild、readDeviceBuild 与 stageSketch（固定暂存目录 .iterx/stage/main + 字节比对增量写盘与旧文件清理）。
+ * [POS]: toolchain 的项目文件与草图暂存边界：把 src/main.ino 与 src/ 下的本地头文件/附属 C·C++·汇编文件增量暂存为固定目录 .iterx/stage/main（CLI-058），
+ *        内容未变时跳过 writeFile 保留原 mtime 以跨次命中 iterb 编译/发现/链接戳缓存；并统一读写和校验 build/receipt.json 构建回执与 .iterx/device-build.json 设备构建身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir, realpath } from 'node:fs/promises';
+import { readFile, readdir, rm, stat, writeFile, mkdir, realpath } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { resolveBoard, fqbnBase } from '../core/boards.mjs';
 import {
@@ -26,6 +26,7 @@ import { findProjectRoot } from '../project/load.mjs';
 export { DESKTOP_DERIVED_SOURCES, collectCompanionSources };
 
 export const RECEIPT_PATH = 'build/receipt.json';
+export const DEVICE_BUILD_PATH = '.iterx/device-build.json';
 
 /** @param {string} cwd */
 export async function readManifest(cwd) {
@@ -150,9 +151,75 @@ export async function verifyReceipt(cwd, boardOrId) {
   return { ok: true, receipt, receiptSha256 };
 }
 
+/** 原子写设备构建元数据（供同进程/跨进程仿真零重编复用）；只保留 adoptDeviceBuild 所需字段。 */
+export async function writeDeviceBuild(root, r) {
+  if (!r || !r.identity || !r.buildDir || !Array.isArray(r.artifacts)) return;
+  const payload = {
+    identity: r.identity,
+    buildDir: r.buildDir,
+    platform: r.platform ? { id: r.platform.id, version: r.platform.version } : null,
+    artifacts: r.artifacts.map((a) => ({
+      name: a.name,
+      path: a.path,
+      sha256: a.sha256,
+      ...(a.size != null ? { size: a.size } : {}),
+    })),
+    ...(r.data ? { data: r.data } : {}),
+  };
+  writeAtomic(path.join(root, DEVICE_BUILD_PATH), JSON.stringify(payload, null, 2) + '\n');
+}
+
+/** 读取最近一次本地设备构建元数据；缺失或畸形返回 null。 */
+export async function readDeviceBuild(root) {
+  try {
+    const parsed = JSON.parse(await readFile(path.join(root, DEVICE_BUILD_PATH), 'utf8'));
+    return parsed && typeof parsed === 'object' && parsed.identity && Array.isArray(parsed.artifacts) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeFileIfChanged(file, bytes) {
+  const existing = await readFile(file).catch(() => null);
+  if (existing && existing.equals(bytes)) return false;
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, bytes);
+  return true;
+}
+
+/** 清理目标暂存目录下不再存在于 expectedFiles 的旧文件与空目录（不删根目录自身）。 */
+async function pruneSketchStage(dir, base, expectedFiles) {
+  let entries;
+  try { entries = await readdir(dir, { withFileTypes: true }); } catch { return true; }
+  let empty = true;
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    const rel = path.relative(base, full).split(path.sep).join('/');
+    if (e.isSymbolicLink()) {
+      await rm(full, { recursive: true, force: true });
+      continue;
+    }
+    if (e.isDirectory()) {
+      if (expectedFiles.has(rel)) {
+        await rm(full, { recursive: true, force: true });
+        continue;
+      }
+      const childEmpty = await pruneSketchStage(full, base, expectedFiles);
+      if (childEmpty) await rm(full, { recursive: true, force: true });
+      else empty = false;
+    } else if (!expectedFiles.has(rel)) {
+      await rm(full, { force: true });
+    } else {
+      empty = false;
+    }
+  }
+  return empty;
+}
+
 /**
- * 把 src/main.ino 与 src/ 下的本地头文件/附属 C·C++·汇编文件复制到临时目录 <tmp>/main/（CLI-058），
- * 让编译/仿真输入与回执摘要同源；src/ 下其它 .ino/.pde 文件不参与编译，以 ignored 列出供调用方告警。
+ * 把 src/main.ino 与 src/ 下的本地头文件/附属 C·C++·汇编文件增量暂存到固定目录 .iterx/stage/main/（CLI-058），
+ * 让编译/仿真输入与回执摘要同源；内容字节完全相同时跳过 writeFile 保留原 mtime，并清理已移除的旧文件/空目录。
+ * src/ 下其它 .ino/.pde 文件不参与编译，以 ignored 列出供调用方告警。
  * source 是由暂存的同一份字节（+ 同时读取的 iterx.json）算出的源码事实，回执直接用它，不再回读工作区。
  * code 是 src/main.ino 文本，allCode 汇总 main.ino 与全部暂存附属源码文本，localHeaders 为本地头文件相对路径集合。
  * @returns {Promise<{ sketchDir:string, sketchName:string, code:string, allCode:string, localHeaders:Set<string>, companions:string[], manifestText:string|null, mapFile:(f:string)=>string, ignored:string[], source:{sha256:string|null, sourceDigest:string|null, firmwareDigest:string|null, companionDigest:string|null, files:string[]}, cleanup:()=>Promise<void> } | { error:string }>}
@@ -162,26 +229,30 @@ export async function stageSketch(cwd) {
   if (!existsSync(srcDir)) return { error: 'missing src/ directory' };
   if (!existsSync(path.join(cwd, FIRMWARE_SOURCE_ENTRY))) return { error: `no ${FIRMWARE_SOURCE_ENTRY} (the firmware entry; other .ino names are not built)` };
   const sketchName = path.basename(FIRMWARE_SOURCE_ENTRY, '.ino');
-  const tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'iterx-sketch-')));
-  const sketchDir = path.join(tmp, sketchName);
+  const stageBase = path.join(cwd, '.iterx', 'stage');
+  await mkdir(stageBase, { recursive: true });
+  const realBase = await realPathOf(stageBase);
+  const sketchDir = path.join(realBase, sketchName);
   await mkdir(sketchDir, { recursive: true });
   const [main, manifest, { companions, ignored, localHeaders }] = await Promise.all([
     readFile(path.join(cwd, FIRMWARE_SOURCE_ENTRY)),
     readFile(path.join(cwd, 'iterx.json'), 'utf8').catch(() => null),
     collectCompanionSources(cwd),
   ]);
-  await writeFile(path.join(sketchDir, path.relative('src', FIRMWARE_SOURCE_ENTRY)), main);
-  for (const comp of companions) {
-    const dst = path.join(sketchDir, comp.rel);
-    await mkdir(path.dirname(dst), { recursive: true });
-    await writeFile(dst, comp.bytes);
+  const mainRel = path.relative('src', FIRMWARE_SOURCE_ENTRY).split(path.sep).join('/');
+  const expectedFiles = new Map([[mainRel, main]]);
+  for (const comp of companions) expectedFiles.set(comp.rel, comp.bytes);
+  await pruneSketchStage(sketchDir, sketchDir, expectedFiles);
+  for (const [rel, bytes] of expectedFiles) {
+    await writeFileIfChanged(path.join(sketchDir, ...rel.split('/')), bytes);
   }
   const code = main.toString('utf8');
   const allCode = [code, ...companions.map((c) => c.bytes.toString('utf8'))].join('\n');
   // gcc 诊断里的路径分隔符因平台而异（Windows 上 iterb/gcc 报 D:/Temp/... 正斜杠）：两边都按正斜杠比较，
-  // Windows 盘符路径大小写不敏感。
+  // Windows 盘符路径大小写不敏感；同时兼容未 realpath 的 cwd 路径与 macOS /private 前缀。
   const slash = (p) => p.replace(/\\/g, '/');
-  const prefixes = [sketchDir, sketchDir.replace(/^\/private/, '')].map(slash);
+  const unresolvedSketchDir = path.join(path.resolve(cwd), '.iterx', 'stage', sketchName);
+  const prefixes = [...new Set([sketchDir, unresolvedSketchDir, sketchDir.replace(/^\/private/, '')].map(slash))];
   const same = process.platform === 'win32' ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
   const mapFile = (f) => {
     const file = slash(f);
@@ -199,6 +270,6 @@ export async function stageSketch(cwd) {
     code,
     allCode,
     manifestText: manifest,
-    cleanup: () => rm(tmp, { recursive: true, force: true }),
+    cleanup: async () => {},
   };
 }

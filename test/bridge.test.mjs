@@ -756,3 +756,102 @@ test('tool STANDALONE_EQUIVALENT covers desktop project/board/assembly/feedback/
     await fb.close();
   }
 });
+
+test('perf/track1: desktop bridge build with valid .iterx-build receipt adopts artifacts without double-compiling locally', async () => {
+  const { createHash } = await import('node:crypto');
+  const { sourceSha256, verifyReceipt } = await import('../src/toolchain/project.mjs');
+  const home = tmpHome();
+  const proj = await projectWithReceipt();
+  writeFileSync(join(proj, 'src', 'main.ino'), 'void setup(){}\nvoid loop(){ delay(42); }\n'); // stale CLI receipt
+  const plat = await fakeIterbPlatform(home);
+  const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+
+  const fb = await startFakeBridge({ home, handlers: {
+    build: async (b) => {
+      const src = await sourceSha256(b.path);
+      const artDir = join(b.path, '.iterx-build', 'artifacts', 'iter-builder', 'arduino-uno');
+      mkdirSync(artDir, { recursive: true });
+      const hexBytes = Buffer.from(':020000040000FA\n:00000001FF\n');
+      const elfBytes = Buffer.from('FAKEELF');
+      writeFileSync(join(artDir, 'firmware.hex'), hexBytes);
+      writeFileSync(join(artDir, 'firmware.elf'), elfBytes);
+      writeFileSync(join(b.path, '.iterx-build', 'firmware-build-receipt.json'), JSON.stringify({
+        schemaVersion: 3,
+        boardId: 'arduino-uno',
+        backend: 'arduino-cli',
+        compilerEngine: 'iterb',
+        purpose: 'device',
+        firmwareDigest: src.firmwareDigest,
+        sourceDigest: src.sourceDigest,
+        runtime: { resourceId: 'iterb', version: '0.2.5', treeSha256: 'a'.repeat(64) },
+        resources: [
+          { id: 'iterb', kind: 'runtime', version: '0.2.5', target: `${process.platform}-${process.arch}`, treeSha256: 'a'.repeat(64), components: [] },
+          { id: 'iterb.platform', kind: 'platform', version: '1.8.8', coordinate: 'arduino:avr@1.8.8', target: `${process.platform}-${process.arch}`, treeSha256: 'b'.repeat(64), components: [] },
+        ],
+        data: null,
+        files: [
+          { path: '.iterx-build/artifacts/iter-builder/arduino-uno/firmware.hex', size: hexBytes.length, sha256: sha(hexBytes) },
+          { path: '.iterx-build/artifacts/iter-builder/arduino-uno/firmware.elf', size: elfBytes.length, sha256: sha(elfBytes) },
+        ],
+      }));
+      return { kind: 'build', job: { state: 'terminal' } };
+    },
+  } });
+  try {
+    const r = await cli(['build', '--cwd', proj, '--json'], { ITERX_HOME: home, PATH: process.env.PATH });
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.equal(r.json.data.via, 'desktop');
+    assert.equal(r.json.data.receipt.state, 'fresh');
+    assert.equal(r.json.warnings.some((w) => w.code === 'RECEIPT_NOT_UPDATED'), false);
+    assert.equal(existsSync(plat.log), false, 'must NOT compile a second time locally when desktop receipt is valid');
+    assert.equal((await verifyReceipt(proj, 'arduino-uno')).ok, true);
+    assert.equal(existsSync(join(proj, 'build', 'main.ino.hex')), true);
+    assert.equal(existsSync(join(proj, 'build', 'main.ino.elf')), true);
+
+    // Lock contention during adoptDesktopBuild must preserve ok:false and status:'error' (never overwrite status to 'ok'/'warn')
+    const { adoptDesktopBuild } = await import('../src/toolchain/compile.mjs');
+    const { mergeAdoptedDesktop } = await import('../src/commands/build.mjs');
+    const { resolveBoard } = await import('../src/core/boards.mjs');
+    const locked = await adoptDesktopBuild(proj, resolveBoard('arduino-uno'), null, async () => {
+      throw Object.assign(new Error('locked'), { code: 'LOCK_TIMEOUT', holder: { pid: 12345 } });
+    });
+    assert.equal(locked?.ok, false);
+    assert.equal(locked?.status, 'error');
+    assert.equal(locked?.error?.code, 'PROJECT_LOCKED');
+    assert.equal(locked?.exitCode, 3);
+    const mergedLocked = mergeAdoptedDesktop(locked, { warnings: [{ code: 'RECEIPT_NOT_UPDATED', message: 'stale' }] });
+    assert.equal(mergedLocked.ok, false);
+    assert.equal(mergedLocked.status, 'error');
+    assert.equal(mergedLocked.error?.code, 'PROJECT_LOCKED');
+    assert.equal(mergedLocked.exitCode, 3);
+
+    // Tampered desktop artifact sha256 must be rejected and safely fall back to local build
+    writeFileSync(join(proj, 'src', 'main.ino'), 'void setup(){}\nvoid loop(){ delay(99); }\n');
+    writeFileSync(join(proj, '.iterx-build', 'artifacts', 'iter-builder', 'arduino-uno', 'firmware.hex'), 'tampered');
+    const fbBad = await startFakeBridge({ home: tmpHome(), handlers: {
+      build: async (b) => {
+        const src = await sourceSha256(b.path);
+        const artDir = join(b.path, '.iterx-build', 'artifacts', 'iter-builder', 'arduino-uno');
+        const hexBytes = Buffer.from('tampered');
+        writeFileSync(join(artDir, 'firmware.hex'), hexBytes);
+        writeFileSync(join(b.path, '.iterx-build', 'firmware-build-receipt.json'), JSON.stringify({
+          schemaVersion: 3, boardId: 'arduino-uno', backend: 'arduino-cli', compilerEngine: 'iterb', purpose: 'device',
+          firmwareDigest: src.firmwareDigest, sourceDigest: src.sourceDigest, data: null,
+          files: [{ path: '.iterx-build/artifacts/iter-builder/arduino-uno/firmware.hex', size: 1, sha256: '0'.repeat(64) }],
+        }));
+        return { kind: 'build', job: { state: 'terminal' } };
+      },
+    } });
+    try {
+      const homeBad = dirnameOf(fbBad.file);
+      await fakeIterbPlatform(homeBad);
+      const r2 = await cli(['build', '--cwd', proj, '--json'], { ITERX_HOME: homeBad, PATH: process.env.PATH });
+      assert.equal(r2.code, 0, r2.out + r2.err);
+      assert.equal(r2.json.data.via, 'desktop+local', 'tampered desktop receipt falls back to local build');
+    } finally {
+      await fbBad.close();
+    }
+  } finally {
+    await fb.close();
+  }
+});

@@ -8,13 +8,15 @@
  *          planned/failedScenarioAssertions、SIMULATION_VERIFICATION_SEED），
  *          toolchain/iterb 的 prepareSimulation/simulate/simCapabilities、toolchain/libraries 的依赖闸门、toolchain/project 的 sketch 暂存、
  *          project/catalog-snapshots 的采用快照读取、./scenario 与 ./legacy-scenario 的旧场景转换。
- * [OUTPUT]: runSimulation({env, root, board, plan|legacy|durationMs, signal, onEvent}) → 信封：data = SimScenarioResult 为核心的运行回执
+ * [OUTPUT]: runSimulation({env, root, board, deviceBuild?, plan|legacy|durationMs, signal, onEvent}) → 信封：data = SimScenarioResult 为核心的运行回执
  *           （纯 observe 计划以 scenarioPlanJudges 识别，不改写重复失败账本并标 judged:false 与提示）；
+ *           prepareSimulationArtifact({env, root, board, deviceBuild?, signal, onEvent})（供 build --with-sim 同进程复用 deviceBuild 预准备仿真产物）；
  *           loadRuntimeNetlist（shared assembleRuntimeNetlist 注入本机读取与采用快照）/ prepareProjectRun（运行网表 + 仿真网络 → shared prepareIterbProjectRun）/
  *           loadPlanFile / validatePlan /
  *           scenarioText（场景结果人读摘要：结论、步数、断言通过数、失败断言（含 runs/changes 节奏断言经 simRhythmSpecText 格式化）、串口末行；本地回执与 commands/sim 的桌面回执共用）。
  * [POS]: sim 的唯一执行路径（CLI 不再经桌面端 sim.run 中转）：读项目 → 运行网表 → iterb 电路 → 受控时钟引擎走 shared runIterbScenario
  *        （与桌面 simulation-runtime/iterb-scenario-runner 同一份编排：初始供电、电源/EEPROM 步能力校验、虚拟热点对齐重跑、结果翻译）；
+ *        复用固定暂存目录 .iterx/stage/main 与 .iterx/device-build.json（或同进程传入的 deviceBuild）实现零重编采用，并保留 .iterx/sim/build 增量缓存；
  *        墙钟引擎（如经典 ESP32 QEMU，clock.controlled=false）对带判据的 --plan / --scenario 在编译前前置拦截，对无判据自由运行（mode='free'）
  *        直接施加初始供电执行冒烟仿真并投影串口、boot.setup、屏幕文本与外设输出（CLI-052）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -56,7 +58,9 @@ import {
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { prepareSimulation, simulate, simCapabilities, iterbEnvelope, IterError } from '../toolchain/iterb.mjs';
 import { projectFirmware, resolveProjectDependencies, dependencyFailure } from '../toolchain/libraries.mjs';
-import { stageSketch } from '../toolchain/project.mjs';
+import { stageSketch, readDeviceBuild } from '../toolchain/project.mjs';
+import { projectLockedFailure } from '../project/load.mjs';
+import { withMigratedProject, withMigrationWarnings } from '../project/migrate.mjs';
 import { projectCatalogReader } from '../project/catalog-snapshots.mjs';
 import { loadScenarioFile } from './scenario.mjs';
 import { legacyScenarioToPlan } from './legacy-scenario.mjs';
@@ -141,11 +145,80 @@ function iterbError(e, board) {
 }
 const summarizeDetails = (d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof v === 'string' && v.length > 4000 ? v.slice(-4000) : v]));
 
+/**
+ * 预准备仿真构建产物（供 `iterx build --with-sim` 在同进程内连续执行）。
+ * 复用固定 `.iterx/stage/main` 与传入/落盘的 `deviceBuild`，并在完成后保留 `.iterx/sim/build` 增量缓存。
+ * @param {{ env:any, root:string, board:any, deviceBuild?:object|null, signal?:AbortSignal, onEvent?:(e:any)=>void }} o
+ */
+export async function prepareSimulationArtifact(o) {
+  const { env, root, board, signal, onEvent } = o;
+  try {
+    return await withMigratedProject(root, async (migration) => withMigrationWarnings(await prepareArtifactLocked({ env, root, board, deviceBuild: o.deviceBuild ?? null, signal, onEvent }), migration));
+  } catch (e) {
+    const locked = projectLockedFailure(e, root);
+    if (locked) return fail(locked.code, locked.message, { fix: locked.fix, exit: EXIT.ENV });
+    throw e;
+  }
+}
+
+async function prepareArtifactLocked({ env, root, board, deviceBuild, signal, onEvent }) {
+  const staged = await stageSketch(root);
+  if (staged.error) return fail('SOURCE_MISSING', staged.error, { fix: 'create src/main.ino (iterx create scaffolds one)', exit: EXIT.USAGE });
+  try {
+    let manifest = null;
+    try { manifest = staged.manifestText ? JSON.parse(staged.manifestText) : null; } catch { /* iterx check 报语法错误 */ }
+    const spec = projectFirmware(manifest, board);
+    if (spec.error) return spec.error;
+    const deps = resolveProjectDependencies(staged.allCode ?? staged.code, spec.firmware, { localHeaders: staged.localHeaders });
+    if (!deps.ok) return dependencyFailure(deps, board);
+
+    let capabilities;
+    try {
+      const parsed = SimCapabilitiesSchema.strip().safeParse(await simCapabilities(env, board, { signal }));
+      if (!parsed.success) return fail('ITERB_CAPABILITIES_INCOMPATIBLE', 'iterb did not return a compatible simulation capabilities v1 contract', { fix: 'reinstall the CLI so it carries the iterb it was released with: npm i -g github:iterxlab/iterx-cli', exit: EXIT.ENV });
+      capabilities = parsed.data;
+    } catch (e) { return iterbError(e, board); }
+    if (!capabilities.engine) {
+      return ok(
+        { prepared: false, engine: null, reason: capabilities.reason ?? 'no engine for this chip' },
+        [{ code: 'SIM_ENGINE_UNAVAILABLE', message: `${board.id} (${board.fqbn}) has no iterb simulator: ${capabilities.reason ?? 'no engine for this chip'}` }],
+      );
+    }
+    const wired = Boolean(capabilities.circuit?.supported);
+    const buildDir = path.join(root, SIM_BUILD_DIR);
+    const resolvedDeviceBuild = deviceBuild ?? (await readDeviceBuild(root));
+    const started = Date.now();
+    let artifact;
+    try {
+      artifact = await prepareSimulation(env, board, {
+        sketch: staged.sketchDir,
+        buildDir,
+        wired,
+        lockedLibraries: deps.specs,
+        ...(resolvedDeviceBuild ? { deviceBuild: resolvedDeviceBuild } : {}),
+        ...(signal ? { signal } : {}),
+      }, { onEvent });
+    } catch (e) { return iterbError(e, board); }
+    return ok({
+      prepared: true,
+      engine: capabilities.engine,
+      wired,
+      fqbn: artifact.fqbn,
+      buildDir: path.relative(root, artifact.buildDir ?? buildDir).split(path.sep).join('/'),
+      adoptedDeviceBuild: Boolean(artifact.deviceBuild?.adopted),
+      artifacts: Array.isArray(artifact.artifacts) ? artifact.artifacts.length : 0,
+      durationMs: Date.now() - started,
+    });
+  } finally {
+    await staged.cleanup();
+  }
+}
+
 /* ------------------------------------------------------------------ *
  *  运行
  * ------------------------------------------------------------------ */
 /**
- * @param {{ env:any, root:string, board:any, plan?:any, legacy?:{file:string}, durationMs?:number|null, signal?:AbortSignal, onEvent?:(e:any)=>void }} o
+ * @param {{ env:any, root:string, board:any, deviceBuild?:object|null, plan?:any, legacy?:{file:string}, durationMs?:number|null, signal?:AbortSignal, onEvent?:(e:any)=>void }} o
  *   plan：已校验的 SimScenarioPlan；legacy：旧 YAML/JSON 场景文件（转换后按同一合同运行）；都没有 = 自由运行 durationMs（默认 5 s）后报告各输出。
  */
 export async function runSimulation(o) {
@@ -240,13 +313,14 @@ export async function runSimulation(o) {
 
     const buildDir = path.join(root, SIM_BUILD_DIR);
     const lockedLibraries = deps.specs;
+    const deviceBuild = o.deviceBuild ?? (await readDeviceBuild(root));
 
     // ---- 墙钟引擎（如经典 ESP32 QEMU，clock.controlled=false）：
     //      有判据的计划在构建/运行前立即拒绝；无判据自由运行直接施加初始供电做冒烟仿真，保留串口、启动、文字与外设输出。
     if (!capabilities.clock?.controlled) {
       if (mode !== 'free') return rejected(controlledClockUnsupportedReason(), { mode, plan });
       return await runWallClockFree({
-        env, board, staged, buildDir, lockedLibraries, capabilities,
+        env, board, staged, buildDir, lockedLibraries, deviceBuild, capabilities,
         prepared, plan, mode, warnings, signal, onEvent,
       });
     }
@@ -258,7 +332,14 @@ export async function runSimulation(o) {
     const ports = {
       capabilities: async () => capabilities,
       simulate: async (run, events) => {
-        if (artifact === undefined) artifact = capabilities.circuit.supported ? await prepareSimulation(env, board, { sketch: staged.sketchDir, buildDir, wired: true, lockedLibraries, signal }, { onEvent }) : null;
+        if (artifact === undefined) {
+          artifact = capabilities.circuit.supported
+            ? await prepareSimulation(env, board, {
+                sketch: staged.sketchDir, buildDir, wired: true, lockedLibraries, signal,
+                ...(deviceBuild ? { deviceBuild } : {}),
+              }, { onEvent })
+            : null;
+        }
         // 醒着计量（主控深睡被快进时 shared 才给 events.signal / events.progress）：它的 signal 并入交给 iterb 的 signal，
         // 醒着超限时以字符串原因停住这一跑（iterb 原样写进 stoppedBy）；iterb simtime 的虚拟毫秒交给 events.progress。
         const runSignal = events.signal && signal ? AbortSignal.any([signal, events.signal]) : (events.signal ?? signal);
@@ -300,7 +381,7 @@ export async function runSimulation(o) {
  * 墙钟仿真引擎（clock.controlled=false，如经典 ESP32 QEMU）的无判据自由冒烟运行：
  * 不走要求虚拟周期时钟的 runIterbScenario，而是按同一套初始供电刺激直接运行 durationMs，完整投影串口、启动状态、屏幕文本与外设证据。
  */
-async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries, capabilities, prepared, plan, mode, warnings, signal, onEvent }) {
+async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries, deviceBuild, capabilities, prepared, plan, mode, warnings, signal, onEvent }) {
   const { circuit, power } = prepared;
   const durationMs = plan.steps[0]?.duration_ms ?? DEFAULT_FREE_RUN_MS;
   const powerStates = power.states;
@@ -313,7 +394,10 @@ async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries,
   let result;
   try {
     const artifact = capabilities.circuit.supported
-      ? await prepareSimulation(env, board, { sketch: staged.sketchDir, buildDir, wired: true, lockedLibraries, signal }, { onEvent })
+      ? await prepareSimulation(env, board, {
+          sketch: staged.sketchDir, buildDir, wired: true, lockedLibraries, signal,
+          ...(deviceBuild ? { deviceBuild } : {}),
+        }, { onEvent })
       : null;
     result = await simulate(env, {
       duration: `${durationMs + WALL_CLOCK_BOOT_ALLOWANCE_MS}ms`,

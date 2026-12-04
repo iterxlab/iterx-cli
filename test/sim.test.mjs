@@ -773,3 +773,27 @@ test('sim run --plan: observe-only plan marks judged:false and does NOT clear an
   assert.match(obs.env.data.note, /observe/);
   assert.equal(readFileSync(ledgerFile, 'utf8'), beforeLedger, 'observe-only run must not mutate or clear the repeat-failure ledger');
 });
+
+test('perf/track1: iterx sim run reuses .iterx/stage/main and passes .iterx/device-build.json to prepareSimulation', async (t) => {
+  const { fakeIterbPlatform } = await import('./helpers/fake-iterb.mjs');
+  const dir = await nanoProject();
+  const mf = JSON.parse(readFileSync(join(dir, 'iterx.json'), 'utf8'));
+  mf.firmware = { boardId: 'arduino-uno' };
+  writeFileSync(join(dir, 'iterx.json'), JSON.stringify(mf));
+  writeFileSync(join(dir, 'src', 'main.ino'), 'void setup(){}\nvoid loop(){}\n');
+  const home = mkdtempSync(join(tmpdir(), 'iterx-sim-reuse-'));
+  await fakeIterbPlatform(home);
+  const env = { ITERX_HOME: home };
+  const built = await runCli(['build', '--local', '--cwd', dir], env);
+  assert.equal(built.code, 0, JSON.stringify(built.env));
+
+  const fake = fakeSimulation(counterWorld(true));
+  t.after(fake.restore);
+  const plan = writePlan(dir, PRESS_PLAN);
+  const sim = await runCli(['sim', 'run', '--plan', plan, '--local', '--cwd', dir], env);
+  assert.equal(sim.code, 0, JSON.stringify(sim.env));
+  const prep = fake.calls.find((c) => c.kind === 'prepare');
+  assert.ok(prep);
+  assert.match(prep.req.sketch.replaceAll('\\', '/'), /\.iterx\/stage\/main$/);
+  assert.ok(prep.req.deviceBuild?.identity?.schema, 'sim run forwards .iterx/device-build.json');
+});
