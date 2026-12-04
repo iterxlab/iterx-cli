@@ -26,8 +26,8 @@ import { writeAtomic, withLock, lockHolder } from '../core/fsx.mjs';
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
 const CACHE_VERSION = 4;
-/** 1：紧凑检索索引 sidecar 版本（仅含 searchParts 所需最小行与记录，不含大体积 part_pins/part_model 全量树）。 */
-const SEARCH_INDEX_VERSION = 1;
+/** 2：紧凑检索索引 sidecar 版本（仅含 searchParts 所需最小行与记录，保真还原 pin_groups 形状，不含大体积 part_pins/part_model 全量树）。 */
+const SEARCH_INDEX_VERSION = 2;
 const MAX_MEM_CACHE = 4;
 const MEM_CACHE = new Map();
 const PRODUCTION_ORIGIN = 'https://api.iterx.ai';
@@ -465,7 +465,11 @@ function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
     const out = {};
     for (const k of COMPACT_ROW_KEYS) if (r[k] !== undefined && r[k] !== null) out[k] = r[k];
     if (r.footprint) out.fp = 1;
-    if (Array.isArray(r.pin_groups) || typeof r.pin_groups === 'string') out.pg = 1;
+    if (Array.isArray(r.pin_groups) && r.pin_groups.every((x) => x && typeof x === 'object' && !Array.isArray(x))) {
+      out.pg = r.pin_groups.length;
+    } else if (r.pin_groups !== undefined && r.pin_groups !== null) {
+      out.pin_groups = r.pin_groups;
+    }
     if (r.part_model) {
       const cm = compactModelForSearch(r.part_model);
       const parentCm = r.part_id ? models[r.part_id] : null;
@@ -530,8 +534,8 @@ export function readSearchSidecar(sidecarFile, cacheFile, popularityFile, expect
   if (!Array.isArray(s.rows) || !Array.isArray(s.records)) return null;
   const models = s.models || {};
   let rows = s.rows.map((r) => {
-    if (r.fp) { r.footprint = true; delete r.fp; }
-    if (r.pg) { r.pin_groups = true; delete r.pg; }
+    if (r.fp) { r.footprint = {}; delete r.fp; }
+    if (typeof r.pg === 'number') { r.pin_groups = Array.from({ length: r.pg }, () => ({})); delete r.pg; }
     if (typeof r.pm === 'string') { r.part_model = models[r.pm]; delete r.pm; }
     if (typeof r.pp === 'number') { r.part_pins = PIN_TEMPLATES[r.pp]; delete r.pp; }
     return r;
@@ -578,20 +582,22 @@ export function buildRowLookup(rows, source = 'api') {
     }
   }
 
-  const lookupRecords = [];
+  const partRecords = [];
   for (const [id, row] of partRows) {
     const pm = row.part_model || {};
-    lookupRecords.push({
+    partRecords.push({
       id,
       name: pm.display_name || pm.module || id,
       chip: pm.chip || '',
       aliases: asArr(pm.aliases).filter((a) => typeof a === 'string' && a !== id),
+      identity: row.part_id || row.slug,
     });
   }
+  const skuLookupRecords = [];
   for (const [skuId, row] of skuRowsById) {
     const pm = row.part_model || {};
     const pid = pm.id || row.part_id || row.slug;
-    lookupRecords.push({
+    skuLookupRecords.push({
       id: skuId,
       part_id: row.part_id || null,
       name: row.display_name || skuId,
@@ -599,6 +605,20 @@ export function buildRowLookup(rows, source = 'api') {
       aliases: asArr(pm.aliases).filter((a) => typeof a === 'string' && a !== pid),
     });
   }
+  const lookupRecords = [...partRecords, ...skuLookupRecords];
+
+  let searchRecordsReady = false;
+  const getSearchRecords = () => {
+    if (!searchRecordsReady) {
+      for (const rec of partRecords) {
+        const pr = partRows.get(rec.id);
+        const defaultSkuKey = pr?.meta_ext?.default_sku_slug || pr?.meta_ext?.catalog_v5?.index?.default_sku;
+        rec.pitchMm = extractSkuPitchMm((defaultSkuKey && skuRowsByKey.get(defaultSkuKey)) || null);
+      }
+      searchRecordsReady = true;
+    }
+    return partRecords;
+  };
 
   const resolveEntry = (id) => {
     if (resolved.has(id)) return resolved.get(id);
@@ -635,7 +655,7 @@ export function buildRowLookup(rows, source = 'api') {
     return null;
   };
 
-  return { lookupRecords, resolveEntry, source };
+  return { lookupRecords, getSearchRecords, resolveEntry, source };
 }
 
 /** 缓存就是这一版：清单哈希、投影修订与环境都对上。 */

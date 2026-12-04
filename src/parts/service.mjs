@@ -140,10 +140,13 @@ const SEARCHER_BY_ROWS = new WeakMap();
 
 /** 复用同进程内存里的检索器与近期查询结果（按 cat.rows 引用自动随缓存更新失效）。 */
 function getSearcher(cat) {
-  if (!cat.rows || cat.lookup) return createSearcher(cat);
+  if (!cat.rows) return createSearcher(cat);
   let cached = SEARCHER_BY_ROWS.get(cat.rows);
   if (!cached) {
-    const rawSearch = createSearcher(cat);
+    const searchInput = cat.lookup
+      ? { rows: cat.rows, records: cat.lookup.getSearchRecords() }
+      : cat;
+    const rawSearch = createSearcher(searchInput);
     const queryCache = new Map();
     cached = (q, opts = {}) => {
       const key = `${q}\0${opts.board ?? ''}\0${opts.kind ?? ''}\0${opts.limit ?? 10}`;

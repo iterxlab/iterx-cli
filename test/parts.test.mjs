@@ -510,3 +510,33 @@ test('batch-search & batch-get: positional, --queries/--queries-file, --ids/--id
   const conflictBs = await run(ctx(['batch-search', 'oled', '--queries', '["oled"]']));
   assert.equal(conflictBs.exitCode, 2);
 });
+
+test('regression: search-index sidecar preserves pin_groups shape without injecting "true" and getPart fallback preserves pitchMm tie-break', async () => {
+  const { env } = fixture();
+  const e2 = { ...env, ITERX_TOKEN: 'tok', ITERX_API_BASE: 'https://api.example.com/' };
+  const parts = [
+    part('st7789-135x240-eightpin-display', { name: 'ST7789 135x240 显示板', chip: 'ST7789', library: 'Adafruit ST7735 and ST7789 Library' }),
+    part('st7789v-114-135x240-spi-8p', { name: 'ST7789V 1.14英寸135x240 IPS八针屏', chip: 'ST7789V', library: 'Adafruit ST7735 and ST7789 Library' }),
+  ];
+  const skus = [
+    sku('yx-88268', 'st7789-135x240-eightpin-display', {
+      footprint: { mount: 'hole', outline: { w_mm: 32, h_mm: 18, src: 'estimate' }, pins: [{ part_pin: 'VCC', x_mm: 26.9, y_mm: 13.425, src: 'estimate' }, { part_pin: 'SDA', x_mm: 26.9, y_mm: 12.175, src: 'estimate' }] },
+    }),
+    sku('yx-70736', 'st7789v-114-135x240-spi-8p', {
+      footprint: { mount: 'header', pitch_mm: 2.54, outline: { w_mm: 28, h_mm: 31.4, src: 'estimate' }, pins: [{ part_pin: 'VCC', x_mm: 6.963, y_mm: 26.345, src: 'estimate' }, { part_pin: 'SDA', x_mm: 9.503, y_mm: 26.345, src: 'estimate' }] },
+    }),
+  ];
+  const cloud = fakeCloud(buildCatalogPackage({ parts, skus }));
+  await syncApiCatalog(e2, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+
+  // pin_groups on SKU rows must not match literal "true"
+  const searchTrue = await searchParts({ env: e2, query: 'true', fetchImpl: cloud.fetch });
+  assert.equal(searchTrue.data.total, 0);
+
+  // getPart PART_NOT_FOUND fallback candidates must match searchParts order (2.54mm yx-70736 ahead of 1.25mm yx-88268)
+  const expectedOrder = (await searchParts({ env: e2, query: 'st7789 显示', fetchImpl: cloud.fetch })).data.parts.map((p) => p.id);
+  let fallbackErr;
+  try { await getPart({ env: e2, id: 'st7789 显示', fetchImpl: cloud.fetch }); } catch (e) { fallbackErr = e; }
+  assert.equal(fallbackErr.code, 'PART_NOT_FOUND');
+  assert.deepEqual(fallbackErr.details.candidates, expectedOrder);
+});
