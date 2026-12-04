@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 f3b5ec7b2ebe92108537b95ee7b5ec796699e542d5690fcd0417f8ac96debba4.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 dd5ab96b4c66cead65a721e707b6c8a821e29c34be42ce404c11dd545eaadd6f.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -307589,15 +307589,15 @@ export const ProductModelProfileSchema: z.ZodObject<{
         centerMm: [number, number, number];
         sizeMm: [number, number];
         key?: string | undefined;
-        elementId?: string | undefined;
         pinId?: string | undefined;
+        elementId?: string | undefined;
     }, {
         centerMm: [number, number, number];
         sizeMm: [number, number];
         key?: string | undefined;
         rotation?: [number, number, number] | undefined;
-        elementId?: string | undefined;
         pinId?: string | undefined;
+        elementId?: string | undefined;
     }>, "many">>;
     pins: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
     contacts: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -307659,8 +307659,8 @@ export const ProductModelProfileSchema: z.ZodObject<{
         centerMm: [number, number, number];
         sizeMm: [number, number];
         key?: string | undefined;
-        elementId?: string | undefined;
         pinId?: string | undefined;
+        elementId?: string | undefined;
     }[];
     rotation: [number, number, number];
     originMm: [number, number, number];
@@ -307709,8 +307709,8 @@ export const ProductModelProfileSchema: z.ZodObject<{
         sizeMm: [number, number];
         key?: string | undefined;
         rotation?: [number, number, number] | undefined;
-        elementId?: string | undefined;
         pinId?: string | undefined;
+        elementId?: string | undefined;
     }[] | undefined;
     rotation?: [number, number, number] | undefined;
     contacts?: {
@@ -307835,15 +307835,15 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             centerMm: [number, number, number];
             sizeMm: [number, number];
             key?: string | undefined;
-            elementId?: string | undefined;
             pinId?: string | undefined;
+            elementId?: string | undefined;
         }, {
             centerMm: [number, number, number];
             sizeMm: [number, number];
             key?: string | undefined;
             rotation?: [number, number, number] | undefined;
-            elementId?: string | undefined;
             pinId?: string | undefined;
+            elementId?: string | undefined;
         }>, "many">>;
         pins: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         contacts: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -307905,8 +307905,8 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             centerMm: [number, number, number];
             sizeMm: [number, number];
             key?: string | undefined;
-            elementId?: string | undefined;
             pinId?: string | undefined;
+            elementId?: string | undefined;
         }[];
         rotation: [number, number, number];
         originMm: [number, number, number];
@@ -307955,8 +307955,8 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             sizeMm: [number, number];
             key?: string | undefined;
             rotation?: [number, number, number] | undefined;
-            elementId?: string | undefined;
             pinId?: string | undefined;
+            elementId?: string | undefined;
         }[] | undefined;
         rotation?: [number, number, number] | undefined;
         contacts?: {
@@ -308131,8 +308131,8 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             centerMm: [number, number, number];
             sizeMm: [number, number];
             key?: string | undefined;
-            elementId?: string | undefined;
             pinId?: string | undefined;
+            elementId?: string | undefined;
         }[];
         rotation: [number, number, number];
         originMm: [number, number, number];
@@ -308249,8 +308249,8 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             sizeMm: [number, number];
             key?: string | undefined;
             rotation?: [number, number, number] | undefined;
-            elementId?: string | undefined;
             pinId?: string | undefined;
+            elementId?: string | undefined;
         }[] | undefined;
         rotation?: [number, number, number] | undefined;
         contacts?: {
@@ -393734,15 +393734,15 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 centerMm: [number, number, number];
                 sizeMm: [number, number];
                 key?: string | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }, {
                 centerMm: [number, number, number];
                 sizeMm: [number, number];
                 key?: string | undefined;
                 rotation?: [number, number, number] | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }>, "many">>;
             pins: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             contacts: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -393804,8 +393804,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 centerMm: [number, number, number];
                 sizeMm: [number, number];
                 key?: string | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[];
             rotation: [number, number, number];
             originMm: [number, number, number];
@@ -393854,8 +393854,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 sizeMm: [number, number];
                 key?: string | undefined;
                 rotation?: [number, number, number] | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[] | undefined;
             rotation?: [number, number, number] | undefined;
             contacts?: {
@@ -394030,8 +394030,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 centerMm: [number, number, number];
                 sizeMm: [number, number];
                 key?: string | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[];
             rotation: [number, number, number];
             originMm: [number, number, number];
@@ -394148,8 +394148,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 sizeMm: [number, number];
                 key?: string | undefined;
                 rotation?: [number, number, number] | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[] | undefined;
             rotation?: [number, number, number] | undefined;
             contacts?: {
@@ -394257,8 +394257,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 centerMm: [number, number, number];
                 sizeMm: [number, number];
                 key?: string | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[];
             rotation: [number, number, number];
             originMm: [number, number, number];
@@ -396799,8 +396799,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 sizeMm: [number, number];
                 key?: string | undefined;
                 rotation?: [number, number, number] | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[] | undefined;
             rotation?: [number, number, number] | undefined;
             contacts?: {
@@ -398501,8 +398501,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 centerMm: [number, number, number];
                 sizeMm: [number, number];
                 key?: string | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[];
             rotation: [number, number, number];
             originMm: [number, number, number];
@@ -401043,8 +401043,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 sizeMm: [number, number];
                 key?: string | undefined;
                 rotation?: [number, number, number] | undefined;
-                elementId?: string | undefined;
                 pinId?: string | undefined;
+                elementId?: string | undefined;
             }[] | undefined;
             rotation?: [number, number, number] | undefined;
             contacts?: {
@@ -462993,15 +462993,15 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     centerMm: [number, number, number];
                     sizeMm: [number, number];
                     key?: string | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }, {
                     centerMm: [number, number, number];
                     sizeMm: [number, number];
                     key?: string | undefined;
                     rotation?: [number, number, number] | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }>, "many">>;
                 pins: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 contacts: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -463063,8 +463063,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     centerMm: [number, number, number];
                     sizeMm: [number, number];
                     key?: string | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[];
                 rotation: [number, number, number];
                 originMm: [number, number, number];
@@ -463113,8 +463113,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     sizeMm: [number, number];
                     key?: string | undefined;
                     rotation?: [number, number, number] | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[] | undefined;
                 rotation?: [number, number, number] | undefined;
                 contacts?: {
@@ -463289,8 +463289,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     centerMm: [number, number, number];
                     sizeMm: [number, number];
                     key?: string | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[];
                 rotation: [number, number, number];
                 originMm: [number, number, number];
@@ -463407,8 +463407,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     sizeMm: [number, number];
                     key?: string | undefined;
                     rotation?: [number, number, number] | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[] | undefined;
                 rotation?: [number, number, number] | undefined;
                 contacts?: {
@@ -463516,8 +463516,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     centerMm: [number, number, number];
                     sizeMm: [number, number];
                     key?: string | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[];
                 rotation: [number, number, number];
                 originMm: [number, number, number];
@@ -466058,8 +466058,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     sizeMm: [number, number];
                     key?: string | undefined;
                     rotation?: [number, number, number] | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[] | undefined;
                 rotation?: [number, number, number] | undefined;
                 contacts?: {
@@ -467760,8 +467760,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     centerMm: [number, number, number];
                     sizeMm: [number, number];
                     key?: string | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[];
                 rotation: [number, number, number];
                 originMm: [number, number, number];
@@ -470302,8 +470302,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     sizeMm: [number, number];
                     key?: string | undefined;
                     rotation?: [number, number, number] | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[] | undefined;
                 rotation?: [number, number, number] | undefined;
                 contacts?: {
@@ -474131,8 +474131,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     centerMm: [number, number, number];
                     sizeMm: [number, number];
                     key?: string | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[];
                 rotation: [number, number, number];
                 originMm: [number, number, number];
@@ -476972,8 +476972,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     sizeMm: [number, number];
                     key?: string | undefined;
                     rotation?: [number, number, number] | undefined;
-                    elementId?: string | undefined;
                     pinId?: string | undefined;
+                    elementId?: string | undefined;
                 }[] | undefined;
                 rotation?: [number, number, number] | undefined;
                 contacts?: {
@@ -507103,6 +507103,15 @@ export function normalizeChipName(chip: string): string;
  * - RC522 → MFRC522：NXP MFRC522 数据手册 Rev. 3.9，常见 RFID 读卡模块目录简写为 RC522，与 MFRC522 为同一颗芯片（wave0-sim-coverage-gap #42）。
  * - NRF24L01P → NRF24L01+：Nordic Semiconductor nRF24L01+ Product Specification v1.0 订货代码 nRF24L01P（P 即 Plus 后缀）。
  * - ADS1256IDB → ADS1256：TI ADS1256 SBAS288K Package Option Addendum，I 为工业温区、DB 为 SSOP-28 封装后缀，硅片与寄存器完全一致。
+ * - AIHMIT8 / AIHMIT8S / AIHMIT7 / AIHMIC2 → TJC：淘晶驰 TJC 系列串口屏主控芯片丝印/目录写法（AIHMI T8 / AIHMI-T8 / AIHMI-T7 / AI HMI C2 等），
+ *   统一执行淘晶驰串口屏指令集（wiki.tjc1688.com，iterb serial-hmi model=tjc）。
+ * - TP8485E / MAX485ESA / MAX485CSA → MAX485：3PEAK TP8485E 与 Maxim MAX485（19-0122，E/C 温区、SA SO-8 封装）为同引脚/同真值表 5V 半双工 RS-485 收发器。
+ * - MAX3485ESA / MAX3485EESA / MAX3485EESA+ → MAX3485：Maxim MAX3485（19-1219）SO-8 封装与 ESD 保护订货号。
+ * - SP3485E / SP3485EN / SP3485EEN / SP485E / SP485EE / SP485EEN → SP3485：MaxLinear/Exar SP3485E（3.3V）与 SP485E（5V）同系 10 Mbps 半双工 RS-485 收发器，逻辑功能表与速率上限一致。
+ * - SP3232 / SP3232EEN / SP3232EEY → SP3232E：MaxLinear SP3232E 简称与工业温区 NSOIC/TSSOP 封装订货后缀。
+ * - MAX3232E / MAX3232ESE / MAX3232CSE / MAX3232EUE / TP3232N → MAX3232：Maxim MAX3232E（19-1474 ±15kV ESD 版及封装后缀）与 3PEAK TP3232N 兼容 MAX3232 TTL↔RS-232 双通道电平转换。
+ * - ESP8266 / ESP8285 / ESP8285H16 → ESP8266EX：Espressif ESP8266 系列核心硅片型号即 ESP8266EX，ESP8285/ESP8285H16 为合封 1/2MB Flash 的同架构芯片，
+ *   非可编程主控角色（串口 WiFi 载板）走同一套 ESP8266 Non-OS AT 协议（iterb esp-at）；可编程主控先于芯片映射由 isProgrammableController 识别，不受影响。
  */
 export const CHIP_PACKAGE_ALIASES: ReadonlyMap<string, string>;
 /** 归一并按封装别名换成数据手册型号。 */
