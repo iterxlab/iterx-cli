@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 5dfbf1ba741bee24af0bcec9257d5f214add989d1b3143f6942dc1383303434d.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 dc44c90fd07f04d4acf66459d271592fdb0cff3e77c0ffbf69c9f706d3b4a47a.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -18719,6 +18719,7 @@ declare module 'cli-core:shared/catalog/project-snapshots' {
  *           indexProjectCatalogSnapshots（快照按目录合同解析并建身份索引，后读到的覆盖先读到的；不合法抛带快照路径与中文问题的 PROJECT_CATALOG_SNAPSHOT_INVALID）与 createProjectCatalogReader（只读项目、不回退元件库）。
  * [POS]: shared/catalog 的项目快照读取纯逻辑；桌面主进程（project-component-archive / ProjectCatalogReader，注入带路径守卫的 fs）
  *        与 iterx CLI（cli-core 导出，注入 node:fs）共用，仿真运行网表组装经它补回落盘时裁掉的仿真身份事实。不 import node:*。
+ * [UPDATE 2026-12-07]: readProjectComponentSnapshotFiles 按元件目录与目录内快照文件两级 Promise.all 并行读取（保持 en-US 目录次序与 part.json → sku.json → skus/*.json 确定性顺序）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { type CatalogPartRaw } from 'cli-core:shared/models/catalog-part';
@@ -19154,6 +19155,21 @@ export function parseArduinoLibrarySpec(spec: string): {
     name: string;
     version: string;
 };
+}
+
+declare module 'cli-core:shared/firmware/board-arduino-platform' {
+import { firmwareRegistry } from 'cli-core:shared/firmware/registry';
+type FirmwarePlatformResource = Extract<(typeof firmwareRegistry.resources)[number], {
+    kind: 'platform';
+}>;
+/** 板卡 → Arduino FQBN：registry 板卡自带，或同一精确板型的芯片画像（ESP8266 等 PlatformIO 路由板）。 */
+export function firmwareBoardArduinoFqbn(boardId: string): string | undefined;
+/**
+ * 板卡 → registry 里唯一钉住其 vendor:arch 的 Arduino 平台资源（版本、坐标、许可证）；没有 FQBN、没有或不唯一时为 undefined，
+ * 由调用方按自己的语义失败关闭或如实标未登记。iterb 编译目标与许可证提醒的“板卡核心”都只认这一条。
+ */
+export function firmwareBoardArduinoPlatform(boardId: string): FirmwarePlatformResource | undefined;
+export {};
 }
 
 declare module 'cli-core:shared/firmware/catalog-board-match' {
@@ -22100,7 +22116,7 @@ declare module 'cli-core:shared/firmware/iterb-libraries' {
  */
 import { type IterbDriverBypass } from 'cli-core:shared/simulation/iterb/device-catalog';
 import { type FirmwareDependencyIssue, type FirmwareDependencyResolutionOptions, type ResolvedFirmwareDependencies } from 'cli-core:shared/firmware/dependency-gate';
-import { firmwareRegistry, type FirmwareDependencyLock, type FirmwareSpec } from 'cli-core:shared/firmware/registry';
+import { type FirmwareDependencyLock, type FirmwareSpec } from 'cli-core:shared/firmware/registry';
 type LockIdentity = Pick<FirmwareDependencyLock, 'id' | 'version'>;
 /** registry 受信库锁 → iterb 库规格（Arduino 库索引里的名称 + 精确版本）；不是 registry 的精确锁时为 null。 */
 export function iterbLibrarySpecFor(lock: LockIdentity): string | null;
@@ -22138,17 +22154,7 @@ export type FirmwareLibrarySimulationBypass = Pick<IterbDriverBypass, 'driver' |
  * DEVICE_DRIVER_BYPASSED 拒绝。chip 给定时只留该芯片上的规则。空表只表示审计表里没有它的绕路记录，不等于逐库验证过。
  */
 export function firmwareLibrarySimulationBypasses(libraryId: string, chip?: string): FirmwareLibrarySimulationBypass[];
-type FirmwarePlatformResource = Extract<(typeof firmwareRegistry.resources)[number], {
-    kind: 'platform';
-}>;
-/** 板卡 → Arduino FQBN：registry 板卡自带，或同一精确板型的芯片画像（ESP8266 等 PlatformIO 路由板）。 */
-export function firmwareBoardArduinoFqbn(boardId: string): string | undefined;
-/**
- * 板卡 → registry 里唯一钉住其 vendor:arch 的 Arduino 平台资源（版本、坐标、许可证）；没有 FQBN、没有或不唯一时为 undefined，
- * 由调用方按自己的语义失败关闭或如实标未登记。iterb 编译目标与许可证提醒的“板卡核心”都只认这一条。
- */
-export function firmwareBoardArduinoPlatform(boardId: string): FirmwarePlatformResource | undefined;
-export {};
+export { firmwareBoardArduinoFqbn, firmwareBoardArduinoPlatform, } from 'cli-core:shared/firmware/board-arduino-platform';
 }
 
 declare module 'cli-core:shared/firmware/library-api' {
@@ -29811,8 +29817,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
         report: z.ZodType<{
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -29836,7 +29842,7 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -29889,8 +29895,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -29902,10 +29908,6 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -29915,6 +29917,10 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -29962,8 +29968,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
         }, z.ZodTypeDef, {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -29987,7 +29993,7 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -30040,8 +30046,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -30053,10 +30059,6 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -30066,6 +30068,10 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -30116,8 +30122,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -30141,7 +30147,7 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -30194,8 +30200,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -30207,10 +30213,6 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -30220,6 +30222,10 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -30270,8 +30276,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -30295,7 +30301,7 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -30348,8 +30354,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -30361,10 +30367,6 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -30374,6 +30376,10 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -30454,8 +30460,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -30479,7 +30485,7 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -30532,8 +30538,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -30545,10 +30551,6 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -30558,6 +30560,10 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -30619,8 +30625,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -30644,7 +30650,7 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -30697,8 +30703,8 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -30710,10 +30716,6 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -30723,6 +30725,10 @@ export const IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -35965,96 +35971,8 @@ declare module 'cli-core:shared/ipc/project-truth' {
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { z } from 'cli-core:zod/index';
-export const PROJECT_TRUTH_PATHS: readonly ["docs/00-requirement.md", "docs/01-selection.json", "src/main.ino", "board/netlist.json", "board/board.json", "board/manufacturing-settings.json", "iterx.json", "design/constraints.json", ".iterx/migrations/wiring-v2/unresolved-signals.json", "design/prototype-receipt.json", "design/mounting.json", "design/assembly-components.json", "design/structure/assembly.json"];
-/** Missing optional input is a stable fact, not a prerequisite for old projects. */
-export const PROJECT_TRUTH_OPTIONAL_PATHS: readonly (typeof PROJECT_TRUTH_PATHS)[number][];
-export const ProjectTruthPathSchema: z.ZodEnum<["docs/00-requirement.md", "docs/01-selection.json", "src/main.ino", "board/netlist.json", "board/board.json", "board/manufacturing-settings.json", "iterx.json", "design/constraints.json", ".iterx/migrations/wiring-v2/unresolved-signals.json", "design/prototype-receipt.json", "design/mounting.json", "design/assembly-components.json", "design/structure/assembly.json"]>;
-export const ProjectTruthVerdictSchema: z.ZodEnum<["passed", "failed", "blocked"]>;
-export const ProjectTruthCheckStatusSchema: z.ZodEnum<["passed", "failed", "blocked"]>;
-export const PROJECT_TRUTH_OWNERS: readonly ["requirement", "selection", "catalog_part", "catalog_sku", "project_part", "firmware_source", "firmware_manifest", "network_design", "board_design", "validation", "environment"];
-export const ProjectTruthOwnerSchema: z.ZodEnum<["requirement", "selection", "catalog_part", "catalog_sku", "project_part", "firmware_source", "firmware_manifest", "network_design", "board_design", "validation", "environment"]>;
-export const PROJECT_TRUTH_REPAIR_TOOLS: readonly ["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"];
-export const ProjectTruthRepairToolSchema: z.ZodEnum<["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"]>;
-export const ProjectTruthRepairActionSchema: z.ZodObject<{
-    id: z.ZodString;
-    actor: z.ZodEnum<["ai", "system", "user", "external"]>;
-    tool: z.ZodOptional<z.ZodEnum<["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"]>>;
-    target: z.ZodString;
-    summary: z.ZodString;
-}, "strict", z.ZodTypeAny, {
-    id: string;
-    summary: string;
-    target: string;
-    actor: "user" | "external" | "system" | "ai";
-    tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
-}, {
-    id: string;
-    summary: string;
-    target: string;
-    actor: "user" | "external" | "system" | "ai";
-    tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
-}>;
-export const ProjectTruthResolutionSchema: z.ZodObject<{
-    owner: z.ZodEnum<["requirement", "selection", "catalog_part", "catalog_sku", "project_part", "firmware_source", "firmware_manifest", "network_design", "board_design", "validation", "environment"]>;
-    canonical_source: z.ZodString;
-    missing_facts: z.ZodArray<z.ZodString, "many">;
-    mode: z.ZodEnum<["automatic", "user_choice", "external", "retryable", "manual_review"]>;
-    actions: z.ZodArray<z.ZodObject<{
-        id: z.ZodString;
-        actor: z.ZodEnum<["ai", "system", "user", "external"]>;
-        tool: z.ZodOptional<z.ZodEnum<["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"]>>;
-        target: z.ZodString;
-        summary: z.ZodString;
-    }, "strict", z.ZodTypeAny, {
-        id: string;
-        summary: string;
-        target: string;
-        actor: "user" | "external" | "system" | "ai";
-        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
-    }, {
-        id: string;
-        summary: string;
-        target: string;
-        actor: "user" | "external" | "system" | "ai";
-        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
-    }>, "many">;
-    retry_when: z.ZodEnum<["after_fact_change", "after_environment_change", "after_user_choice", "not_applicable"]>;
-    same_fingerprint: z.ZodEnum<["stop_and_report", "switch_action", "ask_user"]>;
-}, "strict", z.ZodTypeAny, {
-    owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
-    mode: "external" | "automatic" | "user_choice" | "retryable" | "manual_review";
-    actions: {
-        id: string;
-        summary: string;
-        target: string;
-        actor: "user" | "external" | "system" | "ai";
-        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
-    }[];
-    canonical_source: string;
-    missing_facts: string[];
-    retry_when: "not_applicable" | "after_fact_change" | "after_environment_change" | "after_user_choice";
-    same_fingerprint: "stop_and_report" | "switch_action" | "ask_user";
-}, {
-    owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
-    mode: "external" | "automatic" | "user_choice" | "retryable" | "manual_review";
-    actions: {
-        id: string;
-        summary: string;
-        target: string;
-        actor: "user" | "external" | "system" | "ai";
-        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
-    }[];
-    canonical_source: string;
-    missing_facts: string[];
-    retry_when: "not_applicable" | "after_fact_change" | "after_environment_change" | "after_user_choice";
-    same_fingerprint: "stop_and_report" | "switch_action" | "ask_user";
-}>;
-export const PROJECT_VERIFICATION_TARGETS: readonly ["requirements", "prototype", "selection", "firmware", "connection", "simulation", "board", "procurement", "pin-consistency", "assembly", "project"];
-export const ProjectVerificationTargetSchema: z.ZodEnum<["requirements", "prototype", "selection", "firmware", "connection", "simulation", "board", "procurement", "pin-consistency", "assembly", "project"]>;
-export type ProjectVerificationTarget = z.infer<typeof ProjectVerificationTargetSchema>;
-export const PROJECT_VERIFICATION_CHECKS: readonly ["consistency", "compile", "simulation", "board", "cost", "drc"];
-export const ProjectVerificationCheckSchema: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
-export type ProjectVerificationCheck = z.infer<typeof ProjectVerificationCheckSchema>;
+import { PROJECT_TRUTH_OPTIONAL_PATHS, PROJECT_TRUTH_OWNERS, PROJECT_TRUTH_PATHS, PROJECT_TRUTH_REPAIR_TOOLS, PROJECT_VERIFICATION_CHECKS, PROJECT_VERIFICATION_TARGETS, ProjectTruthCheckStatusSchema, ProjectTruthOwnerSchema, ProjectTruthPathSchema, ProjectTruthRepairActionSchema, ProjectTruthRepairToolSchema, ProjectTruthResolutionSchema, ProjectTruthVerdictSchema, ProjectVerificationCheckSchema, ProjectVerificationTargetSchema, type ProjectVerificationCheck, type ProjectVerificationTarget } from 'cli-core:shared/ipc/project-truth-core';
+export { PROJECT_TRUTH_OPTIONAL_PATHS, PROJECT_TRUTH_OWNERS, PROJECT_TRUTH_PATHS, PROJECT_TRUTH_REPAIR_TOOLS, PROJECT_VERIFICATION_CHECKS, PROJECT_VERIFICATION_TARGETS, ProjectTruthCheckStatusSchema, ProjectTruthOwnerSchema, ProjectTruthPathSchema, ProjectTruthRepairActionSchema, ProjectTruthRepairToolSchema, ProjectTruthResolutionSchema, ProjectTruthVerdictSchema, ProjectVerificationCheckSchema, ProjectVerificationTargetSchema, type ProjectVerificationCheck, type ProjectVerificationTarget, };
 export const PROJECT_VERIFICATION_CHECKS_BY_TARGET: Record<ProjectVerificationTarget, readonly ProjectVerificationCheck[]>;
 /** 每个交付目标实际拥有的 canonical 文件；顺序必须遵循 PROJECT_TRUTH_PATHS。 */
 export const PROJECT_TRUTH_PATHS_BY_TARGET: Record<ProjectVerificationTarget, readonly ProjectTruthPath[]>;
@@ -36128,14 +36046,14 @@ export const ProjectRecordSimulationConclusionReqSchema: z.ZodObject<{
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }, {
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }>, "many">;
         uncoveredOutputs: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
         summary: z.ZodString;
@@ -36146,8 +36064,8 @@ export const ProjectRecordSimulationConclusionReqSchema: z.ZodObject<{
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     }, {
@@ -36157,8 +36075,8 @@ export const ProjectRecordSimulationConclusionReqSchema: z.ZodObject<{
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     }>, z.ZodObject<{
@@ -36185,8 +36103,8 @@ export const ProjectRecordSimulationConclusionReqSchema: z.ZodObject<{
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     } | {
@@ -36207,8 +36125,8 @@ export const ProjectRecordSimulationConclusionReqSchema: z.ZodObject<{
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     } | {
@@ -36648,14 +36566,14 @@ export const ProjectCurrentSimulationVerificationSchema: z.ZodDiscriminatedUnion
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }, {
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }>, "many">;
         uncoveredOutputs: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
         summary: z.ZodString;
@@ -36666,8 +36584,8 @@ export const ProjectCurrentSimulationVerificationSchema: z.ZodDiscriminatedUnion
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     }, {
@@ -36677,8 +36595,8 @@ export const ProjectCurrentSimulationVerificationSchema: z.ZodDiscriminatedUnion
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     }>, z.ZodObject<{
@@ -36712,8 +36630,8 @@ export const ProjectCurrentSimulationVerificationSchema: z.ZodDiscriminatedUnion
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     } | {
@@ -36739,8 +36657,8 @@ export const ProjectCurrentSimulationVerificationSchema: z.ZodDiscriminatedUnion
             code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
             refs: string[];
             causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
-            engineCodes?: string[] | undefined;
             observableRefs?: string[] | undefined;
+            engineCodes?: string[] | undefined;
         }[];
         uncoveredOutputs?: string[] | undefined;
     } | {
@@ -36765,22 +36683,22 @@ export const ProjectTruthFileEvidenceSchema: z.ZodEffects<z.ZodObject<{
     bytes: z.ZodNullable<z.ZodNumber>;
     sha256: z.ZodNullable<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+    path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
     sha256: string | null;
     bytes: number | null;
     present: boolean;
 }, {
-    path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+    path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
     sha256: string | null;
     bytes: number | null;
     present: boolean;
 }>, {
-    path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+    path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
     sha256: string | null;
     bytes: number | null;
     present: boolean;
 }, {
-    path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+    path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
     sha256: string | null;
     bytes: number | null;
     present: boolean;
@@ -36808,13 +36726,13 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }, {
             id: string;
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }>, "many">;
         retry_when: z.ZodEnum<["after_fact_change", "after_environment_change", "after_user_choice", "not_applicable"]>;
         same_fingerprint: z.ZodEnum<["stop_and_report", "switch_action", "ask_user"]>;
@@ -36826,7 +36744,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -36840,7 +36758,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -36851,7 +36769,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
     id: string;
     status: "passed" | "failed" | "blocked";
     summary: string;
-    paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+    paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
     fingerprint?: string | undefined;
     resolution?: {
         owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -36861,7 +36779,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -36873,7 +36791,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
     id: string;
     status: "passed" | "failed" | "blocked";
     summary: string;
-    paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+    paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
     fingerprint?: string | undefined;
     resolution?: {
         owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -36883,7 +36801,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -36906,22 +36824,22 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         bytes: z.ZodNullable<z.ZodNumber>;
         sha256: z.ZodNullable<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
     }, {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
     }>, {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
     }, {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
@@ -36949,13 +36867,13 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }, {
                 id: string;
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }>, "many">;
             retry_when: z.ZodEnum<["after_fact_change", "after_environment_change", "after_user_choice", "not_applicable"]>;
             same_fingerprint: z.ZodEnum<["stop_and_report", "switch_action", "ask_user"]>;
@@ -36967,7 +36885,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -36981,7 +36899,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -36992,7 +36910,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         id: string;
         status: "passed" | "failed" | "blocked";
         summary: string;
-        paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
         resolution?: {
             owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -37002,7 +36920,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -37014,7 +36932,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         id: string;
         status: "passed" | "failed" | "blocked";
         summary: string;
-        paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
         resolution?: {
             owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -37024,7 +36942,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -37037,7 +36955,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     kind: "iterx_project_truth_inspection";
     target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
     files: {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
@@ -37046,7 +36964,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         id: string;
         status: "passed" | "failed" | "blocked";
         summary: string;
-        paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
         resolution?: {
             owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -37056,7 +36974,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -37073,7 +36991,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     kind: "iterx_project_truth_inspection";
     target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
     files: {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
@@ -37082,7 +37000,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         id: string;
         status: "passed" | "failed" | "blocked";
         summary: string;
-        paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
         resolution?: {
             owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -37092,7 +37010,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -37109,7 +37027,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     kind: "iterx_project_truth_inspection";
     target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
     files: {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
@@ -37118,7 +37036,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         id: string;
         status: "passed" | "failed" | "blocked";
         summary: string;
-        paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
         resolution?: {
             owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -37128,7 +37046,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -37145,7 +37063,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     kind: "iterx_project_truth_inspection";
     target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
     files: {
-        path: "src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
+        path: "src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json";
         sha256: string | null;
         bytes: number | null;
         present: boolean;
@@ -37154,7 +37072,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         id: string;
         status: "passed" | "failed" | "blocked";
         summary: string;
-        paths: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
         resolution?: {
             owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
@@ -37164,7 +37082,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -37188,6 +37106,106 @@ export type ProjectTruthFileEvidence = z.infer<typeof ProjectTruthFileEvidenceSc
 export type ProjectTruthCheck = z.infer<typeof ProjectTruthCheckSchema>;
 export type ProjectInspectTruthReq = z.infer<typeof ProjectInspectTruthReqSchema>;
 export type ProjectTruthInspectionResult = z.infer<typeof ProjectTruthInspectionResultSchema>;
+}
+
+declare module 'cli-core:shared/ipc/project-truth-core' {
+/**
+ * [INPUT]: 仅依赖 zod，无仿真因果、结论或设备目录依赖。
+ * [OUTPUT]: 对外提供 PROJECT_TRUTH_PATHS、PROJECT_TRUTH_OPTIONAL_PATHS、ProjectTruthPathSchema、ProjectTruthVerdictSchema、ProjectTruthOwnerSchema、ProjectTruthRepairToolSchema、ProjectTruthRepairActionSchema、ProjectTruthResolutionSchema、PROJECT_VERIFICATION_TARGETS、ProjectVerificationTargetSchema、PROJECT_VERIFICATION_CHECKS、ProjectVerificationCheckSchema 及对应类型。
+ * [POS]: packages/shared/src/ipc 的项目真相基础合同叶子；由 ipc/project-truth.ts 原样再导出，同时供 project-verification/report.ts 在不拖入仿真因果与设备目录子树的前提下解析验收回执。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { z } from 'cli-core:zod/index';
+export const PROJECT_TRUTH_PATHS: readonly ["docs/00-requirement.md", "docs/01-selection.json", "src/main.ino", "board/netlist.json", "board/board.json", "board/manufacturing-settings.json", "iterx.json", "design/constraints.json", ".iterx/migrations/wiring-v2/unresolved-signals.json", "design/prototype-receipt.json", "design/mounting.json", "design/assembly-components.json", "design/structure/assembly.json"];
+/** Missing optional input is a stable fact, not a prerequisite for old projects. */
+export const PROJECT_TRUTH_OPTIONAL_PATHS: readonly (typeof PROJECT_TRUTH_PATHS)[number][];
+export const ProjectTruthPathSchema: z.ZodEnum<["docs/00-requirement.md", "docs/01-selection.json", "src/main.ino", "board/netlist.json", "board/board.json", "board/manufacturing-settings.json", "iterx.json", "design/constraints.json", ".iterx/migrations/wiring-v2/unresolved-signals.json", "design/prototype-receipt.json", "design/mounting.json", "design/assembly-components.json", "design/structure/assembly.json"]>;
+export const ProjectTruthVerdictSchema: z.ZodEnum<["passed", "failed", "blocked"]>;
+export const ProjectTruthCheckStatusSchema: z.ZodEnum<["passed", "failed", "blocked"]>;
+export const PROJECT_TRUTH_OWNERS: readonly ["requirement", "selection", "catalog_part", "catalog_sku", "project_part", "firmware_source", "firmware_manifest", "network_design", "board_design", "validation", "environment"];
+export const ProjectTruthOwnerSchema: z.ZodEnum<["requirement", "selection", "catalog_part", "catalog_sku", "project_part", "firmware_source", "firmware_manifest", "network_design", "board_design", "validation", "environment"]>;
+export const PROJECT_TRUTH_REPAIR_TOOLS: readonly ["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"];
+export const ProjectTruthRepairToolSchema: z.ZodEnum<["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"]>;
+export const ProjectTruthRepairActionSchema: z.ZodObject<{
+    id: z.ZodString;
+    actor: z.ZodEnum<["ai", "system", "user", "external"]>;
+    tool: z.ZodOptional<z.ZodEnum<["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"]>>;
+    target: z.ZodString;
+    summary: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    id: string;
+    summary: string;
+    target: string;
+    actor: "user" | "external" | "system" | "ai";
+    tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
+}, {
+    id: string;
+    summary: string;
+    target: string;
+    actor: "user" | "external" | "system" | "ai";
+    tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
+}>;
+export const ProjectTruthResolutionSchema: z.ZodObject<{
+    owner: z.ZodEnum<["requirement", "selection", "catalog_part", "catalog_sku", "project_part", "firmware_source", "firmware_manifest", "network_design", "board_design", "validation", "environment"]>;
+    canonical_source: z.ZodString;
+    missing_facts: z.ZodArray<z.ZodString, "many">;
+    mode: z.ZodEnum<["automatic", "user_choice", "external", "retryable", "manual_review"]>;
+    actions: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        actor: z.ZodEnum<["ai", "system", "user", "external"]>;
+        tool: z.ZodOptional<z.ZodEnum<["search_catalog_parts", "get_catalog_part", "compile_project_simulation_part", "write_project_files", "patch_project_files", "generate_board", "compile_current_project", "control_project_simulation", "recommend_purchase_candidates", "request_custom_part_upload", "verify_iterx_project"]>>;
+        target: z.ZodString;
+        summary: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        id: string;
+        summary: string;
+        target: string;
+        actor: "user" | "external" | "system" | "ai";
+        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
+    }, {
+        id: string;
+        summary: string;
+        target: string;
+        actor: "user" | "external" | "system" | "ai";
+        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
+    }>, "many">;
+    retry_when: z.ZodEnum<["after_fact_change", "after_environment_change", "after_user_choice", "not_applicable"]>;
+    same_fingerprint: z.ZodEnum<["stop_and_report", "switch_action", "ask_user"]>;
+}, "strict", z.ZodTypeAny, {
+    owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
+    mode: "external" | "automatic" | "user_choice" | "retryable" | "manual_review";
+    actions: {
+        id: string;
+        summary: string;
+        target: string;
+        actor: "user" | "external" | "system" | "ai";
+        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
+    }[];
+    canonical_source: string;
+    missing_facts: string[];
+    retry_when: "not_applicable" | "after_fact_change" | "after_environment_change" | "after_user_choice";
+    same_fingerprint: "stop_and_report" | "switch_action" | "ask_user";
+}, {
+    owner: "validation" | "selection" | "environment" | "project_part" | "requirement" | "catalog_part" | "catalog_sku" | "firmware_source" | "firmware_manifest" | "network_design" | "board_design";
+    mode: "external" | "automatic" | "user_choice" | "retryable" | "manual_review";
+    actions: {
+        id: string;
+        summary: string;
+        target: string;
+        actor: "user" | "external" | "system" | "ai";
+        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
+    }[];
+    canonical_source: string;
+    missing_facts: string[];
+    retry_when: "not_applicable" | "after_fact_change" | "after_environment_change" | "after_user_choice";
+    same_fingerprint: "stop_and_report" | "switch_action" | "ask_user";
+}>;
+export const PROJECT_VERIFICATION_TARGETS: readonly ["requirements", "prototype", "selection", "firmware", "connection", "simulation", "board", "procurement", "pin-consistency", "assembly", "project"];
+export const ProjectVerificationTargetSchema: z.ZodEnum<["requirements", "prototype", "selection", "firmware", "connection", "simulation", "board", "procurement", "pin-consistency", "assembly", "project"]>;
+export type ProjectVerificationTarget = z.infer<typeof ProjectVerificationTargetSchema>;
+export const PROJECT_VERIFICATION_CHECKS: readonly ["consistency", "compile", "simulation", "board", "cost", "drc"];
+export const ProjectVerificationCheckSchema: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
+export type ProjectVerificationCheck = z.infer<typeof ProjectVerificationCheckSchema>;
 }
 
 declare module 'cli-core:shared/ipc/project-verify' {
@@ -37346,8 +37364,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
         report: z.ZodType<{
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -37371,7 +37389,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -37424,8 +37442,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -37437,10 +37455,6 @@ export const ProjectVerifyResSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -37450,6 +37464,10 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -37497,8 +37515,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
         }, z.ZodTypeDef, {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -37522,7 +37540,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -37575,8 +37593,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -37588,10 +37606,6 @@ export const ProjectVerifyResSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -37601,6 +37615,10 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -37651,8 +37669,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -37676,7 +37694,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -37729,8 +37747,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -37742,10 +37760,6 @@ export const ProjectVerifyResSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -37755,6 +37769,10 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -37805,8 +37823,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -37830,7 +37848,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -37883,8 +37901,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -37896,10 +37914,6 @@ export const ProjectVerifyResSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -37909,6 +37923,10 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -37989,8 +38007,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -38014,7 +38032,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -38067,8 +38085,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -38080,10 +38098,6 @@ export const ProjectVerifyResSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -38093,6 +38107,10 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -38153,8 +38171,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
         report: {
             kind: "iterx_project_verification";
             scope: {
-                target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-                out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+                out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
                 statement: string;
             };
             summary: {
@@ -38178,7 +38196,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                         summary: string;
                         target: string;
                         actor: "user" | "external" | "system" | "ai";
-                        tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                        tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                     }[];
                     canonical_source: string;
                     missing_facts: string[];
@@ -38231,8 +38249,8 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 } | undefined;
             }[];
             verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-            input_digest: string | null;
             project_path: string | null;
+            input_digest: string | null;
             requested_require_simulation_change: boolean | null;
             effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
             actual_run: boolean;
@@ -38244,10 +38262,6 @@ export const ProjectVerifyResSchema: z.ZodObject<{
             unverifiable?: z.objectOutputType<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
-            uncovered_outputs?: {
-                ref: string;
-                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-            }[] | undefined;
             functional_acceptance?: {
                 status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
                 scope: string;
@@ -38257,6 +38271,10 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 unconfirmed: string[];
                 interface_only: string[];
             } | undefined;
+            uncovered_outputs?: {
+                ref: string;
+                check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+            }[] | undefined;
             requirement_drift?: {
                 path: string;
                 name: string;
@@ -51969,7 +51987,7 @@ export type SimRuntimeStartReq = z.infer<typeof SimRuntimeStartReqSchema>;
 export const SimRuntimeStartResSchema: z.ZodObject<{
     sessionId: z.ZodString;
     engine: z.ZodEnum<["none", "avr8js", "esp-emu-wasm", "esp8266-qemu", "esp32-qemu", "stm32-qemu", "component-preview", "iterb"]>;
-    family: z.ZodEnum<["avr", "esp8266", "esp32", "stm32", "rp2040", "generic", "none"]>;
+    family: z.ZodEnum<["avr", "esp8266", "esp32", "stm32", "rp2040", "samd", "nrf52", "renesas", "sam", "generic", "none"]>;
     mode: z.ZodEnum<["firmware", "component-preview", "blocked"]>;
     /** false: host accepted the session but firmware has not produced execution evidence yet. */
     started: z.ZodOptional<z.ZodBoolean>;
@@ -52117,7 +52135,7 @@ export const SimRuntimeStartResSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     engine: "none" | "iterb" | "avr8js" | "esp-emu-wasm" | "esp8266-qemu" | "esp32-qemu" | "stm32-qemu" | "component-preview";
     mode: "blocked" | "firmware" | "component-preview";
-    family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "stm32" | "generic";
+    family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "sam" | "stm32" | "samd" | "nrf52" | "renesas" | "generic";
     sessionId: string;
     peripheralBridge: "none" | "serial" | "component-preview" | "direct-gpio";
     reason?: string | undefined;
@@ -52165,7 +52183,7 @@ export const SimRuntimeStartResSchema: z.ZodObject<{
 }, {
     engine: "none" | "iterb" | "avr8js" | "esp-emu-wasm" | "esp8266-qemu" | "esp32-qemu" | "stm32-qemu" | "component-preview";
     mode: "blocked" | "firmware" | "component-preview";
-    family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "stm32" | "generic";
+    family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "sam" | "stm32" | "samd" | "nrf52" | "renesas" | "generic";
     sessionId: string;
     peripheralBridge: "none" | "serial" | "component-preview" | "direct-gpio";
     reason?: string | undefined;
@@ -54343,7 +54361,7 @@ export const SimEventSchema: z.ZodObject<{
     execution: z.ZodOptional<z.ZodObject<{
         sessionId: z.ZodString;
         engine: z.ZodEnum<["none", "avr8js", "esp-emu-wasm", "esp8266-qemu", "esp32-qemu", "stm32-qemu", "component-preview", "iterb"]>;
-        family: z.ZodEnum<["avr", "esp8266", "esp32", "stm32", "rp2040", "generic", "none"]>;
+        family: z.ZodEnum<["avr", "esp8266", "esp32", "stm32", "rp2040", "samd", "nrf52", "renesas", "sam", "generic", "none"]>;
         mode: z.ZodEnum<["firmware", "component-preview", "blocked"]>;
         /** false: host accepted the session but firmware has not produced execution evidence yet. */
         started: z.ZodOptional<z.ZodBoolean>;
@@ -54491,7 +54509,7 @@ export const SimEventSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         engine: "none" | "iterb" | "avr8js" | "esp-emu-wasm" | "esp8266-qemu" | "esp32-qemu" | "stm32-qemu" | "component-preview";
         mode: "blocked" | "firmware" | "component-preview";
-        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "stm32" | "generic";
+        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "sam" | "stm32" | "samd" | "nrf52" | "renesas" | "generic";
         sessionId: string;
         peripheralBridge: "none" | "serial" | "component-preview" | "direct-gpio";
         reason?: string | undefined;
@@ -54539,7 +54557,7 @@ export const SimEventSchema: z.ZodObject<{
     }, {
         engine: "none" | "iterb" | "avr8js" | "esp-emu-wasm" | "esp8266-qemu" | "esp32-qemu" | "stm32-qemu" | "component-preview";
         mode: "blocked" | "firmware" | "component-preview";
-        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "stm32" | "generic";
+        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "sam" | "stm32" | "samd" | "nrf52" | "renesas" | "generic";
         sessionId: string;
         peripheralBridge: "none" | "serial" | "component-preview" | "direct-gpio";
         reason?: string | undefined;
@@ -54653,7 +54671,7 @@ export const SimEventSchema: z.ZodObject<{
     execution?: {
         engine: "none" | "iterb" | "avr8js" | "esp-emu-wasm" | "esp8266-qemu" | "esp32-qemu" | "stm32-qemu" | "component-preview";
         mode: "blocked" | "firmware" | "component-preview";
-        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "stm32" | "generic";
+        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "sam" | "stm32" | "samd" | "nrf52" | "renesas" | "generic";
         sessionId: string;
         peripheralBridge: "none" | "serial" | "component-preview" | "direct-gpio";
         reason?: string | undefined;
@@ -54731,7 +54749,7 @@ export const SimEventSchema: z.ZodObject<{
     execution?: {
         engine: "none" | "iterb" | "avr8js" | "esp-emu-wasm" | "esp8266-qemu" | "esp32-qemu" | "stm32-qemu" | "component-preview";
         mode: "blocked" | "firmware" | "component-preview";
-        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "stm32" | "generic";
+        family: "none" | "avr" | "esp32" | "esp8266" | "rp2040" | "sam" | "stm32" | "samd" | "nrf52" | "renesas" | "generic";
         sessionId: string;
         peripheralBridge: "none" | "serial" | "component-preview" | "direct-gpio";
         reason?: string | undefined;
@@ -95229,6 +95247,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95239,7 +95258,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -95307,6 +95325,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95317,7 +95336,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -95385,6 +95403,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95395,7 +95414,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -95463,6 +95481,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95473,7 +95492,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -95541,6 +95559,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95551,7 +95570,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -95619,6 +95637,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95629,7 +95648,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>>;
     /** Catalog 引脚语义或旧项目投影；项目 project_part 引脚运行时由 selection 派生。 */
@@ -95768,6 +95786,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95778,7 +95797,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     catalog_ref?: string | undefined;
@@ -95872,6 +95890,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95882,7 +95901,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     catalog_ref?: string | undefined;
@@ -95976,6 +95994,7 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -95986,7 +96005,6 @@ export const NetlistComponentSchema: z.ZodEffects<z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     catalog_ref?: string | undefined;
@@ -96588,6 +96606,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -96598,7 +96617,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -96666,6 +96684,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -96676,7 +96695,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -96744,6 +96762,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -96754,7 +96773,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -96822,6 +96840,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -96832,7 +96851,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -96900,6 +96918,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -96910,7 +96929,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -96978,6 +96996,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -96988,7 +97007,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>>;
         /** Catalog 引脚语义或旧项目投影；项目 project_part 引脚运行时由 selection 派生。 */
@@ -97127,6 +97145,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -97137,7 +97156,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -97231,6 +97249,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -97241,7 +97260,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -97335,6 +97353,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -97345,7 +97364,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -97562,6 +97580,7 @@ export const BoardNetlistSchema: z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -97572,7 +97591,6 @@ export const BoardNetlistSchema: z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -98095,6 +98113,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98105,7 +98124,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -98173,6 +98191,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98183,7 +98202,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -98251,6 +98269,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98261,7 +98280,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -98329,6 +98347,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98339,7 +98358,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -98407,6 +98425,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98417,7 +98436,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -98485,6 +98503,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98495,7 +98514,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>>;
         /** Catalog 引脚语义或旧项目投影；项目 project_part 引脚运行时由 selection 派生。 */
@@ -98634,6 +98652,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98644,7 +98663,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -98738,6 +98756,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98748,7 +98767,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -98842,6 +98860,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -98852,7 +98871,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -99069,6 +99087,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -99079,7 +99098,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -99208,6 +99226,7 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -99218,7 +99237,6 @@ export const BoardNetlistWriteSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         catalog_ref?: string | undefined;
@@ -171902,6 +171920,7 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                     startup?: string[] | undefined;
                 } | undefined;
+                oscillator_hz?: number | undefined;
                 modbus?: {
                     address: number;
                     input?: Record<string, number> | undefined;
@@ -171912,7 +171931,6 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     pin_id: string;
                     center: number;
                 }[] | undefined;
-                oscillator_hz?: number | undefined;
                 delay_ms?: number | undefined;
             } | undefined;
             catalog_ref?: string | undefined;
@@ -172035,6 +172053,7 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                     startup?: string[] | undefined;
                 } | undefined;
+                oscillator_hz?: number | undefined;
                 modbus?: {
                     address: number;
                     input?: Record<string, number> | undefined;
@@ -172045,7 +172064,6 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     pin_id: string;
                     center: number;
                 }[] | undefined;
-                oscillator_hz?: number | undefined;
                 delay_ms?: number | undefined;
             } | undefined;
             board_mounting?: "off_board" | {
@@ -172164,6 +172182,7 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                     startup?: string[] | undefined;
                 } | undefined;
+                oscillator_hz?: number | undefined;
                 modbus?: {
                     address: number;
                     input?: Record<string, number> | undefined;
@@ -172174,7 +172193,6 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     pin_id: string;
                     center: number;
                 }[] | undefined;
-                oscillator_hz?: number | undefined;
                 delay_ms?: number | undefined;
             } | undefined;
             iface?: string | undefined;
@@ -174125,6 +174143,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
 }
 
 declare module 'cli-core:shared/models/requirement-features' {
+import { isFunctionalRequirementHeading, REQUIREMENT_FEATURES_SOURCE_PATH } from 'cli-core:shared/models/requirement-headings';
 import { MISSING_ASSERTION_FORMS, type SimulationCausalPlan, type SimulationVerification, type UnverifiableRequirementReasonCode } from 'cli-core:shared/models/simulation-causal';
 import type { SimulationObservedAssertion } from 'cli-core:shared/models/prototype-design';
 import type { CausalVerification } from 'cli-core:shared/models/simulation-causal-verification';
@@ -174134,8 +174153,8 @@ import type { PlanAuthoringSyntax } from 'cli-core:shared/simulation/authoring-t
 import type { IterbObservation } from 'cli-core:shared/simulation/iterb/device-catalog';
 /** 只读取真实运行结果；baseline 与输入后的属性都保留，不以 covers 或元件名称推定已求值。 */
 export function causalEvaluatedAssertions(causal: CausalVerification | null | undefined): SimulationObservedAssertion[];
-/** 功能项的来源文档：项目需求正文。 */
-export const REQUIREMENT_FEATURES_SOURCE_PATH = "docs/00-requirement.md";
+/** 功能项的来源文档：项目需求正文（由零依赖叶子 requirement-headings.ts 定义并原样再导出）。 */
+export { REQUIREMENT_FEATURES_SOURCE_PATH };
 /**
  * Ignore Markdown line wrapping and indentation; every non-whitespace character must match.
  * 去掉引用标注前缀与外层引号后比对：11-19 BLE 实测模型写 “需求：按住说话键 1 秒内至少收到 20 条语音通知”，原文逐字在需求里，只因前缀被拒。
@@ -174215,11 +174234,7 @@ export function betweenRequirementQuoteIssues(assertions: readonly {
     path: string;
     message: string;
 }[];
-/**
- * 这一行是否是功能需求章节标题：只有章节边界（Markdown 标题、整行粗体或编号粗体）才是标题；
- * 列表项与正文段落即使以“核心功能：…”开头也是内容（如产品事实列表），不开启功能章节。
- */
-export function isFunctionalRequirementHeading(line: string): boolean;
+export { isFunctionalRequirementHeading };
 export type RequirementFeatureItem = {
     id: string;
     text: string;
@@ -174460,7 +174475,24 @@ export type RequirementCoverageStatus = {
 };
 /** 逐功能项的覆盖状态，按 F 编号排序；每个功能项只属于一个分组（与覆盖规则的分组互斥一致）。 */
 export function requirementCoverageStatuses(coverage: SimulationRequirementCoverage): RequirementCoverageStatus[];
-export {};
+}
+
+declare module 'cli-core:shared/models/requirement-headings' {
+/**
+ * [INPUT]: 零外部依赖；接收需求 Markdown 的单行文本。
+ * [OUTPUT]: 对外提供 REQUIREMENT_FEATURES_SOURCE_PATH（docs/00-requirement.md）、isSectionBoundary 与 isFunctionalRequirementHeading（功能章节标题识别，需求正文诊断与仿真需求覆盖共享同一判据）。
+ * [POS]: shared/models 的零依赖轻量叶子，由 models/requirement-features.ts 与 ipc/boot.ts 再导出，避免需求页诊断与待核对面板仅为识别功能章节标题或需求路径而拉入仿真设备目录与断言合同。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+/** 功能项的来源文档：项目需求正文。 */
+export const REQUIREMENT_FEATURES_SOURCE_PATH = "docs/00-requirement.md";
+/** 章节边界：Markdown 标题，或整行粗体（含编号粗体，如 “5. **非功能需求**”）。 */
+export function isSectionBoundary(line: string): boolean;
+/**
+ * 这一行是否是功能需求章节标题：只有章节边界（Markdown 标题、整行粗体或编号粗体）才是标题；
+ * 列表项与正文段落即使以“核心功能：…”开头也是内容（如产品事实列表），不开启功能章节。
+ */
+export function isFunctionalRequirementHeading(line: string): boolean;
 }
 
 declare module 'cli-core:shared/models/selection' {
@@ -175224,6 +175256,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175234,7 +175267,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -175302,6 +175334,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175312,7 +175345,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -175380,6 +175412,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175390,7 +175423,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -175458,6 +175490,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175468,7 +175501,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -175536,6 +175568,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175546,7 +175579,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -175614,6 +175646,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175624,7 +175657,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>>;
     firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
@@ -175726,6 +175758,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175736,7 +175769,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     board_mounting?: "off_board" | {
@@ -175847,6 +175879,7 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -175857,7 +175890,6 @@ export const CatalogSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     board_mounting?: "off_board" | {
@@ -176331,6 +176363,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -176341,7 +176374,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -176409,6 +176441,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -176419,7 +176452,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -176487,6 +176519,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -176497,7 +176530,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -176565,6 +176597,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -176575,7 +176608,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -176643,6 +176675,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -176653,7 +176686,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -176721,6 +176753,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -176731,7 +176764,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>>;
     /** project part 对应的真实成品模块采购证据，不把虚拟设计价格伪装成 Catalog 事实。 */
@@ -176976,6 +177008,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -176986,7 +177019,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     iface?: string | undefined;
@@ -177107,6 +177139,7 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -177117,7 +177150,6 @@ export const VirtualSelectionItemSchema: z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     iface?: string | undefined;
@@ -177717,6 +177749,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -177727,7 +177760,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -177795,6 +177827,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -177805,7 +177838,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -177873,6 +177905,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -177883,7 +177916,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -177951,6 +177983,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -177961,7 +177994,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -178029,6 +178061,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -178039,7 +178072,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -178107,6 +178139,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -178117,7 +178150,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>>;
     firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
@@ -178219,6 +178251,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -178229,7 +178262,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     board_mounting?: "off_board" | {
@@ -178340,6 +178372,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -178350,7 +178383,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     board_mounting?: "off_board" | {
@@ -178823,6 +178855,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -178833,7 +178866,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -178901,6 +178933,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -178911,7 +178944,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -178979,6 +179011,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -178989,7 +179022,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -179057,6 +179089,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -179067,7 +179100,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>, {
         display?: {
@@ -179135,6 +179167,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -179145,7 +179178,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }, {
         display?: {
@@ -179213,6 +179245,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -179223,7 +179256,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     }>>;
     /** project part 对应的真实成品模块采购证据，不把虚拟设计价格伪装成 Catalog 事实。 */
@@ -179468,6 +179500,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -179478,7 +179511,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center: number;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     iface?: string | undefined;
@@ -179599,6 +179631,7 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             encoding?: "utf-8" | "latin1" | "gbk" | undefined;
             startup?: string[] | undefined;
         } | undefined;
+        oscillator_hz?: number | undefined;
         modbus?: {
             address: number;
             input?: Record<string, number> | undefined;
@@ -179609,7 +179642,6 @@ export const SelectionItemSchema: z.ZodUnion<[z.ZodObject<{
             pin_id: string;
             center?: number | undefined;
         }[] | undefined;
-        oscillator_hz?: number | undefined;
         delay_ms?: number | undefined;
     } | undefined;
     iface?: string | undefined;
@@ -180233,6 +180265,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180243,7 +180276,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -180311,6 +180343,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180321,7 +180354,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -180389,6 +180421,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180399,7 +180432,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -180467,6 +180499,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180477,7 +180510,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -180545,6 +180577,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180555,7 +180588,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -180623,6 +180655,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180633,7 +180666,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>>;
         firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
@@ -180735,6 +180767,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180745,7 +180778,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -180856,6 +180888,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -180866,7 +180899,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -181339,6 +181371,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -181349,7 +181382,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -181417,6 +181449,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -181427,7 +181460,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -181495,6 +181527,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -181505,7 +181538,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -181573,6 +181605,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -181583,7 +181616,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -181651,6 +181683,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -181661,7 +181694,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -181729,6 +181761,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -181739,7 +181772,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>>;
         /** project part 对应的真实成品模块采购证据，不把虚拟设计价格伪装成 Catalog 事实。 */
@@ -181984,6 +182016,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -181994,7 +182027,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -182115,6 +182147,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -182125,7 +182158,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -182243,6 +182275,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -182253,7 +182286,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -182372,6 +182404,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -182382,7 +182415,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -182504,6 +182536,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -182514,7 +182547,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -182633,6 +182665,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -182643,7 +182676,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -182767,6 +182799,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -182777,7 +182810,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -182896,6 +182928,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -182906,7 +182939,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -183028,6 +183060,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -183038,7 +183071,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -183157,6 +183189,7 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -183167,7 +183200,6 @@ export const SelectionDraftSchema: z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -183776,6 +183808,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -183786,7 +183819,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -183854,6 +183886,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -183864,7 +183897,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -183932,6 +183964,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -183942,7 +183975,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -184010,6 +184042,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -184020,7 +184053,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -184088,6 +184120,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -184098,7 +184131,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -184166,6 +184198,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -184176,7 +184209,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>>;
         firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
@@ -184278,6 +184310,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -184288,7 +184321,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -184399,6 +184431,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -184409,7 +184442,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -184882,6 +184914,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -184892,7 +184925,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -184960,6 +184992,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -184970,7 +185003,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -185038,6 +185070,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185048,7 +185081,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -185116,6 +185148,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185126,7 +185159,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>, {
             display?: {
@@ -185194,6 +185226,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185204,7 +185237,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }, {
             display?: {
@@ -185272,6 +185304,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185282,7 +185315,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         }>>;
         /** project part 对应的真实成品模块采购证据，不把虚拟设计价格伪装成 Catalog 事实。 */
@@ -185527,6 +185559,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185537,7 +185570,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -185658,6 +185690,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185668,7 +185701,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -185803,6 +185835,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185813,7 +185846,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -185932,6 +185964,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -185942,7 +185975,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -186066,6 +186098,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186076,7 +186109,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -186195,6 +186227,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186205,7 +186238,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -186331,6 +186363,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186341,7 +186374,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -186460,6 +186492,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186470,7 +186503,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -186594,6 +186626,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186604,7 +186637,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -186723,6 +186755,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186733,7 +186766,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center?: number | undefined;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -186859,6 +186891,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186869,7 +186902,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         board_mounting?: "off_board" | {
@@ -186988,6 +187020,7 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 encoding?: "utf-8" | "latin1" | "gbk" | undefined;
                 startup?: string[] | undefined;
             } | undefined;
+            oscillator_hz?: number | undefined;
             modbus?: {
                 address: number;
                 input?: Record<string, number> | undefined;
@@ -186998,7 +187031,6 @@ export const SelectionDocumentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
                 pin_id: string;
                 center: number;
             }[] | undefined;
-            oscillator_hz?: number | undefined;
             delay_ms?: number | undefined;
         } | undefined;
         iface?: string | undefined;
@@ -187118,6 +187150,52 @@ export function netlistHasPersistedProjectPart(netlist: BoardNetlist): boolean;
 export const ADOPTED_SIMULATION_IDENTITY_KEYS: readonly ["chip", "chips", "active", "active_level", "simulation_models", "technical_specs", "display_panel"];
 export function hydrateNetlistAdoptedIdentity(netlist: BoardNetlist, readAdoptedPart: (reference: string) => Promise<unknown>): Promise<BoardNetlist>;
 export {};
+}
+
+declare module 'cli-core:shared/models/simulation-capability-gaps' {
+/**
+ * [INPUT]: 仅依赖 zod，无其他业务模型或仿真设备目录依赖。
+ * [OUTPUT]: 对外提供 SIMULATION_CAPABILITY_GAP_CODES、SIMULATION_CAPABILITY_CAUSES、SIMULATION_INPUT_DETERMINED_BLOCKS、SimulationCapabilityGapSchema 及对应类型。
+ * [POS]: packages/shared/src/models 的仿真能力缺口常量与 schema 轻量叶子；由 simulation-causal-verification.ts 与 simulation-conclusion.ts 原样再导出，同时供 project-verification/report.ts 在不拖入整棵因果验证与设备目录子树的前提下解析验收回执。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { z } from 'cli-core:zod/index';
+export const SIMULATION_CAPABILITY_GAP_CODES: readonly ["ENGINE_CONTROLLED_CLOCK_UNSUPPORTED", "OUTPUT_NOT_OBSERVABLE", "COMPONENT_MODEL_UNAVAILABLE", "INPUT_CHANNEL_NOT_INJECTABLE", "NETWORK_UNVERIFIABLE", "ENGINE_INPUT_UNSUPPORTED", "DEEP_SLEEP_WAKE_UNMODELLED", "EMULATOR_DEFECT"];
+export type SimulationCapabilityGapCode = (typeof SIMULATION_CAPABILITY_GAP_CODES)[number];
+export const SIMULATION_CAPABILITY_CAUSES: readonly ["ble", "wifi", "serial", "serial-camera", "chip-serial-only", "tls", "wifi-portal", "wifi-credentials", "wifi-unobservable", "undeclared-host", "unmodeled-peer"];
+export type SimulationCapabilityCause = (typeof SIMULATION_CAPABILITY_CAUSES)[number];
+export type SimulationCapabilityGap = {
+    code: SimulationCapabilityGapCode;
+    refs: string[];
+    causes?: SimulationCapabilityCause[];
+    /** 具体事实句（如“固件向 api.x.com:443 发起加密连接，仿真不伪造 HTTPS，此部分需真机验证”），原样转述给用户。 */
+    details?: string[];
+    /** 仅 OUTPUT_NOT_OBSERVABLE：本次运行引擎在受控时钟下真实可观测的输出（inputContract.scenario.outputRefs）。 */
+    observableRefs?: string[];
+    /** iterb 给出的具体原因码（unsupported[].code，如 DEVICE_DRIVER_BYPASSED）；只增补说明，不改变 code。 */
+    engineCodes?: string[];
+};
+export const SIMULATION_INPUT_DETERMINED_BLOCKS: readonly ["BEHAVIOR_ASSERTION_MISSING_OR_INVALID", "INPUT_REJECTED_BY_PROJECT"];
+export type SimulationInputDeterminedBlock = (typeof SIMULATION_INPUT_DETERMINED_BLOCKS)[number];
+export const SimulationCapabilityGapSchema: z.ZodObject<{
+    code: z.ZodEnum<["ENGINE_CONTROLLED_CLOCK_UNSUPPORTED", "OUTPUT_NOT_OBSERVABLE", "COMPONENT_MODEL_UNAVAILABLE", "INPUT_CHANNEL_NOT_INJECTABLE", "NETWORK_UNVERIFIABLE", "ENGINE_INPUT_UNSUPPORTED", "DEEP_SLEEP_WAKE_UNMODELLED", "EMULATOR_DEFECT"]>;
+    refs: z.ZodArray<z.ZodString, "many">;
+    causes: z.ZodOptional<z.ZodArray<z.ZodEnum<["ble", "wifi", "serial", "serial-camera", "chip-serial-only", "tls", "wifi-portal", "wifi-credentials", "wifi-unobservable", "undeclared-host", "unmodeled-peer"]>, "many">>;
+    observableRefs: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    engineCodes: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+}, "strict", z.ZodTypeAny, {
+    code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
+    refs: string[];
+    causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
+    observableRefs?: string[] | undefined;
+    engineCodes?: string[] | undefined;
+}, {
+    code: "COMPONENT_MODEL_UNAVAILABLE" | "OUTPUT_NOT_OBSERVABLE" | "ENGINE_CONTROLLED_CLOCK_UNSUPPORTED" | "INPUT_CHANNEL_NOT_INJECTABLE" | "NETWORK_UNVERIFIABLE" | "ENGINE_INPUT_UNSUPPORTED" | "DEEP_SLEEP_WAKE_UNMODELLED" | "EMULATOR_DEFECT";
+    refs: string[];
+    causes?: ("wifi" | "ble" | "serial" | "tls" | "wifi-portal" | "wifi-credentials" | "wifi-unobservable" | "undeclared-host" | "unmodeled-peer" | "serial-camera" | "chip-serial-only")[] | undefined;
+    observableRefs?: string[] | undefined;
+    engineCodes?: string[] | undefined;
+}>;
 }
 
 declare module 'cli-core:shared/models/simulation-causal' {
@@ -215136,6 +215214,7 @@ export {};
 
 declare module 'cli-core:shared/models/simulation-causal-verification' {
 import { type SimBetween, type SimChanges, type SimNear, type SimRuns } from 'cli-core:shared/ipc/simulation-interaction';
+import { SIMULATION_CAPABILITY_CAUSES, SIMULATION_CAPABILITY_GAP_CODES, type SimulationCapabilityCause, type SimulationCapabilityGap, type SimulationCapabilityGapCode } from 'cli-core:shared/models/simulation-capability-gaps';
 import type { SimulationCausalPlan } from 'cli-core:shared/models/simulation-causal';
 import type { SimPlannedRun } from 'cli-core:shared/ipc/iterb-progress';
 import type { SimScenarioExecutionPlan, SimScenarioResult } from 'cli-core:shared/ipc/simulation-interaction';
@@ -215155,30 +215234,7 @@ import type { SimScenarioExecutionPlan, SimScenarioResult } from 'cli-core:share
  * - EMULATOR_DEFECT：模拟器自身的缺口让真芯片上能跑的固件跑不下去（iterb SIM_UNSUPPORTED + details.gap，如 esp-emu 越过请求边界的 deadline-overshoot），
  *   不是 sketch 错误；details 是事实句。
  */
-export const SIMULATION_CAPABILITY_GAP_CODES: readonly ["ENGINE_CONTROLLED_CLOCK_UNSUPPORTED", "OUTPUT_NOT_OBSERVABLE", "COMPONENT_MODEL_UNAVAILABLE", "INPUT_CHANNEL_NOT_INJECTABLE", "NETWORK_UNVERIFIABLE", "ENGINE_INPUT_UNSUPPORTED", "DEEP_SLEEP_WAKE_UNMODELLED", "EMULATOR_DEFECT"];
-export type SimulationCapabilityGapCode = (typeof SIMULATION_CAPABILITY_GAP_CODES)[number];
-/**
- * 能力缺口的具体原因（与原因码同处，界面与 AI 文案逐项生成）：
- * - ble / wifi：固件链接的射频替身——外部控制器与网络按宿主时序交换，验证器也不能代替手机/路由器发数据；
- * - serial：输入经串口到达（无模型外设的 UART_TX 接主控），验证器不能代发字节；
- * - serial-camera：串口摄像头经宿主套接字按主机时序交换字节；
- * - chip-serial-only：该芯片的模拟器只桥接串口，没有 GPIO 桥与受控时钟。
- * - tls / wifi-portal / wifi-credentials / wifi-unobservable / undeclared-host / unmodeled-peer：仿真网络的能力边界（NETWORK_UNVERIFIABLE，
- *   与 SimNetworkFinding.cause 同词）。
- */
-export const SIMULATION_CAPABILITY_CAUSES: readonly ["ble", "wifi", "serial", "serial-camera", "chip-serial-only", "tls", "wifi-portal", "wifi-credentials", "wifi-unobservable", "undeclared-host", "unmodeled-peer"];
-export type SimulationCapabilityCause = (typeof SIMULATION_CAPABILITY_CAUSES)[number];
-export type SimulationCapabilityGap = {
-    code: SimulationCapabilityGapCode;
-    refs: string[];
-    causes?: SimulationCapabilityCause[];
-    /** 具体事实句（如“固件向 api.x.com:443 发起加密连接，仿真不伪造 HTTPS，此部分需真机验证”），原样转述给用户。 */
-    details?: string[];
-    /** 仅 OUTPUT_NOT_OBSERVABLE：本次运行引擎在受控时钟下真实可观测的输出（inputContract.scenario.outputRefs）。 */
-    observableRefs?: string[];
-    /** iterb 给出的具体原因码（unsupported[].code，如 DEVICE_DRIVER_BYPASSED）；只增补说明，不改变 code。 */
-    engineCodes?: string[];
-};
+export { SIMULATION_CAPABILITY_CAUSES, SIMULATION_CAPABILITY_GAP_CODES, type SimulationCapabilityCause, type SimulationCapabilityGap, type SimulationCapabilityGapCode, };
 /**
  * 场景运行端口拒绝这一跑（引擎/会话侧的事实）：reason 是共享拒绝原因码，outputRefs 是同一次回执的受控时钟可观测输出。
  * 这是端口报告拒绝的唯一方式：verifyCausalSimulation 只把它的原因码带进判定（含“无法验证”的可观测清单），
@@ -513006,6 +513062,25 @@ export type DomainEvidenceStore = (request: ProjectEvidenceStoreRequest) => Prom
 export function summarizeDomainEvidence(kind: 'verification' | 'assembly-prepare', projectPath: string, record: Record<string, unknown>, maxBytes: number, plan?: EvidenceSummaryPlan, store?: DomainEvidenceStore): Promise<Record<string, unknown>>;
 }
 
+declare module 'cli-core:shared/project-verification/receipt-parse' {
+/**
+ * [INPUT]: 仅依赖 zod 与 report.ts 的 ProjectVerificationReceipt 类型（type-only）。
+ * [OUTPUT]: 对外提供 PROJECT_VERIFICATION_VERDICTS、ProjectVerificationVerdictSchema、ProjectVerificationVerdict 与 verificationReceiptOf（从 verify_iterx_project 结果信封文本读回回执）。
+ * [POS]: packages/shared/src/project-verification 的回执解析轻量叶子；供渲染首屏（turn-tool-facts）在不拖入 evidence-summary / simulation-causal-verification / 设备目录快照的前提下读取验收回执。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { z } from 'cli-core:zod/index';
+import type { ProjectVerificationReceipt } from 'cli-core:shared/project-verification/report';
+export const PROJECT_VERIFICATION_VERDICTS: readonly ["passed", "failed", "blocked", "partial", "unverifiable"];
+export const ProjectVerificationVerdictSchema: z.ZodEnum<["passed", "failed", "blocked", "partial", "unverifiable"]>;
+export type ProjectVerificationVerdict = z.infer<typeof ProjectVerificationVerdictSchema>;
+/**
+ * toolEnvelopeFromReport 的逆：从 verify_iterx_project 结果信封文本读回回执。只有工具结果文字的消费方（回合缓存、灵动岛结论、
+ * 回合事实、任务通知）用它，结论字段只此一处解析；读不出合法 verdict（执行错误、试跑、其他工具）时为 null。
+ */
+export function verificationReceiptOf(toolResultText: string): ProjectVerificationReceipt | null;
+}
+
 declare module 'cli-core:shared/project-verification/report' {
 /**
  * [INPUT]: 依赖 zod、ipc/project-truth 的验收检查/目标/修复导航合同、仿真能力缺口与输入决定受阻码、证据摘要 summarizeDomainEvidence 与工具信封原语。
@@ -513020,8 +513095,9 @@ declare module 'cli-core:shared/project-verification/report' {
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
-import { type ProjectVerificationTarget } from 'cli-core:shared/ipc/project-truth';
+import { type ProjectVerificationTarget } from 'cli-core:shared/ipc/project-truth-core';
 import { type DomainEvidenceStore } from 'cli-core:shared/project-verification/evidence-summary';
+import { PROJECT_VERIFICATION_VERDICTS, ProjectVerificationVerdictSchema, verificationReceiptOf, type ProjectVerificationVerdict } from 'cli-core:shared/project-verification/receipt-parse';
 import type { ProjectStageFact } from 'cli-core:shared/ipc/project-stage-progress';
 import type { SimulationRequirementCoverage } from 'cli-core:shared/models/requirement-features';
 /**
@@ -513038,9 +513114,7 @@ export const REQUIREMENT_COVERAGE_ISSUES: readonly ["NO_REQUIREMENT_FEATURE_COVE
 export type RequirementCoverageIssue = (typeof REQUIREMENT_COVERAGE_ISSUES)[number];
 /** checks[].reasonCode 的全部取值族：检查原因码 ∪ 仿真诊断码（SIM_*）∪ 能力缺口码 ∪ 输入决定的受阻码 ∪ 需求覆盖码。 */
 export const ProjectVerificationReasonCodeSchema: z.ZodUnion<[z.ZodEnum<["ASSERTION_PROPERTY_UNKNOWN", "ASSEMBLY_WINDOW_REQUIRED", "CONSISTENCY_FAILED", "CONSISTENCY_UNPROVEN", "CONSISTENCY_SNAPSHOT_UNSTABLE", "PROJECT_TRUTH_CHECK_FAILED", "DEPENDENCY_NOT_PASSED", "ASSEMBLY_CONFLICTS", "ASSEMBLY_EVIDENCE_INCOMPLETE", "SIMULATION_PREFLIGHT_GAPS", "COMPILE_FAILED", "COMPILE_BLOCKED", "PROJECT_VERIFICATION_INPUT_CHANGED", "PROJECT_VERIFICATION_INPUT_UNAVAILABLE", "PROJECT_VERIFICATION_BUILD_CHANGED", "PROJECT_VERIFICATION_BUILD_UNBOUND", "SIMULATION_RECEIPT_REJECTED", "OUTPUT_CHANGE_NOT_OBSERVED", "BEHAVIOR_NOT_REQUESTED", "OUTPUTS_UNCOVERED", "SIMULATION_PROFILE_MISSING", "UNCHANGED_RERUN_REFUSED", "REPEATED_CAUSE_REFUSED", "REPEATED_FAILURE_REFUSED", "BOARD_EVIDENCE_MISSING", "BOARD_JSON_MISSING", "DRC_SOFTWARE_ERRORS", "DRC_DESIGN_CONSTRAINT_ERRORS", "DRC_ERC_ERRORS", "COST_SELECTION_MISSING", "COST_SELECTION_INVALID", "COST_BOM_EMPTY", "COST_PRICE_UNTRACEABLE", "PROJECT_UNAVAILABLE", "VERIFICATION_CANCELLED", "CHECK_EXECUTION_FAILED"]>, z.ZodEnum<["ENGINE_CONTROLLED_CLOCK_UNSUPPORTED", "OUTPUT_NOT_OBSERVABLE", "COMPONENT_MODEL_UNAVAILABLE", "INPUT_CHANNEL_NOT_INJECTABLE", "NETWORK_UNVERIFIABLE", "ENGINE_INPUT_UNSUPPORTED", "DEEP_SLEEP_WAKE_UNMODELLED", "EMULATOR_DEFECT"]>, z.ZodEnum<["BEHAVIOR_ASSERTION_MISSING_OR_INVALID", "INPUT_REJECTED_BY_PROJECT"]>, z.ZodEnum<["NO_REQUIREMENT_FEATURE_COVERED", "UNVERIFIABLE_DECLARATION_CONTRADICTED", "REQUIREMENT_FEATURES_MISSING", "REQUIREMENT_FEATURES_INCOMPLETE", "REQUIREMENT_FEATURES_UNVERIFIABLE", "REQUIREMENT_FEATURES_INTERFACE_ONLY"]>, z.ZodString]>;
-export const PROJECT_VERIFICATION_VERDICTS: readonly ["passed", "failed", "blocked", "partial", "unverifiable"];
-export const ProjectVerificationVerdictSchema: z.ZodEnum<["passed", "failed", "blocked", "partial", "unverifiable"]>;
-export type ProjectVerificationVerdict = z.infer<typeof ProjectVerificationVerdictSchema>;
+export { PROJECT_VERIFICATION_VERDICTS, ProjectVerificationVerdictSchema, verificationReceiptOf, type ProjectVerificationVerdict, };
 const CheckShape: z.ZodEffects<z.ZodObject<{
     check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
     status: z.ZodEnum<["passed", "failed", "blocked", "partial", "unverifiable"]>;
@@ -513064,13 +513138,13 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }, {
             id: string;
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }>, "many">;
         retry_when: z.ZodEnum<["after_fact_change", "after_environment_change", "after_user_choice", "not_applicable"]>;
         same_fingerprint: z.ZodEnum<["stop_and_report", "switch_action", "ask_user"]>;
@@ -513082,7 +513156,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -513096,7 +513170,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -513201,7 +513275,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -513265,7 +513339,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -513329,7 +513403,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -513393,7 +513467,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
             summary: string;
             target: string;
             actor: "user" | "external" | "system" | "ai";
-            tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+            tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
         }[];
         canonical_source: string;
         missing_facts: string[];
@@ -513461,12 +513535,12 @@ const ReportShape: z.ZodObject<{
         out_of_target_files: z.ZodArray<z.ZodEnum<["docs/00-requirement.md", "docs/01-selection.json", "src/main.ino", "board/netlist.json", "board/board.json", "board/manufacturing-settings.json", "iterx.json", "design/constraints.json", ".iterx/migrations/wiring-v2/unresolved-signals.json", "design/prototype-receipt.json", "design/mounting.json", "design/assembly-components.json", "design/structure/assembly.json"]>, "many">;
         statement: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-        out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         statement: string;
     }, {
-        target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-        out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         statement: string;
     }>;
     verdict: z.ZodEnum<["passed", "failed", "blocked", "partial", "unverifiable"]>;
@@ -513638,13 +513712,13 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }, {
                 id: string;
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }>, "many">;
             retry_when: z.ZodEnum<["after_fact_change", "after_environment_change", "after_user_choice", "not_applicable"]>;
             same_fingerprint: z.ZodEnum<["stop_and_report", "switch_action", "ask_user"]>;
@@ -513656,7 +513730,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -513670,7 +513744,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -513775,7 +513849,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -513839,7 +513913,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -513903,7 +513977,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -513967,7 +514041,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -514025,8 +514099,8 @@ const ReportShape: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     kind: "iterx_project_verification";
     scope: {
-        target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-        out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         statement: string;
     };
     summary: {
@@ -514050,7 +514124,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -514103,8 +514177,8 @@ const ReportShape: z.ZodObject<{
         } | undefined;
     }[];
     verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-    input_digest: string | null;
     project_path: string | null;
+    input_digest: string | null;
     requested_require_simulation_change: boolean | null;
     effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
     actual_run: boolean;
@@ -514116,10 +514190,6 @@ const ReportShape: z.ZodObject<{
     unverifiable?: z.objectOutputType<{
         check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
     }, z.ZodTypeAny, "passthrough">[] | undefined;
-    uncovered_outputs?: {
-        ref: string;
-        check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-    }[] | undefined;
     functional_acceptance?: {
         status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
         scope: string;
@@ -514129,6 +514199,10 @@ const ReportShape: z.ZodObject<{
         unconfirmed: string[];
         interface_only: string[];
     } | undefined;
+    uncovered_outputs?: {
+        ref: string;
+        check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+    }[] | undefined;
     requirement_drift?: {
         path: string;
         name: string;
@@ -514176,8 +514250,8 @@ const ReportShape: z.ZodObject<{
 }, {
     kind: "iterx_project_verification";
     scope: {
-        target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-        out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+        out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         statement: string;
     };
     summary: {
@@ -514201,7 +514275,7 @@ const ReportShape: z.ZodObject<{
                 summary: string;
                 target: string;
                 actor: "user" | "external" | "system" | "ai";
-                tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
             }[];
             canonical_source: string;
             missing_facts: string[];
@@ -514254,8 +514328,8 @@ const ReportShape: z.ZodObject<{
         } | undefined;
     }[];
     verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-    input_digest: string | null;
     project_path: string | null;
+    input_digest: string | null;
     requested_require_simulation_change: boolean | null;
     effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
     actual_run: boolean;
@@ -514267,10 +514341,6 @@ const ReportShape: z.ZodObject<{
     unverifiable?: z.objectInputType<{
         check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
     }, z.ZodTypeAny, "passthrough">[] | undefined;
-    uncovered_outputs?: {
-        ref: string;
-        check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-    }[] | undefined;
     functional_acceptance?: {
         status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
         scope: string;
@@ -514280,6 +514350,10 @@ const ReportShape: z.ZodObject<{
         unconfirmed: string[];
         interface_only: string[];
     } | undefined;
+    uncovered_outputs?: {
+        ref: string;
+        check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+    }[] | undefined;
     requirement_drift?: {
         path: string;
         name: string;
@@ -514352,8 +514426,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
     report: z.ZodType<{
         kind: "iterx_project_verification";
         scope: {
-            target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-            out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
             statement: string;
         };
         summary: {
@@ -514377,7 +514451,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                     summary: string;
                     target: string;
                     actor: "user" | "external" | "system" | "ai";
-                    tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                    tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                 }[];
                 canonical_source: string;
                 missing_facts: string[];
@@ -514430,8 +514504,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
         }[];
         verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-        input_digest: string | null;
         project_path: string | null;
+        input_digest: string | null;
         requested_require_simulation_change: boolean | null;
         effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
         actual_run: boolean;
@@ -514443,10 +514517,6 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
         unverifiable?: z.objectOutputType<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
-        uncovered_outputs?: {
-            ref: string;
-            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-        }[] | undefined;
         functional_acceptance?: {
             status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
             scope: string;
@@ -514456,6 +514526,10 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             unconfirmed: string[];
             interface_only: string[];
         } | undefined;
+        uncovered_outputs?: {
+            ref: string;
+            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+        }[] | undefined;
         requirement_drift?: {
             path: string;
             name: string;
@@ -514503,8 +514577,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
     }, z.ZodTypeDef, {
         kind: "iterx_project_verification";
         scope: {
-            target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-            out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
             statement: string;
         };
         summary: {
@@ -514528,7 +514602,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                     summary: string;
                     target: string;
                     actor: "user" | "external" | "system" | "ai";
-                    tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                    tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                 }[];
                 canonical_source: string;
                 missing_facts: string[];
@@ -514581,8 +514655,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
         }[];
         verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-        input_digest: string | null;
         project_path: string | null;
+        input_digest: string | null;
         requested_require_simulation_change: boolean | null;
         effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
         actual_run: boolean;
@@ -514594,10 +514668,6 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
         unverifiable?: z.objectOutputType<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
-        uncovered_outputs?: {
-            ref: string;
-            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-        }[] | undefined;
         functional_acceptance?: {
             status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
             scope: string;
@@ -514607,6 +514677,10 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             unconfirmed: string[];
             interface_only: string[];
         } | undefined;
+        uncovered_outputs?: {
+            ref: string;
+            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+        }[] | undefined;
         requirement_drift?: {
             path: string;
             name: string;
@@ -514657,8 +514731,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
     report: {
         kind: "iterx_project_verification";
         scope: {
-            target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-            out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
             statement: string;
         };
         summary: {
@@ -514682,7 +514756,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                     summary: string;
                     target: string;
                     actor: "user" | "external" | "system" | "ai";
-                    tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                    tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                 }[];
                 canonical_source: string;
                 missing_facts: string[];
@@ -514735,8 +514809,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
         }[];
         verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-        input_digest: string | null;
         project_path: string | null;
+        input_digest: string | null;
         requested_require_simulation_change: boolean | null;
         effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
         actual_run: boolean;
@@ -514748,10 +514822,6 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
         unverifiable?: z.objectOutputType<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
-        uncovered_outputs?: {
-            ref: string;
-            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-        }[] | undefined;
         functional_acceptance?: {
             status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
             scope: string;
@@ -514761,6 +514831,10 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             unconfirmed: string[];
             interface_only: string[];
         } | undefined;
+        uncovered_outputs?: {
+            ref: string;
+            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+        }[] | undefined;
         requirement_drift?: {
             path: string;
             name: string;
@@ -514811,8 +514885,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
     report: {
         kind: "iterx_project_verification";
         scope: {
-            target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
-            out_of_target_files: ("src/main.ino" | "design/prototype-receipt.json" | "docs/00-requirement.md" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
+            out_of_target_files: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
             statement: string;
         };
         summary: {
@@ -514836,7 +514910,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                     summary: string;
                     target: string;
                     actor: "user" | "external" | "system" | "ai";
-                    tool?: "verify_iterx_project" | "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | undefined;
+                    tool?: "search_catalog_parts" | "get_catalog_part" | "compile_project_simulation_part" | "write_project_files" | "patch_project_files" | "generate_board" | "compile_current_project" | "control_project_simulation" | "recommend_purchase_candidates" | "request_custom_part_upload" | "verify_iterx_project" | undefined;
                 }[];
                 canonical_source: string;
                 missing_facts: string[];
@@ -514889,8 +514963,8 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
         }[];
         verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
-        input_digest: string | null;
         project_path: string | null;
+        input_digest: string | null;
         requested_require_simulation_change: boolean | null;
         effective_verification_mode: "behavior" | "runtime_only" | "assembly_conflicts" | null;
         actual_run: boolean;
@@ -514902,10 +514976,6 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
         unverifiable?: z.objectOutputType<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
-        uncovered_outputs?: {
-            ref: string;
-            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
-        }[] | undefined;
         functional_acceptance?: {
             status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
             scope: string;
@@ -514915,6 +514985,10 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             unconfirmed: string[];
             interface_only: string[];
         } | undefined;
+        uncovered_outputs?: {
+            ref: string;
+            check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
+        }[] | undefined;
         requirement_drift?: {
             path: string;
             name: string;
@@ -515024,11 +515098,6 @@ export function toolEnvelopeFromReport(report: ProjectVerificationReport, store?
 export function toolEnvelopeFromRun(run: ProjectVerificationRun, store?: DomainEvidenceStore): Promise<string>;
 /** 模型看到的验收回执（报告经 16KB 摘要后的形状）：顶层结论字段与报告一致，检查证据可能已换成 details 指针。 */
 export type ProjectVerificationReceipt = Pick<ProjectVerificationReport, 'verdict'> & Partial<Pick<ProjectVerificationReport, 'target' | 'conclusive_for_input' | 'reuseEligible' | 'verdict_code' | 'verdict_message'>> & Record<string, unknown>;
-/**
- * toolEnvelopeFromReport 的逆：从 verify_iterx_project 结果信封文本读回回执。只有工具结果文字的消费方（回合缓存、灵动岛结论、
- * 回合事实、任务通知）用它，结论字段只此一处解析；读不出合法 verdict（执行错误、试跑、其他工具）时为 null。
- */
-export function verificationReceiptOf(toolResultText: string): ProjectVerificationReceipt | null;
 export type ProjectVerificationStageFact = Pick<ProjectStageFact, 'state' | 'reason' | 'blockers'>;
 /**
  * 报告 → 阶段事实（唯一投影）。currentInputDigest 是该目标当前的输入摘要：与报告绑定的不同即过期（都没有摘要时按报告结论投影，
@@ -515037,7 +515106,6 @@ export type ProjectVerificationStageFact = Pick<ProjectStageFact, 'state' | 'rea
  * blocked → none（证据尚不完整），快照/目录在验收期间变化时 → unknown。
  */
 export function stageFactFromReport(report: ProjectVerificationReport, currentInputDigest: string | null): ProjectVerificationStageFact;
-export {};
 }
 
 declare module 'cli-core:shared/project-verification/simulation-failure-classification' {
@@ -515233,9 +515301,10 @@ declare module 'cli-core:shared/simulation/iterb/board-pins' {
  *           isIterbCanonicalPin(family, name)：该名字是否就是 iterb 事件/结果里的规范名（variant 角色名不是）。
  * [POS]: shared/simulation/iterb 的主控引脚命名叶子；只做“桌面主板针 id → iterb 引脚名”的书写换算，
  *        丝印名到 GPIO 的板级对应（NodeMCU D1=GPIO5、XIAO D6=GP0）归 iterb 读 variant 完成；电源/地/使能针与写法不明的针返回 null，调用方报错，不猜。
+ * [UPDATE 2026-12-05 Phase 5 CP4]: 扩展 IterbBoardFamily 与规范针名解析覆盖 samd/nrf52/renesas/sam，并在 boardPinBase 中保留 nRF52 P0.xx/P1.xx 端口脚名。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-export type IterbBoardFamily = 'avr' | 'esp32' | 'esp8266' | 'rp2040' | 'stm32' | 'other';
+export type IterbBoardFamily = 'avr' | 'esp32' | 'esp8266' | 'rp2040' | 'stm32' | 'samd' | 'nrf52' | 'renesas' | 'sam' | 'other';
 export function iterbBoardFamily(fqbn: string): IterbBoardFamily;
 /** 模拟激励的满量程参考电压：AVR 板 5V，其余 3.3V。 */
 export function iterbLogicVolts(family: IterbBoardFamily): number;
@@ -515244,7 +515313,7 @@ type BoardPinRecord = {
     name?: string;
 };
 export function boardPinRecords(partPins: unknown): BoardPinRecord[];
-/** 去掉重复排针后缀（A4.2 → A4）并大写。 */
+/** 去掉重复排针后缀（A4.2 → A4；保留 nRF52 端口脚名 P0.26 / P1.15）并大写。 */
 export function boardPinBase(pin: string): string;
 export function isNonSignalBoardPin(pin: string): boolean;
 /**
@@ -515309,6 +515378,8 @@ export function normalizeChipName(chip: string): string;
  * - MCP2551I/SN / MCP2551I/P → MCP2551I、SN65HVD230QDR / SN65HVD230QDRQ1 → SN65HVD230DR：CAN 收发器标准 SOIC/PDIP 封装与车规温区订货后缀。
  * - SX1276IMLTRT → SX1276、SX1278IMLTRT → SX1278：Semtech SX1276/SX1278 Rev. 7 QFN-28 订货号。
  * - PC817A/B/D/X/X1 → PC817、EL817A/B/D → EL817、LTV817B/C → LTV817：光耦 CTR 分档与封装后缀（PC817C/EL817C/LTV-817 已在目录 chips 中原生声明）。
+ * - SN75176 / SN75176B → MAX485：TI SN75176B（SLLS101F）5V 8 脚半双工 RS-485 收发器，DE/RE/DI/RO 引脚与真值表兼容 MAX485。
+ * - SN65HVD75 / SN65HVD75DR → MAX3485：TI SN65HVD75（SLLSE11G）3.3V 8 脚半双工 RS-485 收发器，DE/RE/DI/RO 引脚与真值表兼容 MAX3485。
  */
 export const CHIP_PACKAGE_ALIASES: ReadonlyMap<string, string>;
 /** 归一并按封装别名换成数据手册型号。 */
@@ -516709,7 +516780,7 @@ export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/device-types.generated' {
-export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33"];
+export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33", "mlx90614", "sgp41", "bmi160", "qmi8658", "pcf8575", "pcf8563", "sd3078", "mcp3421", "ads1110", "bma250e", "sths34pf80", "tsl2584", "rm3100", "si5351", "sc7a20h", "bmi160-spi", "qmi8658-spi", "rm3100-spi", "mt6826s", "mt6835", "sc7a20h-spi", "tpl0501", "ms5803-01ba-spi", "ms5803-14ba-spi"];
 }
 
 declare module 'cli-core:shared/simulation/iterb/devices' {
@@ -516902,10 +516973,11 @@ export type IterbDeviceDraft = {
 };
 /**
  * 设备参数不是项目声明时的来源说明：
- * - baud：已确定芯片的串口协议模型的出厂波特率，catalog = 目录出厂值（V5 capability.interfaces[bus=uart].default_baud），
- *   model-default = iterb 模型按规格书取的默认值；纯字节通道 uart-peer 的波特率只认项目声明（固件 begin() 的值），不出现在这里。
+ * - baud：串口外设 / 协议模型的出厂波特率，catalog = 目录出厂值（V5 capability.interfaces[bus=uart].default_baud），
+ *   model-default = iterb 模型按规格书取的默认值；选型 protocol_config.baud_rate 显式声明时优先采用并保留差异警告。
  * - activeLevel：开关执行器 / 引脚执行器驱动针、数字输出模块输出针的有效电平取自目录（V5 specs.active_level，商品级
  *   override.specs.active_level 优先；输入另取 pins[].pull 作释放电平）；项目 digitalOutputs / digitalInputs 逐针声明时用项目值，不出现在这里。
+ * - mclkHz / oscillatorHz / count：板上晶振频率（specs.oscillator_hz）与可寻址灯链灯珠数（specs.led_count）取自目录时的来源记录，选型声明优先。
  */
 export type IterbDeviceSetting = {
     param: 'baud';
@@ -516915,6 +516987,11 @@ export type IterbDeviceSetting = {
 } | {
     param: 'activeLevel';
     value: 'high' | 'low';
+    source: 'catalog';
+    note: string;
+} | {
+    param: 'mclkHz' | 'oscillatorHz' | 'count' | (string & {});
+    value: number;
     source: 'catalog';
     note: string;
 };
@@ -516936,10 +517013,11 @@ export type IterbInertClass = {
 /**
  * 缺口的结构化原因（码 + 具体字段），reason 开头带同一个码：
  * - SIM_DESCRIPTOR_INCOMPLETE：Part 声明了 iterb i2c-sensor，描述文件缺 datasheet/quantities（fields 是缺的字段路径）；
- * - PART_PIN_UNDECLARED：建模要用的针 Part 没有声明、项目网表里也没有这根针（fields 是针名）。
+ * - PART_PIN_UNDECLARED：建模要用的针 Part 没有声明、项目网表里也没有这根针（fields 是针名）；
+ * - MCU_ARCH_UNSUPPORTED：类目/网表主控芯片或架构暂未纳入 iterb 仿真支持（fields 为 [分桶, 识别标识]）。
  */
 export type IterbDraftGapCause = {
-    code: 'SIM_DESCRIPTOR_INCOMPLETE' | 'PART_PIN_UNDECLARED';
+    code: 'SIM_DESCRIPTOR_INCOMPLETE' | 'PART_PIN_UNDECLARED' | 'MCU_ARCH_UNSUPPORTED';
     fields: string[];
 };
 export type IterbDraftGap = {
