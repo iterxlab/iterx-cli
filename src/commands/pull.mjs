@@ -14,7 +14,6 @@ import { parseCmdArgs } from '../toolchain/common.mjs';
 import { communityBase, communityWebUrl, createClient, CommunityError, step, communityFailure } from '../community/client.mjs';
 import { parseSnapshot, materializeProject } from '../community/import.mjs';
 import { MAX_BYTES } from '../community/snapshot.mjs';
-import { withMigratedProject } from '../project/migrate.mjs';
 
 export const command = {
   name: 'pull',
@@ -52,6 +51,7 @@ export async function run(ctx) {
     let files;
     try { files = parseSnapshot(bytes); } catch (e) { return fail('SNAPSHOT_INVALID', e.message, { fix: 'the community project is not importable; report it to its author', exit: EXIT.CHECK }); }
     const { manifest } = await materializeProject(files, dest, { versionId: version.id, name: a.values.name ?? (dirArg ? basename(dest) : undefined) });
+    const { withMigratedProject } = await import('../project/migrate.mjs');
     const migration = await withMigratedProject(dest, async (m) => m);
     const title = work?.title ?? version.title;
     const url = communityWebUrl(base, version.workId);

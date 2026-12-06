@@ -209,48 +209,38 @@ async function readLocalVerificationSummary(root, target, localCatalogDigest) {
     freshnessUnverified = true;
   } else {
     const coveredPaths = new Set();
-    for (const entry of evidenceFiles) {
-      if (!entry || typeof entry !== 'object') {
-        freshnessUnverified = true;
-        continue;
-      }
+    const checks = await Promise.all(evidenceFiles.map(async (entry) => {
+      if (!entry || typeof entry !== 'object') return { freshnessUnverified: true };
       const normPath = normalizeProjectRelPath(entry.path);
       const fullPath = resolveContainedPath(root, normPath);
-      if (!fullPath) {
-        freshnessUnverified = true;
-        continue;
-      }
+      if (!fullPath) return { freshnessUnverified: true };
       coveredPaths.add(normPath);
 
       if (entry.present === false) {
-        if (await fileExists(root, normPath)) stale = true;
-        continue;
+        return (await fileExists(root, normPath)) ? { stale: true } : {};
       }
-      if (entry.present !== true) {
-        freshnessUnverified = true;
-        continue;
-      }
+      if (entry.present !== true) return { freshnessUnverified: true };
       const expectedSha = typeof entry.sha256 === 'string' ? entry.sha256.trim().toLowerCase() : '';
-      if (!expectedSha) {
-        freshnessUnverified = true;
-        continue;
-      }
+      if (!expectedSha) return { freshnessUnverified: true };
       try {
         const bytes = await readFile(fullPath);
         const actualSha = createHash('sha256').update(bytes).digest('hex');
-        if (actualSha !== expectedSha) stale = true;
+        return actualSha !== expectedSha ? { stale: true } : {};
       } catch {
-        stale = true;
+        return { stale: true };
       }
+    }));
+    for (const r of checks) {
+      if (r.stale) stale = true;
+      if (r.freshnessUnverified) freshnessUnverified = true;
     }
 
     // 关键输入文件覆盖核对：与桌面 PROJECT_TRUTH_PATHS_BY_TARGET 同源，防止漏覆关键输入文件的残缺报告在离线被误判新鲜。
     const requiredCandidates = PROJECT_TRUTH_PATHS_BY_TARGET[target] ?? ['src/main.ino'];
-    for (const candidate of requiredCandidates) {
-      if ((await fileExists(root, candidate)) && !coveredPaths.has(candidate)) {
-        freshnessUnverified = true;
-      }
-    }
+    const missingCoverage = await Promise.all(
+      requiredCandidates.map(async (candidate) => !coveredPaths.has(candidate) && (await fileExists(root, candidate))),
+    );
+    if (missingCoverage.some(Boolean)) freshnessUnverified = true;
   }
 
   // 核对 选型/ 采用快照目录摘要：与桌面 projectCatalogDigest 同源，修改 选型/ 快照即令验证过期。

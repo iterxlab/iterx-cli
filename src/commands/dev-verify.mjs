@@ -12,7 +12,6 @@ import { join, resolve } from 'node:path';
 import { parseCmdArgs } from '../toolchain/common.mjs';
 import { findProjectRoot } from '../project/load.mjs';
 import { realPath } from '../bridge/desktop.mjs';
-import { resolveBoard } from '../core/boards.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 
 export const command = {
@@ -116,7 +115,7 @@ export async function run(ctx) {
 
   let board = null;
   if (values.board) {
-    board = resolveBoard(values.board);
+    board = (await import('../core/boards.mjs')).resolveBoard(values.board);
     if (!board) {
       return fail('BOARD_UNSUPPORTED', `unknown --board "${values.board}"`, {
         fix: 'iterx rules firmware --json  # check supported board ids, then rerun iterx dev-verify',

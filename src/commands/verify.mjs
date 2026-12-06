@@ -10,10 +10,11 @@
 import { resolve } from 'node:path';
 import { parse, usage } from '../bridge/args.mjs';
 import { realPath } from '../bridge/desktop.mjs';
-import { verifyProject, trialSimulation, VERIFY_TIMEOUT_MS } from '../bridge/project-verify.mjs';
 import { findProjectRoot } from '../project/load.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { fail, EXIT } from '../core/output.mjs';
+
+const VERIFY_TIMEOUT_MS = 21 * 60_000;
 
 export const command = {
   name: 'verify',
@@ -73,6 +74,7 @@ export async function run(ctx) {
   const root = realPath(found);
 
   const reporter = progressReporter({ io: ctx.io, json: ctx.json, env: ctx.env, onProgress: ctx.onProgress });
+  const { verifyProject, trialSimulation } = await import('../bridge/project-verify.mjs');
   if (trial) {
     return trialSimulation(ctx, root, { target, ...(testIds ? { testIds } : {}) }, { timeoutMs, report: reporter });
   }

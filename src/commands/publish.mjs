@@ -16,7 +16,6 @@ import { resolveToken } from '../core/config.mjs';
 import { parseCmdArgs } from '../toolchain/common.mjs';
 import { readManifest, resolveProjectRoot, receiptSourceState } from '../toolchain/project.mjs';
 import { readProjectFile } from '../project/load.mjs';
-import { starterProjectSummary, starterTemplateRequirements } from '../project/scaffold.mjs';
 import { readProjectSnapshot, SNAPSHOT_FILENAME } from '../community/snapshot.mjs';
 import { communityBase, communityWebUrl, createClient, CommunityError, step, enrichInvalidCategory, communityFailure } from '../community/client.mjs';
 import { readRecord, recordedWorkId, rememberWork, MAX_GALLERY_IMAGES, readImage, scanMarkdownInlineImages, createImageUploader, readAttachments } from '../community/local.mjs';
@@ -122,13 +121,16 @@ async function planPublish(cwd, v) {
   const explicitNotes = typeof v.notes === 'string' && v.notes.trim() ? v.notes : '';
   const manifestDesc = typeof manifest.description === 'string' ? manifest.description.trim() : '';
   let notes = explicitNotes || manifestDesc;
-  if (!explicitNotes && manifestDesc && starterTemplateRequirements().includes(manifestDesc)) {
-    notes = starterProjectSummary(manifest.name, manifest.firmware?.boardId);
-    warnings.push({
-      code: 'STARTER_DESCRIPTION_FALLBACK',
-      message: `iterx.json description still contains a starter template placeholder; publishing version notes as ${JSON.stringify(notes)} instead`,
-      fix: 'pass --notes "<summary>" or update iterx.json description to describe this project',
-    });
+  if (!explicitNotes && manifestDesc) {
+    const { starterProjectSummary, starterTemplateRequirements } = await import('../project/scaffold.mjs');
+    if (starterTemplateRequirements().includes(manifestDesc)) {
+      notes = starterProjectSummary(manifest.name, manifest.firmware?.boardId);
+      warnings.push({
+        code: 'STARTER_DESCRIPTION_FALLBACK',
+        message: `iterx.json description still contains a starter template placeholder; publishing version notes as ${JSON.stringify(notes)} instead`,
+        fix: 'pass --notes "<summary>" or update iterx.json description to describe this project',
+      });
+    }
   }
   return {
     root, snapshot, cover, images, inline, attachments: attach.attachments, warnings, label: v.label || manifest.version || '1.0.0',

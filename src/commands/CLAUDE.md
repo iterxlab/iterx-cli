@@ -10,7 +10,7 @@ check.mjs: `iterx check` 整项目一致性检查，委托 verify.mjs 执行 `it
 create.mjs: `iterx create` 项目脚手架创建入口，按模板与板型生成标准工程目录（重导出 `harness.mjs` 的公共函数保持兼容）。
 harness.mjs: 零 cli-core 顶层依赖的 harness 与 MCP 配置轻量叶子（`whichOnPath`/`mcpServer`/`mcpConfigProblems`/`parseScaffoldArgs`/`parseHarnesses`/`harnessFiles`/`writePlan`/`readManifest`/`skippedWarnings`/`summaryText`，仅生成 codex harness 时按需加载 cli-core `CODEX_SHELL_FALLBACK_RULES`），供 `setup.mjs`、`doctor.mjs` 与 `create.mjs` 复用。
 deliver.mjs: `iterx deliver check|ai-prepare|confirm|ai-verify|reset` 最终交付前双轨强阻断门禁入口（A 组 7 项清单 + B 组网络焊盘/未核实焊盘/网表变更风险）；`check` 输出双轨状态与证据摘要，`ai-prepare` 只读返回单目标或 `--all` 批量查证上下文（指纹、findings、排针核对清单、板级上下文、availableAssets 与本机可读绝对路径 `localFiles`），`confirm` 仅限人类（cli-user），`ai-verify` 走宿主 `project:submit-delivery-ai-verification` 或离线同源 `cli-core`（固定 cli-ai），`reset` 支持 `--target`/`--item` 与 `--track <human|ai|all>`；所有 JSON 信封均携带 mode（online | offline），任一未过项退出码 4；`--offline` 路径按需跳过 `bridge/workspace` 加载。
-dev-verify.mjs: `iterx dev-verify` 开发期一站式联检入口，串联 `check -> build -> sim` 与可选只读 `board`/`assembly` 摘要检查。
+dev-verify.mjs: `iterx dev-verify` 开发期一站式联检入口，串联 `check -> build -> sim` 与可选只读 `board`/`assembly` 摘要检查（`core/boards` 与各阶段命令均按需懒加载）。
 devices.mjs: `iterx devices` 串口设备枚举与 VID:PID 板卡识别匹配（参数校验后再按需懒加载 `toolchain/iterb`）。
 doctor.mjs: `iterx doctor` 环境体检（Node、ITERX_HOME、登录态、package.json/lockfile 与 node_modules/@iterx/builder 对齐检查 iterb-package（识别 github:iterxlab/iter-builder#(main|dev) 钉住源与 semver）、iterb 实现身份与板卡仿真能力；经 `toolchain/iterb-meta` 命中磁盘缓存的 runtimeInfo 与并行已装平台扫描免加载 `@iterx/builder` 与 `cli-core`，经 `parts/cache-meta` 的 `readCacheSummaryFast` 读轻量 sidecar 头部，按需懒加载 `toolchain/iterb`、`parts/cloud`、`parts/bundle` 与轻量 `harness.mjs` 的 `mcpConfigProblems`，并行探测工具链/网络/桥接）。
 feedback.mjs: `iterx feedback report` 向 IterxAI 留言板提交问题或能力缺口（与 MCP report_issue 共用）。
@@ -27,8 +27,8 @@ open.mjs: `iterx open` 拉起或连接桌面端并在窗口中打开当前工程
 parts.mjs: `iterx parts search|get|batch-search|batch-get|sync|add|remove` 元件检索（支持 L1 进程内缓存、L2 紧凑检索 sidecar `*.search-index.json` 与单件字节偏移 sidecar `*.get-index.json`）、批量查件、同步、采用与原位替换（子命令用法错误定向提示；`project/load`、`project/migrate`、`parts/service`、`parts/bundle` 与 `core/boards` 按子命令懒加载）。
 preview.mjs: `iterx preview` 在桌面端或无窗口运行时提供项目预览与指定阶段路由（ITERX_NO_BRIDGE=1 跳过桌面桥接直接回落无头运行时，CLI-068）。
 project.mjs: `iterx project write|patch|delete|mutate` 规范项目文件事务写入口，经桥接或运行时提交。
-publish.mjs: `iterx publish` 社区首发与不可变版本追加（工程快照、封面/图库/正文图片去重上传与附件流式上传；未传 --notes 且 manifest.description 命中起步模板占位需求时告警并回退项目名摘要；缺少互动三维预览时在干跑和实发中提醒；未提审草稿可复用同名版本继续提审）。
-pull.mjs: `iterx pull` 拉取社区已发布作品版本为新本地工程并执行接线 v2 迁移。
+publish.mjs: `iterx publish` 社区首发与不可变版本追加（工程快照、封面/图库/正文图片去重上传与附件流式上传；未传 --notes 且 manifest.description 命中起步模板占位需求时按需懒加载 `project/scaffold` 告警并回退项目名摘要；缺少互动三维预览时在干跑和实发中提醒；未提审草稿可复用同名版本继续提审）。
+pull.mjs: `iterx pull` 拉取社区已发布作品版本为新本地工程并按需懒加载 `project/migrate` 执行接线 v2 迁移。
 record.mjs: `iterx record start|status|stop` 桌面端项目窗口录屏控制。
 render.mjs: `iterx render` 确定性静态接线 SVG 导出与摘要。
 rules.mjs: `iterx rules [topic]` 输出随包生成的硬件/固件/交付规则与项目文件契约（仅 topic=firmware 时按需懒加载板卡与 cli-core 库表）。
@@ -39,7 +39,7 @@ status.mjs: `iterx status` 只读工程状态摘要（选型、网表摘要对�
 sync.mjs: `iterx sync` 锁内迁移旧接线并同步端点 ID、selectionDigest 与固件库锁。
 tool.mjs: `iterx tool list|run` 调用桌面桥接公开工具（拒绝绕过 verify 的 verify_iterx_project 直接调用），并导出完整的 STANDALONE_EQUIVALENT 映射（含 `prepare_delivery_verification` / `submit_delivery_ai_verification`）将 chat-thread-only 桌面工具导向对应独立 iterx 命令。
 toolchain.mjs: `iterx toolchain ensure` 独立预装板卡平台、编译器、烧录串口工具与锁定库闭包（参数与板卡校验后再按需懒加载 `toolchain/iterb` 与 `toolchain/libraries`）。
-verify.mjs: `iterx verify <target>` 正式验收入口（结论与退出码唯一由 cli-core verificationDecision 决定）与 `iterx verify simulation --trial [--test-ids <id,...>]` 非回执仿真试跑入口（经 project:trial-simulation 执行，不写正式回执、不改重复失败账本）。
+verify.mjs: `iterx verify <target>` 正式验收入口（结论与退出码唯一由 cli-core verificationDecision 决定）与 `iterx verify simulation --trial [--test-ids <id,...>]` 非回执仿真试跑入口（经 project:trial-simulation 执行，不写正式回执、不改重复失败账本；`bridge/project-verify` 与 `cli-core` 均在参数与项目根校验后再按需懒加载）。
 whoami.mjs: `iterx whoami` 查询当前凭据对应的 IterxAI 账号状态（豁免登录关卡）。
 work.mjs: `iterx work categories|show|edit|delete` 社区分类查询、作品资料编辑重提审与带确认删除清理。
 
