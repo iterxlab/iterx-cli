@@ -426,24 +426,130 @@ export function writeSearchSidecar(sidecarFile, cacheFile, popularityFile, rows,
   } catch { /* sidecar 写入失败不影响主功能 */ }
 }
 
+const SEARCH_V8_MAGIC = Buffer.from('IXS4');
+
 function v8SidecarPath(sidecarFile) {
   return sidecarFile.endsWith('.json') ? `${sidecarFile.slice(0, -5)}.v8` : `${sidecarFile}.v8`;
 }
 
 function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
+  let lightBuf;
+  let lightLen = 0;
+  let fd = -1;
+  try {
+    fd = openSync(v8File, 'r');
+    const st = fstatSync(fd);
+    if (st.size < 8) return null;
+    const hdr = Buffer.allocUnsafe(8);
+    if (readSync(fd, hdr, 0, 8, 0) !== 8 || !hdr.subarray(0, 4).equals(SEARCH_V8_MAGIC)) return null;
+    lightLen = hdr.readUInt32LE(4);
+    if (lightLen === 0 || 8 + lightLen > st.size) return null;
+    lightBuf = Buffer.allocUnsafe(lightLen);
+    if (readSync(fd, lightBuf, 0, lightLen, 8) !== lightLen) return null;
+  } catch {
+    return null;
+  } finally {
+    if (fd >= 0) try { closeSync(fd); } catch { /* ignore */ }
+  }
   let s;
-  try { s = v8Deserialize(readFileSync(v8File)); } catch { return null; }
+  try { s = v8Deserialize(lightBuf); } catch { return null; }
   if (!s || s.version !== SEARCH_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV || s.v8Version !== process.versions.v8) return null;
   if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return null;
   if (s.popularityMtimeMs !== popStat.mtimeMs || s.popularitySize !== popStat.size) return null;
   for (const [k, v] of Object.entries(expectedMeta)) {
     if (v !== undefined && s[k] !== v) return null;
   }
-  if (!s.index || !Array.isArray(s.index.docs) || !Array.isArray(s.records)) return null;
+  if (!Array.isArray(s.docs) || !(s.rawOffs instanceof Uint32Array) || !Array.isArray(s.partIndexKeys) || !(s.partIndexOffs instanceof Uint32Array) || !Array.isArray(s.recKeys) || !(s.recOffs instanceof Uint32Array)) return null;
+
+  const tailBase = 8 + lightLen;
+  for (let i = 0; i < s.docs.length; i++) {
+    const info = s.docs[i].info;
+    if (info && info.all === undefined) info.all = `${info.name} ${info.keyword} ${info.detail}`;
+  }
+  const partIdxPos = new Map();
+  for (let i = 0; i < s.partIndexKeys.length; i++) partIdxPos.set(s.partIndexKeys[i], i);
+  const recPos = new Map();
+  for (let i = 0; i < s.recKeys.length; i++) recPos.set(s.recKeys[i], i);
+  const fqbnByIdentity = s.fqbnByIdentity instanceof Map ? s.fqbnByIdentity : new Map();
+
+  const rawCache = new Map();
+  const piCache = new Map();
+  const recCache = new Map();
+  let sessionFd = -1;
+  let sessionDepth = 0;
+
+  const openSession = () => {
+    if (sessionDepth++ === 0) sessionFd = openSync(v8File, 'r');
+  };
+  const closeSession = () => {
+    if (sessionDepth > 0 && --sessionDepth === 0 && sessionFd >= 0) {
+      const f = sessionFd;
+      sessionFd = -1;
+      try { closeSync(f); } catch { /* ignore */ }
+    }
+  };
+  const readTail = (off, len) => {
+    const buf = Buffer.allocUnsafe(len);
+    if (sessionFd >= 0) {
+      readSync(sessionFd, buf, 0, len, tailBase + off);
+      return v8Deserialize(buf);
+    }
+    const localFd = openSync(v8File, 'r');
+    try {
+      readSync(localFd, buf, 0, len, tailBase + off);
+      return v8Deserialize(buf);
+    } finally {
+      closeSync(localFd);
+    }
+  };
+
+  const partIndex = {
+    get(partId) {
+      let val = piCache.get(partId);
+      if (val !== undefined) return val;
+      const idx = partIdxPos.get(partId);
+      if (idx === undefined) return undefined;
+      val = readTail(s.partIndexOffs[idx * 2], s.partIndexOffs[idx * 2 + 1]);
+      piCache.set(partId, val);
+      return val;
+    },
+  };
+
+  const prebuiltIndex = {
+    _lazyV8: true,
+    docs: s.docs,
+    partIndex,
+    subcategoryTerms: s.subcategoryTerms,
+    segmentTerms: s.segmentTerms,
+    identityCount: s.identityCount,
+    openSession,
+    closeSession,
+    resolveRaw(doc) {
+      const i = doc._i;
+      let raw = rawCache.get(i);
+      if (raw === undefined) {
+        raw = readTail(s.rawOffs[i * 2], s.rawOffs[i * 2 + 1]);
+        rawCache.set(i, raw);
+      }
+      return raw;
+    },
+    resolveRecord(id) {
+      let rec = recCache.get(id);
+      if (rec !== undefined) return rec;
+      const idx = recPos.get(id);
+      if (idx === undefined) return undefined;
+      rec = readTail(s.recOffs[idx * 2], s.recOffs[idx * 2 + 1]);
+      recCache.set(id, rec);
+      return rec;
+    },
+    hasRecord(id) { return recPos.has(id); },
+    fqbnsOf(id) { return fqbnByIdentity.get(id); },
+  };
+
   return {
-    rows: s.index.docs.map((d) => d.raw),
-    records: s.records,
-    prebuiltIndex: s.index,
+    rows: [],
+    records: [],
+    prebuiltIndex,
     manifestSha256: s.manifestSha256,
     counts: s.counts,
     fetchedAt: s.fetchedAt,
@@ -455,7 +561,60 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
 
 function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) {
   try {
-    writeAtomic(v8File, v8Serialize({
+    const docs = index.docs;
+    const chunks = [];
+    let tailOff = 0;
+    const appendChunk = (val) => {
+      const b = v8Serialize(val);
+      const off = tailOff;
+      chunks.push(b);
+      tailOff += b.byteLength;
+      return [off, b.byteLength];
+    };
+
+    const rawOffs = new Uint32Array(docs.length * 2);
+    const lightDocs = new Array(docs.length);
+    for (let i = 0; i < docs.length; i++) {
+      const d = docs[i];
+      const [off, len] = appendChunk(d.raw);
+      rawOffs[i * 2] = off;
+      rawOffs[i * 2 + 1] = len;
+      const rawKey = d.raw.part_id || d.raw.slug;
+      let info = d.info;
+      if (info && info.all === `${info.name} ${info.keyword} ${info.detail}`) {
+        const { all: _drop, ...restInfo } = info;
+        info = restInfo;
+      }
+      lightDocs[i] = rawKey !== d.identity
+        ? { identity: d.identity, slug: d.slug, kind: d.kind, canWire: d.canWire, verified: d.verified, quality: d.quality, name: d.name, info, _i: i, _rk: rawKey }
+        : { identity: d.identity, slug: d.slug, kind: d.kind, canWire: d.canWire, verified: d.verified, quality: d.quality, name: d.name, info, _i: i };
+    }
+
+    const partIndexKeys = [];
+    const partIndexOffs = new Uint32Array(index.partIndex.size * 2);
+    let pi = 0;
+    for (const [k, v] of index.partIndex) {
+      const [off, len] = appendChunk(v);
+      partIndexKeys.push(k);
+      partIndexOffs[pi * 2] = off;
+      partIndexOffs[pi * 2 + 1] = len;
+      pi++;
+    }
+
+    const recKeys = [];
+    const recOffs = new Uint32Array(records.length * 2);
+    const fqbnByIdentity = new Map();
+    for (let i = 0; i < records.length; i++) {
+      const rec = records[i];
+      const key = rec.identity || rec.id;
+      const [off, len] = appendChunk(rec);
+      recKeys.push(key);
+      recOffs[i * 2] = off;
+      recOffs[i * 2 + 1] = len;
+      if (rec.fqbns && rec.fqbns.length) fqbnByIdentity.set(key, rec.fqbns);
+    }
+
+    const lightBuf = v8Serialize({
       version: SEARCH_INDEX_VERSION,
       projectionRev: CATALOG_V5_PROJECTION_REV,
       v8Version: process.versions.v8,
@@ -464,9 +623,22 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       cacheSize: cacheStat.size,
       popularityMtimeMs: popStat.mtimeMs,
       popularitySize: popStat.size,
-      index,
-      records,
-    }));
+      docs: lightDocs,
+      subcategoryTerms: index.subcategoryTerms,
+      segmentTerms: index.segmentTerms,
+      identityCount: index.identityCount,
+      rawOffs,
+      partIndexKeys,
+      partIndexOffs,
+      recKeys,
+      recOffs,
+      fqbnByIdentity,
+    });
+
+    const hdr = Buffer.allocUnsafe(8);
+    SEARCH_V8_MAGIC.copy(hdr, 0);
+    hdr.writeUInt32LE(lightBuf.byteLength, 4);
+    writeAtomic(v8File, Buffer.concat([hdr, lightBuf, ...chunks], 8 + lightBuf.byteLength + tailOff));
   } catch { /* V8 预建索引写入失败不影响 JSON sidecar 回退 */ }
 }
 

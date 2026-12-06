@@ -150,7 +150,7 @@ async function getSearcher(cat, fallbackSearch) {
   let cached = SEARCHER_BY_ROWS.get(target.rows);
   if (!cached) {
     const searchInput = target.lookup?.getSearchRecords
-      ? { rows: target.rows, records: target.lookup.getSearchRecords() }
+      ? { rows: target.rows, records: target.lookup.getSearchRecords(), prebuiltIndex: target.prebuiltIndex }
       : target;
     const rawSearch = createSearcher(searchInput);
     const queryCache = new Map();

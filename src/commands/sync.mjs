@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 project/load 的项目根定位/读取与锁失败信封、按需懒加载的 project/migrate（锁内接线 v2 迁移）、project/sync（派生字段规划与写回）与 cli-core（--dry-run 待迁移预检）、core/output。
+ * [INPUT]: 依赖 project/load 的项目根定位/读取与锁失败信封、按需懒加载的 project/migrate（锁内接线 v2 迁移与 --dry-run 待迁移预检）、project/sync（派生字段规划与写回）、core/output。
  * [OUTPUT]: 对外提供 command、run(ctx)：`iterx sync [--dry-run]`。
  * [POS]: commands 的派生字段同步入口：项目写锁内先迁移旧接线格式（迁移 warning 并入回执），再重算桌面端事务拥有的派生字段（netlist selectionDigest、
  *        端点 id、iterx.json firmware）；--dry-run 不取锁不写，只报告将要做的迁移与同步。非 dry-run 仅先定位项目根，避免锁外重复全量读盘。
@@ -7,8 +7,6 @@
  */
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { findProjectRoot, loadProject, projectLockedFailure } from '../project/load.mjs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 export const command = {
   name: 'sync',
@@ -47,10 +45,9 @@ export async function run(ctx) {
 
 /** --dry-run：只计算 shared 迁移会改写哪些文件（不写），列在 changes 最前。 */
 async function withPendingMigration(root, plan) {
-  const { migrateProjectWiringV2 } = await import('../generated/cli-core.generated.js');
-  const read = async (rel) => readFile(join(root, ...rel.split('/')), 'utf8').catch((e) => { if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') return null; throw e; });
-  const pending = await migrateProjectWiringV2(read);
-  const changes = pending.migrated.map((file) => ({ file, path: '(wiring v2 migration)', from: 'legacy wiring', to: 'board/netlist.json is the only wiring truth' }));
+  const { pendingWiringV2Files } = await import('../project/migrate.mjs');
+  const migrated = await pendingWiringV2Files(root);
+  const changes = migrated.map((file) => ({ file, path: '(wiring v2 migration)', from: 'legacy wiring', to: 'board/netlist.json is the only wiring truth' }));
   return { ...plan, changes: [...changes, ...plan.changes] };
 }
 

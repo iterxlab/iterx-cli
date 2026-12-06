@@ -21,8 +21,7 @@ import {
   selectCatalogCandidates,
 } from '../generated/cli-core.generated.js';
 
-function boardCompatNormalized(rec, b, hasColon) {
-  const fqbns = rec.fqbns;
+function boardCompatFqbns(fqbns, b, hasColon) {
   if (!fqbns || !fqbns.length) return 'unknown';
   let hasReal = false;
   for (let i = 0; i < fqbns.length; i++) {
@@ -36,11 +35,15 @@ function boardCompatNormalized(rec, b, hasColon) {
   return hasReal ? 'no' : 'unknown';
 }
 
+function boardCompatNormalized(rec, b, hasColon) {
+  return boardCompatFqbns(rec.fqbns, b, hasColon);
+}
+
 /** board 参数与记录的兼容性：'yes' | 'no' | 'unknown'。board 可为 FQBN 或简称（uno/esp32/esp32c3）。 */
 export function boardCompat(rec, board) {
   if (!board) return 'unknown';
   const b = board.toLowerCase();
-  return boardCompatNormalized(rec, b, b.includes(':'));
+  return boardCompatFqbns(rec.fqbns, b, b.includes(':'));
 }
 
 /**
@@ -55,13 +58,16 @@ export function pitchPreferenceRank(pitchMm) {
 }
 
 /**
- * 构建可复用搜索器（整库建一次选型索引；若已有 V8 预建索引 prebuiltIndex 则直接复用）。
+ * 构建可复用搜索器（整库建一次选型索引；若已有 V8 预建索引 prebuiltIndex 则直接复用，懒加载分节 V8 仅对复核候选按偏移读取 raw/record）。
  * @param {{rows:any[], records:any[], prebuiltIndex?:any}} catalog
  */
 export function createSearcher({ rows, records, prebuiltIndex }) {
   const index = prebuiltIndex ?? buildCatalogSelectionIndex(rows);
-  const byIdentity = new Map(records.map((rec) => [rec.identity || rec.id, rec]));
-  const recordOf = (raw) => byIdentity.get(raw.part_id || raw.slug);
+  const lazy = Boolean(index._lazyV8);
+  const byIdentity = lazy ? null : new Map(records.map((rec) => [rec.identity || rec.id, rec]));
+  const recordOf = lazy
+    ? (raw) => index.resolveRecord(raw.part_id || raw.slug)
+    : (raw) => byIdentity.get(raw.part_id || raw.slug);
   const tieBreak = (raw) => {
     const base = catalogSelectionTieBreak(raw);
     const poolTier = catalogRowPoolTier(raw)?.tier ?? 4;
@@ -85,29 +91,45 @@ export function createSearcher({ rows, records, prebuiltIndex }) {
     const selection = selectCatalogCandidates(index, q, opts.kind);
     const limit = opts.limit ?? 10;
     // 第二段复核窗口与桌面 AI 选型同一规则（shared nextCatalogRescoreBatch）：--board 过滤即桌面的可用性过滤，
-    // 不可用的候选也占复核名额；行已在内存，取回总是完整。
+    // 不可用的候选也占复核名额；行已在内存（或分节 V8 按偏移即时取回），取回总是完整。
     const reviewed = [];
     let accepted = 0;
-    for (
-      let batch = nextCatalogRescoreBatch(selection.ordered, limit, { fetched: 0, accepted: 0 });
-      batch.length > 0;
-      batch = nextCatalogRescoreBatch(selection.ordered, limit, { fetched: reviewed.length, accepted })
-    ) {
-      for (const c of batch) {
-        const rec = recordOf(c.doc.raw);
-        const compat = usable(rec);
-        const ok = Boolean(compat);
-        if (ok) accepted += 1;
-        reviewed.push({ raw: matchCatalogRow(index, c.doc.raw, selection), rec, compat, ok });
+    let hits;
+    if (lazy) index.openSession();
+    try {
+      for (
+        let batch = nextCatalogRescoreBatch(selection.ordered, limit, { fetched: 0, accepted: 0 });
+        batch.length > 0;
+        batch = nextCatalogRescoreBatch(selection.ordered, limit, { fetched: reviewed.length, accepted })
+      ) {
+        for (const c of batch) {
+          const raw = lazy ? index.resolveRaw(c.doc) : c.doc.raw;
+          const rec = lazy ? index.resolveRecord(c.doc._rk ?? c.doc.identity) : recordOf(raw);
+          const compat = usable(rec);
+          const ok = Boolean(compat);
+          if (ok) accepted += 1;
+          reviewed.push({ raw: matchCatalogRow(index, raw, selection), rec, compat, ok });
+        }
       }
+      const ordered = orderCatalogSelection(reviewed, selection.plan, tieBreak).filter((entry) => entry.ok);
+      hits = ordered.slice(0, limit).map(({ raw, rec, compat }) => (
+        { rec, score: raw.ai_match.score, match: raw.ai_match.similarity, compat, recommendation: catalogRowRecommendation(raw), pool: catalogRowPoolTier(raw) }
+      ));
+    } finally {
+      if (lazy) index.closeSession();
     }
-    const ordered = orderCatalogSelection(reviewed, selection.plan, tieBreak).filter((entry) => entry.ok);
-    const hits = ordered.slice(0, limit).map(({ raw, rec, compat }) => (
-      { rec, score: raw.ai_match.score, match: raw.ai_match.similarity, compat, recommendation: catalogRowRecommendation(raw), pool: catalogRowPoolTier(raw) }
-    ));
     let total = 0;
-    for (let i = 0; i < selection.ordered.length; i++) {
-      if (usable(recordOf(selection.ordered[i].doc.raw))) total += 1;
+    if (lazy) {
+      for (let i = 0; i < selection.ordered.length; i++) {
+        const doc = selection.ordered[i].doc;
+        const key = doc._rk ?? doc.identity;
+        if (!index.hasRecord(key)) continue;
+        if (!boardLower || boardCompatFqbns(index.fqbnsOf(key), boardLower, boardHasColon) !== 'no') total += 1;
+      }
+    } else {
+      for (let i = 0; i < selection.ordered.length; i++) {
+        if (usable(recordOf(selection.ordered[i].doc.raw))) total += 1;
+      }
     }
     return { total, hits, partial: selection.missing.length > 0, missing: selection.missing };
   };
