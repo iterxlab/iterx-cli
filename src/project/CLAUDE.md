@@ -13,6 +13,7 @@ delivery-prepare-offline.mjs: `iterx deliver ai-prepare` 审查准备与本地�
 delivery-cli-helpers.mjs: `iterx deliver` 纯参数解析（--target/--track/--pin/--pins-json/--evidence/--evidence-json/--concerns-json）与 A/B 组双轨摘要文本格式化叶子。
 connect.mjs: 网表接线引擎（connectPins/disconnectPins/listPins）：针脚表来自 选型/ 采用快照水合（没有时退回目录）、自动推断总线/电源网络名与类别、拒绝同针多网短路；并入已有网络走 cli-core applyNetworkMutations，只重盖 selectionDigest，不改选型与约束。
 pins-fast.mjs: 零 cli-core 的 `iterx netlist pins` 只读快路径（tryListPinsFast），直接读取 board/netlist.json 成员与 选型/ 采用快照针脚表，遇到损坏网表或异常快照返回 null 交由 connect.mjs 走完整校验与报错。
+selection-digest-fast.mjs: 零 cli-core 的选型连接摘要快路径（trySelectionConnectionSourceDigestFast），复现 cli-core selectionConnectionSourceDigest（FNV-1a 64 规范 JSON 投影）供 `iterx status` 在 fresh 时跳过 2.2 MB cli-core 加载，非规范形状或不匹配时回落 cli-core，由 test/usage-hints.test.mjs 守卫逐位一致。
 firmware-boards.mjs: 固件板卡身份查询与选型主控唯一性推导（boardFromSelection）。
 network.mjs: 网表边界：networkDocument（cli-core networkDesignDocumentFromBoardNetlist）、serializeNetlist（写边界剥离 part_model/part_pins 后 cli-core 逐字节序列化）、hydratedNetlist（cli-core hydrateNetlistAdoptedIdentity 内存水合）与 CLI 自有的 legacyEndpoint / fillNetworkEndpointIds。
 reference-boards.mjs: 内置参考开发板针脚与身份定义，供离线回退校验使用。

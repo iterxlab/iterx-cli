@@ -34,7 +34,7 @@ rules.mjs: `iterx rules [topic]` 输出随包生成的硬件/固件/交付规则
 runtime.mjs: `iterx runtime status|install|stop` 无窗口桌面运行时管理。
 setup.mjs: `iterx setup` 仅写入指定 AI harness（codex/claude/trae/workbuddy）规则与 MCP 配置。
 sim.mjs: `iterx sim run|preview-tests|facts|devices|capabilities` 仿真入口；run 在桌面在线且声明 sim.scenario 时委托无窗口场景服务（desktopScenarioTimeoutMs 按 simScenarioStepMs 与醒着预算计算并受 Node 32 位上限 0x7fff_ffff 封顶），本地在写锁内迁移后调 iterb-sim；preview-tests 与 facts 经工作区 IPC 分别调 project:preview-simulation-tests 与 project:simulation-facts 只读校验草稿与查询可观测清单（`toolchain/iterb`、`sim/iterb-sim`、`project/migrate` 与 `bridge/workspace` 按子命令懒加载，`preview-tests`/`facts` 不加载 `@iterx/builder`）。
-status.mjs: `iterx status` 只读工程状态摘要（选型、网表摘要对齐、回执新鲜度、板卡身份与 PCB 成板透明状态 boardStatus/traceCount/jlcReady/pcb；使用 `core/boards-meta` 轻量板卡摘要并按需懒加载 cli-core `selectionConnectionSourceDigest`，跳过未使用的 constraints/companions/snapshots 磁盘扫描）。
+status.mjs: `iterx status` 只读工程状态摘要（选型、网表摘要对齐、回执新鲜度、板卡身份与 PCB 成板透明状态 boardStatus/traceCount/jlcReady/pcb；使用 `core/boards-meta` 轻量板卡摘要与 `project/selection-digest-fast` 零 cli-core 选型摘要快路径，仅在非 fresh/非规范形状时按需懒加载 cli-core `selectionConnectionSourceDigest`，跳过未使用的 constraints/companions/snapshots 磁盘扫描）。
 sync.mjs: `iterx sync` 锁内迁移旧接线并同步端点 ID、selectionDigest 与固件库锁。
 tool.mjs: `iterx tool list|run` 调用桌面桥接公开工具（拒绝绕过 verify 的 verify_iterx_project 直接调用），并导出完整的 STANDALONE_EQUIVALENT 映射（含 `prepare_delivery_verification` / `submit_delivery_ai_verification`）将 chat-thread-only 桌面工具导向对应独立 iterx 命令。
 toolchain.mjs: `iterx toolchain ensure` 独立预装板卡平台、编译器、烧录串口工具与锁定库闭包。

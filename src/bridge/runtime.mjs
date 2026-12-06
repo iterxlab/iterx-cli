@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 bridge/stages 的 toWebHostStage/normalizeStageUrl，core/config 的 ITERX_HOME，core/fsx 的跨进程锁，toolchain/iterb 的 iterbHome 与实现身份 iterbRuntime，node:child_process/http/crypto/fs 与用户机器上的 npm。
+ * [INPUT]: 依赖 bridge/stages 的 toWebHostStage/normalizeStageUrl，core/config 的 ITERX_HOME，core/fsx 的跨进程锁，toolchain/iterb-meta 的 iterbHome 与磁盘缓存 runtimeInfo（缓存未命中时按需懒加载 toolchain/iterb），node:child_process/http/crypto/fs 与用户机器上的 npm。
  * [OUTPUT]: 提供 IterxAI 运行时（无窗口的桌面端，npm 包 @iterx/runtime）的 resolveRuntime（定位/按需安装）、ensureRuntime（复用或启动，返回连接）、
  *           runtimeProjectUrl（项目阶段页地址：connection 归一为宿主键 sim，并将 #/stage/sim 归一为 #/stage/connection）、runtimeHomeUrl（没有项目时的工作台首页）、runtimeStatus 与 stopRuntime；
  *           安全防线 assertLoopbackOrigin（拒绝非 http 回环 origin 外发 x-iterx-web-token）、readRuntimeConnection（非 Windows 校验 runtime.json 属主与 0600 权限）、validateRuntimeVersion/validateRuntimePackage（白名单校验防命令注入）；
@@ -19,7 +19,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { iterxHome, runtimeDir } from '../core/config.mjs';
 import { withLock, writeAtomic } from '../core/fsx.mjs';
-import { iterbHome, iterbRuntime } from '../toolchain/iterb.mjs';
+import { iterbHome, readCachedIterbRuntime } from '../toolchain/iterb-meta.mjs';
 
 export const RUNTIME_PACKAGE = '@iterx/runtime';
 /**
@@ -265,7 +265,7 @@ function assertProtocol(manifest) {
  */
 export async function runtimeIterbHome(env, runtimeIterb) {
   const runtimeDigest = runtimeIterb.implementation.digest;
-  const cli = await iterbRuntime();
+  const cli = (await readCachedIterbRuntime(env)) ?? await (await import('../toolchain/iterb.mjs')).iterbRuntime(env);
   const cliDigest = cli.ok ? cli.info.implementation.digest : null;
   if (cliDigest === runtimeDigest) return { home: iterbHome(env), shared: true, cliDigest, runtimeDigest };
   const home = join(runtimeDir(env), `iterb-${runtimeDigest.slice(0, 12)}`);

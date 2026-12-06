@@ -11,7 +11,6 @@ import { resolve } from 'node:path';
 import { parse, usage } from '../bridge/args.mjs';
 import { realPath } from '../bridge/desktop.mjs';
 import { verifyProject, trialSimulation, VERIFY_TIMEOUT_MS } from '../bridge/project-verify.mjs';
-import { ProjectSimulationTrialReqSchema } from '../generated/cli-core.generated.js';
 import { findProjectRoot } from '../project/load.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { fail, EXIT } from '../core/output.mjs';
@@ -54,6 +53,7 @@ export async function run(ctx) {
   const trial = Boolean(values.trial);
   let testIds;
   if (values['test-ids'] !== undefined) {
+    const { ProjectSimulationTrialReqSchema } = await import('../generated/cli-core.generated.js');
     const parts = String(values['test-ids']).split(',').map((s) => s.trim());
     const parsedIds = ProjectSimulationTrialReqSchema.shape.testIds.safeParse(parts);
     if (!parsedIds.success || new Set(parsedIds.data).size !== parsedIds.data.length) {

@@ -18,10 +18,12 @@ import { PROJECT_LOAD_CONSTANTS } from '../src/project/load.mjs';
 import { BOARD_META } from '../src/core/boards-meta.mjs';
 import { FIRMWARE_BOARDS } from '../src/core/boards.mjs';
 import { ITERB_REQUIRED_FEATURES_FAST } from '../src/toolchain/iterb-meta.mjs';
+import { trySelectionConnectionSourceDigestFast } from '../src/project/selection-digest-fast.mjs';
 import {
   DELIVERY_CHECKLIST_ITEM_IDS as CORE_DELIVERY_IDS,
   CATALOG_V5_PROJECTION_REV as CORE_PROJECTION_REV,
   ITERB_REQUIRED_FEATURES as CORE_ITERB_REQUIRED_FEATURES,
+  selectionConnectionSourceDigest,
   DESIGN_CONSTRAINTS_PATH,
   PROJECT_FILE_LOCK_PATH,
   PROJECT_FILE_LOCK_POLL_MS,
@@ -104,6 +106,23 @@ test('COMMAND_META matches every registered command module export and MCP delive
     FIRMWARE_BOARDS.map((b) => ({ id: b.id, displayName: b.displayName, fqbn: b.fqbn ?? null, aliases: [...b.aliases], partIds: [...b.partIds] })),
     'core/boards-meta BOARD_META drifted from core/boards FIRMWARE_BOARDS',
   );
+  for (const sample of [
+    {
+      items: [
+        { source: 'catalog', id: 'esp32-devkit', sku_id: 'yx-1', instance_id: 'U1', qty: 1, firmware_board_id: 'esp32-devkit' },
+        { source: 'catalog', id: 'dht22-mod', qty: 2, attachment_role: 'mechanical' },
+        { source: 'virtual_design', instance_id: 'U3', kind: 'sensor', model: 'CustomSensor', qty: 1, requirements: ['3.3V', 'I2C'] },
+      ],
+      libraries: [{ name: 'DHT sensor library', version: '1.4.6' }, { name: 'Wire' }],
+    },
+    { items: [{ id: 'arduino-uno', qty: 1 }] },
+  ]) {
+    assert.equal(
+      trySelectionConnectionSourceDigestFast(sample),
+      selectionConnectionSourceDigest(sample),
+      'project/selection-digest-fast drifted from cli-core selectionConnectionSourceDigest',
+    );
+  }
 });
 
 test('every command declares exactly the subcommands its usage text shows', async () => {

@@ -111,7 +111,8 @@ function isPureLocalInvocation(argv, env) {
   if (hasOffline && (firstCmd === 'whoami' || firstCmd === 'doctor')) return true;
   const localCmd = LOCAL_ONLY_COMMANDS.has(firstCmd)
     || (firstCmd === 'deliver' && hasOffline)
-    || (firstCmd === 'parts' && secondPos === 'sync' && hasStatus);
+    || (firstCmd === 'parts' && secondPos === 'sync' && hasStatus)
+    || (firstCmd === 'runtime' && secondPos !== 'install');
   if (localCmd) return hasFreshAuthCache(env);
   if ((firstCmd === 'parts' && !hasRefresh && PARTS_CACHE_READ_SUBS.has(secondPos)) || CATALOG_CACHED_COMMANDS.has(firstCmd)) {
     return hasFreshAuthCache(env) && hasFreshCatalogCache(env, sourceFlag);

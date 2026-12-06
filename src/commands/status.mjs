@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 project/load 的项目读取与回执新鲜度、project/board-status 的只读成板状态判定、core/boards-meta 的板卡轻量摘要、按需懒加载的 cli-core 选型连接摘要 selectionConnectionSourceDigest、core/output。
+ * [INPUT]: 依赖 project/load 的项目读取与回执新鲜度、project/board-status 的只读成板状态判定、core/boards-meta 的板卡轻量摘要、project/selection-digest-fast 的零 cli-core 选型摘要快路径（不匹配时回落按需懒加载 cli-core selectionConnectionSourceDigest）、core/output。
  * [OUTPUT]: 对外提供 command、run(ctx)：`iterx status`。
  * [POS]: commands 的只读项目摘要（名称、板型、成员、网络、文件存在性、PCB 成板透明状态 boardStatus/traceCount/jlcReady）与构建回执/网表来源印章新鲜度；不迁移、不写任何文件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,6 +8,7 @@ import { ok, fail, EXIT } from '../core/output.mjs';
 import { loadProject, receiptFreshness, projectBoardId, PROJECT_FILES } from '../project/load.mjs';
 import { readProjectBoardFacts } from '../project/board-status.mjs';
 import { firmwareBoardMeta } from '../core/boards-meta.mjs';
+import { trySelectionConnectionSourceDigestFast } from '../project/selection-digest-fast.mjs';
 
 export const command = {
   name: 'status',
@@ -29,7 +30,9 @@ export async function run(ctx) {
   const [receipt, pcb] = await Promise.all([receiptFreshness(p), readProjectBoardFacts(p.root)]);
   if (!p.netlist.exists) netlistSource = 'missing';
   else if (!recorded) netlistSource = 'unrecorded';
-  else {
+  else if (trySelectionConnectionSourceDigestFast(p.selection.data) === recorded) {
+    netlistSource = 'fresh';
+  } else {
     try {
       const { selectionConnectionSourceDigest } = await import('../generated/cli-core.generated.js');
       netlistSource = selectionConnectionSourceDigest(p.selection.data) === recorded ? 'fresh' : 'stale';
