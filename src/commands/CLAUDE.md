@@ -25,7 +25,7 @@ open.mjs: `iterx open` 拉起或连接桌面端并在窗口中打开当前工程
 parts.mjs: `iterx parts search|get|batch-search|batch-get|sync|add|remove` 元件检索（支持 L1 进程内缓存、L2 紧凑检索 sidecar `*.search-index.json` 与单件字节偏移 sidecar `*.get-index.json`）、批量查件、同步、采用与原位替换（子命令用法错误定向提示）。
 preview.mjs: `iterx preview` 在桌面端或无窗口运行时提供项目预览与指定阶段路由（ITERX_NO_BRIDGE=1 跳过桌面桥接直接回落无头运行时，CLI-068）。
 project.mjs: `iterx project write|patch|delete|mutate` 规范项目文件事务写入口，经桥接或运行时提交。
-publish.mjs: `iterx publish` 社区首发与不可变版本追加（工程快照、封面/图库/正文图片去重上传与附件流式上传；未传 --notes 且 manifest.description 命中起步模板占位需求时告警并回退项目名摘要）。
+publish.mjs: `iterx publish` 社区首发与不可变版本追加（工程快照、封面/图库/正文图片去重上传与附件流式上传；未传 --notes 且 manifest.description 命中起步模板占位需求时告警并回退项目名摘要；缺少互动三维预览时在干跑和实发中提醒；未提审草稿可复用同名版本继续提审）。
 pull.mjs: `iterx pull` 拉取社区已发布作品版本为新本地工程并执行接线 v2 迁移。
 record.mjs: `iterx record start|status|stop` 桌面端项目窗口录屏控制。
 render.mjs: `iterx render` 确定性静态接线 SVG 导出与摘要。

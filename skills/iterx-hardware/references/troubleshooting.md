@@ -174,6 +174,7 @@
 | `INVALID_CATEGORY`、`COMMUNITY_REQUEST_FAILED`、`VERSION_EXISTS` | `INVALID_CATEGORY` 时 `error.fix` 与 `error.details.categories` 已附合法作品分类名称与 `slug`（也可先跑 `iterx work categories --json`，注意 `--category` 传中文分类名称而非 `slug`）；其余请求错误按消息改字段后重试；创建版本时报请求体不认 `files`，说明社区服务端还不支持版本多文件，告诉用户等社区更新，不要自己改调接口；`VERSION_EXISTS` 表示同名版本已发布，先提升 iterx.json `version` 或传 `--label` |
 | `WORK_PENDING_REVIEW`、`WORK_METADATA_KEPT` | 告警：已提交，等待社区审核后公开；`publish` 对已提交作品只追加版本，标题/正文/标签/封面/图库要改就用 `iterx work edit`。把 `data.url` 交给用户 |
 | `STARTER_DESCRIPTION_FALLBACK` | 告警：未传 `--notes` 且 `iterx.json.description` 命中起步模板占位需求，`publish` 已自动改用项目摘要，避免占位文案外泄；可用 `--notes` 覆盖版本说明，并更新 `iterx.json.description` |
+| `COMMUNITY_PREVIEW_MISSING` | 告警：项目包含 `design/structure/assembly.json` 但缺少 `design/community-preview.json`，发布到社区将没有交互式 3D 展览预览；在线桌面/运行时下重新执行 `iterx assembly generate --json` 同事务导出预览文件后再发布 |
 | `NOT_A_PROJECT_VERSION`、`VERSION_NOT_FOUND`、`DOWNLOAD_CORRUPT`、`SNAPSHOT_INVALID` | `iterx pull`：该版本不是 IterxAI 工程（历史 zip 或仅附件）或标签不存在，用 `iterx work show --work <id>` 看版本后换 `--version`；`DOWNLOAD_CORRUPT` 摘要不符，重试一次；`SNAPSHOT_INVALID` 是社区上的工程不合规（不安全路径、缺核心文件），告诉用户并联系原作者，不要手改后冒充导入 |
 | `SOURCE_UNAVAILABLE` | 告警：工程是从社区导入的（`docs/community-source.json`），但来源版本已被删除、下架或无权查看，这次作为没有“源于”标注的新作品发布。如实告诉用户；不要删改该文件来消告警 |
 | `TOO_MANY_IMAGES`、`WORK_HIDDEN` | `iterx work edit`：图库最多 6 张，先 `iterx work show` 看现有附件 id，用 `--images` 只留要的；作品被管理员下架时不能改，请用户联系社区管理员 |

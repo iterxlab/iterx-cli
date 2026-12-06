@@ -1,13 +1,14 @@
 /**
  * [INPUT]: 依赖 community/snapshot 的项目快照、community/client 的社区 API 与失败信封、community/local 的作品记录、图片读取、Markdown 内嵌图扫描去重与附件清单、
- *   project/scaffold 的起步模板占位文案表与项目摘要（防 CLI-065-1 点灯文案泄露）、toolchain/project 的回执新鲜度、core/config 的令牌与 node:fs 的 openAsBlob（附件边读边传）。
- * [OUTPUT]: 对外提供 publish 命令：把已验证的项目发布为社区作品（首发建作品并支持 --cover/--images 与正文相对路径图片自动上传重写，之后每次追加一个不可变版本：工程快照 + 至多 9 个 --attach 附件；参数误传 --version 时明确引导 --label；未传 --notes 且 manifest.description 命中已知起步模板占位文案时告警并改用项目名称摘要；失败信封仅在已记录 workId 时提示保留作品编号）。
+ *   project/scaffold 的起步模板占位文案表与项目摘要（防 CLI-065-1 点灯文案泄露）、toolchain/project 的回执新鲜度、core/config 的令牌、node:crypto 的 SHA-256 与 node:fs 的 openAsBlob（附件边读边传）。
+ * [OUTPUT]: 对外提供 publish 命令：把已验证的项目发布为社区作品（首发建作品并支持 --cover/--images 与正文相对路径图片自动上传重写，之后每次追加一个不可变版本：工程快照 + 至多 9 个 --attach 附件；参数误传 --version 时明确引导 --label；未传 --notes 且 manifest.description 命中已知起步模板占位文案时告警并改用项目名称摘要；存在三维装配但缺失 `design/community-preview.json` 时发 `COMMUNITY_PREVIEW_MISSING` 提醒以防丢失社区 3D 展览预览；未提审草稿仅在快照、附件与版本信息一致时续提；失败信封仅在已记录 workId 时提示保留作品编号）。
  * [POS]: commands 的社区出口；作品 id 记在 <root>/.iterx/community.json（隐藏目录，不进快照），projectId 谱系即 iterx.json id；
  *   新作品按 docs/community-source.json 标注复刻来源 sourceVersionId（与桌面端同规则，来源不可访问则告警不标注）；
  *   已提交作品的标题/正文/标签/封面/图库由兄弟命令 work edit 修改，本命令只追加版本；
  *   版本请求只用 files:[工程快照, ...附件]（需要支持 files 的社区服务端，旧服务端只认 assetId）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import { createHash } from 'node:crypto';
 import { openAsBlob } from 'node:fs';
 import { resolve } from 'node:path';
 import { ok, fail, EXIT } from '../core/output.mjs';
@@ -56,7 +57,7 @@ export async function run(ctx) {
   const attached = plan.attachments.length ? ` + ${plan.attachments.length} attachment(s): ${plan.attachments.map((f) => f.filename).join(', ')}` : '';
   if (a.values['dry-run']) return ok({ ...summary, dryRun: true, text: `would publish ${summary.title} ${plan.label} (${summary.files} files, ${summary.bytes} B${attached}) to ${base.api}` }, plan.warnings);
   const record = await readRecord(plan.root);
-  const client = createClient(base, resolveToken(ctx.env).token);
+  const client = createClient(base, resolveToken(ctx.env).token, { env: ctx.env });
   try {
     const remember = (workId) => rememberWork(plan.root, base.api, workId);
     const out = await publish(client, plan, recordedWorkId(record, base.api), remember);
@@ -111,6 +112,13 @@ async function planPublish(cwd, v) {
   try { snapshot = await readProjectSnapshot(root); } catch (e) { return { error: fail('SNAPSHOT_INVALID', e.message, { fix: 'add the missing files or remove generated/large files, then retry', exit: EXIT.CHECK }) }; }
   const tags = [...new Set(String(v.tags ?? '').split(/[,，]/).map((t) => t.trim()).filter(Boolean))];
   const warnings = [];
+  if (snapshot.files.includes('design/structure/assembly.json') && !snapshot.files.includes('design/community-preview.json')) {
+    warnings.push({
+      code: 'COMMUNITY_PREVIEW_MISSING',
+      message: 'design/structure/assembly.json is present without design/community-preview.json; the published work will lack an interactive 3D community preview',
+      fix: 're-commit the 3D structure via `iterx assembly generate --json` (online desktop/runtime) to export design/community-preview.json before publishing',
+    });
+  }
   const explicitNotes = typeof v.notes === 'string' && v.notes.trim() ? v.notes : '';
   const manifestDesc = typeof manifest.description === 'string' ? manifest.description.trim() : '';
   let notes = explicitNotes || manifestDesc;
@@ -136,8 +144,22 @@ async function planPublish(cwd, v) {
 async function publish(client, plan, workId, remember) {
   const warnings = [];
   const existing = workId ? await step('read work', client.request(`/works/${workId}`).catch((e) => { if (e.status === 404) return null; throw e; })) : null;
-  if (existing?.versions?.some((x) => x.label === plan.label))
-    throw new CommunityError('VERSION_EXISTS', `version ${plan.label} already exists on this work; versions are immutable`);
+  const existingVersion = existing?.versions?.find((x) => x.label === plan.label) ?? null;
+  // 上次提审中断只能续用同一个草稿版本。按快照与附件摘要确认提交内容。
+  if (existingVersion) {
+    if (existing.state !== 'draft' || existingVersion.state !== 'draft')
+      throw new CommunityError('VERSION_EXISTS', `version ${plan.label} already exists on this work; versions are immutable`);
+    const snapshotSha = createHash('sha256').update(plan.snapshot.content).digest('hex');
+    const digests = [snapshotSha, ...plan.attachments.map(({ sha256 }) => sha256)];
+    const sameFiles = Array.isArray(existingVersion.files) && existingVersion.files.length === digests.length
+      && existingVersion.files.every((file, index) => file.sha256 === digests[index]);
+    const sameManifest = Object.entries(plan.version.manifest).every(([key, value]) => existingVersion.manifest?.[key] === value);
+    if (!sameFiles || !sameManifest || existingVersion.notes !== plan.version.notes) {
+      const error = new CommunityError('VERSION_DRAFT_CHANGED', `draft version ${plan.label} already contains different files or metadata`);
+      error.fix = 'restore the exact draft inputs to resume it, or use a new --label for changed content';
+      throw error;
+    }
+  }
   // 与桌面端一致：只有发布成新作品才标注“源于”，给自己的作品追加版本不再标
   const source = existing ? null : await readSource(client, plan.snapshot.sourceVersionId, warnings);
   let work = existing?.state === 'pending' ? await step('withdraw pending', client.request(`/works/${existing.id}/withdraw`, 'POST')) : existing;
@@ -169,14 +191,17 @@ async function publish(client, plan, workId, remember) {
   if (!work) await remember((work = await step('create work', client.request('/works', 'POST', meta))).id);
   else if (editable) work = await step('update draft', client.request(`/works/${work.id}`, 'PUT', meta));
   else warnings.push({ code: 'WORK_METADATA_KEPT', message: `work is ${work.state}: publish only adds a version, title/body/tags/cover/gallery are kept`, fix: 'iterx work edit [--title] [--body] [--tags] [--cover] [--images|--add-images] (withdraws, updates and resubmits the work)' });
-  const files = [(await step('upload project', client.upload(SNAPSHOT_FILENAME, Buffer.from(plan.snapshot.content), 'application/json'))).id];
-  for (const file of plan.attachments) files.push(await uploadAttachment(client, file));
-  const version = await step('create version', client.request(`/works/${work.id}/versions`, 'POST', {
-    label: plan.label, notes: plan.version.notes, files,
-    ...(source ? { sourceVersionId: source.id } : {}),
-    manifest: { ...plan.version.manifest, projectVersion: plan.label },
-  }));
-  work = await step('submit', client.request(`/works/${work.id}/submit`, 'POST'));
+  let version = existingVersion;
+  if (!version) {
+    const files = [(await step('upload project', client.upload(SNAPSHOT_FILENAME, Buffer.from(plan.snapshot.content), 'application/json'))).id];
+    for (const file of plan.attachments) files.push(await uploadAttachment(client, file));
+    version = await step('create version', client.request(`/works/${work.id}/versions`, 'POST', {
+      label: plan.label, notes: plan.version.notes, files,
+      ...(source ? { sourceVersionId: source.id } : {}),
+      manifest: { ...plan.version.manifest, projectVersion: plan.label },
+    }));
+  }
+  work = await step('submit', client.request(`/works/${work.id}/submit`, 'POST', undefined, { retryAmbiguous: true }));
   if (work.state === 'pending') warnings.push({ code: 'WORK_PENDING_REVIEW', message: 'submitted for community review; it becomes public once approved', fix: 'wait for review; iterx publish again only for a new version' });
   return { work, version, source, created: !existing, warnings };
 }
@@ -194,11 +219,12 @@ async function readSource(client, versionId, warnings) {
   }
 }
 
-/** 附件按路径边读边传，带规划时算好的 SHA-256：文件在规划后被改过，社区按摘要不符拒收，不会悄悄发布另一份内容。 */
+/** 附件按路径边读边传，带规划时算好的 SHA-256；通过工厂函数让瞬断/502 重试每次重建新鲜文件 Blob。 */
 async function uploadAttachment(client, file) {
-  let blob;
-  try { blob = await openAsBlob(file.path, { type: ATTACHMENT_TYPE }); } catch (e) {
-    throw Object.assign(new CommunityError('ATTACHMENT_INVALID', `cannot read attachment ${file.path} (${e.code ?? e.message})`), { fix: 'restore the file, then retry iterx publish (the work id is kept)' });
-  }
-  return (await step(`upload attachment ${file.filename}`, client.upload(file.filename, blob, ATTACHMENT_TYPE, file.sha256))).id;
+  const openFreshBlob = async () => {
+    try { return await openAsBlob(file.path, { type: ATTACHMENT_TYPE }); } catch (e) {
+      throw Object.assign(new CommunityError('ATTACHMENT_INVALID', `cannot read attachment ${file.path} (${e.code ?? e.message})`), { fix: 'restore the file, then retry iterx publish (the work id is kept)' });
+    }
+  };
+  return (await step(`upload attachment ${file.filename}`, client.upload(file.filename, openFreshBlob, ATTACHMENT_TYPE, file.sha256))).id;
 }

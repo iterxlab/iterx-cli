@@ -57,7 +57,7 @@ export async function run(ctx) {
   if (sub === 'delete') return deleteWork(ctx, base, workId, a.values);
   const plan = sub === 'edit' ? await planEdit(ctx.cwd, a.values) : null;
   if (plan?.error) return plan.error;
-  const client = createClient(base, resolveToken(ctx.env)?.token);
+  const client = createClient(base, resolveToken(ctx.env)?.token, { env: ctx.env });
   try {
     const work = await step('read work', client.request(`/works/${workId}`));
     if (!plan) return ok(view(base, work, `${work.title} (${work.state}) → ${communityWebUrl(base, work.id)}`));
@@ -77,7 +77,7 @@ async function listCategories(ctx, base, v) {
   const kind = v.kind ?? 'work';
   if (!['work', 'topic', 'all'].includes(kind))
     return usage(`unknown --kind: ${kind} (expected work, topic or all)`, 'iterx work categories [--kind work|topic|all] [--json]');
-  const client = createClient(base, resolveToken(ctx.env)?.token);
+  const client = createClient(base, resolveToken(ctx.env)?.token, { env: ctx.env });
   try {
     const res = await step('read categories', client.request(kind === 'all' ? '/categories' : `/categories?kind=${kind}`));
     const categories = Array.isArray(res?.items) ? res.items : [];
@@ -100,7 +100,7 @@ async function deleteWork(ctx, base, workId, v) {
       fix: 'pass --yes to confirm deleting this community work (or --dry-run to preview)',
       exit: EXIT.USAGE,
     });
-  const client = createClient(base, resolveToken(ctx.env)?.token);
+  const client = createClient(base, resolveToken(ctx.env)?.token, { env: ctx.env });
   const root = await resolveProjectRoot(ctx.cwd);
   try {
     if (v['dry-run']) {

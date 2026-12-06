@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 node:test、node:http 假社区服务、src/cli.mjs、src/commands/publish.mjs、src/commands/work.mjs、src/community/snapshot.mjs 与 helpers/auth.mjs。
- * [OUTPUT]: 验证复刻工程来源标注、5xx 步骤定位、429 限流修复提示与 workId 记录实情（CLI-043）、work delete --yes 删除后重新 publish 建新作品（CLI-046）、子命令后传 --version 不被全局版本劫持且引导 --label（CLI-050）、待审作品撤回重提、首发封面/图库/内嵌图去重上传、--attach 附件及 INVALID_CATEGORY 分类提示。
+ * [INPUT]: 依赖 node:test、node:http 假社区服务、src/cli.mjs、src/commands/publish.mjs、src/commands/work.mjs、src/community/snapshot.mjs 、src/community/client.mjs 与 helpers/auth.mjs。
+ * [OUTPUT]: 验证复刻工程来源标注、5xx 步骤定位、429 限流修复提示与 workId 记录实情（CLI-043）、work delete --yes 删除后重新 publish 建新作品（CLI-046）、子命令后传 --version 不被全局版本劫持且引导 --label（CLI-050）、待审作品撤回重提、首发封面/图库/内嵌图去重上传、--attach 附件、INVALID_CATEGORY 分类提示、缺少三维预览告警、瞬断续发与普通写请求防重放。
  * [POS]: test 的社区发布端到端单元回归；不触网，仅连接回环临时假社区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,7 @@ import { main } from '../src/cli.mjs';
 import { run } from '../src/commands/publish.mjs';
 import { run as runWork } from '../src/commands/work.mjs';
 import { readProjectSnapshot } from '../src/community/snapshot.mjs';
+import { createClient } from '../src/community/client.mjs';
 import { sourceSha256, writeReceipt, collectArtifacts } from '../src/toolchain/project.mjs';
 import { loggedIn, TEST_TOKEN } from './helpers/auth.mjs';
 
@@ -526,4 +527,204 @@ test('CLI-065-1: publish without --notes detects starter template placeholder in
     assert.equal(explicit.warnings.some((w) => w.code === 'STARTER_DESCRIPTION_FALLBACK'), false);
     assert.equal(c.works.get(res.data.workId).versions[1].notes, '首版发布说明');
   } finally { await c.close(); }
+});
+
+test('publish emits COMMUNITY_PREVIEW_MISSING warning when assembly.json exists without design/community-preview.json', async () => {
+  const dir = await project();
+  const c = await fakeCommunity();
+  try {
+    const dryMissing = await publish(dir, ['--category', '工具', '--dry-run'], c.url);
+    assert.equal(dryMissing.ok, true, JSON.stringify(dryMissing.error));
+    assert.ok(dryMissing.warnings.some((w) => w.code === 'COMMUNITY_PREVIEW_MISSING'), `expected COMMUNITY_PREVIEW_MISSING warning, got ${JSON.stringify(dryMissing.warnings)}`);
+
+    writeFileSync(join(dir, 'design/community-preview.json'), JSON.stringify({ format: 'iterx-model-v1', meshes: [] }));
+    const dryPresent = await publish(dir, ['--category', '工具', '--dry-run'], c.url);
+    assert.equal(dryPresent.ok, true, JSON.stringify(dryPresent.error));
+    assert.equal(dryPresent.warnings.some((w) => w.code === 'COMMUNITY_PREVIEW_MISSING'), false);
+  } finally { await c.close(); }
+});
+
+test('community client retries transient 502/503/504 with fresh multipart FormData/Blob and publish resumes draft workId & version idempotently', async () => {
+  const dir = await project();
+  const zipPath = join(dir, 'jlc.zip');
+  writeFileSync(zipPath, Buffer.from('PK\x03\x04fake-jlc-gerber-payload'));
+  const expectedZipSha = createHash('sha256').update(readFileSync(zipPath)).digest('hex');
+
+  const works = new Map();
+  let assetSeq = 0;
+  const assets = new Map();
+  let coverFlakes = 2;
+  let zipFlakes = 2;
+  let submitFlakes = 1;
+  let readWorkFlakes = 1;
+  let assetUploadsSeen = 0;
+  let zipMultipartBodies = [];
+  let failSubmitHard = false;
+
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const rawBuf = Buffer.concat(chunks);
+    const raw = rawBuf.toString('utf8');
+    const send = (code, data) => {
+      res.writeHead(code, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(code < 300 ? { success: true, data } : { success: false, error: data }));
+    };
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const [, , , kind, id, action] = u.pathname.split('/');
+
+    if (kind === 'assets' && req.method === 'POST') {
+      assetUploadsSeen += 1;
+      if (raw.includes('cover.png') && coverFlakes > 0) {
+        coverFlakes -= 1;
+        return send(502, { code: 'BAD_GATEWAY', message: 'HTTP 502' });
+      }
+      if (raw.includes('jlc.zip')) {
+        zipMultipartBodies.push({ bytes: rawBuf.length, sha: req.headers['x-content-sha256'], hasPayload: raw.includes('fake-jlc-gerber-payload') });
+        if (zipFlakes > 0) {
+          zipFlakes -= 1;
+          return send(503, { code: 'SERVICE_UNAVAILABLE', message: 'HTTP 503' });
+        }
+      }
+      const asset = { id: `asset-${++assetSeq}`, sha256: req.headers['x-content-sha256'] };
+      assets.set(asset.id, asset);
+      return send(201, asset);
+    }
+    if (kind === 'works' && !id && req.method === 'POST') {
+      const w = { id: 'work-resilient-1', state: 'draft', versions: [], ...JSON.parse(raw) };
+      works.set(w.id, w);
+      return send(201, w);
+    }
+    if (kind === 'works' && id && !action && req.method === 'GET') {
+      if (readWorkFlakes > 0) {
+        readWorkFlakes -= 1;
+        return send(503, { code: 'SERVICE_UNAVAILABLE', message: 'HTTP 503' });
+      }
+      const w = works.get(id);
+      return w ? send(200, w) : send(404, { code: 'NOT_FOUND', message: 'not found' });
+    }
+    if (kind === 'works' && id && !action && req.method === 'PUT') {
+      const w = { ...works.get(id), ...JSON.parse(raw) };
+      works.set(id, w);
+      return send(200, w);
+    }
+    if (kind === 'works' && id && action === 'versions' && req.method === 'POST') {
+      const w = works.get(id);
+      const input = JSON.parse(raw);
+      const v = { id: `ver-${w.versions.length + 1}`, state: 'draft', ...input, files: input.files.map((id) => assets.get(id)) };
+      w.versions.push(v);
+      return send(201, v);
+    }
+    if (kind === 'works' && id && action === 'submit' && req.method === 'POST') {
+      if (failSubmitHard) return send(500, { code: 'INTERNAL_ERROR', message: 'submit failed' });
+      if (submitFlakes > 0) {
+        submitFlakes -= 1;
+        return send(504, { code: 'GATEWAY_TIMEOUT', message: 'HTTP 504' });
+      }
+      const w = works.get(id);
+      w.state = 'published';
+      return send(200, w);
+    }
+    send(404, { code: 'NOT_FOUND', message: u.pathname });
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const fastEnv = loggedIn({
+    ITERX_COMMUNITY_API_BASE: url,
+    ITERX_COMMUNITY_RETRY_DELAYS_MS: '5,10,15,20,25',
+    ITERX_COMMUNITY_UPLOAD_PACING_MS: '5',
+  });
+
+  try {
+    // 1. 首发期间 cover 两次 502、附件 jlc.zip 两次 503（验证每次重试都重建有效 multipart 流与 SHA-256）、submit 一次 504 → 全程自动退避重试一次通过
+    const first = await run({
+      cwd: dir,
+      argv: ['--category', '工具', '--cover', 'docs/cover.png', '--attach', 'jlc.zip', '--label', '1.0.0'],
+      env: fastEnv,
+      json: true,
+    });
+    assert.equal(first.ok, true, JSON.stringify(first.error));
+    assert.equal(first.data.workId, 'work-resilient-1');
+    assert.equal(coverFlakes, 0);
+    assert.equal(zipFlakes, 0);
+    assert.equal(submitFlakes, 0);
+    assert.equal(zipMultipartBodies.length, 3);
+    assert.ok(zipMultipartBodies.every((b) => b.hasPayload && b.sha === expectedZipSha), JSON.stringify(zipMultipartBodies));
+    assert.ok(assetUploadsSeen >= 6);
+
+    // 2. 断点续发场景：草稿已创建且同名版本 2.0.0 已落库但在 submit 失败 → 再次 publish 复用同一 workId 与 2.0.0 顺利提交（不误报 VERSION_EXISTS）
+    works.get('work-resilient-1').state = 'draft';
+    failSubmitHard = true;
+    const interrupted = await run({
+      cwd: dir,
+      argv: ['--category', '工具', '--label', '2.0.0'],
+      env: fastEnv,
+      json: true,
+    });
+    assert.equal(interrupted.ok, false);
+    assert.equal(interrupted.error.details.step, 'submit');
+    assert.equal(works.get('work-resilient-1').versions.filter((v) => v.label === '2.0.0').length, 1);
+
+    failSubmitHard = false;
+    const readme = join(dir, 'README.md');
+    const originalReadme = readFileSync(readme);
+    writeFileSync(readme, '# Updated after the previous submission failed');
+    const changed = await run({
+      cwd: dir,
+      argv: ['--category', '工具', '--label', '2.0.0'],
+      env: fastEnv,
+      json: true,
+    });
+    assert.equal(changed.error?.code, 'VERSION_DRAFT_CHANGED');
+    assert.equal(works.get('work-resilient-1').state, 'draft');
+    writeFileSync(readme, originalReadme);
+    const resumed = await run({
+      cwd: dir,
+      argv: ['--category', '工具', '--label', '2.0.0'],
+      env: fastEnv,
+      json: true,
+    });
+    assert.equal(resumed.ok, true, JSON.stringify(resumed.error));
+    assert.equal(resumed.data.workId, 'work-resilient-1');
+    assert.equal(resumed.data.state, 'published');
+    assert.equal(works.size, 1);
+    assert.equal(works.get('work-resilient-1').versions.filter((v) => v.label === '2.0.0').length, 1);
+
+    // 3. 本地记录的 workId 在服务端已 404 不存在 → 优雅重建新作品
+    works.clear();
+    const recreated = await run({
+      cwd: dir,
+      argv: ['--category', '工具', '--label', '3.0.0'],
+      env: fastEnv,
+      json: true,
+    });
+    assert.equal(recreated.ok, true, JSON.stringify(recreated.error));
+    assert.equal(recreated.data.created, true);
+    assert.equal(recreated.data.state, 'published');
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('does not replay a create request after the community loses its response', async () => {
+  let createdWorks = 0;
+  const server = http.createServer((req, res) => {
+    req.resume();
+    createdWorks += 1;
+    if (createdWorks === 1) {
+      res.destroy();
+      return;
+    }
+    res.writeHead(201, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ data: { id: 'duplicate-work' } }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const client = createClient({ api: `http://127.0.0.1:${server.address().port}` }, TEST_TOKEN, { retryDelaysMs: [5] });
+  try {
+    await assert.rejects(client.request('/works', 'POST', { title: 'work' }), { code: 'COMMUNITY_UNREACHABLE' });
+    assert.equal(createdWorks, 1);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

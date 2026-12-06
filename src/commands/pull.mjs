@@ -36,7 +36,7 @@ export async function run(ctx) {
   if (!id) return usage('pass a community project link, work id or version id', 'iterx pull https://iterxmaker.com/#/work/<id> [dir]');
   const base = communityBase(ctx.env);
   if (!base) return fail('COMMUNITY_UNKNOWN', 'no community API is known for this ITERX_API_BASE', { fix: 'set ITERX_COMMUNITY_API_BASE=<community api origin>', exit: EXIT.USAGE });
-  const client = createClient(base, resolveToken(ctx.env).token);
+  const client = createClient(base, resolveToken(ctx.env).token, { env: ctx.env });
   try {
     const found = await resolveVersion(client, id, a.values.version);
     if (found.error) return found.error;

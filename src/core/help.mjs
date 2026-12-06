@@ -502,6 +502,7 @@ export const COMMAND_HELP = {
       ['--work <id|url>', 'the work id or its community URL (default: the work recorded in .iterx/community.json by iterx publish)'],
       ['--title <text>', 'new title'],
       ['--body <file>', 'new markdown description from a file (relative .png/.jpg/.webp images are uploaded and rewritten automatically)'],
+      'If design/structure/assembly.json exists without design/community-preview.json, publish emits COMMUNITY_PREVIEW_MISSING warning; re-run `iterx assembly generate --json` (online desktop/runtime) to export the interactive 3D exhibition preview.',
       ['--category <name>', 'new work category (run `iterx work categories` to list valid names)'],
       ['--tags <a,b>', 'replace the tags (up to 10)'],
       ['--cover <image|assetId|none>', 'new cover: a .png/.jpg/.webp file, an image asset id already on the work, or none'],
