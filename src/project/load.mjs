@@ -68,20 +68,22 @@ export async function readProjectFile(root, rel, { json = true } = {}) {
 
 /**
  * @param {string} cwd
+ * @param {{ includeConstraints?: boolean, includeCompanions?: boolean, includeSnapshots?: boolean }} [opts]
  * @returns {Promise<null | { root:string, manifest:ProjectFile, selection:ProjectFile, netlist:ProjectFile, firmware:ProjectFile, receipt:ProjectFile, constraints:ProjectFile }>}
  */
-export async function loadProject(cwd) {
+export async function loadProject(cwd, { includeConstraints = true, includeCompanions = true, includeSnapshots = true } = {}) {
   const root = await findProjectRoot(cwd);
   if (!root) return null;
+  const emptyConstraints = { path: DESIGN_CONSTRAINTS_PATH, abs: join(root, DESIGN_CONSTRAINTS_PATH), exists: false, raw: null, data: null, error: null };
   const [manifest, selection, netlist, firmware, receipt, constraints, companionSources, catalogSnapshots] = await Promise.all([
     readProjectFile(root, PROJECT_FILES.manifest),
     readProjectFile(root, PROJECT_FILES.selection),
     readProjectFile(root, PROJECT_FILES.netlist),
     readProjectFile(root, PROJECT_FILES.firmware, { json: false }),
     readProjectFile(root, PROJECT_FILES.receipt),
-    readProjectFile(root, DESIGN_CONSTRAINTS_PATH),
-    collectCompanionSources(root),
-    loadProjectCatalogIndex(root),
+    includeConstraints ? readProjectFile(root, DESIGN_CONSTRAINTS_PATH) : emptyConstraints,
+    includeCompanions ? collectCompanionSources(root) : [],
+    includeSnapshots ? loadProjectCatalogIndex(root) : new Map(),
   ]);
   return { root, manifest, selection, netlist, firmware, receipt, constraints, companionSources, catalogSnapshots };
 }

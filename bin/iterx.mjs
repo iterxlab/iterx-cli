@@ -3,17 +3,26 @@
  * [INPUT]: 依赖 src/cli.mjs 的 main(argv)，node:child_process 的 spawn，node:os 的信号编号表。
  * [OUTPUT]: `iterx` 可执行入口（无导出）。
  * [POS]: bin 的唯一文件。环境配置了 HTTP(S) 代理时以 NODE_USE_ENV_PROXY=1 重启自身一次，让 Node 自带 fetch
- *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）；纯本地零网络调用（ITERX_OFFLINE=1、空参数、`--version`/`-v`、`--help`/`-h`、`help`、`whoami/doctor --offline`）跳过重启直入分发器。重启时把 localhost/127.0.0.1/::1
+ *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）；纯本地零网络调用（ITERX_OFFLINE=1、空参数、`--version`/`-v`、`--help`/`-h`、`help`、`whoami/doctor --offline`，以及 auth-check.json 12 小时有效期内且未吊销时的纯本地命令 rules/status/netlist/sync/render/bridge/open/record/devices/flash/monitor/`deliver --offline`/`parts sync --status`）跳过重启直入分发器。重启时把 localhost/127.0.0.1/::1
  *        并入 NO_PROXY 与 no_proxy（保留用户原有条目），本机回环（桌面端桥接、测试假服务）永不经代理。
  *        子进程被信号杀死时以 128+信号号退出（Ctrl-C → 130）；终端信号（SIGINT/SIGQUIT）本就发给整个前台进程组，
  *        有终端时不再转发，避免子进程收到两次。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { spawn } from 'node:child_process';
-import { constants } from 'node:os';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { constants, homedir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
+const DEFAULT_API_BASE = 'https://api.iterx.ai';
+const REVALIDATE_MS = 12 * 3600_000;
+const LOCAL_ONLY_COMMANDS = new Set([
+  'rules', 'status', 'netlist', 'sync', 'render',
+  'bridge', 'open', 'record', 'devices', 'flash', 'monitor',
+]);
 
 /** NO_PROXY ∪ no_proxy ∪ 回环。undici 先读小写 no_proxy，所以两个变量写成同一份。 */
 function noProxyWithLoopback(env) {
@@ -21,25 +30,60 @@ function noProxyWithLoopback(env) {
   return [...new Set([...items, ...LOOPBACK])].join(',');
 }
 
+/** 轻量只读检查 auth-check.json 是否在 12 小时缓存有效期内且未吊销（与 core/capabilities.mjs 同口径）；任何异常返回 false 回退代理重启。 */
+function hasFreshAuthCache(env) {
+  try {
+    const home = env.ITERX_HOME || join(env.HOME || homedir(), '.iterx');
+    const here = (env.ITERX_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, '').replace(/\/api$/, '');
+    const now = Date.now();
+    let token = env.ITERX_TOKEN;
+    if (!token) {
+      const cred = JSON.parse(readFileSync(join(home, 'credentials.json'), 'utf8'));
+      if (!cred || typeof cred.token !== 'string' || !cred.token) return false;
+      if (cred.apiBase && cred.apiBase !== here) return false;
+      if (cred.expiresAt && Date.parse(cred.expiresAt) <= now) return false;
+      token = cred.token;
+    }
+    const raw = JSON.parse(readFileSync(join(home, 'auth-check.json'), 'utf8'));
+    const entry = raw?.checks?.[here] ?? (raw?.apiBase === here ? raw : null);
+    if (!entry || entry.revoked) return false;
+    const hash = createHash('sha256').update(String(token)).digest('hex');
+    if (entry.tokenHash !== hash) return false;
+    const t = entry.validatedAt ? Date.parse(entry.validatedAt) : NaN;
+    return Number.isFinite(t) && t <= now + 5 * 60_000 && now - t < REVALIDATE_MS;
+  } catch {
+    return false;
+  }
+}
+
 function isPureLocalInvocation(argv, env) {
   if (env?.ITERX_OFFLINE === '1') return true;
   if (!argv.length) return true;
   let firstCmd = null;
+  let secondPos = null;
   let hasOffline = false;
+  let hasStatus = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') break;
     if (a === '--help' || a === '-h') return true;
     if (!firstCmd && (a === '--version' || a === '-v')) return true;
     if (a === '--offline') { hasOffline = true; continue; }
+    if (a === '--status') { hasStatus = true; continue; }
     if (a === '--cwd') { i++; continue; }
     if (a.startsWith('-')) continue;
     if (!firstCmd) {
       if (a === 'help') return true;
       firstCmd = a;
+    } else if (!secondPos) {
+      secondPos = a;
     }
   }
-  return hasOffline && (firstCmd === 'whoami' || firstCmd === 'doctor');
+  if (hasOffline && (firstCmd === 'whoami' || firstCmd === 'doctor')) return true;
+  const localCmd = LOCAL_ONLY_COMMANDS.has(firstCmd)
+    || (firstCmd === 'deliver' && hasOffline)
+    || (firstCmd === 'parts' && secondPos === 'sync' && hasStatus);
+  return localCmd && hasFreshAuthCache(env);
 }
 
 function wantsProxyReexec(env, argv = []) {

@@ -17,7 +17,7 @@ export const command = {
 };
 
 export async function run(ctx) {
-  const p = await loadProject(ctx.cwd);
+  const p = await loadProject(ctx.cwd, { includeConstraints: false, includeCompanions: false, includeSnapshots: false });
   if (!p) return fail('PROJECT_NOT_FOUND', `no iterx.json in ${ctx.cwd} or its parents`, { fix: 'cd into an IterxAI project, pass --cwd <dir>, or run `iterx create <dir>`', exit: EXIT.USAGE });
   const m = p.manifest.data ?? {};
   const boardId = projectBoardId(p);

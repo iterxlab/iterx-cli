@@ -9,7 +9,6 @@ import { mkdir, unlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { parse, usage } from '../bridge/args.mjs';
 import { realPath } from '../bridge/desktop.mjs';
-import { openWorkspaceProject } from '../bridge/workspace.mjs';
 import { findProjectRoot } from '../project/load.mjs';
 import {
   evaluateDeliveryChecklistOffline,
@@ -113,6 +112,7 @@ async function withWorkspaceSession(ctx, root, offline, fn) {
   if (offline || ctx.env?.ITERX_DELIVER_OFFLINE === '1') return { available: false };
   let ws;
   try {
+    const { openWorkspaceProject } = await import('../bridge/workspace.mjs');
     ws = await openWorkspaceProject(ctx, root, { report: () => {} });
   } catch {
     return { available: false };

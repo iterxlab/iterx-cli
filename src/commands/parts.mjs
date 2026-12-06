@@ -10,15 +10,10 @@
  */
 import { parseArgs } from 'node:util';
 import { ok, fail, EXIT } from '../core/output.mjs';
-import { searchParts, batchSearchParts, getPart, batchGetParts, PartsError } from '../parts/service.mjs';
 import { syncApiCatalog, readSyncStatus, readCacheSummary, apiBase, catalogLane } from '../parts/cloud.mjs';
-import { catalogBundleSource, loadBundleIndex } from '../parts/bundle.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loadProject, projectLockedFailure } from '../project/load.mjs';
-import { withMigratedProject, withMigrationWarnings } from '../project/migrate.mjs';
-import { resolveBoard } from '../core/boards.mjs';
 import { usageFor, subOf } from '../core/usage.mjs';
 
 export const command = {
@@ -67,6 +62,7 @@ async function runSync(ctx, values, report) {
   }
   const started = Date.now();
   // 与桌面端元件库同步同一来源规则：给了本地制作验证包就核验并缓存它，不连云端；关闭云端时不下载
+  const { catalogBundleSource, loadBundleIndex } = await import('../parts/bundle.mjs');
   const bundle = catalogBundleSource(env, ctx.cwd);
   if (bundle.kind === 'local') {
     let r;
@@ -170,6 +166,11 @@ function parseBatchList(rest, jsonFlag, fileFlag, cwd, sub, exampleFix) {
 async function runAdd(ctx, values, rest, common) {
   const query = rest.join(' ').trim();
   if (!query) return fail('USAGE', 'missing part id or model', { fix: 'iterx parts add <catalog-id-or-model> --ref U2 --json  # find ids first via: iterx parts search "<query>" --json', exit: EXIT.USAGE });
+  const [{ loadProject, projectLockedFailure }, { withMigratedProject, withMigrationWarnings }, { resolveBoard }] = await Promise.all([
+    import('../project/load.mjs'),
+    import('../project/migrate.mjs'),
+    import('../core/boards.mjs'),
+  ]);
   const found = await loadProject(ctx.cwd);
   if (!found) return fail('PROJECT_NOT_FOUND', `no iterx.json in ${ctx.cwd} or its parents`, { fix: 'iterx create <dir> --board arduino-uno --json  # or cd into an IterxAI project / pass --cwd <dir>', exit: EXIT.USAGE });
   const explicitBoard = values.board ? resolveBoard(values.board) : null;
@@ -213,9 +214,13 @@ async function runRemove(ctx, rest) {
   const [ref, ...extra] = rest;
   if (!ref) return fail('USAGE', 'missing component ref', { fix: 'iterx parts remove <REF> --json  # e.g. iterx parts remove S1', exit: EXIT.USAGE });
   if (extra.length) return fail('USAGE', `unexpected argument: ${extra[0]}`, { fix: 'iterx parts remove <REF> [--json]', exit: EXIT.USAGE });
+  const [{ loadProject, projectLockedFailure }, { withMigratedProject, withMigrationWarnings }, { removePartFromProject, AdoptError }] = await Promise.all([
+    import('../project/load.mjs'),
+    import('../project/migrate.mjs'),
+    import('../project/adopt.mjs'),
+  ]);
   const found = await loadProject(ctx.cwd);
   if (!found) return fail('PROJECT_NOT_FOUND', `no iterx.json in ${ctx.cwd} or its parents`, { fix: 'iterx create <dir> --board arduino-uno --json  # or cd into an IterxAI project / pass --cwd <dir>', exit: EXIT.USAGE });
-  const { removePartFromProject, AdoptError } = await import('../project/adopt.mjs');
   let result;
   try {
     result = await withMigratedProject(found.root, async (migration) => ({ ...(await removePartFromProject(await loadProject(found.root), ref)), migration }));
@@ -255,44 +260,50 @@ export async function run(ctx) {
       if (values.source === 'local') return fail('USAGE', 'parts sync downloads the API catalog; --source local has nothing to sync', { fix: 'iterx parts sync --json', exit: EXIT.USAGE });
       return await runSync(ctx, values, report);
     }
-    if (sub === 'search') {
-      const query = rest.join(' ').trim();
-      if (!query) return fail('USAGE', 'missing search query', { fix: 'iterx parts search "oled ssd1306" --json', exit: EXIT.USAGE });
-      const limit = values.limit === undefined ? 10 : Number(values.limit);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return fail('USAGE', `invalid --limit ${values.limit}`, { fix: 'iterx parts search "<query>" --limit 10 --json  # --limit <1-200>', exit: EXIT.USAGE });
-      const { data, warnings } = await searchParts({ ...common, query, board: values.board, kind: values.kind, limit });
-      data.text = textSearch(data);
-      if (ctx.json) delete data.text;
-      return ok(data, warnings);
-    }
-    if (sub === 'batch-search') {
-      const parsed = parseBatchList(rest, values.queries, values['queries-file'], ctx.cwd, 'batch-search', 'iterx parts batch-search "oled ssd1306" "sht40" --json');
-      if (parsed.error) return parsed.error;
-      const limit = values.limit === undefined ? 10 : Number(values.limit);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return fail('USAGE', `invalid --limit ${values.limit}`, { fix: 'iterx parts batch-search "oled" "sht40" --limit 10 --json  # --limit <1-200>', exit: EXIT.USAGE });
-      const { data, warnings } = await batchSearchParts({ ...common, queries: parsed.items, board: values.board, kind: values.kind, limit });
-      if (!ctx.json) data.text = textBatchSearch(data);
-      return ok(data, warnings);
-    }
     if (sub === 'add') return await runAdd(ctx, values, rest, common);
     if (sub === 'remove') return await runRemove(ctx, rest);
-    if (sub === 'get') {
-      const id = rest[0];
-      if (!id) return fail('USAGE', 'missing part id', { fix: 'iterx parts get <id> --json  # find ids first via: iterx parts search "<query>" --json', exit: EXIT.USAGE });
-      const { data, warnings } = await getPart({ ...common, id, facts: values.facts });
-      if (!ctx.json) data.text = textGet(data);
-      return ok(data, warnings);
+    const { searchParts, batchSearchParts, getPart, batchGetParts, PartsError } = await import('../parts/service.mjs');
+    try {
+      if (sub === 'search') {
+        const query = rest.join(' ').trim();
+        if (!query) return fail('USAGE', 'missing search query', { fix: 'iterx parts search "oled ssd1306" --json', exit: EXIT.USAGE });
+        const limit = values.limit === undefined ? 10 : Number(values.limit);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) return fail('USAGE', `invalid --limit ${values.limit}`, { fix: 'iterx parts search "<query>" --limit 10 --json  # --limit <1-200>', exit: EXIT.USAGE });
+        const { data, warnings } = await searchParts({ ...common, query, board: values.board, kind: values.kind, limit });
+        data.text = textSearch(data);
+        if (ctx.json) delete data.text;
+        return ok(data, warnings);
+      }
+      if (sub === 'batch-search') {
+        const parsed = parseBatchList(rest, values.queries, values['queries-file'], ctx.cwd, 'batch-search', 'iterx parts batch-search "oled ssd1306" "sht40" --json');
+        if (parsed.error) return parsed.error;
+        const limit = values.limit === undefined ? 10 : Number(values.limit);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200) return fail('USAGE', `invalid --limit ${values.limit}`, { fix: 'iterx parts batch-search "oled" "sht40" --limit 10 --json  # --limit <1-200>', exit: EXIT.USAGE });
+        const { data, warnings } = await batchSearchParts({ ...common, queries: parsed.items, board: values.board, kind: values.kind, limit });
+        if (!ctx.json) data.text = textBatchSearch(data);
+        return ok(data, warnings);
+      }
+      if (sub === 'get') {
+        const id = rest[0];
+        if (!id) return fail('USAGE', 'missing part id', { fix: 'iterx parts get <id> --json  # find ids first via: iterx parts search "<query>" --json', exit: EXIT.USAGE });
+        const { data, warnings } = await getPart({ ...common, id, facts: values.facts });
+        if (!ctx.json) data.text = textGet(data);
+        return ok(data, warnings);
+      }
+      if (sub === 'batch-get') {
+        const parsed = parseBatchList(rest, values.ids, values['ids-file'], ctx.cwd, 'batch-get', 'iterx parts batch-get <id1> <id2> --json  # find ids first via: iterx parts search "<query>" --json');
+        if (parsed.error) return parsed.error;
+        const { data, warnings } = await batchGetParts({ ...common, ids: parsed.items, facts: values.facts });
+        if (!ctx.json) data.text = textBatchGet(data);
+        return ok(data, warnings);
+      }
+      return fail('USAGE', sub ? `unknown subcommand: parts ${sub}` : 'missing subcommand', { fix: command.usage, exit: EXIT.USAGE });
+    } catch (e) {
+      if (e instanceof PartsError) return fail(e.code, e.message, { fix: e.fix, exit: e.exit, details: e.details });
+      throw e;
     }
-    if (sub === 'batch-get') {
-      const parsed = parseBatchList(rest, values.ids, values['ids-file'], ctx.cwd, 'batch-get', 'iterx parts batch-get <id1> <id2> --json  # find ids first via: iterx parts search "<query>" --json');
-      if (parsed.error) return parsed.error;
-      const { data, warnings } = await batchGetParts({ ...common, ids: parsed.items, facts: values.facts });
-      if (!ctx.json) data.text = textBatchGet(data);
-      return ok(data, warnings);
-    }
-    return fail('USAGE', sub ? `unknown subcommand: parts ${sub}` : 'missing subcommand', { fix: command.usage, exit: EXIT.USAGE });
   } catch (e) {
-    if (e instanceof PartsError) return fail(e.code, e.message, { fix: e.fix, exit: e.exit, details: e.details });
+    if (e?.constructor?.name === 'PartsError') return fail(e.code, e.message, { fix: e.fix, exit: e.exit, details: e.details });
     throw e;
   }
 }
