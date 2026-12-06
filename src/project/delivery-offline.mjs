@@ -84,25 +84,24 @@ async function readCatalogSnapshotsLocal(root) {
     try {
       entries = await readdir(dir, { withFileTypes: true });
     } catch {
-      return;
+      return [];
     }
-    for (const entry of entries) {
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const perEntry = await Promise.all(entries.map(async (entry) => {
       const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        await walk(full);
-      } else if (entry.isFile() && entry.name.endsWith('.json')) {
-        try {
-          const parsed = JSON.parse((await readFile(full, 'utf8')).replace(/^\uFEFF/u, ''));
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            records.push(parsed);
-          }
-        } catch {
-          // 单个坏 JSON 不中断全盘扫描
-        }
+      if (entry.isDirectory()) return walk(full);
+      if (!entry.isFile() || !entry.name.endsWith('.json')) return [];
+      try {
+        const parsed = JSON.parse((await readFile(full, 'utf8')).replace(/^\uFEFF/u, ''));
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return [parsed];
+      } catch {
+        // 单个坏 JSON 不中断全盘扫描
       }
-    }
+      return [];
+    }));
+    return perEntry.flat();
   }
-  await walk(base);
+  records.push(...(await walk(base)));
   records.sort((a, b) => {
     const aIsSku = Boolean(a.sku_id);
     const bIsSku = Boolean(b.sku_id);

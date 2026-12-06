@@ -511,11 +511,7 @@ export async function prepareAllDeliveryVerificationsOffline(root) {
     collectDeliveryEvidenceAssets(root),
   ]);
   const preloaded = { report, boardCtx, baseAssets };
-  const preparedList = [];
-  for (const target of ALL_VERIFICATION_TARGETS) {
-    preparedList.push(await prepareDeliveryVerificationOffline(root, target, preloaded));
-  }
-  return preparedList;
+  return Promise.all(ALL_VERIFICATION_TARGETS.map((target) => prepareDeliveryVerificationOffline(root, target, preloaded)));
 }
 
 /** 合并主素材清单与补充素材清单，按 ref 去重并保留先到项（如桌面回执的 imageRef），上限 128 条。 */

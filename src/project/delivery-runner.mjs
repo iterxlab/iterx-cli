@@ -162,10 +162,17 @@ function checkOutcome(report, via, boardConfirmations, warnings = []) {
 }
 
 async function handleCheck(ctx, root, offline) {
-  const remote = await withWorkspaceSession(ctx, root, offline, (ws) =>
-    ws.invoke(INSPECT_CHANNEL, { projectPath: root }),
-  );
-  const boardConfirmations = await inspectBoardConfirmationsOffline(root);
+  if (offline || ctx.env?.ITERX_DELIVER_OFFLINE === '1') {
+    const [report, boardConfirmations] = await Promise.all([
+      evaluateDeliveryChecklistOffline(root),
+      inspectBoardConfirmationsOffline(root),
+    ]);
+    return checkOutcome(report, 'local-offline', boardConfirmations, []);
+  }
+  const [remote, boardConfirmations] = await Promise.all([
+    withWorkspaceSession(ctx, root, false, (ws) => ws.invoke(INSPECT_CHANNEL, { projectPath: root })),
+    inspectBoardConfirmationsOffline(root),
+  ]);
   if (remote.available) {
     if (remote.error) {
       return fail('DELIVERY_HOST_FAILED', remote.error instanceof Error ? remote.error.message : String(remote.error), {
@@ -204,13 +211,9 @@ async function handleAiPrepare(ctx, root, offline, values) {
   }
 
   const targets = wantAll ? ALL_VERIFICATION_TARGETS : [parsedTarget.target];
-  const remote = await withWorkspaceSession(ctx, root, offline, async (ws) => {
-    const out = [];
-    for (const target of targets) {
-      out.push(await ws.invoke(PREPARE_AI_CHANNEL, { projectPath: root, target }));
-    }
-    return out;
-  });
+  const remote = await withWorkspaceSession(ctx, root, offline, (ws) =>
+    Promise.all(targets.map((target) => ws.invoke(PREPARE_AI_CHANNEL, { projectPath: root, target }))),
+  );
 
   if (remote.available) {
     if (remote.error) {
