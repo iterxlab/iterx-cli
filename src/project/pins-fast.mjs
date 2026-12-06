@@ -104,8 +104,7 @@ export async function tryListPinsFast(project, ref, lookup) {
     if (!snapshotPins) return null;
   }
 
-  const out = [];
-  for (const c of matched) {
+  return Promise.all(matched.map(async (c) => {
     let defs = pinDefs(c);
     if (!defs && snapshotPins && !(isRecord(c.part_model) && c.part_model.project_part)) {
       const key = c.catalog_ref ?? c.slug;
@@ -120,7 +119,6 @@ export async function tryListPinsFast(project, ref, lookup) {
         if (ids) { pins = [...ids]; source = 'catalog'; }
       } catch { /* 无法判断 */ }
     }
-    out.push({ ref: c.ref, model: c.model, catalog_ref: c.catalog_ref ?? null, pins: pins ?? [], source });
-  }
-  return out;
+    return { ref: c.ref, model: c.model, catalog_ref: c.catalog_ref ?? null, pins: pins ?? [], source };
+  }));
 }

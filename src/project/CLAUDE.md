@@ -20,7 +20,7 @@ network.mjs: 网表边界：networkDocument（cli-core networkDesignDocumentFrom
 reference-boards.mjs: 内置参考开发板针脚与身份定义，供离线回退校验使用。
 rules.mjs: 按主题输出与桌面同源的项目文件格式、固件约束与 V3 三维装配规则（rules/*.md 及技能生成规则）。
 scaffold.mjs: 复刻桌面端 ProjectService.create 生成起步工程文件包（含采用快照、只存实例引用的网表、无 connections 的选型与 intent、锁定库闭包、项目摘要描述 starterProjectSummary、中性搭建验收指引 starterBuildGuide 与起步模板需求集合 starterTemplateRequirements，避免 Blink 点灯占位文案外泄，CLI-065/CLI-069）。
-sources.mjs: 固件源码（src/main.ino 主摘要 + src/ 附属头文件/源码 companionDigest，CLI-058）与 manifest.firmware 段摘要计算及构建回执新鲜度比对。
+sources.mjs: 固件源码（src/main.ino 主摘要 + src/ 附属头文件/源码并行遍历与读取 companionDigest，CLI-058）与 manifest.firmware 段摘要计算及构建回执新鲜度比对。
 sync.mjs: 纯函数规划（planSync）与原子应用（applySync）：补齐手写网表端点 id/label、重算 selectionDigest（cli-core selectionConnectionSourceDigest）、补 selection version/updated_at、刷新固件锁（汇总 选型/ 非核心板快照 api_surfaces[framework]/回退 driver 与主固件/附属源码、剥离本地已存在双引号头后按 cli-core canonicalFirmwareDependencies 规范顺序写出，未入注册表库以 DEPENDENCY_UNTRUSTED 跳过提示）；不派生关系、不回填 part_model、不改约束。
 rules/: CLI 文件格式合同（selection/netlist/design/firmware/assembly/overview.md）；design.md 为 constraints version 2（信号/布线按针脚锚点 + controllerRef）。
 

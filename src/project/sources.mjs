@@ -46,12 +46,14 @@ export function digestFirmwareSpec(firmware) {
 async function walkSrc(dir, root, out = []) {
   let entries;
   try { entries = await readdir(dir, { withFileTypes: true }); } catch { return out; }
+  const subdirs = [];
   for (const e of entries) {
     if (e.name.startsWith('.')) continue;
     const full = join(dir, e.name);
-    if (e.isDirectory()) await walkSrc(full, root, out);
+    if (e.isDirectory()) subdirs.push(full);
     else if (e.isFile()) out.push(path.relative(root, full).split(path.sep).join('/'));
   }
+  if (subdirs.length) await Promise.all(subdirs.map((d) => walkSrc(d, root, out)));
   return out;
 }
 
@@ -62,16 +64,17 @@ async function walkSrc(dir, root, out = []) {
  */
 export async function collectCompanionSources(root) {
   const all = (await walkSrc(join(root, 'src'), root)).filter((f) => CODE_EXT.test(f) && !FIRMWARE_SOURCE_FILES.includes(f) && !DESKTOP_DERIVED_SOURCES.includes(f)).sort();
-  const companions = [];
+  const companionPaths = [];
   const ignored = [];
   for (const f of all) {
-    if (COMPANION_SOURCE_EXT.test(f)) {
-      const bytes = await readFile(join(root, f)).catch(() => null);
-      if (bytes) companions.push({ path: f, rel: f.slice('src/'.length), bytes });
-    } else {
-      ignored.push(f);
-    }
+    if (COMPANION_SOURCE_EXT.test(f)) companionPaths.push(f);
+    else ignored.push(f);
   }
+  const readResults = await Promise.all(companionPaths.map(async (f) => {
+    const bytes = await readFile(join(root, f)).catch(() => null);
+    return bytes ? { path: f, rel: f.slice('src/'.length), bytes } : null;
+  }));
+  const companions = readResults.filter(Boolean);
   const localHeaders = new Set(companions.filter((c) => LOCAL_HEADER_EXT.test(c.rel)).map((c) => c.rel));
   return { companions, ignored, localHeaders };
 }

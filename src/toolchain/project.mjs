@@ -43,12 +43,14 @@ export function boardIdOf(manifest) {
 async function walk(dir, base, out) {
   let entries;
   try { entries = await readdir(dir, { withFileTypes: true }); } catch { return out; }
+  const subdirs = [];
   for (const e of entries) {
     if (e.name.startsWith('.')) continue;
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) await walk(full, base, out);
+    if (e.isDirectory()) subdirs.push(full);
     else if (e.isFile()) out.push(path.relative(base, full).split(path.sep).join('/'));
   }
+  if (subdirs.length) await Promise.all(subdirs.map((d) => walk(d, base, out)));
   return out;
 }
 
@@ -96,12 +98,11 @@ export async function receiptSourceState(cwd) {
 export async function collectArtifacts(cwd) {
   const buildDir = path.join(cwd, 'build');
   const files = (await walk(buildDir, cwd, [])).filter((f) => f !== RECEIPT_PATH).sort();
-  const out = [];
-  for (const f of files) {
+  return Promise.all(files.map(async (f) => {
     const full = path.join(cwd, f);
-    out.push({ path: f, sha256: await sha256File(full), size: (await stat(full)).size });
-  }
-  return out;
+    const [sha256, st] = await Promise.all([sha256File(full), stat(full)]);
+    return { path: f, sha256, size: st.size };
+  }));
 }
 
 /** 原子写回执（读者只会看到旧回执或新回执）。rel 默认主回执，仿真变体传 build/simulation/receipt.json。 */
@@ -138,15 +139,24 @@ export async function verifyReceipt(cwd, boardOrId) {
   if (typeof receipt.boardId !== 'string' || !receipt.boardId) return { ok: false, code: 'RECEIPT_INVALID', message: `${RECEIPT_PATH} has no boardId` };
   if (board && typeof receipt.fqbn === 'string' && fqbnBase(receipt.fqbn) !== fqbnBase(board.fqbn)) return { ok: false, code: 'RECEIPT_STALE', message: `receipt fqbn ${receipt.fqbn} does not match project board ${board.id} (${board.fqbn})` };
   if (boardId && receipt.boardId !== boardId) return { ok: false, code: 'RECEIPT_STALE', message: `receipt was built for ${receipt.boardId} but project board is ${boardId}` };
-  const mismatched = [];
   const buildDir = path.resolve(cwd, 'build');
+  const resolved = [];
   for (const a of receipt.artifacts) {
     if (typeof a?.path !== 'string' || typeof a.sha256 !== 'string') return { ok: false, code: 'RECEIPT_INVALID', message: `${RECEIPT_PATH} artifact entries need path and sha256` };
     const full = path.resolve(cwd, a.path);
     if (!full.startsWith(buildDir + path.sep)) return { ok: false, code: 'RECEIPT_INVALID', message: `artifact path escapes build/: ${a.path}` };
-    if (!existsSync(full)) { mismatched.push({ path: a.path, reason: 'missing' }); continue; }
-    if ((await sha256File(full)) !== a.sha256) mismatched.push({ path: a.path, reason: 'sha256 mismatch' });
+    resolved.push({ a, full });
   }
+  const checks = await Promise.all(resolved.map(async ({ a, full }) => {
+    try {
+      const actual = await sha256File(full);
+      return actual === a.sha256 ? null : { path: a.path, reason: 'sha256 mismatch' };
+    } catch (e) {
+      if (e?.code === 'ENOENT') return { path: a.path, reason: 'missing' };
+      throw e;
+    }
+  }));
+  const mismatched = checks.filter(Boolean);
   if (mismatched.length) return { ok: false, code: 'ARTIFACT_MISMATCH', message: `build artifacts do not match the receipt (${mismatched.map((m) => `${m.path}: ${m.reason}`).join(', ')})`, details: mismatched };
   if (!receipt.artifacts.length) return { ok: false, code: 'RECEIPT_INVALID', message: 'receipt lists no artifacts' };
   return { ok: true, receipt, receiptSha256 };
@@ -192,29 +202,29 @@ async function writeFileIfChanged(file, bytes) {
 async function pruneSketchStage(dir, base, expectedFiles) {
   let entries;
   try { entries = await readdir(dir, { withFileTypes: true }); } catch { return true; }
-  let empty = true;
-  for (const e of entries) {
+  const kept = await Promise.all(entries.map(async (e) => {
     const full = path.join(dir, e.name);
     const rel = path.relative(base, full).split(path.sep).join('/');
     if (e.isSymbolicLink()) {
       await rm(full, { recursive: true, force: true });
-      continue;
+      return false;
     }
     if (e.isDirectory()) {
       if (expectedFiles.has(rel)) {
         await rm(full, { recursive: true, force: true });
-        continue;
+        return false;
       }
       const childEmpty = await pruneSketchStage(full, base, expectedFiles);
-      if (childEmpty) await rm(full, { recursive: true, force: true });
-      else empty = false;
-    } else if (!expectedFiles.has(rel)) {
-      await rm(full, { force: true });
-    } else {
-      empty = false;
+      if (childEmpty) { await rm(full, { recursive: true, force: true }); return false; }
+      return true;
     }
-  }
-  return empty;
+    if (!expectedFiles.has(rel)) {
+      await rm(full, { force: true });
+      return false;
+    }
+    return true;
+  }));
+  return !kept.some(Boolean);
 }
 
 /**
@@ -244,9 +254,7 @@ export async function stageSketch(cwd) {
   const expectedFiles = new Map([[mainRel, main]]);
   for (const comp of companions) expectedFiles.set(comp.rel, comp.bytes);
   await pruneSketchStage(sketchDir, sketchDir, expectedFiles);
-  for (const [rel, bytes] of expectedFiles) {
-    await writeFileIfChanged(path.join(sketchDir, ...rel.split('/')), bytes);
-  }
+  await Promise.all([...expectedFiles].map(([rel, bytes]) => writeFileIfChanged(path.join(sketchDir, ...rel.split('/')), bytes)));
   const code = main.toString('utf8');
   const allCode = [code, ...companions.map((c) => c.bytes.toString('utf8'))].join('\n');
   // gcc 诊断里的路径分隔符因平台而异（Windows 上 iterb/gcc 报 D:/Temp/... 正斜杠）：两边都按正斜杠比较，

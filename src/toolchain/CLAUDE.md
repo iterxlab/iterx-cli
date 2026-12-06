@@ -9,6 +9,6 @@ diagnostics.mjs: 将 gcc/ld 原始报错解析为带映射路径、行号与修�
 iterb.mjs: CLI 与 @iterx/builder（iterb）的唯一引擎接缝（编译、烧录、串口、端口、仿真与工具链预装 ensureFirmware），首次调用核对 runtimeInfo 必需能力并读写磁盘缓存（测试覆盖时绕过缓存），重导出 iterb-meta 的 iterbHome 与 iterbPackageVersionStatus。
 iterb-meta.mjs: 零 @iterx/builder、零 cli-core 的轻量元数据与只读快路径叶子（readIterbPackageVersion、iterbPackageVersionStatus、并行 lstat 指纹校验的 runtimeInfo 磁盘缓存 readCachedIterbRuntime/writeCachedIterbRuntime、已装平台并行扫描 listInstalledPlatformsFast 与测试覆盖状态标记）。
 libraries.mjs: 固件库依赖闸门与许可证提醒；剥离指向 src/ 已存在本地头文件的双引号 #include "..."（CLI-058），将外部头文件交 cli-core 判定锁定库闭包或报告 DEPENDENCY_UNDECLARED。
-project.mjs: 工程清单读取、build/receipt.json 与 `.iterx/device-build.json` 读写与新鲜度校验，以及把 src/main.ino 与附属头文件/源码增量暂存到 `.iterx/stage/main`（stageSketch，CLI-058）。
+project.mjs: 工程清单读取、build/receipt.json 与 `.iterx/device-build.json` 读写与并行产物哈希新鲜度校验（collectArtifacts/verifyReceipt），以及把 src/main.ino 与附属头文件/源码并行清理与增量暂存到 `.iterx/stage/main`（stageSketch，CLI-058）。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
