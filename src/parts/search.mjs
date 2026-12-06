@@ -21,20 +21,26 @@ import {
   selectCatalogCandidates,
 } from '../generated/cli-core.generated.js';
 
+function boardCompatNormalized(rec, b, hasColon) {
+  const fqbns = rec.fqbns;
+  if (!fqbns || !fqbns.length) return 'unknown';
+  let hasReal = false;
+  for (let i = 0; i < fqbns.length; i++) {
+    const f = fqbns[i];
+    if (!f) continue;
+    if (f === 'any') return 'yes';
+    hasReal = true;
+    const lf = f.toLowerCase();
+    if (hasColon ? lf === b : lf.includes(b)) return 'yes';
+  }
+  return hasReal ? 'no' : 'unknown';
+}
+
 /** board 参数与记录的兼容性：'yes' | 'no' | 'unknown'。board 可为 FQBN 或简称（uno/esp32/esp32c3）。 */
 export function boardCompat(rec, board) {
   if (!board) return 'unknown';
   const b = board.toLowerCase();
-  const fq = (rec.fqbns || []).filter((f) => f && f !== 'any');
-  if ((rec.fqbns || []).includes('any')) return 'yes';
-  if (!fq.length) return 'unknown';
-  const hit = fq.some((f) => {
-    const lf = f.toLowerCase();
-    if (b.includes(':')) return lf === b;
-    const parts = lf.split(':');
-    return parts[parts.length - 1] === b || parts.includes(b) || lf.includes(b);
-  });
-  return hit ? 'yes' : 'no';
+  return boardCompatNormalized(rec, b, b.includes(':'));
 }
 
 /**
@@ -67,9 +73,12 @@ export function createSearcher({ rows, records, prebuiltIndex }) {
    * @returns {{total:number, hits:Array<{rec:any, score:number, match:number, compat:string}>, partial:boolean, missing:string[]}}
    */
   return function search(q, opts = {}) {
+    const boardLower = opts.board ? opts.board.toLowerCase() : null;
+    const boardHasColon = boardLower ? boardLower.includes(':') : false;
     const usable = (rec) => {
       if (!rec) return null;
-      const compat = boardCompat(rec, opts.board);
+      if (!boardLower) return 'unknown';
+      const compat = boardCompatNormalized(rec, boardLower, boardHasColon);
       return compat === 'no' ? null : compat;
     };
     // 大类提示与桌面 AI 选型同一入口：shared 归一并参与第一段与复核打分，不在这里另做硬过滤。
@@ -85,17 +94,21 @@ export function createSearcher({ rows, records, prebuiltIndex }) {
       batch = nextCatalogRescoreBatch(selection.ordered, limit, { fetched: reviewed.length, accepted })
     ) {
       for (const c of batch) {
-        const ok = Boolean(usable(recordOf(c.doc.raw)));
+        const rec = recordOf(c.doc.raw);
+        const compat = usable(rec);
+        const ok = Boolean(compat);
         if (ok) accepted += 1;
-        reviewed.push({ raw: matchCatalogRow(index, c.doc.raw, selection), ok });
+        reviewed.push({ raw: matchCatalogRow(index, c.doc.raw, selection), rec, compat, ok });
       }
     }
     const ordered = orderCatalogSelection(reviewed, selection.plan, tieBreak).filter((entry) => entry.ok);
-    const hits = ordered.map(({ raw }) => {
-      const rec = recordOf(raw);
-      return { rec, score: raw.ai_match.score, match: raw.ai_match.similarity, compat: usable(rec), recommendation: catalogRowRecommendation(raw), pool: catalogRowPoolTier(raw) };
-    });
-    const total = selection.ordered.reduce((n, c) => n + (usable(recordOf(c.doc.raw)) ? 1 : 0), 0);
-    return { total, hits: hits.slice(0, limit), partial: selection.missing.length > 0, missing: selection.missing };
+    const hits = ordered.slice(0, limit).map(({ raw, rec, compat }) => (
+      { rec, score: raw.ai_match.score, match: raw.ai_match.similarity, compat, recommendation: catalogRowRecommendation(raw), pool: catalogRowPoolTier(raw) }
+    ));
+    let total = 0;
+    for (let i = 0; i < selection.ordered.length; i++) {
+      if (usable(recordOf(selection.ordered[i].doc.raw))) total += 1;
+    }
+    return { total, hits, partial: selection.missing.length > 0, missing: selection.missing };
   };
 }

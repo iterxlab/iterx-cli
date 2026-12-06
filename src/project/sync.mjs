@@ -224,5 +224,5 @@ export function planSync(project, { now = Date.now() } = {}) {
 }
 
 export async function applySync(plan) {
-  for (const w of plan.writes) await writeJsonAtomic(w.abs, w.data);
+  await Promise.all(plan.writes.map((w) => writeJsonAtomic(w.abs, w.data)));
 }

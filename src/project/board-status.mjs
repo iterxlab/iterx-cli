@@ -85,15 +85,16 @@ export async function readProjectBoardFacts(root) {
   const boardAbs = join(root, BOARD_JSON_REL);
   const jlcAbs = join(root, JLC_ZIP_REL);
   const protoAbs = join(root, PROTOTYPE_RECEIPT_REL);
-  const [jlcSize, protoSize] = await Promise.all([fileSize(jlcAbs), fileSize(protoAbs)]);
+  const [jlcSize, protoSize, boardRead] = await Promise.all([
+    fileSize(jlcAbs),
+    fileSize(protoAbs),
+    readFile(boardAbs, 'utf8').then((raw) => ({ raw, error: null }), (error) => ({ raw: null, error })),
+  ]);
   const hasJlcZip = jlcSize > 0;
   const hasPrototypeReceipt = protoSize >= 0;
 
-  let raw;
-  try {
-    raw = await readFile(boardAbs, 'utf8');
-  } catch (e) {
-    if (e?.code === 'ENOENT') {
+  if (boardRead.error) {
+    if (boardRead.error?.code === 'ENOENT') {
       return {
         boardStatus: 'none',
         traceCount: 0,
@@ -118,6 +119,7 @@ export async function readProjectBoardFacts(root) {
       hasPrototypeReceipt,
     };
   }
+  const raw = boardRead.raw;
 
   let board;
   try {

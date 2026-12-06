@@ -61,26 +61,44 @@ export function localRow(part, pins) {
   };
 }
 
+/** 读一个离线 part（可选跳过已知存在性检查）。 @returns {{part:any,pins:any[],procurement:null,dir:string}|null} */
+function readLocalPartFiles(dir, name, hasPins) {
+  const pdir = join(dir, name);
+  const part = readJson(join(pdir, 'part.json'));
+  let pins = [];
+  if (hasPins) {
+    try { const j = readJson(join(pdir, 'pins.json')); pins = Array.isArray(j) ? j : j.pins || []; } catch { pins = []; }
+  }
+  return { part, pins, procurement: null, dir: pdir };
+}
+
 /** 读一个离线 part。 @returns {{part:any,pins:any[],procurement:null,dir:string}|null} */
 export function loadLocalPart(dir, name) {
   const pdir = join(dir, name);
   const pj = join(pdir, 'part.json');
   if (!existsSync(pj)) return null;
-  const part = readJson(pj);
-  let pins = [];
-  const pp = join(pdir, 'pins.json');
-  if (existsSync(pp)) { try { const j = readJson(pp); pins = Array.isArray(j) ? j : j.pins || []; } catch { pins = []; } }
-  return { part, pins, procurement: null, dir: pdir };
+  return readLocalPartFiles(dir, name, existsSync(join(pdir, 'pins.json')));
 }
 
-function localSignature(dir, names) {
+function scanLocalPartDirs(dir) {
+  const entries = [];
   let maxM = 0;
-  for (const n of names) {
-    for (const f of ['part.json', 'pins.json']) {
-      try { const m = statSync(join(dir, n, f)).mtimeMs; if (m > maxM) maxM = m; } catch { /* 缺 pins.json 合法 */ }
-    }
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue;
+    const name = e.name;
+    let m;
+    try { m = statSync(join(dir, name, 'part.json')).mtimeMs; } catch { continue; }
+    if (m > maxM) maxM = m;
+    let hasPins = false;
+    try {
+      const m2 = statSync(join(dir, name, 'pins.json')).mtimeMs;
+      hasPins = true;
+      if (m2 > maxM) maxM = m2;
+    } catch { /* 缺 pins.json 合法 */ }
+    entries.push({ name, hasPins });
   }
-  return `${names.length}:${Math.floor(maxM)}`;
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { entries, signature: `${entries.length}:${Math.floor(maxM)}` };
 }
 
 function asArr(x) { return Array.isArray(x) ? x : []; }
@@ -139,8 +157,7 @@ export function toRecord(entry, source) {
 // ── 离线索引 ──────────────────────────────────────────────────────────────
 /** @returns {{records:any[], dir:string, cached:boolean, cacheFile:string}} */
 export function loadLocalIndex(env, dir, { refresh = false } = {}) {
-  const names = listLocalPartDirs(dir);
-  const sig = localSignature(dir, names);
+  const { entries, signature: sig } = scanLocalPartDirs(dir);
   const cacheFile = join(cacheDir(env), `parts-index-local-${hash(dir)}.json`);
   if (!refresh && existsSync(cacheFile)) {
     try {
@@ -149,8 +166,8 @@ export function loadLocalIndex(env, dir, { refresh = false } = {}) {
     } catch { /* 缓存损坏 → 重建 */ }
   }
   const records = [];
-  for (const n of names) {
-    try { const e = loadLocalPart(dir, n); if (e?.part?.id) records.push({ ...toRecord(e, 'local'), dirName: n, row: localRow(e.part, e.pins) }); } catch { /* 跳过坏文件 */ }
+  for (const { name: n, hasPins } of entries) {
+    try { const e = readLocalPartFiles(dir, n, hasPins); if (e?.part?.id) records.push({ ...toRecord(e, 'local'), dirName: n, row: localRow(e.part, e.pins) }); } catch { /* 跳过坏文件 */ }
   }
   try { writeAtomic(cacheFile, JSON.stringify({ version: INDEX_VERSION, recordVersion: RECORD_VERSION, dir, signature: sig, builtAt: new Date().toISOString(), records })); } catch { /* 缓存不可写不影响结果 */ }
   return { records, dir, cached: false, cacheFile };
