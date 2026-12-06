@@ -34,6 +34,7 @@ export function apiCachePaths(env) {
     lane: catalogLane(env),
     cacheFile: join(dir, `parts-v5-${h}.json`),
     searchIndexFile: join(dir, `parts-v5-${h}.search-index.json`),
+    searchV8File: join(dir, `parts-v5-${h}.search-index.v8`),
     getIndexFile: join(dir, `parts-v5-${h}.get-index.json`),
     checkedFile: join(dir, `parts-v5-${h}.checked`),
     lockFile: join(dir, `parts-v5-${h}.lock`),

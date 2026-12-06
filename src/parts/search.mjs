@@ -49,11 +49,11 @@ export function pitchPreferenceRank(pitchMm) {
 }
 
 /**
- * 构建可复用搜索器（整库建一次选型索引）。
- * @param {{rows:any[], records:any[]}} catalog
+ * 构建可复用搜索器（整库建一次选型索引；若已有 V8 预建索引 prebuiltIndex 则直接复用）。
+ * @param {{rows:any[], records:any[], prebuiltIndex?:any}} catalog
  */
-export function createSearcher({ rows, records }) {
-  const index = buildCatalogSelectionIndex(rows);
+export function createSearcher({ rows, records, prebuiltIndex }) {
+  const index = prebuiltIndex ?? buildCatalogSelectionIndex(rows);
   const byIdentity = new Map(records.map((rec) => [rec.identity || rec.id, rec]));
   const recordOf = (raw) => byIdentity.get(raw.part_id || raw.slug);
   const tieBreak = (raw) => {

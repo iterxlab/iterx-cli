@@ -16,8 +16,9 @@ import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
+import { deserialize as v8Deserialize, serialize as v8Serialize } from 'node:v8';
 import { fileURLToPath } from 'node:url';
-import { CATALOG_V5_PROJECTION_REV, CatalogPopularitySchema, assertCatalogV5ProjectionComplete, catalogUsageByPart, openCatalogPackage, projectCatalogV5Rows, withCatalogIndexRow, withCatalogUsage } from '../generated/cli-core.generated.js';
+import { CATALOG_V5_PROJECTION_REV, CatalogPopularitySchema, assertCatalogV5ProjectionComplete, buildCatalogSelectionIndex, catalogUsageByPart, openCatalogPackage, projectCatalogV5Rows, withCatalogIndexRow, withCatalogUsage } from '../generated/cli-core.generated.js';
 import { toRecord } from './catalog.mjs';
 import { apiBase, catalogLane, apiCachePaths, fileStatSig, readSyncStatus, readSidecarHeader, readCacheSummaryFast } from './cache-meta.mjs';
 import { authState } from '../core/capabilities.mjs';
@@ -504,9 +505,57 @@ export function writeSearchSidecar(sidecarFile, cacheFile, popularityFile, rows,
   } catch { /* sidecar 写入失败不影响主功能 */ }
 }
 
+function v8SidecarPath(sidecarFile) {
+  return sidecarFile.endsWith('.json') ? `${sidecarFile.slice(0, -5)}.v8` : `${sidecarFile}.v8`;
+}
+
+function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
+  let s;
+  try { s = v8Deserialize(readFileSync(v8File)); } catch { return null; }
+  if (!s || s.version !== SEARCH_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV || s.v8Version !== process.versions.v8) return null;
+  if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return null;
+  if (s.popularityMtimeMs !== popStat.mtimeMs || s.popularitySize !== popStat.size) return null;
+  for (const [k, v] of Object.entries(expectedMeta)) {
+    if (v !== undefined && s[k] !== v) return null;
+  }
+  if (!s.index || !Array.isArray(s.index.docs) || !Array.isArray(s.records)) return null;
+  return {
+    rows: s.index.docs.map((d) => d.raw),
+    records: s.records,
+    prebuiltIndex: s.index,
+    manifestSha256: s.manifestSha256,
+    counts: s.counts,
+    fetchedAt: s.fetchedAt,
+    cacheSig: cacheStat.sig,
+    popSig: popStat.sig,
+    popularityApplied: true,
+  };
+}
+
+function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) {
+  try {
+    writeAtomic(v8File, v8Serialize({
+      version: SEARCH_INDEX_VERSION,
+      projectionRev: CATALOG_V5_PROJECTION_REV,
+      v8Version: process.versions.v8,
+      ...meta,
+      cacheMtimeMs: cacheStat.mtimeMs,
+      cacheSize: cacheStat.size,
+      popularityMtimeMs: popStat.mtimeMs,
+      popularitySize: popStat.size,
+      index,
+      records,
+    }));
+  } catch { /* V8 预建索引写入失败不影响 JSON sidecar 回退 */ }
+}
+
 export function readSearchSidecar(sidecarFile, cacheFile, popularityFile, expectedMeta) {
   const cacheStat = fileStatSig(cacheFile);
   if (!cacheStat.exists) return null;
+  const popStat = fileStatSig(popularityFile);
+  const v8File = v8SidecarPath(sidecarFile);
+  const v8Hit = readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta);
+  if (v8Hit) return v8Hit;
   let s;
   try { s = JSON.parse(readFileSync(sidecarFile, 'utf8')); } catch { return null; }
   if (!s || s.version !== SEARCH_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV) return null;
@@ -523,14 +572,22 @@ export function readSearchSidecar(sidecarFile, cacheFile, popularityFile, expect
     if (typeof r.pp === 'number') { r.part_pins = PIN_TEMPLATES[r.pp]; delete r.pp; }
     return r;
   });
-  const popStat = fileStatSig(popularityFile);
   if (popStat.mtimeMs !== s.popularityMtimeMs || popStat.size !== s.popularitySize) {
     rows = withUsage(rows, readPopularity({ popularityFile }));
   }
   const records = s.records.map(hydrateRecord);
+  const prebuiltIndex = buildCatalogSelectionIndex(rows);
+  writeSearchV8Sidecar(v8File, cacheStat, popStat, prebuiltIndex, records, {
+    base: s.base,
+    lane: s.lane,
+    manifestSha256: s.manifestSha256,
+    counts: s.counts,
+    fetchedAt: s.fetchedAt,
+  });
   return {
     rows,
     records,
+    prebuiltIndex,
     manifestSha256: s.manifestSha256,
     counts: s.counts,
     fetchedAt: s.fetchedAt,
@@ -1238,7 +1295,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
     const popSig = fileStatSig(p.popularityFile).sig;
     const lazySearchInput = () => {
       const sidecar = readSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, { base: p.base, lane: p.lane });
-      if (sidecar) return { rows: sidecar.rows, records: sidecar.records };
+      if (sidecar) return { rows: sidecar.rows, records: sidecar.records, prebuiltIndex: sidecar.prebuiltIndex };
       const raw = readCacheRaw(p);
       if (!raw) return null;
       const full = indexOf(raw.cache, { fetchedAt: raw.cache.fetchedAt, lane: raw.cache.lane, projectionRev: raw.cache.projectionRev }, readPopularity(p));
@@ -1274,6 +1331,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
         base = {
           rows: sidecar.rows,
           records: sidecar.records,
+          prebuiltIndex: sidecar.prebuiltIndex,
           manifestSha256: sidecar.manifestSha256,
           counts: sidecar.counts,
           fetchedAt: sidecar.fetchedAt,

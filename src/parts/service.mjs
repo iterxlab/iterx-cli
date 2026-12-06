@@ -66,7 +66,7 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
   if (bundle?.kind === 'local') {
     try {
       const r = loadBundleIndex(env, bundle.dir, { refresh, searchOnly, lazyEntries });
-      return { kind: 'bundle', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, getSearchInput: r.getSearchInput, dir: bundle.dir, cached: r.cached, warnings };
+      return { kind: 'bundle', rows: r.rows, records: r.records, prebuiltIndex: r.prebuiltIndex, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, getSearchInput: r.getSearchInput, dir: bundle.dir, cached: r.cached, warnings };
     } catch (e) {
       if (!e.code) throw e;
       throw new PartsError(e.code, e.message, { fix: e.fix, exit: 3, details: { bundle: bundle.dir } });
@@ -81,7 +81,7 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
     try {
       const r = await loadApiIndex(env, { refresh, fetchImpl, budgetMs: syncBudgetMs(env, source, budgetMs), onProgress, searchOnly, lazyEntries });
       if (r.stale) warnings.push({ code: 'PARTS_CATALOG_STALE', message: `using the cached parts catalog from ${r.stale.fetchedAt} (${STALE_TEXT[r.stale.reason] ?? STALE_TEXT.unverified}${r.stale.background ? '; a background sync is refreshing it' : ''})`, fix: r.stale.reason === 'login_required' ? 'iterx login' : 'iterx parts sync --json' });
-      return { kind: 'api', rows: r.rows, records: r.records, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, getSearchInput: r.getSearchInput, cached: r.cached, warnings };
+      return { kind: 'api', rows: r.rows, records: r.records, prebuiltIndex: r.prebuiltIndex, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, getSearchInput: r.getSearchInput, cached: r.cached, warnings };
     } catch (e) {
       if (e.code === 'PARTS_CATALOG_SYNCING') {
         syncing = e.progress;
