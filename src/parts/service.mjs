@@ -9,10 +9,7 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { findPartsDir, loadLocalIndex, loadLocalPart, toRecord } from './catalog.mjs';
-import { loadApiIndex, resolveProcurement } from './cloud.mjs';
-import { catalogBundleSource, loadBundleIndex } from './bundle.mjs';
-import { CATALOG_POOL_RULE } from '../generated/cli-core.generated.js';
-import { createSearcher } from './search.mjs';
+import { resolveProcurement, tryOpenFastApiGet } from './get-sidecar.mjs';
 import { computeMaturity } from './maturity.mjs';
 
 export class PartsError extends Error {
@@ -56,12 +53,17 @@ const BUNDLE_DISABLED_FIX = 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote t
  * @param {{env:Record<string,string|undefined>, cwd?:string, source?:'auto'|'api'|'local', refresh?:boolean, fetchImpl?:typeof fetch, budgetMs?:number, onProgress?:Function, searchOnly?:boolean, lazyEntries?:boolean}} o
  * @returns {Promise<{kind:'api'|'bundle'|'local', records:any[], dir?:string, entries?:Map<string,any>, lookup?:any, cached:boolean, warnings:any[]}>}
  */
-export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl, budgetMs, onProgress, searchOnly = false, lazyEntries = false }) {
+export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl, budgetMs, onProgress, searchOnly = false, lazyEntries = false, fastGet = false }) {
   const warnings = [];
   source = source || env.ITERX_PARTS_SOURCE || 'auto';
   if (!['auto', 'api', 'local'].includes(source)) throw new PartsError('USAGE', `invalid --source ${source}`, { fix: 'iterx parts search "<query>" --source auto --json  # allowed: auto|api|local', exit: 2 });
+  if (fastGet && lazyEntries && !searchOnly && !refresh && !fetchImpl && source !== 'local' && (!env.ITERX_CATALOG_V5_BUNDLE || env.ITERX_CATALOG_V5_BUNDLE === 'remote')) {
+    const fast = tryOpenFastApiGet(env);
+    if (fast) return fast;
+  }
   let syncing = null;
   let apiError = null;
+  const { catalogBundleSource, loadBundleIndex } = source === 'local' ? {} : await import('./bundle.mjs');
   const bundle = source === 'local' ? null : catalogBundleSource(env, cwd);
   if (bundle?.kind === 'local') {
     try {
@@ -79,6 +81,7 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
   }
   if (source !== 'local' && bundle?.kind === 'remote') {
     try {
+      const { loadApiIndex } = await import('./cloud.mjs');
       const r = await loadApiIndex(env, { refresh, fetchImpl, budgetMs: syncBudgetMs(env, source, budgetMs), onProgress, searchOnly, lazyEntries });
       if (r.stale) warnings.push({ code: 'PARTS_CATALOG_STALE', message: `using the cached parts catalog from ${r.stale.fetchedAt} (${STALE_TEXT[r.stale.reason] ?? STALE_TEXT.unverified}${r.stale.background ? '; a background sync is refreshing it' : ''})`, fix: r.stale.reason === 'login_required' ? 'iterx login' : 'iterx parts sync --json' });
       return { kind: 'api', rows: r.rows, records: r.records, prebuiltIndex: r.prebuiltIndex, entries: r.entries, skuEntries: r.skuEntries, lookup: r.lookup, getSearchInput: r.getSearchInput, cached: r.cached, warnings };
@@ -139,8 +142,10 @@ export function compactHit(h, full = false) {
 const SEARCHER_BY_ROWS = new WeakMap();
 
 /** 复用同进程内存里的检索器与近期查询结果（按 rows 引用自动随缓存更新失效；偏移索引按需才加载 search sidecar）。 */
-function getSearcher(cat) {
-  const target = !cat.rows && typeof cat.getSearchInput === 'function' ? cat.getSearchInput() : cat;
+async function getSearcher(cat, fallbackSearch) {
+  const { createSearcher } = await import('./search.mjs');
+  let target = !cat.rows && typeof cat.getSearchInput === 'function' ? cat.getSearchInput() : cat;
+  if (!target?.rows && typeof fallbackSearch === 'function') target = await fallbackSearch();
   if (!target?.rows) return createSearcher(target);
   let cached = SEARCHER_BY_ROWS.get(target.rows);
   if (!cached) {
@@ -168,8 +173,11 @@ function getSearcher(cat) {
 }
 
 export async function searchParts({ env, cwd, query, board, kind, limit = 10, full = false, source, refresh, fetchImpl, onProgress }) {
-  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true });
-  const search = getSearcher(cat);
+  const [cat, { CATALOG_POOL_RULE }] = await Promise.all([
+    openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true }),
+    import('../generated/cli-core.generated.js'),
+  ]);
+  const search = await getSearcher(cat);
   const { total, hits, partial, missing } = search(query, { board, kind, limit });
   const data = { query, board: board || undefined, source: cat.kind, total, count: hits.length, parts: hits.map((h) => compactHit(h, full)) };
   if (hits.length) data.pool_rule = CATALOG_POOL_RULE;
@@ -191,8 +199,11 @@ export async function batchSearchParts({ env, cwd, queries, board, kind, limit =
   if (list.length > MAX_BATCH_SIZE) {
     throw new PartsError('USAGE', `too many queries (${list.length}, max ${MAX_BATCH_SIZE})`, { fix: `pass at most ${MAX_BATCH_SIZE} queries to iterx parts batch-search`, exit: 2 });
   }
-  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true });
-  const search = getSearcher(cat);
+  const [cat, { CATALOG_POOL_RULE }] = await Promise.all([
+    openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true }),
+    import('../generated/cli-core.generated.js'),
+  ]);
+  const search = await getSearcher(cat);
   const warnings = [...cat.warnings];
   const results = list.map((query) => {
     const { total, hits, partial, missing } = search(query, { board, kind, limit });
@@ -326,17 +337,16 @@ function lookupRecordsOf(cat) {
   return cached;
 }
 
-function resolveCatalogEntry(cat, lookupRecords, id, factList, full) {
+function resolveCatalogEntrySync(cat, lookupRecords, id, factList, full) {
   const { rec, candidates } = resolveId(lookupRecords, id);
   if (!rec) {
-    let suggest = candidates;
-    if (!suggest?.length) suggest = getSearcher(cat)(id, { limit: 5 }).hits.map((h) => h.rec.id);
     return {
       ok: false,
+      needsSearchSuggest: !candidates?.length,
       code: candidates?.length ? 'PART_AMBIGUOUS' : 'PART_NOT_FOUND',
       message: candidates?.length ? `"${id}" matches several parts` : `part not found: ${id}`,
-      fix: suggest.length ? `iterx parts get ${suggest[0]} --json  # candidates: ${suggest.join(', ')}` : `iterx parts search "${id}" --json`,
-      details: { candidates: suggest },
+      fix: candidates?.length ? `iterx parts get ${candidates[0]} --json  # candidates: ${candidates.join(', ')}` : `iterx parts search "${id}" --json`,
+      details: { candidates: candidates ?? [] },
     };
   }
   let entry;
@@ -354,10 +364,24 @@ function resolveCatalogEntry(cat, lookupRecords, id, factList, full) {
   return { ok: true, data: payload };
 }
 
+async function fillSearchSuggestion(cat, id, res, fallbackSearch) {
+  if (!res.needsSearchSuggest) return res;
+  const search = await getSearcher(cat, fallbackSearch);
+  const suggest = search(id, { limit: 5 }).hits.map((h) => h.rec.id);
+  return {
+    ok: false,
+    code: 'PART_NOT_FOUND',
+    message: `part not found: ${id}`,
+    fix: suggest.length ? `iterx parts get ${suggest[0]} --json  # candidates: ${suggest.join(', ')}` : `iterx parts search "${id}" --json`,
+    details: { candidates: suggest },
+  };
+}
+
 export async function getPart({ env, cwd, id, facts, full = false, source, refresh, fetchImpl, onProgress }) {
   const factList = parseFacts(facts);
-  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, lazyEntries: true });
-  const res = resolveCatalogEntry(cat, lookupRecordsOf(cat), id, factList, full);
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, lazyEntries: true, fastGet: true });
+  const fallbackSearch = () => openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true });
+  const res = await fillSearchSuggestion(cat, id, resolveCatalogEntrySync(cat, lookupRecordsOf(cat), id, factList, full), fallbackSearch);
   if (!res.ok) throw new PartsError(res.code, res.message, { fix: res.fix, details: res.details });
   return { data: res.data, warnings: cat.warnings };
 }
@@ -371,23 +395,28 @@ export async function batchGetParts({ env, cwd, ids, facts, full = false, source
   if (list.length > MAX_BATCH_SIZE) {
     throw new PartsError('USAGE', `too many ids (${list.length}, max ${MAX_BATCH_SIZE})`, { fix: `pass at most ${MAX_BATCH_SIZE} ids to iterx parts batch-get`, exit: 2 });
   }
-  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, lazyEntries: true });
+  const cat = await openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, lazyEntries: true, fastGet: true });
   const lookupRecords = lookupRecordsOf(cat);
   const warnings = [...cat.warnings];
   let found = 0;
   let missing = 0;
-  const runAll = () => list.map((id) => {
-    const res = resolveCatalogEntry(cat, lookupRecords, id, factList, full);
+  const runSync = () => list.map((id) => ({ id, res: resolveCatalogEntrySync(cat, lookupRecords, id, factList, full) }));
+  const rawResults = cat.lookup?.withReader ? cat.lookup.withReader(runSync) : runSync();
+  let searchCatPromise = null;
+  const fallbackSearch = () => (searchCatPromise ??= openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true }));
+  const results = [];
+  for (const item of rawResults) {
+    const res = await fillSearchSuggestion(cat, item.id, item.res, fallbackSearch);
     if (res.ok) {
       found += 1;
       const { source: _s, ...rest } = res.data;
-      return { query: id, ok: true, ...rest };
+      results.push({ query: item.id, ok: true, ...rest });
+    } else {
+      missing += 1;
+      warnings.push({ code: res.code, id: item.id, message: res.message, fix: res.fix });
+      results.push({ query: item.id, ok: false, error: { code: res.code, message: res.message, fix: res.fix, ...(res.details ? { details: res.details } : {}) } });
     }
-    missing += 1;
-    warnings.push({ code: res.code, id, message: res.message, fix: res.fix });
-    return { query: id, ok: false, error: { code: res.code, message: res.message, fix: res.fix, ...(res.details ? { details: res.details } : {}) } };
-  });
-  const results = cat.lookup?.withReader ? cat.lookup.withReader(runAll) : runAll();
+  }
   return {
     data: { source: cat.kind, count: results.length, found, missing, results },
     warnings,
@@ -401,7 +430,7 @@ export async function batchGetParts({ env, cwd, ids, facts, full = false, source
  */
 export async function createPartLookup({ env = process.env, cwd = process.cwd(), source, budgetMs = 20_000 } = {}) {
   let cat;
-  try { cat = await openCatalog({ env, cwd, source, budgetMs, lazyEntries: true }); } catch { return null; }
+  try { cat = await openCatalog({ env, cwd, source, budgetMs, lazyEntries: true, fastGet: true }); } catch { return null; }
   const byKey = new Map();
   for (const r of cat.records) {
     if (r.part_id !== undefined) continue;

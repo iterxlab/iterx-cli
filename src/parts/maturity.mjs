@@ -12,10 +12,20 @@
  * 云端 v5 投影不带 behavior_type、多数件没有 api_surfaces：可编程事实以针脚自身（固件表达式、电气角色）为准，不靠零件 id 名单。
  */
 
-import { FIRMWARE_BOARDS } from '../core/boards.mjs';
+import { createRequire } from 'node:module';
 
-const BOARD_IDS = new Set(FIRMWARE_BOARDS.map((b) => b.id));
-const BOARD_PART_IDS = new Set(FIRMWARE_BOARDS.flatMap((b) => b.partIds));
+const req = createRequire(import.meta.url);
+let boardSets = null;
+function getBoardSets() {
+  if (!boardSets) {
+    const { FIRMWARE_BOARDS } = req('../core/boards.mjs');
+    boardSets = {
+      ids: new Set(FIRMWARE_BOARDS.map((b) => b.id)),
+      partIds: new Set(FIRMWARE_BOARDS.flatMap((b) => b.partIds)),
+    };
+  }
+  return boardSets;
+}
 const BOARD_CATEGORIES = new Set(['mcu', 'dev_board', 'core_board']);
 // 只靠 Arduino 内建 API 就能驱动的类别；带总线或专用时序（WS2812、DHT、74HC595…）的件不在其列
 const BUILTIN_IO_CATEGORIES = new Set([
@@ -28,8 +38,10 @@ const SIGNAL_ROLES = new Set(['GPIO', 'ANALOG', 'PWM', 'INTERRUPT']);
 
 /** 主控板：板卡表登记的零件，或任一针脚给出了某块登记板卡的固件表达式（目录本身已说清"在哪块板上怎么编程"）。 */
 function programmableBoard(part, pins) {
-  return BOARD_CATEGORIES.has(part?.category_id) && (BOARD_PART_IDS.has(part.id)
-    || pins.some((p) => Object.keys(p?.allocation?.firmwarePins ?? {}).some((id) => BOARD_IDS.has(id))));
+  if (!BOARD_CATEGORIES.has(part?.category_id)) return false;
+  const { ids, partIds } = getBoardSets();
+  return partIds.has(part.id)
+    || pins.some((p) => Object.keys(p?.allocation?.firmwarePins ?? {}).some((id) => ids.has(id)));
 }
 
 /** 简单 IO 件：类别可由内建 API 驱动、接口不含总线、每个非电源针脚都是 GPIO/模拟/PWM/中断信号。 */
