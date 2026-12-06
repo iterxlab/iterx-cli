@@ -6,7 +6,6 @@
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { parseCmdArgs, resolveProjectBoard, pickPort, parseDuration } from '../toolchain/common.mjs';
 import { interruption } from '../core/process.mjs';
-import { listPorts, openSerial, IterError } from '../toolchain/iterb.mjs';
 
 export const command = {
   name: 'monitor',
@@ -23,6 +22,7 @@ const MAX_KEEP = 64 * 1024;
  * @returns {Promise<{ reason:'matched'|'timeout'|'closed'|'interrupted'|'error', output:string, match:string|null, durationMs:number, error?:IterError }>}
  */
 export async function boundedRead(env, { port, baud, until, timeoutMs, onData, signal }) {
+  const { openSerial, IterError } = await import('../toolchain/iterb.mjs');
   let out = ''; const started = Date.now();
   const stop = interruption(signal);
   try {
@@ -48,7 +48,7 @@ export async function run(ctx) {
   if (a.values.until !== undefined) {
     try { until = new RegExp(a.values.until, 'm'); } catch (e) { return fail('USAGE', `invalid --until regex: ${e.message}`, { fix: "quote the pattern, e.g. --until 'ready|OK'", exit: EXIT.USAGE }); }
   }
-  const pb = await resolveProjectBoard(ctx.cwd, a.values.board);
+  const pb = await resolveProjectBoard(ctx.cwd, a.values.board, { allowMissingBoard: !a.values.board });
   if (pb.error && a.values.board) return pb.error;
   const board = pb.error ? null : pb.board;
   const baud = a.values.baud ? Number(a.values.baud) : (board?.defaultBaud ?? 9600);
@@ -56,6 +56,7 @@ export async function run(ctx) {
 
   let port = a.values.port;
   if (port === 'auto') {
+    const { listPorts } = await import('../toolchain/iterb.mjs');
     const lp = await listPorts(ctx.env, board);
     if (lp.error) return lp.error;
     const pick = pickPort(lp.ports, 'auto', board);

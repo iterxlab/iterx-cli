@@ -8,13 +8,13 @@
  */
 import { parseCmdArgs, resolveProjectBoard, tryBridge } from '../toolchain/common.mjs';
 import { readReceipt, receiptSourceState, RECEIPT_PATH } from '../toolchain/project.mjs';
-import { buildLicenses } from '../toolchain/libraries.mjs';
-import { compileLocal, adoptDesktopBuild, replaceArtifacts } from '../toolchain/compile.mjs';
 
-export { replaceArtifacts };
+export async function replaceArtifacts(...args) {
+  return (await import('../toolchain/compile.mjs')).replaceArtifacts(...args);
+}
 
 /** 本地编译（主固件，写 build/receipt.json）。 */
-const buildLocal = (ctx, board, root) => compileLocal({ env: ctx.env, board, root });
+const buildLocal = async (ctx, board, root) => (await import('../toolchain/compile.mjs')).compileLocal({ env: ctx.env, board, root });
 
 function preserveDeviceBuild(target, source) {
   if (source?._deviceBuild && target && typeof target === 'object') {
@@ -75,6 +75,7 @@ export async function run(ctx) {
       // 桌面端编出有效 .iterx-build/firmware-build-receipt.json 时直接验签并同步回执，避免二次编译；
       // 仅当桌面未产出有效回执/产物时才回落本地补编一次写 build/receipt.json。
       const desktopInfo = { job: annotated.data?.job ?? null, generatedFiles: annotated.data?.generatedFiles ?? null };
+      const { adoptDesktopBuild } = await import('../toolchain/compile.mjs');
       const adopted = await adoptDesktopBuild(root, board, desktopInfo);
       if (adopted) {
         if (!adopted.ok) return adopted;
@@ -133,7 +134,10 @@ export async function annotateBridged(bridged, root) {
   // 本地回执仍新鲜：它记录的板卡与实际链接库就是这份固件，许可证提醒照常给出（与本地 build 同形）。
   if (receipt.state === 'fresh') {
     const fresh = await readReceipt(root);
-    if (fresh?.boardId) out.data.licenses = buildLicenses(fresh.boardId, fresh.toolchain?.libraries);
+    if (fresh?.boardId) {
+      const { buildLicenses } = await import('../toolchain/libraries.mjs');
+      out.data.licenses = buildLicenses(fresh.boardId, fresh.toolchain?.libraries);
+    }
   }
   if (out.ok) {
     out.warnings.push({ code: 'RECEIPT_NOT_UPDATED', message: `the desktop build does not write ${RECEIPT_PATH}; local receipt is ${receipt.state}${receipt.reasons.length ? ` (${receipt.reasons.join('; ')})` : ''}`, fix: 'iterx build --local --json  # needed before iterx flash' });

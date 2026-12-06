@@ -189,9 +189,9 @@ export async function run(ctx) {
     else checks.push(check('parts-catalog', 'warn', running ? 'parts catalog download running' : 'parts catalog not downloaded yet (parts search/get and check download it on first use)', 'iterx parts sync --json   # one-time ~10 MB signed download'));
   } catch (e) { checks.push(check('parts-catalog', 'info', `parts catalog check failed: ${e.message}`)); }
 
-  // ---- 当前目录 harness MCP 配置（仅当目录内存在配置文件时懒加载 create.mjs 校验）
+  // ---- 当前目录 harness MCP 配置（仅当目录内存在配置文件时懒加载轻量 harness.mjs 校验）
   const hasMcpConfig = MCP_CONFIG_FILES.some((f) => existsSync(join(ctx.cwd, f)));
-  const mcpProblems = hasMcpConfig ? (await import('./create.mjs')).mcpConfigProblems(ctx.cwd, env) : [];
+  const mcpProblems = hasMcpConfig ? (await import('./harness.mjs')).mcpConfigProblems(ctx.cwd, env) : [];
   if (mcpProblems.length) checks.push(check('mcp-config', 'warn', `harness MCP config cannot start iterx: ${mcpProblems.map((p) => `${p.file}: ${p.problem}`).join('; ')}`, `iterx setup ${[...new Set(mcpProblems.map((p) => ({ '.mcp.json': 'claude', '.trae/mcp.json': 'trae', '.workbuddy/mcp.json': 'workbuddy', '.codex/config.toml': 'codex' }[p.file])))].join(',')} --force   # rewrites the MCP launch command for this install`));
 
   // ---- 桥接

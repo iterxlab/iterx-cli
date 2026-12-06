@@ -4,7 +4,6 @@
  */
 import { ok } from '../core/output.mjs';
 import { parseCmdArgs, resolveProjectBoard } from '../toolchain/common.mjs';
-import { listPorts } from '../toolchain/iterb.mjs';
 
 export const command = {
   name: 'devices',
@@ -15,9 +14,10 @@ export const command = {
 export async function run(ctx) {
   const a = parseCmdArgs(ctx.argv, { board: { type: 'string' } }, command);
   if (a.error) return a.error;
-  const pb = await resolveProjectBoard(ctx.cwd, a.values.board);
+  const pb = await resolveProjectBoard(ctx.cwd, a.values.board, { allowMissingBoard: !a.values.board });
   if (pb.error && a.values.board) return pb.error;
   const board = pb.error ? null : pb.board;
+  const { listPorts } = await import('../toolchain/iterb.mjs');
   const r = await listPorts(ctx.env, board);
   if (r.error) return r.error;
   const ports = r.ports;

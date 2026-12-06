@@ -5,7 +5,7 @@
  */
 import { resolve, basename } from 'node:path';
 import { ok, fail, EXIT } from '../core/output.mjs';
-import { parseScaffoldArgs, parseHarnesses, harnessFiles, writePlan, readManifest, skippedWarnings, summaryText, HARNESSES } from './create.mjs';
+import { parseScaffoldArgs, parseHarnesses, harnessFiles, writePlan, readManifest, skippedWarnings, summaryText, HARNESSES } from './harness.mjs';
 
 export const command = {
   name: 'setup',
