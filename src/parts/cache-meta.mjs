@@ -36,6 +36,7 @@ export function apiCachePaths(env) {
     searchIndexFile: join(dir, `parts-v5-${h}.search-index.json`),
     searchV8File: join(dir, `parts-v5-${h}.search-index.v8`),
     getIndexFile: join(dir, `parts-v5-${h}.get-index.json`),
+    getV8File: join(dir, `parts-v5-${h}.get-index.v8`),
     checkedFile: join(dir, `parts-v5-${h}.checked`),
     lockFile: join(dir, `parts-v5-${h}.lock`),
     popularityFile: join(dir, `parts-v5-${h}.popularity.json`),

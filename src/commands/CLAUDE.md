@@ -11,7 +11,7 @@ create.mjs: `iterx create` 项目脚手架创建入口，按模板与板型生�
 deliver.mjs: `iterx deliver check|ai-prepare|confirm|ai-verify|reset` 最终交付前双轨强阻断门禁入口（A 组 7 项清单 + B 组网络焊盘/未核实焊盘/网表变更风险）；`check` 输出双轨状态与证据摘要，`ai-prepare` 只读返回单目标或 `--all` 批量查证上下文（指纹、findings、排针核对清单、板级上下文、availableAssets 与本机可读绝对路径 `localFiles`），`confirm` 仅限人类（cli-user），`ai-verify` 走宿主 `project:submit-delivery-ai-verification` 或离线同源 `cli-core`（固定 cli-ai），`reset` 支持 `--target`/`--item` 与 `--track <human|ai|all>`；所有 JSON 信封均携带 mode（online | offline），任一未过项退出码 4；`--offline` 路径按需跳过 `bridge/workspace` 加载。
 dev-verify.mjs: `iterx dev-verify` 开发期一站式联检入口，串联 `check -> build -> sim` 与可选只读 `board`/`assembly` 摘要检查。
 devices.mjs: `iterx devices` 串口设备枚举与 VID:PID 板卡识别匹配。
-doctor.mjs: `iterx doctor` 环境体检（Node、ITERX_HOME、登录态、package.json/lockfile 与 node_modules/@iterx/builder 对齐检查 iterb-package（识别 github:iterxlab/iter-builder#(main|dev) 钉住源与 semver）、iterb 实现身份与板卡仿真能力；通过 readCacheSummary 读轻量 sidecar 避免解析 120MB 元件缓存，并行探测工具链/网络/桥接）。
+doctor.mjs: `iterx doctor` 环境体检（Node、ITERX_HOME、登录态、package.json/lockfile 与 node_modules/@iterx/builder 对齐检查 iterb-package（识别 github:iterxlab/iter-builder#(main|dev) 钉住源与 semver）、iterb 实现身份与板卡仿真能力；通过 `parts/cache-meta` 的 `readCacheSummaryFast` 读轻量 sidecar 头部避免加载 `parts/cloud` 或解析 120MB 元件缓存，按需懒加载 `parts/bundle` 与 `create.mjs` 的 `mcpConfigProblems`，并行探测工具链/网络/桥接）。
 feedback.mjs: `iterx feedback report` 向 IterxAI 留言板提交问题或能力缺口（与 MCP report_issue 共用）。
 flash.mjs: `iterx flash` 烧录入口，严格核对 build/receipt.json 的 sha256 与板卡匹配。
 index.mjs: 命令唯一注册表、零依赖元数据快表导出（COMMAND_META / getCommandMeta / listCommandMeta）与按需动态加载器，被 CLI 分发器、帮助系统与 MCP 工具表共同消费。

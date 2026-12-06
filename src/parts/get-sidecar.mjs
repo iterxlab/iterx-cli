@@ -5,7 +5,9 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { deserialize as v8Deserialize, serialize as v8Serialize } from 'node:v8';
 import { CATALOG_V5_PROJECTION_REV, apiCachePaths, fileStatSig } from './cache-meta.mjs';
+import { writeAtomic } from '../core/fsx.mjs';
 
 export const API_TTL_MS = 60 * 60 * 1000;
 const GET_INDEX_VERSION = 1;
@@ -290,17 +292,33 @@ function buildOffsetLookup(sidecar, cacheFile, cacheStat, source = 'api') {
   return { lookupRecords, resolveEntry, hasRowKey, getRow, withReader, source, offsetBacked: true };
 }
 
+function getV8Path(getIndexFile) {
+  return getIndexFile.endsWith('.json') ? `${getIndexFile.slice(0, -5)}.v8` : `${getIndexFile}.v8`;
+}
+
+function readValidGetPayload(s, cacheStat, expectedMeta) {
+  if (!s || s.version !== GET_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV) return false;
+  if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return false;
+  for (const [k, v] of Object.entries(expectedMeta)) {
+    if (v !== undefined && s[k] !== v) return false;
+  }
+  return Array.isArray(s.parts) && Array.isArray(s.skus);
+}
+
 export function readGetSidecar(getIndexFile, cacheFile, expectedMeta, source = 'api') {
   const cacheStat = fileStatSig(cacheFile);
   if (!cacheStat.exists) return null;
-  let s;
-  try { s = JSON.parse(readFileSync(getIndexFile, 'utf8')); } catch { return null; }
-  if (!s || s.version !== GET_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV) return null;
-  if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return null;
-  for (const [k, v] of Object.entries(expectedMeta)) {
-    if (v !== undefined && s[k] !== v) return null;
+  const v8File = getV8Path(getIndexFile);
+  let s = null;
+  try {
+    const d = v8Deserialize(readFileSync(v8File));
+    if (d?.v8Version === process.versions.v8 && readValidGetPayload(d, cacheStat, expectedMeta)) s = d;
+  } catch { /* 回落 JSON sidecar */ }
+  if (!s) {
+    try { s = JSON.parse(readFileSync(getIndexFile, 'utf8')); } catch { return null; }
+    if (!readValidGetPayload(s, cacheStat, expectedMeta)) return null;
+    try { writeAtomic(v8File, v8Serialize({ ...s, v8Version: process.versions.v8 })); } catch { /* V8 缓存写入失败不影响 JSON 回退 */ }
   }
-  if (!Array.isArray(s.parts) || !Array.isArray(s.skus)) return null;
   const lookup = buildOffsetLookup(s, cacheFile, cacheStat, source);
   return {
     lookup,

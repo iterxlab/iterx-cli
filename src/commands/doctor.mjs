@@ -5,15 +5,16 @@
  * [POS]: commands 的只读环境诊断入口；与登录关卡、runtimes、toolchain 共用同一份身份与版本判定，不下载不安装。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { accessSync, constants, mkdirSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { ok } from '../core/output.mjs';
 import { iterxHome, apiUrl, apiBase } from '../core/config.mjs';
 import { localLoginStatus, reasonText, displayName } from '../core/capabilities.mjs';
 import { parseCmdArgs, resolveProjectBoard } from '../toolchain/common.mjs';
 import { iterbHome, iterbRuntime, iterbPackageVersionStatus, installedPlatforms, simCapabilities, iterbEnvelope, ITERB_VERSION, ITERB_REQUIRED_FEATURES } from '../toolchain/iterb.mjs';
-import { readCacheSummary, readSyncStatus } from '../parts/cloud.mjs';
-import { catalogBundleSource } from '../parts/bundle.mjs';
-import { mcpConfigProblems } from './create.mjs';
+import { readCacheSummaryFast, readSyncStatus } from '../parts/cache-meta.mjs';
+
+const MCP_CONFIG_FILES = ['.mcp.json', '.trae/mcp.json', '.workbuddy/mcp.json', '.codex/config.toml'];
 
 export const command = {
   name: 'doctor',
@@ -150,19 +151,21 @@ export async function run(ctx) {
   }
 
   // ---- 云端元件库缓存（签名包约 10 MB，需登录；优先读轻量 sidecar 避免解析 120MB 主缓存 JSON）
-  const bundle = catalogBundleSource(env, ctx.cwd);
+  const bundle = env.ITERX_CATALOG_V5_BUNDLE ? (await import('../parts/bundle.mjs')).catalogBundleSource(env, ctx.cwd) : { kind: 'remote' };
   if (bundle.kind === 'local') checks.push(check('parts-catalog', 'ok', `parts catalog: local catalog bundle ${bundle.dir} (ITERX_CATALOG_V5_BUNDLE; verified on first use, cloud catalog not used)`));
   else if (bundle.kind === 'disabled') checks.push(check('parts-catalog', 'warn', `cloud parts catalog turned off (ITERX_CATALOG_V5_BUNDLE=${bundle.value}); parts use the offline catalog`, 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote'));
   else try {
-    const summary = readCacheSummary(env);
+    const fast = readCacheSummaryFast(env);
+    const summary = fast.hit ? fast.summary : (await import('../parts/cloud.mjs')).readCacheSummary(env);
     const parts = summary ? { n: summary.parts, skus: summary.skus, lane: summary.lane, at: summary.fetchedAt } : null;
     const { running } = readSyncStatus(env);
     if (parts) checks.push(check('parts-catalog', 'ok', `parts catalog cached (${parts.lane}): ${parts.n} parts / ${parts.skus} SKUs (${parts.at})${running ? '; refresh running' : ''}`));
     else checks.push(check('parts-catalog', 'warn', running ? 'parts catalog download running' : 'parts catalog not downloaded yet (parts search/get and check download it on first use)', 'iterx parts sync --json   # one-time ~10 MB signed download'));
   } catch (e) { checks.push(check('parts-catalog', 'info', `parts catalog check failed: ${e.message}`)); }
 
-  // ---- 当前目录 harness MCP 配置
-  const mcpProblems = mcpConfigProblems(ctx.cwd, env);
+  // ---- 当前目录 harness MCP 配置（仅当目录内存在配置文件时懒加载 create.mjs 校验）
+  const hasMcpConfig = MCP_CONFIG_FILES.some((f) => existsSync(join(ctx.cwd, f)));
+  const mcpProblems = hasMcpConfig ? (await import('./create.mjs')).mcpConfigProblems(ctx.cwd, env) : [];
   if (mcpProblems.length) checks.push(check('mcp-config', 'warn', `harness MCP config cannot start iterx: ${mcpProblems.map((p) => `${p.file}: ${p.problem}`).join('; ')}`, `iterx setup ${[...new Set(mcpProblems.map((p) => ({ '.mcp.json': 'claude', '.trae/mcp.json': 'trae', '.workbuddy/mcp.json': 'workbuddy', '.codex/config.toml': 'codex' }[p.file])))].join(',')} --force   # rewrites the MCP launch command for this install`));
 
   // ---- 桥接
