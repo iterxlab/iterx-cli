@@ -220,8 +220,7 @@ export async function connectPins(project, pinRefs, o = {}) {
 
 export async function disconnectPins(project, pinRefs, o = {}) {
   const { doc, members } = await readNetlist(project);
-  const eps = [];
-  for (const text of pinRefs) eps.push(await resolveEndpoint(members, text, o.lookup));
+  const eps = await Promise.all(pinRefs.map((text) => resolveEndpoint(members, text, o.lookup)));
   const removed = [], deletedNets = [];
   const outNets = [];
   for (const n of doc.nets) {
@@ -239,16 +238,14 @@ export async function disconnectPins(project, pinRefs, o = {}) {
 /** 各成员的针脚表：{ref, model, pins:[id...], source:'part_pins'|'catalog'|null}（part_pins 取自 选型/ 采用快照）。 */
 export async function listPins(project, ref, lookup) {
   const { members } = await readNetlist(project);
-  const out = [];
-  for (const c of members) {
-    if (ref && c.ref !== ref) continue;
+  const matched = ref ? members.filter((c) => c.ref === ref) : members;
+  if (ref && !matched.length) throw new ConnectError('NETLIST_UNKNOWN_REF', `unknown component ${ref}`, `use one of: ${members.map((c) => c.ref).join(', ')}`);
+  return Promise.all(matched.map(async (c) => {
     const defs = pinDefs(c);
     let pins = defs ? defs.map(pinLabel) : null, source = defs ? 'part_pins' : null;
     if (!pins && (c.catalog_ref ?? c.slug) && lookup) {
       try { const ids = partPinIds(await lookup(c.catalog_ref ?? c.slug)); if (ids) { pins = [...ids]; source = 'catalog'; } } catch { /* 无法判断 */ }
     }
-    out.push({ ref: c.ref, model: c.model, catalog_ref: c.catalog_ref ?? null, pins: pins ?? [], source });
-  }
-  if (ref && !out.length) throw new ConnectError('NETLIST_UNKNOWN_REF', `unknown component ${ref}`, `use one of: ${members.map((c) => c.ref).join(', ')}`);
-  return out;
+    return { ref: c.ref, model: c.model, catalog_ref: c.catalog_ref ?? null, pins: pins ?? [], source };
+  }));
 }

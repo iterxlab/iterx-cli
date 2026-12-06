@@ -98,8 +98,10 @@ async function compileLocked(o, onDeviceBuild) {
       toolchain: { backend: 'iterb', version: ITERB_VERSION, core: `${r.platform.id}@${r.platform.version}`, tools: r.tools, libraries: usedLibs, lockedLibraries: deps.specs, config: 'isolated' },
       createdAt: new Date().toISOString(),
     };
-    await writeReceipt(root, receipt, RECEIPT_PATH);
-    await writeDeviceBuild(root, r);
+    await Promise.all([
+      writeReceipt(root, receipt, RECEIPT_PATH),
+      writeDeviceBuild(root, r),
+    ]);
     onDeviceBuild?.(r);
     const pct = (x) => (x ? `${x.used}/${x.max ?? '?'} bytes${x.percent != null ? ` (${x.percent}%)` : ''}` : 'n/a');
     const warnings = [];
@@ -138,21 +140,22 @@ export async function adoptDesktopBuild(root, board, desktopInfo = null, lockPro
       if (typeof desktopReceipt.firmwareDigest !== 'string' || !src.firmwareDigest || desktopReceipt.firmwareDigest !== src.firmwareDigest) return null;
 
       const realDesktopRoot = await realPathOf(desktopRoot);
-      const sourceEntries = [];
-      for (const f of desktopReceipt.files) {
+      const checked = await Promise.all(desktopReceipt.files.map(async (f) => {
         if (typeof f?.path !== 'string' || typeof f?.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(f.sha256)) return null;
         const full = path.resolve(root, f.path);
         if (!full.startsWith(desktopRoot + path.sep)) return null;
         const st = await lstat(full).catch(() => null);
         if (!st || st.isSymbolicLink() || !st.isFile()) return null;
-        const realFull = await realPathOf(full);
+        const [realFull, actualSha] = await Promise.all([realPathOf(full), sha256File(full).catch(() => null)]);
         if (!realFull.startsWith(realDesktopRoot + path.sep)) return null;
         const expectedSha = f.sha256.toLowerCase();
-        if ((await sha256File(full)) !== expectedSha) return null;
+        if (actualSha !== expectedSha) return null;
         const base = path.basename(f.path);
         const name = base.startsWith('firmware.') ? `main.ino.${base.slice('firmware.'.length)}` : base;
-        sourceEntries.push({ name, path: full, sha256: expectedSha, size: st.size });
-      }
+        return { name, path: full, sha256: expectedSha, size: st.size };
+      }));
+      if (checked.some((x) => !x)) return null;
+      const sourceEntries = checked;
 
       const buildDir = path.join(root, 'build');
       const artifacts = await replaceArtifacts(desktopRoot, buildDir, 'main', root, sourceEntries);
@@ -213,9 +216,8 @@ export async function replaceArtifacts(outDir, buildDir, sketchName, root = path
   const entries = Array.isArray(sourceArtifacts)
     ? [...sourceArtifacts].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     : (await readdir(outDir, { withFileTypes: true })).filter((x) => x.isFile()).sort((x, y) => (x.name < y.name ? -1 : 1)).map((x) => ({ name: x.name }));
-  const artifacts = [];
   const fresh = new Set();
-  for (const e of entries) {
+  const artifacts = await Promise.all(entries.map(async (e) => {
     const srcPath = e.path ?? path.join(outDir, e.name);
     const dst = path.join(buildDir, e.name);
     const expectedSha = typeof e.sha256 === 'string' ? e.sha256 : null;
@@ -226,11 +228,14 @@ export async function replaceArtifacts(outDir, buildDir, sketchName, root = path
       renameRetry(tmp, dst);
     }
     fresh.add(dst);
-    const sha256 = expectedSha ?? await sha256File(dst);
-    const size = typeof e.size === 'number' ? e.size : (await stat(dst)).size;
-    artifacts.push({ path: path.relative(root, dst).split(path.sep).join('/'), sha256, size });
-  }
-  for (const f of await staleArtifacts(buildDir, sketchName, root)) if (!fresh.has(f)) await rm(f, { force: true, recursive: true });
+    const [sha256, size] = await Promise.all([
+      expectedSha ? Promise.resolve(expectedSha) : sha256File(dst),
+      typeof e.size === 'number' ? Promise.resolve(e.size) : stat(dst).then((s) => s.size),
+    ]);
+    return { path: path.relative(root, dst).split(path.sep).join('/'), sha256, size };
+  }));
+  const stale = [...(await staleArtifacts(buildDir, sketchName, root))].filter((f) => !fresh.has(f));
+  if (stale.length) await Promise.all(stale.map((f) => rm(f, { force: true, recursive: true })));
   return artifacts;
 }
 
