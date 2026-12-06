@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 commands/index 的 loadCommand/registry、core/capabilities 的登录关卡、core/help、feedback/report 与 feedback/auto、project/load 的项目根探测、core/usage 的 USAGE fix 校正、./delivery-tools.mjs 的交付工具定义，以及 ./assembly-tools.mjs 的三维装配与标准件工具定义。
+ * [INPUT]: 依赖 commands/index 的 loadCommand/registry/getCommandMeta/listCommandMeta、core/capabilities 的登录关卡、feedback/report、./delivery-tools.mjs 与 ./assembly-tools.mjs；按需懒加载 project/load、core/help、core/usage 与 feedback/auto 以加快 MCP 启动。
  * [OUTPUT]: 对外提供 TOOLS（51 个 MCP 工具定义，含只读 delivery_check、只读查证准备 delivery_ai_prepare、受控 AI 交付验证 delivery_ai_verify（绝不暴露人类 deliver confirm/reset）、元件移除/网表断线、仿真试跑/预检/事实、成板、11 个三维装配与标准件库工具及窗口无弹窗录屏）、REPORT_ISSUE_DESCRIPTION、validateArgs、toResult、listTools 与 callTool(name, args, opts)。
  * [POS]: mcp 的工具投影层：把 CLI 命令投影为 stdio MCP tools，参数统一将用户值置于 `--` 之后或 `--opt=value` 防止注入，自身不调用任何 LLM。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,12 +10,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { findProjectRoot } from '../project/load.mjs';
-import { loadCommand as defaultLoad, registry } from '../commands/index.mjs';
-import { scopeUsageEnvelope } from '../core/usage.mjs';
-import { overviewData, commandHelpData, suggest } from '../core/help.mjs';
+import { loadCommand as defaultLoad, registry, getCommandMeta, listCommandMeta } from '../commands/index.mjs';
 import { CATEGORIES, SEVERITIES, CONTINUE_NOTE, submitReport } from '../feedback/report.mjs';
-import { observeOutcome } from '../feedback/auto.mjs';
 import { createDeliveryTools } from './delivery-tools.mjs';
 import { createAssemblyTools } from './assembly-tools.mjs';
 
@@ -95,20 +91,30 @@ export const TOOLS = [
     description: 'iterx CLI help as data: without `command`, every command grouped with exit codes, env vars and the JSON envelope; with `command`, its usage, options, examples and notes. Use it to discover CLI-only features (flash, monitor, preview).',
     inputSchema: { type: 'object', properties: { command: { type: 'string', description: 'Optional command name, e.g. "sim" or "parts".' } }, additionalProperties: false },
     handler: async (a, { load }) => {
+      const { overviewData, commandHelpData, suggest } = await import('../core/help.mjs');
       if (!a.command) {
-        const commands = [];
-        for (const n of Object.keys(registry)) {
-          const m = await load(n).catch(() => null);
-          commands.push({ name: n, summary: m?.command?.summary ?? '', usage: m?.command?.usage ?? '' });
+        let commands;
+        if (load === defaultLoad) {
+          commands = listCommandMeta();
+        } else {
+          commands = [];
+          for (const n of Object.keys(registry)) {
+            const m = await load(n).catch(() => null);
+            commands.push({ name: n, summary: m?.command?.summary ?? '', usage: m?.command?.usage ?? '' });
+          }
         }
         return { ok: true, status: 'ok', data: overviewData(PKG_VERSION, commands), error: null, warnings: [] };
       }
-      const m = registry[a.command] ? await load(a.command).catch(() => null) : null;
-      if (!m) {
+      let cmdInfo = null;
+      if (registry[a.command]) {
+        if (load === defaultLoad) cmdInfo = getCommandMeta(a.command);
+        if (!cmdInfo) cmdInfo = (await load(a.command).catch(() => null))?.command ?? null;
+      }
+      if (!cmdInfo) {
         const near = suggest(a.command, Object.keys(registry));
         return { ok: false, status: 'error', data: null, error: { code: 'UNKNOWN_COMMAND', message: `unknown command: ${a.command}`, fix: near.length ? `get_help {"command":"${near[0]}"}` : 'get_help {}' }, warnings: [] };
       }
-      return { ok: true, status: 'ok', data: commandHelpData(a.command, m.command), error: null, warnings: [] };
+      return { ok: true, status: 'ok', data: commandHelpData(a.command, cmdInfo), error: null, warnings: [] };
     },
   },
   {
@@ -633,6 +639,7 @@ export async function callTool(name, args, opts = {}) {
   args = args || {};
   const load = opts.load || defaultLoad;
   // 已知信号上的自动留言（不靠模型自觉加载 report_issue）：异步发送，回执里加一句“已自动记录”，不改变结果。
+  const { observeOutcome } = await import('../feedback/auto.mjs');
   const observe = (e) => observeOutcome({ tool: name, command: tool.command, env: opts.env, surface: 'mcp', version: PKG_VERSION, fetch: opts.fetch }, e);
   if (tool.handler) return toResult(withWarnings(observe(await tool.handler(args, { ...opts, load })), opts.loginWarnings));
   let mod;
@@ -645,7 +652,10 @@ export async function callTool(name, args, opts = {}) {
   let cwd = resolve(opts.cwd || process.cwd(), args.projectPath || '.');
   // 会话里刚建/拉取/操作过的工程（opts.state.activeProject）：模型常忘了给 projectPath，而 MCP 服务的工作目录不在工程里——此时沿用它，不让每次都报 PROJECT_NOT_FOUND。
   const session = opts.state;
-  if (!args.projectPath && session?.activeProject && tool.inputSchema.properties?.projectPath && !(await findProjectRoot(cwd))) cwd = session.activeProject;
+  if (!args.projectPath && session?.activeProject && tool.inputSchema.properties?.projectPath) {
+    const { findProjectRoot } = await import('../project/load.mjs');
+    if (!(await findProjectRoot(cwd))) cwd = session.activeProject;
+  }
   let tmp = null;
   const tctx = { cwd, outFile: null };
   try {
@@ -680,7 +690,10 @@ async function runCommand(mod, command, argv, cwd, opts) {
     // 参数解析器抛的 USAGE 信封原样返回；其余为内部错误。
     env = e?.envelope ?? { ok: false, status: 'error', data: null, error: { code: 'INTERNAL', message: e?.message ?? String(e), fix: `run \`iterx ${command} ${argv.join(' ')}\` in ${cwd} to reproduce` }, warnings: [] };
   }
-  env = scopeUsageEnvelope(env, mod.command, argv);
+  if (env?.error?.code === 'USAGE') {
+    const { scopeUsageEnvelope } = await import('../core/usage.mjs');
+    env = scopeUsageEnvelope(env, mod.command, argv);
+  }
   if (env === undefined) {
     // 命令自行输出（理论上 json 模式不会）：尝试解析捕获的 stdout
     try { env = JSON.parse(cap.stdout().trim().split('\n').pop()); } catch {

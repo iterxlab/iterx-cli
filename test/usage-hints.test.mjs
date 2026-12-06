@@ -11,7 +11,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/cli.mjs';
-import { registry, loadCommand } from '../src/commands/index.mjs';
+import { registry, loadCommand, COMMAND_META } from '../src/commands/index.mjs';
+import { DELIVERY_CHECKLIST_ITEM_IDS as MCP_DELIVERY_IDS } from '../src/mcp/delivery-tools.mjs';
+import { DELIVERY_CHECKLIST_ITEM_IDS as CORE_DELIVERY_IDS } from '../src/generated/cli-core.generated.js';
 import { usageFor, declaredSubcommands } from '../src/core/usage.mjs';
 import { gateEnv } from './helpers/auth.mjs';
 
@@ -62,6 +64,15 @@ async function inTempCwd(fn) {
   process.chdir(dir);
   try { return await fn(); } finally { process.chdir(prev); rmSync(dir, { recursive: true, force: true }); }
 }
+
+test('COMMAND_META matches every registered command module export and MCP delivery ids match cli-core', async () => {
+  assert.deepEqual(Object.keys(COMMAND_META).sort(), Object.keys(registry).sort(), 'COMMAND_META keys must match registry');
+  for (const name of Object.keys(registry)) {
+    const { command } = await loadCommand(name);
+    assert.deepEqual(COMMAND_META[name], command, `COMMAND_META.${name} drifted from src/commands/${name}.mjs`);
+  }
+  assert.deepEqual([...MCP_DELIVERY_IDS], [...CORE_DELIVERY_IDS], 'mcp/delivery-tools DELIVERY_CHECKLIST_ITEM_IDS drifted from cli-core');
+});
 
 test('every command declares exactly the subcommands its usage text shows', async () => {
   for (const { name, command } of await table()) {

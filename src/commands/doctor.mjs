@@ -11,10 +11,9 @@ import { iterxHome, apiUrl, apiBase } from '../core/config.mjs';
 import { localLoginStatus, reasonText, displayName } from '../core/capabilities.mjs';
 import { parseCmdArgs, resolveProjectBoard } from '../toolchain/common.mjs';
 import { iterbHome, iterbRuntime, iterbPackageVersionStatus, installedPlatforms, simCapabilities, iterbEnvelope, ITERB_VERSION, ITERB_REQUIRED_FEATURES } from '../toolchain/iterb.mjs';
-import { apiCachePaths, readSyncStatus } from '../parts/cloud.mjs';
+import { readCacheSummary, readSyncStatus } from '../parts/cloud.mjs';
 import { catalogBundleSource } from '../parts/bundle.mjs';
 import { mcpConfigProblems } from './create.mjs';
-import { readFileSync } from 'node:fs';
 
 export const command = {
   name: 'doctor',
@@ -68,6 +67,17 @@ export async function run(ctx) {
   try { mkdirSync(home, { recursive: true }); accessSync(home, constants.W_OK); } catch { homeOk = false; }
   checks.push(check('home', homeOk ? 'ok' : 'fail', `ITERX_HOME ${home}${homeOk ? '' : ' is not writable'}`, homeOk ? null : 'set ITERX_HOME to a writable directory'));
 
+  // 并行启动彼此独立的异步探针（工具链、iterb 身份、网络与桌面桥接），最后按固定顺序汇总 checks。
+  const platformsP = installedPlatforms(env).then((v) => ({ ok: true, value: v }), (e) => ({ ok: false, error: e }));
+  const rtP = iterbRuntime();
+  const networkP = offline ? null : Promise.all([
+    probe(new URL(apiUrl('/api/v1/toolchains/runtime', env)).href),
+    probe('https://downloads.arduino.cc/packages/package_index.json', { method: 'HEAD' }),
+  ]);
+  const bridgeP = env.ITERX_NO_BRIDGE === '1'
+    ? Promise.resolve({ skipped: true })
+    : import('../bridge/client.mjs').then(({ discover }) => discover({ env })).then((v) => ({ ok: true, value: v }), (e) => ({ ok: false, error: e }));
+
   // ---- board（--board 或当前项目）
   const pb = await resolveProjectBoard(ctx.cwd, a.values.board);
   const board = pb.error ? null : pb.board;
@@ -75,8 +85,9 @@ export async function run(ctx) {
 
   // ---- 固件工具链（iterb）：板卡平台是否已装、版本是否为桌面端钉的版本
   let toolchainInfo = { backend: 'iterb', version: ITERB_VERSION, home: iterbHome(env), platforms: [] };
-  try {
-    const platforms = (await installedPlatforms(env)).map((p) => `${p.id}@${p.version}`);
+  const platformsRes = await platformsP;
+  if (platformsRes.ok) {
+    const platforms = platformsRes.value.map((p) => `${p.id}@${p.version}`);
     toolchainInfo = { ...toolchainInfo, platforms };
     if (board) {
       const want = board.coreVersion ? `${board.core}@${board.coreVersion}` : board.core;
@@ -85,10 +96,12 @@ export async function run(ctx) {
     } else {
       checks.push(check('toolchain', platforms.length ? 'ok' : 'warn', platforms.length ? `iterb ${ITERB_VERSION}; installed: ${platforms.join(', ')}` : `iterb ${ITERB_VERSION}; no board installed yet`, platforms.length ? null : 'iterx toolchain ensure --board arduino-uno   # or esp32-devkit', toolchainInfo));
     }
-  } catch (e) { checks.push(check('toolchain', 'fail', `cannot read the iterb toolchain at ${iterbHome(env)}: ${e.message}`, 'check ITERX_HOME is writable, then: iterx toolchain ensure')); }
+  } else {
+    checks.push(check('toolchain', 'fail', `cannot read the iterb toolchain at ${iterbHome(env)}: ${platformsRes.error.message}`, 'check ITERX_HOME is writable, then: iterx toolchain ensure'));
+  }
 
   // ---- iterb 实现身份（schema/API 与必需能力；与桌面端运行时握手里的 iterb 身份同一张表）
-  const rt = await iterbRuntime();
+  const rt = await rtP;
   if (rt.ok) checks.push(check('iterb-runtime', 'ok', `iterb ${rt.info.package.version} (implementation ${rt.info.implementation.digest.slice(0, 12)}): ${ITERB_REQUIRED_FEATURES.join(', ')}`, null, { iterb: rt.info }));
   else checks.push(check('iterb-runtime', 'fail', rt.error.error.message, rt.error.error.fix));
 
@@ -131,22 +144,18 @@ export async function run(ctx) {
   if (offline) checks.push(check('network', 'skip', 'offline: network probes skipped'));
   else {
     // 不带 Iter Builder 参数：只验证公开路由可达（带参数会触发后端资产健康探测，较慢）
-    const runtimeUrl = new URL(apiUrl('/api/v1/toolchains/runtime', env));
-    const [api, gh] = await Promise.all([
-      probe(runtimeUrl.href),
-      probe('https://downloads.arduino.cc/packages/package_index.json', { method: 'HEAD' }),
-    ]);
+    const [api, gh] = await networkP;
     checks.push(check('network-api', api.ok ? 'ok' : 'fail', api.ok ? `IterxAI API ${apiBase(env)} reachable (${api.ms}ms, public toolchain route)` : `IterxAI API ${apiBase(env)} unreachable (${api.status ? `HTTP ${api.status}` : api.error})`, api.ok ? null : 'check the network/proxy or set ITERX_API_BASE; the cloud parts catalog needs it (already-installed tools keep working offline)'));
     checks.push(check('network-arduino', gh.ok ? 'ok' : 'warn', gh.ok ? `Arduino package index reachable (${gh.ms}ms)` : `Arduino package index unreachable (${gh.status ? `HTTP ${gh.status}` : gh.error})`, gh.ok ? null : 'needed once per board to download its platform and tools (iterx toolchain ensure); installed boards keep working offline'));
   }
 
-  // ---- 云端元件库缓存（签名包约 10 MB，需登录；慢链路上提前 `iterx parts sync`）
+  // ---- 云端元件库缓存（签名包约 10 MB，需登录；优先读轻量 sidecar 避免解析 120MB 主缓存 JSON）
   const bundle = catalogBundleSource(env, ctx.cwd);
   if (bundle.kind === 'local') checks.push(check('parts-catalog', 'ok', `parts catalog: local catalog bundle ${bundle.dir} (ITERX_CATALOG_V5_BUNDLE; verified on first use, cloud catalog not used)`));
   else if (bundle.kind === 'disabled') checks.push(check('parts-catalog', 'warn', `cloud parts catalog turned off (ITERX_CATALOG_V5_BUNDLE=${bundle.value}); parts use the offline catalog`, 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote'));
   else try {
-    let parts = null;
-    try { const c = JSON.parse(readFileSync(apiCachePaths(env).cacheFile, 'utf8')); parts = { n: c.counts?.parts ?? 0, skus: c.counts?.skus ?? 0, lane: c.lane, at: c.fetchedAt }; } catch { /* 没有缓存 */ }
+    const summary = readCacheSummary(env);
+    const parts = summary ? { n: summary.parts, skus: summary.skus, lane: summary.lane, at: summary.fetchedAt } : null;
     const { running } = readSyncStatus(env);
     if (parts) checks.push(check('parts-catalog', 'ok', `parts catalog cached (${parts.lane}): ${parts.n} parts / ${parts.skus} SKUs (${parts.at})${running ? '; refresh running' : ''}`));
     else checks.push(check('parts-catalog', 'warn', running ? 'parts catalog download running' : 'parts catalog not downloaded yet (parts search/get and check download it on first use)', 'iterx parts sync --json   # one-time ~10 MB signed download'));
@@ -157,13 +166,11 @@ export async function run(ctx) {
   if (mcpProblems.length) checks.push(check('mcp-config', 'warn', `harness MCP config cannot start iterx: ${mcpProblems.map((p) => `${p.file}: ${p.problem}`).join('; ')}`, `iterx setup ${[...new Set(mcpProblems.map((p) => ({ '.mcp.json': 'claude', '.trae/mcp.json': 'trae', '.workbuddy/mcp.json': 'workbuddy', '.codex/config.toml': 'codex' }[p.file])))].join(',')} --force   # rewrites the MCP launch command for this install`));
 
   // ---- 桥接
-  try {
-    const { discover } = await import('../bridge/client.mjs');
-    const b = env.ITERX_NO_BRIDGE === '1' ? null : await discover({ env });
-    if (!b) checks.push(check('bridge', 'skip', 'ITERX_NO_BRIDGE=1'));
-    else if (b.ok) checks.push(check('bridge', 'ok', `desktop app ${b.data.appVersion ?? ''} on 127.0.0.1:${b.data.port} (${b.data.latencyMs}ms)`.replace('  ', ' ')));
-    else checks.push(check('bridge', 'info', `desktop app not connected (${b.error.code}); the CLI runs standalone`, 'optional: iterx open --wait-for-bridge'));
-  } catch (e) { checks.push(check('bridge', 'info', `bridge check failed: ${e.message}`)); }
+  const bridgeRes = await bridgeP;
+  if (bridgeRes.skipped) checks.push(check('bridge', 'skip', 'ITERX_NO_BRIDGE=1'));
+  else if (!bridgeRes.ok) checks.push(check('bridge', 'info', `bridge check failed: ${bridgeRes.error.message}`));
+  else if (bridgeRes.value.ok) checks.push(check('bridge', 'ok', `desktop app ${bridgeRes.value.data.appVersion ?? ''} on 127.0.0.1:${bridgeRes.value.data.port} (${bridgeRes.value.data.latencyMs}ms)`.replace('  ', ' ')));
+  else checks.push(check('bridge', 'info', `desktop app not connected (${bridgeRes.value.error.code}); the CLI runs standalone`, 'optional: iterx open --wait-for-bridge'));
 
   // ---- 登录
   // 只看本地凭据与 auth-check.json 校验缓存，不联网；判定与登录关卡同源（localLoginStatus）。

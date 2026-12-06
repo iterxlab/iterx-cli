@@ -1,13 +1,14 @@
 /**
- * [INPUT]: 为 cli-core 的 shared createFileLockProtocol 注入 Node 文件/加密端口；另依赖 node:timers/promises 等待。
+ * [INPUT]: 按需懒加载 cli-core 的 shared createFileLockProtocol 并注入 Node 文件/加密端口；另依赖 node:timers/promises 等待。
  * [OUTPUT]: 对外提供 writeAtomic（临时文件 + rename，可选 mode）、renameRetry（Windows 占用退避）、withLock / withLockSync（跨进程独占锁，异步与同步两种等待）、
  *           lockHolder（只读查询持锁者）、__setLockTestHook（测试接缝：在锁协议步骤之间插入别的进程的动作）。
  * [POS]: core 的文件原语；凭据、回执、下载、安装、目录同步等一切"写了一半就坏"的落盘都走这里，不再各写一份。
+ *        锁协议延迟至首次调用 lockHolder / withLockSync / withLock 时加载，避免 --version/--help/mcp 启动等无锁路径提前解析 2 MB cli-core。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { mkdirSync, writeFileSync, renameSync, rmSync, chmodSync } from 'node:fs';
 import * as lockFs from 'node:fs';
-import { createFileLockProtocol } from '../generated/cli-core.generated.js';
+import { createRequire } from 'node:module';
 import { createHash, randomBytes } from 'node:crypto';
 import { dirname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -47,21 +48,42 @@ export function writeAtomic(p, data, { mode } = {}) {
 let testHook = null;
 export function __setLockTestHook(fn) { testHook = fn ?? null; }
 
-const protocol = createFileLockProtocol({
-  fs: lockFs,
-  pid: process.pid,
-  platform: process.platform,
-  randomToken: () => randomBytes(12).toString('hex'),
-  fingerprint: (value) => createHash('sha256').update(value).digest('hex').slice(0, 16),
-  isAlive(pid) {
-    if (!Number.isInteger(pid) || pid <= 0) return false;
-    try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
-  },
-  step: (name, path) => testHook?.(name, path),
-});
+const req = createRequire(import.meta.url);
+let protocol = null;
+
+function buildProtocol(createFileLockProtocol) {
+  return createFileLockProtocol({
+    fs: lockFs,
+    pid: process.pid,
+    platform: process.platform,
+    randomToken: () => randomBytes(12).toString('hex'),
+    fingerprint: (value) => createHash('sha256').update(value).digest('hex').slice(0, 16),
+    isAlive(pid) {
+      if (!Number.isInteger(pid) || pid <= 0) return false;
+      try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+    },
+    step: (name, path) => testHook?.(name, path),
+  });
+}
+
+function getProtocolSync() {
+  if (!protocol) {
+    const { createFileLockProtocol } = req('../generated/cli-core.generated.js');
+    protocol = buildProtocol(createFileLockProtocol);
+  }
+  return protocol;
+}
+
+async function getProtocolAsync() {
+  if (!protocol) {
+    const { createFileLockProtocol } = await import('../generated/cli-core.generated.js');
+    protocol = buildProtocol(createFileLockProtocol);
+  }
+  return protocol;
+}
 
 export function lockHolder(lockPath, staleMs = 30 * 60_000) {
-  return protocol.holder(lockPath, staleMs);
+  return getProtocolSync().holder(lockPath, staleMs);
 }
 
 function lockTimeout(lockPath) {
@@ -78,14 +100,15 @@ function lockTimeout(lockPath) {
  * @returns {T}
  */
 export function withLockSync(lockPath, fn, { waitMs = 10_000, staleMs = 60_000 } = {}) {
+  const proto = getProtocolSync();
   mkdirSync(dirname(lockPath), { recursive: true });
   const deadline = Date.now() + waitMs;
   let mine;
-  while (!(mine = protocol.tryAcquire(lockPath, staleMs))) {
+  while (!(mine = proto.tryAcquire(lockPath, staleMs))) {
     if (Date.now() > deadline) throw lockTimeout(lockPath);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
   }
-  try { return fn(); } finally { protocol.release(lockPath, mine, staleMs); }
+  try { return fn(); } finally { proto.release(lockPath, mine, staleMs); }
 }
 
 /**
@@ -97,12 +120,13 @@ export function withLockSync(lockPath, fn, { waitMs = 10_000, staleMs = 60_000 }
  * @returns {Promise<T>}
  */
 export async function withLock(lockPath, fn, { waitMs = 10 * 60_000, staleMs = 30 * 60_000, pollMs = 200 } = {}) {
+  const proto = await getProtocolAsync();
   mkdirSync(dirname(lockPath), { recursive: true });
   const deadline = Date.now() + waitMs;
   let mine;
-  while (!(mine = protocol.tryAcquire(lockPath, staleMs))) {
+  while (!(mine = proto.tryAcquire(lockPath, staleMs))) {
     if (Date.now() > deadline) throw lockTimeout(lockPath);
     await sleep(pollMs);
   }
-  try { return await fn(); } finally { protocol.release(lockPath, mine, staleMs); }
+  try { return await fn(); } finally { proto.release(lockPath, mine, staleMs); }
 }

@@ -8,7 +8,7 @@ capabilities.mjs: 登录关卡唯一真相源（public/account 两级、7 天离
 config.mjs: 全局配置、ITERX_HOME 路径解析与凭据/设备码/校验缓存的 0600 原子读写。
 delivery-help.mjs: 人工与 AI 双轨交付的命令说明，由 CLI 与 MCP 帮助共用。
 evan.mjs: 终端 TTY 彩色 ASCII Evan 角色形象与状态表情渲染。
-fsx.mjs: 原子文件写入（0600/0700）与跨进程文件锁协议包装。
+fsx.mjs: 原子文件写入（0600/0700）与跨进程文件锁协议包装（按需懒加载 cli-core 锁协议，避免无锁路径提前解析 2 MB cli-core）。
 help.mjs: `iterx help` 与 MCP `get_help` 共用命令分组、参数说明、示例（安装/升级指向 `github:iterxlab/iterx-cli`）与渲染器。
 output.mjs: 统一信封 `{ok,status,data,error,warnings}`、退出码枚举与人类可读摘要渲染。
 process.mjs: 受监管子进程原语与进程树超时/信号清理。

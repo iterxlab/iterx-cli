@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 commands/index 的注册表与懒加载，core/usage 的 USAGE fix 校正，core/output 的信封与渲染，core/help 的帮助数据，core/capabilities 的登录关卡，core/evan 的 TTY 形象。
+ * [INPUT]: 依赖 commands/index 的注册表、零依赖元数据快表与懒加载，core/output 的信封与渲染；按需懒加载 core/usage、core/help、core/capabilities、core/evan 与 feedback/auto。
  * [OUTPUT]: 对外提供 main(argv, io, env, deps) → 退出码；deps.signal 透传为 ctx.signal。
- * [POS]: CLI 分发器：全局 flags（--version/-v 仅在无子命令或位于子命令前生效，不劫持子命令参数） → help/--version → 登录关卡 → 命令 run(ctx) → 渲染。
+ * [POS]: CLI 分发器：全局 flags（--version/-v 仅在无子命令或位于子命令前生效，不劫持子命令参数） → help/--version（零命令模块加载快路径） → 登录关卡 → 命令 run(ctx) → 渲染。
  *        `--json` 模式下（除长驻 stdio 协议命令 mcp）全程守卫 stdout，将任何意外 console.log/info/debug/dir/table 或直接 stdout 写入改道至 stderr，确保 stdout 严格只输出单条合法 JSON 信封。
  *        命令抛出的 e.envelope（参数 USAGE）原样返回，其余异常为 INTERNAL；COMMAND_LOAD_FAILED / INTERNAL 都带 error.fix（重装或附 `iterx doctor --json` 报告）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,13 +9,7 @@
 import { parseArgs, format } from 'node:util';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { registry, loadCommand } from './commands/index.mjs';
 import { ok, fail, render, exitCodeOf, EXIT } from './core/output.mjs';
-import { overviewData, renderOverview, commandHelpData, renderCommandHelp, suggest } from './core/help.mjs';
-import { requireLogin, requiresLogin } from './core/capabilities.mjs';
-import { evanPortrait, evanFace, GREETING } from './core/evan.mjs';
-import { observeOutcome, drainAutoReports } from './feedback/auto.mjs';
-import { scopeUsageEnvelope } from './core/usage.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -118,24 +112,40 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   // `iterx help [command]` ≡ `iterx [command] --help`
   if (name === 'help') { flags.help = true; name = rest[0]; }
   const guardJson = json && name !== 'mcp';
-  const listCommands = async () => {
-    const commands = [];
-    for (const n of Object.keys(registry)) {
-      try { const m = await loadCommand(n); commands.push({ name: n, summary: m?.command?.summary ?? '', usage: m?.command?.usage ?? '' }); } catch { commands.push({ name: n, summary: '', usage: '' }); }
-    }
-    return commands;
-  };
+  const { registry, loadCommand, getCommandMeta, listCommandMeta } = await import('./commands/index.mjs');
   if (!name) {
-    const commands = await withJsonStdoutGuard(guardJson, io, () => listCommands());
+    const commands = listCommandMeta();
+    const { overviewData, renderOverview } = await import('./core/help.mjs');
     if (!flags.help) {
       const envl = fail('USAGE', 'missing command', { fix: json ? 'iterx --help --json' : 'iterx help', exit: EXIT.USAGE, details: json ? { commands: commands.map((c) => c.name) } : undefined });
-      if (!json) io.stderr.write(evanPortrait(io.stderr, GREETING) + renderOverview(overviewData(pkg.version, commands)) + '\n');
+      if (!json) {
+        const { evanPortrait, GREETING } = await import('./core/evan.mjs');
+        io.stderr.write(evanPortrait(io.stderr, GREETING) + renderOverview(overviewData(pkg.version, commands)) + '\n');
+      }
       render(envl, { json, io }); return exitCodeOf(envl);
     }
     const data = overviewData(pkg.version, commands);
     if (json) { render(ok(data), { json, io }); return EXIT.OK; }
+    const { evanPortrait, GREETING } = await import('./core/evan.mjs');
     io.stdout.write(evanPortrait(io.stdout, GREETING) + renderOverview(data));
     return EXIT.OK;
+  }
+  if (!registry[name]) {
+    const { suggest } = await import('./core/help.mjs');
+    const near = suggest(name, Object.keys(registry));
+    const envl = fail('UNKNOWN_COMMAND', `unknown command: ${name}${near.length ? ` (did you mean ${near.map((n) => `\`${n}\``).join(' or ')}?)` : ''}`, {
+      fix: near.length ? `iterx help ${near[0]}` : 'iterx help', exit: EXIT.USAGE, details: json ? { suggestions: near } : undefined,
+    });
+    render(envl, { json, io }); return exitCodeOf(envl);
+  }
+  if (flags.help) {
+    const meta = getCommandMeta(name);
+    const cmdInfo = meta ?? (await withJsonStdoutGuard(guardJson, io, () => loadCommand(name)))?.command;
+    const { commandHelpData, renderCommandHelp } = await import('./core/help.mjs');
+    const data = commandHelpData(name, cmdInfo);
+    if (json) { render(ok(data), { json, io }); return 0; }
+    const { evanFace } = await import('./core/evan.mjs');
+    io.stdout.write(evanFace('hello', io.stdout) + renderCommandHelp(data)); return 0;
   }
   let mod;
   try { mod = await withJsonStdoutGuard(guardJson, io, () => loadCommand(name)); } catch (e) {
@@ -145,20 +155,9 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     });
     render(envl, { json, io }); return exitCodeOf(envl);
   }
-  if (!mod) {
-    const near = suggest(name, Object.keys(registry));
-    const envl = fail('UNKNOWN_COMMAND', `unknown command: ${name}${near.length ? ` (did you mean ${near.map((n) => `\`${n}\``).join(' or ')}?)` : ''}`, {
-      fix: near.length ? `iterx help ${near[0]}` : 'iterx help', exit: EXIT.USAGE, details: json ? { suggestions: near } : undefined,
-    });
-    render(envl, { json, io }); return exitCodeOf(envl);
-  }
-  if (flags.help) {
-    const data = commandHelpData(name, mod.command);
-    if (json) { render(ok(data), { json, io }); return 0; }
-    io.stdout.write(evanFace('hello', io.stdout) + renderCommandHelp(data)); return 0;
-  }
   // 登录关卡：使用 iterx 需要 IterxAI 账号（help/--version 已在上面处理；login/logout/whoami/doctor/mcp 豁免）。
   let gateWarnings = [];
+  const { requireLogin, requiresLogin } = await import('./core/capabilities.mjs');
   if (requiresLogin(name)) {
     const agent = !(io.stdout?.isTTY) || json;
     const gate = await withJsonStdoutGuard(guardJson, io, () => requireLogin(env, { agent, verify: deps.verifyLogin }));
@@ -168,6 +167,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   const cmdArgv = argv.slice(cmdIndex + 1);
   // --cwd 没给值（`iterx check --cwd`）时 parseArgs 宽松模式得到 true：不能把它交给 path.resolve（会抛 TypeError 崩出分发器）。
   if (flags.cwd !== undefined && typeof flags.cwd !== 'string') {
+    const { scopeUsageEnvelope } = await import('./core/usage.mjs');
     const envl = scopeUsageEnvelope(fail('USAGE', '--cwd needs a value (a directory)', { fix: '--cwd <dir>', exit: EXIT.USAGE }), mod.command, cmdArgv);
     render(envl, { json, io }); return exitCodeOf(envl);
   }
@@ -181,17 +181,21 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
       });
     }
   });
-  // USAGE 错误的 error.fix 必须指向被调用的（子）命令：外部 agent 逐字执行它。
-  result = scopeUsageEnvelope(result, mod.command, cmdArgv);
   if (result === undefined) {
     // 长驻命令（mcp/preview --follow）自行输出；关卡警告走 stderr。
     for (const w of gateWarnings) io.stderr.write(`warn ${w.code}: ${w.message}${w.fix ? ` (fix: ${w.fix})` : ''}\n`);
     return 0;
   }
+  // USAGE 错误的 error.fix 必须指向被调用的（子）命令：外部 agent 逐字执行它。
+  if (result?.error?.code === 'USAGE') {
+    const { scopeUsageEnvelope } = await import('./core/usage.mjs');
+    result = scopeUsageEnvelope(result, mod.command, cmdArgv);
+  }
   if (gateWarnings.length && result && typeof result === 'object') {
     result = { ...result, warnings: [...gateWarnings, ...(result.warnings || [])], status: result.ok ? 'warn' : result.status };
   }
   // 已知信号上的自动留言（搜不到元件、板型无模板、引擎能力限制）：异步发送，回执里加一句“已自动记录”，退出前最多等 1.5 s。
+  const { observeOutcome, drainAutoReports } = await import('./feedback/auto.mjs');
   result = await withJsonStdoutGuard(guardJson, io, () => observeOutcome({ tool: name, env, surface: 'cli', version: pkg.version }, result));
   render(result, { json, io });
   await withJsonStdoutGuard(guardJson, io, () => drainAutoReports());

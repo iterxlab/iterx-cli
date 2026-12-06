@@ -1,9 +1,13 @@
 /**
- * [INPUT]: 依赖 commands 目录下各子命令模块的相对路径映射。
- * [OUTPUT]: 对外提供 registry（命令名 → 模块路径）与 loadCommand(name) 动态加载器。
+ * [INPUT]: 依赖 commands 目录下各子命令模块的相对路径映射，以及 ./meta.mjs 的零依赖命令元数据快表 COMMAND_META。
+ * [OUTPUT]: 对外提供 registry（命令名 → 模块路径）、COMMAND_META、getCommandMeta(name)、listCommandMeta() 与 loadCommand(name) 动态加载器。
  * [POS]: commands 的唯一命令注册表，被 src/cli.mjs、core/help 与 mcp/tools 消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import { COMMAND_META } from './meta.mjs';
+
+export { COMMAND_META };
+
 export const registry = {
   parts: './parts.mjs',
   rules: './rules.mjs',
@@ -43,6 +47,17 @@ export const registry = {
   logout: './logout.mjs',
   whoami: './whoami.mjs',
 };
+export function getCommandMeta(name) {
+  return COMMAND_META[name] ?? null;
+}
+
+export function listCommandMeta() {
+  return Object.keys(registry).map((n) => {
+    const m = COMMAND_META[n];
+    return { name: n, summary: m?.summary ?? '', usage: m?.usage ?? '' };
+  });
+}
+
 export async function loadCommand(name) {
   const p = registry[name];
   if (!p) return null;

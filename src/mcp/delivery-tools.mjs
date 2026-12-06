@@ -1,10 +1,18 @@
 /**
- * [INPUT]: 依赖共享交付目标、projectPath 属性 schema 和参数构造器。
- * [OUTPUT]: 提供交付状态检查、AI 查证准备和受控 AI 轨验证的 MCP 工具定义。
+ * [INPUT]: 依赖 projectPath 属性 schema 和参数构造器；静态镜像 cli-core 的 7 项交付目标枚举（由 test/usage-hints.test.mjs 守卫一致性），避免 MCP 启动时提前加载 2 MB cli-core。
+ * [OUTPUT]: 提供 DELIVERY_CHECKLIST_ITEM_IDS 与交付状态检查、AI 查证准备和受控 AI 轨验证的 MCP 工具定义。
  * [POS]: tools.mjs 的交付工具表。人工确认与撤回由 CLI 和桌面界面提供。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { DELIVERY_CHECKLIST_ITEM_IDS } from '../generated/cli-core.generated.js';
+export const DELIVERY_CHECKLIST_ITEM_IDS = Object.freeze([
+  'pin-orientation',
+  'pin-connections',
+  'board-manufacturing',
+  'model-structure',
+  'physical-simulation',
+  'assembleability',
+  'structural-integrity',
+]);
 
 export function createDeliveryTools({ projectPath, opt }) {
   return [
