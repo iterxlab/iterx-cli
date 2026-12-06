@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 core/boards.mjs 的固件板卡表与 canonical Part 的针脚、仿真和采购事实。
+ * [INPUT]: 依赖 core/boards-meta.mjs 的轻量板卡登记表（零 cli-core 依赖）与 canonical Part 的针脚、仿真和采购事实。
  * [OUTPUT]: 对外提供 computeMaturity，返回连续满足的成熟度等级与各级事实。
  * [POS]: parts 的成熟度推导，被离线目录与服务层复用，不参与下载或选型排序。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -12,20 +12,8 @@
  * 云端 v5 投影不带 behavior_type、多数件没有 api_surfaces：可编程事实以针脚自身（固件表达式、电气角色）为准，不靠零件 id 名单。
  */
 
-import { createRequire } from 'node:module';
+import { BOARD_IDS_SET, BOARD_PART_IDS_SET } from '../core/boards-meta.mjs';
 
-const req = createRequire(import.meta.url);
-let boardSets = null;
-function getBoardSets() {
-  if (!boardSets) {
-    const { FIRMWARE_BOARDS } = req('../core/boards.mjs');
-    boardSets = {
-      ids: new Set(FIRMWARE_BOARDS.map((b) => b.id)),
-      partIds: new Set(FIRMWARE_BOARDS.flatMap((b) => b.partIds)),
-    };
-  }
-  return boardSets;
-}
 const BOARD_CATEGORIES = new Set(['mcu', 'dev_board', 'core_board']);
 // 只靠 Arduino 内建 API 就能驱动的类别；带总线或专用时序（WS2812、DHT、74HC595…）的件不在其列
 const BUILTIN_IO_CATEGORIES = new Set([
@@ -39,9 +27,8 @@ const SIGNAL_ROLES = new Set(['GPIO', 'ANALOG', 'PWM', 'INTERRUPT']);
 /** 主控板：板卡表登记的零件，或任一针脚给出了某块登记板卡的固件表达式（目录本身已说清"在哪块板上怎么编程"）。 */
 function programmableBoard(part, pins) {
   if (!BOARD_CATEGORIES.has(part?.category_id)) return false;
-  const { ids, partIds } = getBoardSets();
-  return partIds.has(part.id)
-    || pins.some((p) => Object.keys(p?.allocation?.firmwarePins ?? {}).some((id) => ids.has(id)));
+  return BOARD_PART_IDS_SET.has(part.id)
+    || pins.some((p) => Object.keys(p?.allocation?.firmwarePins ?? {}).some((id) => BOARD_IDS_SET.has(id)));
 }
 
 /** 简单 IO 件：类别可由内建 API 驱动、接口不含总线、每个非电源针脚都是 GPIO/模拟/PWM/中断信号。 */

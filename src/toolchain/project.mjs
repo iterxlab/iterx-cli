@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 node:fs/crypto、core/boards 的板卡解析、project/sources 的固件源码摘要与附属源码收集、core/fsx 的原子写与 project/load 的项目根定位。
+ * [INPUT]: 依赖 node:fs/crypto、按需懒加载的 core/boards 板卡解析、project/sources 的固件源码摘要与附属源码收集、core/fsx 的原子写与 project/load 的项目根定位。
  * [OUTPUT]: 对外提供 RECEIPT_PATH、DEVICE_BUILD_PATH、DESKTOP_DERIVED_SOURCES、readManifest、boardIdOf、sha256File、resolveProjectRoot、
  *           realPathOf、sourceSha256、receiptSourceState、collectArtifacts、writeReceipt、readReceipt、verifyReceipt、
  *           writeDeviceBuild、readDeviceBuild 与 stageSketch（固定暂存目录 .iterx/stage/main + 字节比对增量写盘与旧文件清理）。
@@ -11,7 +11,6 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, rm, stat, writeFile, mkdir, realpath } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { resolveBoard, fqbnBase } from '../core/boards.mjs';
 import {
   firmwareSourceDigest,
   compareReceiptSources,
@@ -22,6 +21,8 @@ import {
 } from '../project/sources.mjs';
 import { writeAtomic } from '../core/fsx.mjs';
 import { findProjectRoot } from '../project/load.mjs';
+
+const fqbnBase = (fqbn) => String(fqbn ?? '').split(':').slice(0, 3).join(':');
 
 export { DESKTOP_DERIVED_SOURCES, collectCompanionSources };
 
@@ -126,7 +127,7 @@ export async function readReceipt(cwd) {
  * @returns {Promise<{ ok:true, receipt:any, receiptSha256:string } | { ok:false, code:string, message:string, details?:any }>}
  */
 export async function verifyReceipt(cwd, boardOrId) {
-  const board = typeof boardOrId === 'string' ? resolveBoard(boardOrId) : boardOrId ?? null;
+  const board = typeof boardOrId === 'string' ? (await import('../core/boards.mjs')).resolveBoard(boardOrId) : boardOrId ?? null;
   const boardId = typeof boardOrId === 'string' ? boardOrId : board?.id ?? null;
   const { receipt, sha256: receiptSha256 } = await readReceiptBytes(cwd);
   if (!receipt) return { ok: false, code: 'RECEIPT_MISSING', message: `no ${RECEIPT_PATH}; firmware has not been built` };

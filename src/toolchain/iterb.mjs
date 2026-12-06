@@ -9,65 +9,26 @@
  *        （ITERB_HOME 显式给出时用它；与 IterxAI 运行时同一规则），不读写用户全局 Arduino15；平台版本钉桌面端 registry。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { readFileSync } from 'node:fs';
 import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import * as builder from '@iterx/builder';
 import { ITERB_REQUIRED_FEATURES, IterbRuntimeInfoSchema } from '../generated/cli-core.generated.js';
-import { runtimeDir } from '../core/config.mjs';
 import { fail, EXIT } from '../core/output.mjs';
 import { resolveBoard, guessBoardsByUsb, fqbnBase } from '../core/boards.mjs';
 import { collectCompanionSources } from '../project/sources.mjs';
 import { projectFirmware, resolveProjectDependencies } from './libraries.mjs';
+import {
+  iterbHome,
+  iterbPackageVersionStatus,
+  setIterbEngineOverridden,
+  readCachedIterbRuntime,
+  writeCachedIterbRuntime,
+} from './iterb-meta.mjs';
 
 export const { IterError } = builder;
 export const ITERB_VERSION = builder.VERSION;
-export { ITERB_REQUIRED_FEATURES };
-
-const GITHUB_BUILDER_RE = /^github:iterxlab\/iter-builder#(main|dev)$/;
-const SEMVER_EXACT_RE = /^\d+\.\d+\.\d+(?:[-+].*)?$/;
-
-function readJsonSafe(file) {
-  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; }
-}
-
-/**
- * 核对 package.json 声明的 @iterx/builder 来源/版本与当前进程实际加载版本是否一致（CLI-066）：
- * 若更新代码后未执行 `npm ci`/`npm install`，node_modules/@iterx/builder 会滞留在旧版并引发缓存分叉或协议告警；
- * 对 `github:iterxlab/iter-builder#(main|dev)` 识别为受控 GitHub 钉住源，并在存在 package-lock.json 时核对锁定源与锁定版本。
- */
-export function iterbPackageVersionStatus({ pkgPath, lockPath, loadedVersion } = {}) {
-  const pkgFile = pkgPath ?? new URL('../../package.json', import.meta.url);
-  const declared = readJsonSafe(pkgFile)?.dependencies?.['@iterx/builder'] ?? null;
-  const actual = loadedVersion ?? ITERB_VERSION;
-  const githubMatch = typeof declared === 'string' ? GITHUB_BUILDER_RE.exec(declared) : null;
-  const exact = typeof declared === 'string' && SEMVER_EXACT_RE.test(declared);
-  const sourceKind = githubMatch ? 'github' : exact ? 'semver' : 'unpinned';
-  const branch = githubMatch?.[1] ?? null;
-  const pinned = sourceKind !== 'unpinned';
-
-  const resolvedLockFile = lockPath !== undefined
-    ? lockPath
-    : (pkgFile instanceof URL ? new URL('./package-lock.json', pkgFile) : path.join(path.dirname(pkgFile), 'package-lock.json'));
-  const lock = resolvedLockFile ? readJsonSafe(resolvedLockFile) : null;
-  const lockDeclared = lock?.packages?.['']?.dependencies?.['@iterx/builder'] ?? null;
-  const lockPkg = lock?.packages?.['node_modules/@iterx/builder'] ?? null;
-  const lockVersion = typeof lockPkg?.version === 'string' ? lockPkg.version : null;
-  const lockResolved = typeof lockPkg?.resolved === 'string' ? lockPkg.resolved : null;
-
-  let drifted = false;
-  if (sourceKind === 'semver') {
-    drifted = Boolean(actual && actual !== declared);
-  } else if (sourceKind === 'github') {
-    const lockSourceMismatch = Boolean(lockDeclared && lockDeclared !== declared);
-    const lockResolvedMismatch = Boolean(lockResolved && !lockResolved.includes('iterxlab/iter-builder'));
-    const lockVersionMismatch = Boolean(lockVersion && actual && actual !== lockVersion);
-    drifted = lockSourceMismatch || lockResolvedMismatch || lockVersionMismatch;
-  }
-
-  return { declared, actual, exact, pinned, sourceKind, branch, lockDeclared, lockVersion, drifted };
-}
+export { ITERB_REQUIRED_FEATURES, iterbHome, iterbPackageVersionStatus };
 
 /* ------------------------------------------------------------------ *
  *  测试接缝：默认就是 @iterx/builder；test/helpers/fake-iterb.mjs 的 fakeSimulation 用它换掉仿真入口。
@@ -77,12 +38,16 @@ let runtimeCheck = null;
 /** 用 overrides 覆盖 iterb 实现（只供测试），返回恢复函数。 */
 export function setIterbEngine(overrides) {
   const previous = engine;
+  const hadOverride = engine !== builder;
   engine = { ...engine, ...overrides };
+  setIterbEngineOverridden(true);
   runtimeCheck = null;
-  return () => { engine = previous; runtimeCheck = null; };
+  return () => {
+    engine = previous;
+    setIterbEngineOverridden(hadOverride);
+    runtimeCheck = null;
+  };
 }
-
-export const iterbHome = (env) => env.ITERB_HOME ?? path.join(runtimeDir(env), 'iterb');
 
 /** iterb 上下文：独立 ITERB_HOME、不复用全局 Arduino15、不做代理重启；onEvent 收结构化进度。 */
 export function iterbContext(env, onEvent) {
@@ -94,11 +59,15 @@ const pinned = (board) => board.coreVersion ?? undefined;
 
 /* ------------------------------------------------------------------ *
  *  实现身份：runtimeInfo 无上下文、不联网；schema/API 主版本与 cli-core ITERB_REQUIRED_FEATURES（与桌面端同一张清单）不符就拒绝使用，
- *  不按 npm 版本号猜能力。结果按进程缓存（实现树在一个进程内不变）。
+ *  不按 npm 版本号猜能力。结果按进程缓存（实现树在一个进程内不变），默认真实引擎同时读写并行指纹校验的磁盘缓存。
  * ------------------------------------------------------------------ */
 /** @returns {Promise<{ ok:true, info:any } | { ok:false, error:any }>} */
-export function iterbRuntime() {
+export function iterbRuntime(env = process.env) {
   runtimeCheck ??= (async () => {
+    if (engine === builder) {
+      const hit = await readCachedIterbRuntime(env);
+      if (hit) return hit;
+    }
     let raw;
     try { raw = await engine.runtimeInfo(); } catch (e) {
       if (!(e instanceof IterError)) throw e;
@@ -112,6 +81,7 @@ export function iterbRuntime() {
     if (missing.length) {
       return { ok: false, error: fail('ITERB_RUNTIME_INCOMPATIBLE', `iterb ${parsed.data.package.version} lacks required features: ${missing.join(', ')}`, { fix: 'reinstall the CLI so it carries the iterb version it was released with: npm i -g github:iterxlab/iterx-cli', details: { missing, features: parsed.data.features }, exit: EXIT.ENV }) };
     }
+    if (engine === builder) await writeCachedIterbRuntime(env, parsed.data);
     return { ok: true, info: parsed.data };
   })();
   return runtimeCheck;

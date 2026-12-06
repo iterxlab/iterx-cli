@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 core/output、core/config、core/capabilities、toolchain/common、toolchain/iterb（含 iterbRuntime 与 iterbPackageVersionStatus）、
- *          parts/cloud、parts/bundle、commands/create 与 bridge/client。
+ * [INPUT]: 依赖 core/output、core/config、core/capabilities、toolchain/common、toolchain/iterb-meta（轻量包版本、磁盘缓存 runtimeInfo 与已装平台快路径，缓存未命中/测试覆盖/需仿真能力时懒加载 toolchain/iterb）、
+ *          parts/cache-meta，以及按需懒加载的 parts/cloud、parts/bundle、commands/create 与 bridge/client。
  * [OUTPUT]: 对外提供 `iterx doctor [--board <id>] [--offline] [--json]` 命令：一次性环境体检（Node、ITERX_HOME、工具链、iterb 运行身份与包版本一致性、仿真能力、网络、元件库缓存、MCP 配置、桥接与登录态），每项附可执行 fix，退出码始终 0。
  * [POS]: commands 的只读环境诊断入口；与登录关卡、runtimes、toolchain 共用同一份身份与版本判定，不下载不安装。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -11,7 +11,14 @@ import { ok } from '../core/output.mjs';
 import { iterxHome, apiUrl, apiBase } from '../core/config.mjs';
 import { localLoginStatus, reasonText, displayName } from '../core/capabilities.mjs';
 import { parseCmdArgs, resolveProjectBoard } from '../toolchain/common.mjs';
-import { iterbHome, iterbRuntime, iterbPackageVersionStatus, installedPlatforms, simCapabilities, iterbEnvelope, ITERB_VERSION, ITERB_REQUIRED_FEATURES } from '../toolchain/iterb.mjs';
+import {
+  iterbHome,
+  iterbPackageVersionStatus,
+  readIterbPackageVersion,
+  ITERB_REQUIRED_FEATURES_FAST,
+  readCachedIterbRuntime,
+  listInstalledPlatformsFast,
+} from '../toolchain/iterb-meta.mjs';
 import { readCacheSummaryFast, readSyncStatus } from '../parts/cache-meta.mjs';
 
 const MCP_CONFIG_FILES = ['.mcp.json', '.trae/mcp.json', '.workbuddy/mcp.json', '.codex/config.toml'];
@@ -69,8 +76,25 @@ export async function run(ctx) {
   checks.push(check('home', homeOk ? 'ok' : 'fail', `ITERX_HOME ${home}${homeOk ? '' : ' is not writable'}`, homeOk ? null : 'set ITERX_HOME to a writable directory'));
 
   // 并行启动彼此独立的异步探针（工具链、iterb 身份、网络与桌面桥接），最后按固定顺序汇总 checks。
-  const platformsP = installedPlatforms(env).then((v) => ({ ok: true, value: v }), (e) => ({ ok: false, error: e }));
-  const rtP = iterbRuntime();
+  // 正常命中磁盘缓存且无需仿真能力探针时，全程不加载 230ms @iterx/builder 与 100ms cli-core。
+  let iterbModPromise = null;
+  const loadIterb = () => (iterbModPromise ??= import('../toolchain/iterb.mjs'));
+  const platformsP = (async () => {
+    try {
+      const fast = await listInstalledPlatformsFast(env);
+      if (fast !== null) return { ok: true, value: fast };
+      const mod = await loadIterb();
+      return { ok: true, value: await mod.installedPlatforms(env) };
+    } catch (e) {
+      return { ok: false, error: e };
+    }
+  })();
+  const rtP = (async () => {
+    const cached = await readCachedIterbRuntime(env);
+    if (cached) return cached;
+    const mod = await loadIterb();
+    return mod.iterbRuntime(env);
+  })();
   const networkP = offline ? null : Promise.all([
     probe(new URL(apiUrl('/api/v1/toolchains/runtime', env)).href),
     probe('https://downloads.arduino.cc/packages/package_index.json', { method: 'HEAD' }),
@@ -80,12 +104,13 @@ export async function run(ctx) {
     : import('../bridge/client.mjs').then(({ discover }) => discover({ env })).then((v) => ({ ok: true, value: v }), (e) => ({ ok: false, error: e }));
 
   // ---- board（--board 或当前项目）
-  const pb = await resolveProjectBoard(ctx.cwd, a.values.board);
+  const pb = await resolveProjectBoard(ctx.cwd, a.values.board, { allowMissingBoard: !a.values.board });
   const board = pb.error ? null : pb.board;
   if (a.values.board && pb.error) checks.push(check('board', 'fail', pb.error.error.message, pb.error.error.fix));
 
   // ---- 固件工具链（iterb）：板卡平台是否已装、版本是否为桌面端钉的版本
-  let toolchainInfo = { backend: 'iterb', version: ITERB_VERSION, home: iterbHome(env), platforms: [] };
+  const iterbVersion = readIterbPackageVersion();
+  let toolchainInfo = { backend: 'iterb', version: iterbVersion, home: iterbHome(env), platforms: [] };
   const platformsRes = await platformsP;
   if (platformsRes.ok) {
     const platforms = platformsRes.value.map((p) => `${p.id}@${p.version}`);
@@ -93,9 +118,9 @@ export async function run(ctx) {
     if (board) {
       const want = board.coreVersion ? `${board.core}@${board.coreVersion}` : board.core;
       const has = platforms.find((p) => (board.coreVersion ? p === want : p.startsWith(`${board.core}@`)));
-      checks.push(check('toolchain', has ? 'ok' : 'fail', has ? `${board.id}: iterb ${ITERB_VERSION}, ${has} installed` : `${board.id}: ${want} not installed (iterb ${ITERB_VERSION})`, has ? null : `iterx toolchain ensure --board ${board.id}`, toolchainInfo));
+      checks.push(check('toolchain', has ? 'ok' : 'fail', has ? `${board.id}: iterb ${iterbVersion}, ${has} installed` : `${board.id}: ${want} not installed (iterb ${iterbVersion})`, has ? null : `iterx toolchain ensure --board ${board.id}`, toolchainInfo));
     } else {
-      checks.push(check('toolchain', platforms.length ? 'ok' : 'warn', platforms.length ? `iterb ${ITERB_VERSION}; installed: ${platforms.join(', ')}` : `iterb ${ITERB_VERSION}; no board installed yet`, platforms.length ? null : 'iterx toolchain ensure --board arduino-uno   # or esp32-devkit', toolchainInfo));
+      checks.push(check('toolchain', platforms.length ? 'ok' : 'warn', platforms.length ? `iterb ${iterbVersion}; installed: ${platforms.join(', ')}` : `iterb ${iterbVersion}; no board installed yet`, platforms.length ? null : 'iterx toolchain ensure --board arduino-uno   # or esp32-devkit', toolchainInfo));
     }
   } else {
     checks.push(check('toolchain', 'fail', `cannot read the iterb toolchain at ${iterbHome(env)}: ${platformsRes.error.message}`, 'check ITERX_HOME is writable, then: iterx toolchain ensure'));
@@ -103,11 +128,11 @@ export async function run(ctx) {
 
   // ---- iterb 实现身份（schema/API 与必需能力；与桌面端运行时握手里的 iterb 身份同一张表）
   const rt = await rtP;
-  if (rt.ok) checks.push(check('iterb-runtime', 'ok', `iterb ${rt.info.package.version} (implementation ${rt.info.implementation.digest.slice(0, 12)}): ${ITERB_REQUIRED_FEATURES.join(', ')}`, null, { iterb: rt.info }));
+  if (rt.ok) checks.push(check('iterb-runtime', 'ok', `iterb ${rt.info.package.version} (implementation ${rt.info.implementation.digest.slice(0, 12)}): ${ITERB_REQUIRED_FEATURES_FAST.join(', ')}`, null, { iterb: rt.info }));
   else checks.push(check('iterb-runtime', 'fail', rt.error.error.message, rt.error.error.fix));
 
   // ---- @iterx/builder 包版本与 package.json 声明一致性（防拉代码未重装依赖导致版本偏移）
-  const pkgStatus = iterbPackageVersionStatus({ loadedVersion: rt.ok ? rt.info.package.version : ITERB_VERSION });
+  const pkgStatus = iterbPackageVersionStatus({ loadedVersion: rt.ok ? rt.info.package.version : iterbVersion });
   const pkgLabel = pkgStatus.sourceKind === 'github'
     ? `pinned GitHub source ${pkgStatus.declared}${pkgStatus.lockVersion ? ` (locked ${pkgStatus.lockVersion})` : ''}`
     : pkgStatus.sourceKind === 'semver'
@@ -130,6 +155,7 @@ export async function run(ctx) {
     const installed = (toolchainInfo.platforms ?? []).some((p) => p.startsWith(`${board.core}@`));
     if (!installed) checks.push(check('sim', 'skip', `${board.id}: board platform not installed; simulation capabilities need it`, `iterx toolchain ensure --board ${board.id}`));
     else {
+      const { simCapabilities, iterbEnvelope } = await loadIterb();
       try {
         const caps = await simCapabilities(env, board);
         if (!caps.engine) checks.push(check('sim', 'warn', `${board.id}: no iterb simulator (${caps.reason ?? 'unsupported chip'}); build and flash still work`, null, { capabilities: caps }));

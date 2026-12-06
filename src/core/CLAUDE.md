@@ -3,6 +3,7 @@
 
 成员清单
 boards.mjs: CLI 唯一板卡真相源（映射 cli-core firmware registry 与板卡别名/FQBN/USB/默认波特率）。
+boards-meta.mjs: 零 cli-core 依赖的 17 块板卡轻量只读摘要（BOARD_META / BOARD_IDS_SET / BOARD_PART_IDS_SET / firmwareBoardMeta，由 test/usage-hints.test.mjs 守卫与 FIRMWARE_BOARDS 逐项一致），供 parts/maturity 与 commands/status 免加载 cli-core。
 browser.mjs: 唯一系统浏览器打开器（仅放行 http(s)，不经 shell）。
 capabilities.mjs: 登录关卡唯一真相源（public/account 两级、7 天离线宽限与跨后端隔离）。
 config.mjs: 全局配置、ITERX_HOME 路径解析与凭据/设备码/校验缓存的 0600 原子读写（POSIX 读路径利用 writeAtomic rename 原子性免读锁，Windows 保持 withLockSync 避免 rename EPERM）。

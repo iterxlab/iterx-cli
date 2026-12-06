@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 project/load 的项目读取与回执新鲜度、project/board-status 的只读成板状态判定、cli-core 的选型连接摘要 selectionConnectionSourceDigest、project/firmware-boards 的板卡身份、core/output。
+ * [INPUT]: 依赖 project/load 的项目读取与回执新鲜度、project/board-status 的只读成板状态判定、core/boards-meta 的板卡轻量摘要、按需懒加载的 cli-core 选型连接摘要 selectionConnectionSourceDigest、core/output。
  * [OUTPUT]: 对外提供 command、run(ctx)：`iterx status`。
  * [POS]: commands 的只读项目摘要（名称、板型、成员、网络、文件存在性、PCB 成板透明状态 boardStatus/traceCount/jlcReady）与构建回执/网表来源印章新鲜度；不迁移、不写任何文件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,8 +7,7 @@
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { loadProject, receiptFreshness, projectBoardId, PROJECT_FILES } from '../project/load.mjs';
 import { readProjectBoardFacts } from '../project/board-status.mjs';
-import { selectionConnectionSourceDigest } from '../generated/cli-core.generated.js';
-import { firmwareBoard } from '../project/firmware-boards.mjs';
+import { firmwareBoardMeta } from '../core/boards-meta.mjs';
 
 export const command = {
   name: 'status',
@@ -21,16 +20,21 @@ export async function run(ctx) {
   if (!p) return fail('PROJECT_NOT_FOUND', `no iterx.json in ${ctx.cwd} or its parents`, { fix: 'cd into an IterxAI project, pass --cwd <dir>, or run `iterx create <dir>`', exit: EXIT.USAGE });
   const m = p.manifest.data ?? {};
   const boardId = projectBoardId(p);
-  const board = firmwareBoard(boardId);
+  const board = firmwareBoardMeta(boardId);
   const items = Array.isArray(p.selection.data?.items) ? p.selection.data.items : [];
   const comps = Array.isArray(p.netlist.data?.components) ? p.netlist.data.components : [];
   const nets = Array.isArray(p.netlist.data?.nets) ? p.netlist.data.nets : [];
   let netlistSource = 'unknown';
   const recorded = p.netlist.data?.source?.selectionDigest;
+  const [receipt, pcb] = await Promise.all([receiptFreshness(p), readProjectBoardFacts(p.root)]);
   if (!p.netlist.exists) netlistSource = 'missing';
   else if (!recorded) netlistSource = 'unrecorded';
-  else { try { netlistSource = selectionConnectionSourceDigest(p.selection.data) === recorded ? 'fresh' : 'stale'; } catch { netlistSource = 'unknown'; } }
-  const [receipt, pcb] = await Promise.all([receiptFreshness(p), readProjectBoardFacts(p.root)]);
+  else {
+    try {
+      const { selectionConnectionSourceDigest } = await import('../generated/cli-core.generated.js');
+      netlistSource = selectionConnectionSourceDigest(p.selection.data) === recorded ? 'fresh' : 'stale';
+    } catch { netlistSource = 'unknown'; }
+  }
   const files = Object.fromEntries(Object.entries(PROJECT_FILES).map(([k, rel]) => [rel, p[k].exists ? (p[k].error ? 'invalid' : 'ok') : 'missing']));
   const warnings = [];
   if (receipt.state === 'stale') warnings.push({ code: 'RECEIPT_STALE', message: receipt.reasons.join('; '), fix: 'iterx build' });

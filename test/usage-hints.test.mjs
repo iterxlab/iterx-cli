@@ -15,9 +15,13 @@ import { registry, loadCommand, COMMAND_META } from '../src/commands/index.mjs';
 import { DELIVERY_CHECKLIST_ITEM_IDS as MCP_DELIVERY_IDS } from '../src/mcp/delivery-tools.mjs';
 import { CATALOG_V5_PROJECTION_REV as META_PROJECTION_REV } from '../src/parts/cache-meta.mjs';
 import { PROJECT_LOAD_CONSTANTS } from '../src/project/load.mjs';
+import { BOARD_META } from '../src/core/boards-meta.mjs';
+import { FIRMWARE_BOARDS } from '../src/core/boards.mjs';
+import { ITERB_REQUIRED_FEATURES_FAST } from '../src/toolchain/iterb-meta.mjs';
 import {
   DELIVERY_CHECKLIST_ITEM_IDS as CORE_DELIVERY_IDS,
   CATALOG_V5_PROJECTION_REV as CORE_PROJECTION_REV,
+  ITERB_REQUIRED_FEATURES as CORE_ITERB_REQUIRED_FEATURES,
   DESIGN_CONSTRAINTS_PATH,
   PROJECT_FILE_LOCK_PATH,
   PROJECT_FILE_LOCK_POLL_MS,
@@ -90,6 +94,16 @@ test('COMMAND_META matches every registered command module export and MCP delive
     PROJECT_FILE_LOCK_STALE_MS,
     PROJECT_FILE_LOCK_WAIT_MS,
   }, 'project/load PROJECT_LOAD_CONSTANTS drifted from cli-core');
+  assert.deepEqual(
+    [...ITERB_REQUIRED_FEATURES_FAST],
+    [...CORE_ITERB_REQUIRED_FEATURES],
+    'toolchain/iterb-meta ITERB_REQUIRED_FEATURES_FAST drifted from cli-core',
+  );
+  assert.deepEqual(
+    BOARD_META.map((b) => ({ id: b.id, displayName: b.displayName, fqbn: b.fqbn ?? null, aliases: [...b.aliases], partIds: [...b.partIds] })),
+    FIRMWARE_BOARDS.map((b) => ({ id: b.id, displayName: b.displayName, fqbn: b.fqbn ?? null, aliases: [...b.aliases], partIds: [...b.partIds] })),
+    'core/boards-meta BOARD_META drifted from core/boards FIRMWARE_BOARDS',
+  );
 });
 
 test('every command declares exactly the subcommands its usage text shows', async () => {
