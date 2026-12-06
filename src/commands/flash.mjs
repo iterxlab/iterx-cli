@@ -13,14 +13,15 @@
  */
 import path from 'node:path';
 import os from 'node:os';
+import { createRequire } from 'node:module';
 import { mkdtemp, copyFile, rm } from 'node:fs/promises';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { withProjectLock, projectLockedFailure } from '../project/load.mjs';
 import { parseCmdArgs, resolveProjectBoard, pickPort } from '../toolchain/common.mjs';
-import { listPorts, flash, IterError } from '../toolchain/iterb.mjs';
 import { verifyReceipt, stageSketch, sha256File, RECEIPT_PATH } from '../toolchain/project.mjs';
-import { guessBoardsByUsb } from '../core/boards.mjs';
 import { discover, call } from '../bridge/client.mjs';
+
+const req = createRequire(import.meta.url);
 
 export const command = {
   name: 'flash',
@@ -48,7 +49,7 @@ export function endpointsToPorts(endpoints, localPorts, board) {
     const local = localPorts.find((p) => p.address === id);
     if (local) return { ...local, address: id, protocol: ep?.ref?.transport ?? local.protocol, label: ep?.label ?? local.label };
     const vidPid = typeof ep?.vidPid === 'string' ? ep.vidPid.toUpperCase() : null;
-    const guessed = ep?.boardId ? [ep.boardId] : vidPid ? guessBoardsByUsb(...vidPid.split(':')).map((b) => b.id) : [];
+    const guessed = ep?.boardId ? [ep.boardId] : vidPid ? req('../core/boards.mjs').guessBoardsByUsb(...vidPid.split(':')).map((b) => b.id) : [];
     let matchesProject = null;
     if (board && ep?.boardId) matchesProject = ep.boardId === board.id;
     else if (board && guessed.length) matchesProject = guessed.includes(board.id) ? (guessed.length === 1 ? true : null) : false;
@@ -132,6 +133,7 @@ async function flashSnapshot(ctx, a, pb, snap) {
     }
   }
 
+  const { listPorts, flash, IterError } = await import('../toolchain/iterb.mjs');
   const lp = await listPorts(ctx.env, board);
   if (lp.error) return lp.error;
   const pick = pickPort(lp.ports, a.values.port, board, { requireVerified: !force });
@@ -204,6 +206,7 @@ async function flashViaBridge(ctx, { board, root, receipt, receiptSha256, force,
   if (!dev.ok) return /^BRIDGE_(UNREACHABLE|NOT_RUNNING|STALE)$/.test(dev.error?.code ?? '') ? null : dev;
   const endpoints = Array.isArray(dev.data?.endpoints) ? dev.data.endpoints : Array.isArray(dev.data?.devices) ? dev.data.devices : [];
   // 桌面端端点不带 USB 身份：用本机 iterb ports（同地址）补 VID:PID；列举失败时只能用端点自带信息
+  const { listPorts } = await import('../toolchain/iterb.mjs');
   const lp = await listPorts(ctx.env, board);
   const localPorts = lp.error ? [] : lp.ports;
   const ports = endpointsToPorts(endpoints, localPorts, board);

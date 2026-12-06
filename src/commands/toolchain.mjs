@@ -13,8 +13,6 @@
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { parseCmdArgs, resolveProjectBoard } from '../toolchain/common.mjs';
-import { ensureFirmware, simCapabilities, iterbEnvelope, IterError } from '../toolchain/iterb.mjs';
-import { dependencyFailure } from '../toolchain/libraries.mjs';
 
 /** --source 的合法值；MCP ensure_toolchain 的 enum 必须与此一致（test/mcp.test.mjs 守住）。 */
 export const TOOLCHAIN_SOURCES = Object.freeze(['auto', 'firmware']);
@@ -67,6 +65,7 @@ export async function run(ctx) {
   const data = { source, board: { id: board.id, fqbn: board.fqbn, core: board.core, coreVersion: board.coreVersion, chip: board.chip, protocol: board.protocol, desktopBackend: board.desktopBackend }, installed: [], missing: [] };
 
   const install = !checkOnly && !offline;
+  const { ensureFirmware, simCapabilities, iterbEnvelope, IterError } = await import('../toolchain/iterb.mjs');
   let fw;
   try {
     fw = await ensureFirmware(ctx.env, board, { install, root: pb.inProject ? pb.root : null, onEvent: install ? (e) => progress(toProgress(board.fqbn)(e)) : undefined });
@@ -78,7 +77,7 @@ export async function run(ctx) {
     return fail(code, `cannot prepare ${board.fqbn} (${e.details?.step ?? 'toolchain'}): ${e.message}`, { fix: e.fix ?? `check the network and rerun: iterx toolchain ensure --board ${board.id}`, details: { code: e.code, step: e.details?.step ?? null }, data, exit: EXIT.ENV });
   }
   if (fw.error) return fw.error;
-  if (fw.problem) return dependencyFailure(fw.problem, board);
+  if (fw.problem) return (await import('../toolchain/libraries.mjs')).dependencyFailure(fw.problem, board);
   Object.assign(data, { build: fw.build, upload: fw.upload ?? null, libraries: fw.libraries });
   data.installed.push(...fw.installed); data.missing.push(...fw.missing);
 

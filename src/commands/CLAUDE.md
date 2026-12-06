@@ -14,7 +14,7 @@ dev-verify.mjs: `iterx dev-verify` 开发期一站式联检入口，串联 `chec
 devices.mjs: `iterx devices` 串口设备枚举与 VID:PID 板卡识别匹配（参数校验后再按需懒加载 `toolchain/iterb`）。
 doctor.mjs: `iterx doctor` 环境体检（Node、ITERX_HOME、登录态、package.json/lockfile 与 node_modules/@iterx/builder 对齐检查 iterb-package（识别 github:iterxlab/iter-builder#(main|dev) 钉住源与 semver）、iterb 实现身份与板卡仿真能力；经 `toolchain/iterb-meta` 命中磁盘缓存的 runtimeInfo 与并行已装平台扫描免加载 `@iterx/builder` 与 `cli-core`，经 `parts/cache-meta` 的 `readCacheSummaryFast` 读轻量 sidecar 头部，按需懒加载 `toolchain/iterb`、`parts/cloud`、`parts/bundle` 与轻量 `harness.mjs` 的 `mcpConfigProblems`，并行探测工具链/网络/桥接）。
 feedback.mjs: `iterx feedback report` 向 IterxAI 留言板提交问题或能力缺口（与 MCP report_issue 共用）。
-flash.mjs: `iterx flash` 烧录入口，严格核对 build/receipt.json 的 sha256 与板卡匹配。
+flash.mjs: `iterx flash` 烧录入口，严格核对 build/receipt.json 的 sha256 与板卡匹配（`toolchain/iterb` 与 `core/boards` 均按需懒加载，参数错误/回执缺失过期路径免加载 `@iterx/builder`）。
 index.mjs: 命令唯一注册表、零依赖元数据快表导出（COMMAND_META / getCommandMeta / listCommandMeta）与按需动态加载器，被 CLI 分发器、帮助系统与 MCP 工具表共同消费。
 init.mjs: `iterx init` 就地把现有目录初始化为 IterxAI 工程（保留已有文件，除非 --force）。
 login.mjs: `iterx login` 设备码 RFC 8628 登录与轮询续传（含 logout 共用实现）。
@@ -34,11 +34,11 @@ render.mjs: `iterx render` 确定性静态接线 SVG 导出与摘要。
 rules.mjs: `iterx rules [topic]` 输出随包生成的硬件/固件/交付规则与项目文件契约（仅 topic=firmware 时按需懒加载板卡与 cli-core 库表）。
 runtime.mjs: `iterx runtime status|install|stop` 无窗口桌面运行时管理。
 setup.mjs: `iterx setup` 仅写入指定 AI harness（codex/claude/trae/workbuddy）规则与 MCP 配置（直接消费轻量 `harness.mjs`，免加载 `core/boards` 与非 codex 路径的 cli-core）。
-sim.mjs: `iterx sim run|preview-tests|facts|devices|capabilities` 仿真入口；run 在桌面在线且声明 sim.scenario 时委托无窗口场景服务（desktopScenarioTimeoutMs 按 simScenarioStepMs 与醒着预算计算并受 Node 32 位上限 0x7fff_ffff 封顶），本地在写锁内迁移后调 iterb-sim；preview-tests 与 facts 经工作区 IPC 分别调 project:preview-simulation-tests 与 project:simulation-facts 只读校验草稿与查询可观测清单（`toolchain/iterb`、`sim/iterb-sim`、`project/migrate` 与 `bridge/workspace` 按子命令懒加载，`preview-tests`/`facts` 不加载 `@iterx/builder`）。
+sim.mjs: `iterx sim run|preview-tests|facts|devices|capabilities` 仿真入口；run 在桌面在线且声明 sim.scenario 时委托无窗口场景服务（desktopScenarioTimeoutMs 按 simScenarioStepMs 与醒着预算计算并受 Node 32 位上限 0x7fff_ffff 封顶），本地在写锁内迁移后调 iterb-sim；preview-tests 与 facts 经工作区 IPC 分别调 project:preview-simulation-tests 与 project:simulation-facts 只读校验草稿与查询可观测清单（`toolchain/iterb`、`sim/iterb-sim`、`project/migrate`、`bridge/workspace` 与 `cli-core` 均按子命令懒加载）。
 status.mjs: `iterx status` 只读工程状态摘要（选型、网表摘要对齐、回执新鲜度、板卡身份与 PCB 成板透明状态 boardStatus/traceCount/jlcReady/pcb；使用 `core/boards-meta` 轻量板卡摘要与 `project/selection-digest-fast` 零 cli-core 选型摘要快路径，仅在非 fresh/非规范形状时按需懒加载 cli-core `selectionConnectionSourceDigest`，跳过未使用的 constraints/companions/snapshots 磁盘扫描）。
 sync.mjs: `iterx sync` 锁内迁移旧接线并同步端点 ID、selectionDigest 与固件库锁。
 tool.mjs: `iterx tool list|run` 调用桌面桥接公开工具（拒绝绕过 verify 的 verify_iterx_project 直接调用），并导出完整的 STANDALONE_EQUIVALENT 映射（含 `prepare_delivery_verification` / `submit_delivery_ai_verification`）将 chat-thread-only 桌面工具导向对应独立 iterx 命令。
-toolchain.mjs: `iterx toolchain ensure` 独立预装板卡平台、编译器、烧录串口工具与锁定库闭包。
+toolchain.mjs: `iterx toolchain ensure` 独立预装板卡平台、编译器、烧录串口工具与锁定库闭包（参数与板卡校验后再按需懒加载 `toolchain/iterb` 与 `toolchain/libraries`）。
 verify.mjs: `iterx verify <target>` 正式验收入口（结论与退出码唯一由 cli-core verificationDecision 决定）与 `iterx verify simulation --trial [--test-ids <id,...>]` 非回执仿真试跑入口（经 project:trial-simulation 执行，不写正式回执、不改重复失败账本）。
 whoami.mjs: `iterx whoami` 查询当前凭据对应的 IterxAI 账号状态（豁免登录关卡）。
 work.mjs: `iterx work categories|show|edit|delete` 社区分类查询、作品资料编辑重提审与带确认删除清理。
