@@ -21,7 +21,7 @@ logout.mjs: `iterx logout` 撤销当前 CLI 会话并清理本地凭据与鉴权
 mcp.mjs: `iterx mcp` 启动 stdio JSON-RPC 2.0 MCP 服务器或列出工具清单。
 meta.mjs: 37 个命令的零依赖静态元数据快表（name/summary/usage/subcommands），供 `--help`/`help <cmd>` 与 MCP `get_help` 零模块加载响应，由 test/usage-hints.test.mjs 守卫与各命令导出一致。
 monitor.mjs: `iterx monitor` 有界串口监听，支持 --until 正则匹配与 --timeout 超时退出。
-netlist.mjs: `iterx netlist connect|disconnect|pins` 接线辅助，锁内执行接线 v2 迁移与针脚校验。
+netlist.mjs: `iterx netlist connect|disconnect|pins` 接线辅助，锁内执行接线 v2 迁移与针脚校验（目录针脚回退按需懒加载，有 选型/ 快照或 disconnect 时不打开元件库）。
 open.mjs: `iterx open` 拉起或连接桌面端并在窗口中打开当前工程。
 parts.mjs: `iterx parts search|get|batch-search|batch-get|sync|add|remove` 元件检索（支持 L1 进程内缓存、L2 紧凑检索 sidecar `*.search-index.json` 与单件字节偏移 sidecar `*.get-index.json`）、批量查件、同步、采用与原位替换（子命令用法错误定向提示）。
 preview.mjs: `iterx preview` 在桌面端或无窗口运行时提供项目预览与指定阶段路由（ITERX_NO_BRIDGE=1 跳过桌面桥接直接回落无头运行时，CLI-068）。
@@ -30,7 +30,7 @@ publish.mjs: `iterx publish` 社区首发与不可变版本追加（工程快照
 pull.mjs: `iterx pull` 拉取社区已发布作品版本为新本地工程并执行接线 v2 迁移。
 record.mjs: `iterx record start|status|stop` 桌面端项目窗口录屏控制。
 render.mjs: `iterx render` 确定性静态接线 SVG 导出与摘要。
-rules.mjs: `iterx rules [topic]` 输出随包生成的硬件/固件/交付规则与项目文件契约。
+rules.mjs: `iterx rules [topic]` 输出随包生成的硬件/固件/交付规则与项目文件契约（仅 topic=firmware 时按需懒加载板卡与 cli-core 库表）。
 runtime.mjs: `iterx runtime status|install|stop` 无窗口桌面运行时管理。
 setup.mjs: `iterx setup` 仅写入指定 AI harness（codex/claude/trae/workbuddy）规则与 MCP 配置。
 sim.mjs: `iterx sim run|preview-tests|facts|devices|capabilities` 仿真入口；run 在桌面在线且声明 sim.scenario 时委托无窗口场景服务（desktopScenarioTimeoutMs 按 simScenarioStepMs 与醒着预算计算并受 Node 32 位上限 0x7fff_ffff 封顶），本地在写锁内迁移后调 iterb-sim；preview-tests 与 facts 经工作区 IPC 分别调 project:preview-simulation-tests 与 project:simulation-facts 只读校验草稿与查询可观测清单。

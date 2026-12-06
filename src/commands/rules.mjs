@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 project/rules 的 RULE_TOPICS/RUNTIME_OWNED_FIELDS/readRule、project/firmware-boards 与 cli-core 的固件板卡及库注册表、bridge/args、core/output。
+ * [INPUT]: 依赖 project/rules 的 RULE_TOPICS/RUNTIME_OWNED_FIELDS/readRule、bridge/args、core/output；仅在 topic=firmware 时按需懒加载 project/firmware-boards 与 cli-core。
  * [OUTPUT]: 对外提供 command、run(ctx)：`iterx rules [topic]`。
  * [POS]: commands 的规则与文件格式合同入口：输出桌面端生成的共享规则（overview/hardware-design/firmware-simulation/project-delivery/board-delivery）
  *        与 CLI 创作合同（selection/netlist/firmware/design/assembly），firmware 另附 registry 板卡、受信库、排除名单与无库直接驱动。
@@ -8,8 +8,6 @@
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { parse } from '../bridge/args.mjs';
 import { RULE_TOPICS, RUNTIME_OWNED_FIELDS, readRule } from '../project/rules.mjs';
-import { FIRMWARE_BOARDS } from '../project/firmware-boards.mjs';
-import { DIRECT_FIRMWARE_DRIVERS, firmwareLibraries, firmwareRegistry } from '../generated/cli-core.generated.js';
 
 export const command = {
   name: 'rules',
@@ -27,6 +25,10 @@ export async function run(ctx) {
   const text = await readRule(topic);
   const data = { topic, topics: RULE_TOPICS, text, runtimeOwnedFields: RUNTIME_OWNED_FIELDS[topic] ?? [] };
   if (topic === 'firmware') {
+    const [{ FIRMWARE_BOARDS }, { DIRECT_FIRMWARE_DRIVERS, firmwareLibraries, firmwareRegistry }] = await Promise.all([
+      import('../project/firmware-boards.mjs'),
+      import('../generated/cli-core.generated.js'),
+    ]);
     data.boards = FIRMWARE_BOARDS.map((b) => ({ boardId: b.id, displayName: b.displayName, backend: b.backend, fqbn: b.fqbn ?? null }));
     data.libraries = Object.values(firmwareLibraries).map((l) => ({ id: l.id, arduinoLibrary: l.arduinoLibrary, version: l.version, includes: l.includes, architectures: l.architectures, dependencies: l.dependencies ?? [], license: l.license ?? null }));
     data.excludedLibraries = firmwareRegistry.excludedLibraries.map((l) => ({ arduinoLibrary: l.arduinoLibrary, includes: l.includes ?? [], reason: l.reason }));

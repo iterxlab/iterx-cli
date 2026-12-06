@@ -3,7 +3,7 @@
  * [INPUT]: 依赖 src/cli.mjs 的 main(argv)，node:child_process 的 spawn，node:os 的信号编号表。
  * [OUTPUT]: `iterx` 可执行入口（无导出）。
  * [POS]: bin 的唯一文件。环境配置了 HTTP(S) 代理时以 NODE_USE_ENV_PROXY=1 重启自身一次，让 Node 自带 fetch
- *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）；纯本地零网络调用（空参数、`--version`/`-v`、`--help`/`-h`、`help`）跳过重启直入分发器。重启时把 localhost/127.0.0.1/::1
+ *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）；纯本地零网络调用（ITERX_OFFLINE=1、空参数、`--version`/`-v`、`--help`/`-h`、`help`、`whoami/doctor --offline`）跳过重启直入分发器。重启时把 localhost/127.0.0.1/::1
  *        并入 NO_PROXY 与 no_proxy（保留用户原有条目），本机回环（桌面端桥接、测试假服务）永不经代理。
  *        子进程被信号杀死时以 128+信号号退出（Ctrl-C → 130）；终端信号（SIGINT/SIGQUIT）本就发给整个前台进程组，
  *        有终端时不再转发，避免子进程收到两次。
@@ -21,24 +21,29 @@ function noProxyWithLoopback(env) {
   return [...new Set([...items, ...LOOPBACK])].join(',');
 }
 
-function isPureLocalInvocation(argv) {
+function isPureLocalInvocation(argv, env) {
+  if (env?.ITERX_OFFLINE === '1') return true;
   if (!argv.length) return true;
-  let seenPositional = false;
+  let firstCmd = null;
+  let hasOffline = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') break;
     if (a === '--help' || a === '-h') return true;
-    if (!seenPositional && (a === '--version' || a === '-v')) return true;
+    if (!firstCmd && (a === '--version' || a === '-v')) return true;
+    if (a === '--offline') { hasOffline = true; continue; }
     if (a === '--cwd') { i++; continue; }
     if (a.startsWith('-')) continue;
-    if (!seenPositional && a === 'help') return true;
-    seenPositional = true;
+    if (!firstCmd) {
+      if (a === 'help') return true;
+      firstCmd = a;
+    }
   }
-  return false;
+  return hasOffline && (firstCmd === 'whoami' || firstCmd === 'doctor');
 }
 
 function wantsProxyReexec(env, argv = []) {
-  if (isPureLocalInvocation(argv)) return false;
+  if (isPureLocalInvocation(argv, env)) return false;
   const proxy = env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy;
   const [maj, min] = process.versions.node.split('.').map(Number);
   const supported = maj >= 24 || (maj === 22 && min >= 21);

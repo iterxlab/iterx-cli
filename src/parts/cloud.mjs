@@ -337,14 +337,31 @@ function readCache(p) {
   return readCacheRaw(p)?.cache ?? null;
 }
 
-/** 读取云端缓存摘要（优先命中轻量 sidecar，避免解析 120MB 主缓存 JSON）。 */
+/** 仅读 sidecar 前 4 KB 头部元数据（避开解析数 MB parts/rows 数组）；结构不匹配时回落整文件 JSON.parse。 */
+function readSidecarHeader(filePath) {
+  const fd = openSync(filePath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(4096);
+    const n = readSync(fd, buf, 0, buf.length, 0);
+    const head = buf.toString('utf8', 0, n);
+    for (const marker of [',"parts":[', ',"rows":[', ',"skus":[']) {
+      const idx = head.indexOf(marker);
+      if (idx > 0) return JSON.parse(`${head.slice(0, idx)}}`);
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return JSON.parse(readFileSync(filePath, 'utf8'));
+}
+
+/** 读取云端缓存摘要（优先命中轻量 sidecar 头部，避免解析 120MB 主缓存或数 MB sidecar 正文）。 */
 export function readCacheSummary(env) {
   const p = apiCachePaths(env);
   const cacheStat = fileStatSig(p.cacheFile);
   if (!cacheStat.exists) return null;
   for (const sidecarPath of [p.getIndexFile, p.searchIndexFile]) {
     try {
-      const s = JSON.parse(readFileSync(sidecarPath, 'utf8'));
+      const s = readSidecarHeader(sidecarPath);
       if (s && s.base === p.base && s.cacheMtimeMs === cacheStat.mtimeMs && s.cacheSize === cacheStat.size && s.projectionRev === CATALOG_V5_PROJECTION_REV) {
         return { base: p.base, lane: s.lane ?? p.lane, manifest: s.manifestSha256?.slice(0, 12), parts: s.counts?.parts ?? 0, skus: s.counts?.skus ?? 0, fetchedAt: s.fetchedAt, cacheFile: p.cacheFile };
       }

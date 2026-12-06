@@ -26,12 +26,18 @@ export const command = {
 
 const OPTIONS = { name: { type: 'string' }, kind: { type: 'string' }, purpose: { type: 'string' }, json: { type: 'boolean' }, cwd: { type: 'string' }, verbose: { type: 'boolean' } };
 
-/** 目录针脚回退查询（成员没有 part_pins 时）；目录不可用时为 undefined，不阻塞。 */
-async function catalogLookup(ctx) {
-  try {
-    const { createPartLookup } = await import('../parts/service.mjs');
-    return (await createPartLookup({ env: ctx.env, cwd: ctx.cwd })) ?? undefined;
-  } catch { return undefined; }
+/** 目录针脚回退查询（按需懒加载：仅在成员缺少 选型/ 针脚快照时才打开目录，避免常规 netlist pins/connect/disconnect 加载元件库）。 */
+function createLazyCatalogLookup(ctx) {
+  let innerPromise = null;
+  return async (id) => {
+    if (!innerPromise) {
+      innerPromise = import('../parts/service.mjs')
+        .then(({ createPartLookup }) => createPartLookup({ env: ctx.env, cwd: ctx.cwd }))
+        .catch(() => null);
+    }
+    const fn = await innerPromise;
+    return typeof fn === 'function' ? fn(id) : null;
+  };
 }
 
 export async function run(ctx) {
@@ -43,7 +49,7 @@ export async function run(ctx) {
   if (!['connect', 'disconnect', 'pins'].includes(sub)) return fail('USAGE', sub ? `unknown subcommand: netlist ${sub}` : 'missing subcommand', { fix: command.usage, exit: EXIT.USAGE });
   const found = await loadProject(ctx.cwd);
   if (!found) return fail('PROJECT_NOT_FOUND', `no iterx.json in ${ctx.cwd} or its parents`, { fix: 'cd into an IterxAI project, pass --cwd <dir>, or run `iterx create <dir>`', exit: EXIT.USAGE });
-  const lookup = await catalogLookup(ctx);
+  const lookup = sub === 'disconnect' ? undefined : createLazyCatalogLookup(ctx);
   try {
     if (sub === 'pins') {
       const components = await listPins(found, rest[0], lookup);

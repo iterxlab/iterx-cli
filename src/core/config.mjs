@@ -99,9 +99,10 @@ const lockOf = (p) => `${p}.lock`;
 /** 建锁临时文件时的「目录不可写」错误。 */
 const READ_ONLY = new Set(['EACCES', 'EPERM', 'EROFS']);
 
-/** 锁内读 p：read() 在锁内执行；目录只读时直读。LOCK_TIMEOUT 与读错误原样抛出。 */
+/** 锁内读 p：Windows 下防读者阻塞写者 rename 覆写（EPERM）而加读锁；POSIX 上 writeAtomic(rename) 天然原子，直读避免触发 cli-core 锁协议加载。 */
 function readLocked(p, read) {
   if (!existsSync(p)) return null;
+  if (process.platform !== 'win32') return read();
   try {
     return withLockSync(lockOf(p), read);
   } catch (e) {
