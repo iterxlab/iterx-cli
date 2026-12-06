@@ -138,13 +138,32 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     });
   };
 
+  const statCache = new Map();
+  const prefetchStats = async (paths) => {
+    const todo = [];
+    for (const relPath of paths) {
+      if (statCache.has(relPath)) continue;
+      const ext = extname(relPath).toLowerCase();
+      if (!IMAGE_EXTS.has(ext) && !DOC_EXTS.has(ext)) {
+        statCache.set(relPath, null);
+        continue;
+      }
+      statCache.set(relPath, undefined);
+      todo.push(relPath);
+    }
+    if (!todo.length) return;
+    await Promise.all(todo.map(async (relPath) => {
+      statCache.set(relPath, await stat(join(root, relPath)).catch(() => null));
+    }));
+  };
+
   const addLocalFile = async (relPath, kindOverride) => {
     if (seenRefs.has(relPath) || assets.length >= MAX_AVAILABLE_ASSETS) return;
     const ext = extname(relPath).toLowerCase();
     const isImage = IMAGE_EXTS.has(ext);
     const isDoc = DOC_EXTS.has(ext);
     if (!isImage && !isDoc) return;
-    const st = await stat(join(root, relPath)).catch(() => null);
+    const st = statCache.has(relPath) ? statCache.get(relPath) : await stat(join(root, relPath)).catch(() => null);
     if (!st || !st.isFile() || st.size <= 0) return;
     if (isImage && st.size > MAX_IMAGE_FILE_BYTES) return;
     if (!isImage && st.size > MAX_DOC_FILE_BYTES) return;
@@ -156,6 +175,19 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     });
   };
 
+  // 并行预取核心文档/回执 stat、选型快照与 6 个素材目录扫描，再按原顺序写入保证输出完全确定
+  const scannedFiles = [];
+  const [, snapshots] = await Promise.all([
+    prefetchStats([...CORE_PROJECT_DOC_PATHS, ...VERIFICATION_RECEIPT_PATHS]),
+    readProjectComponentSnapshots(root).catch(() => []),
+    scanDirectoryFiles(root, '选型', 3, scannedFiles),
+    scanDirectoryFiles(root, 'board', 2, scannedFiles),
+    scanDirectoryFiles(root, 'design', 2, scannedFiles),
+    scanDirectoryFiles(root, 'docs', 2, scannedFiles),
+    scanDirectoryFiles(root, 'sim', 2, scannedFiles),
+    scanDirectoryFiles(root, 'exports', 2, scannedFiles),
+  ]);
+
   // 1. 核心工程设计文档与验证回执
   for (const relPath of CORE_PROJECT_DOC_PATHS) {
     await addLocalFile(relPath);
@@ -165,9 +197,19 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
   }
 
   // 2. 选型/ 元件快照及其 SKU 实物图 / 购买与规格书 URL
-  const snapshots = await readProjectComponentSnapshots(root).catch(() => []);
-  for (const snap of snapshots) {
-    const relPath = toPosixRelative(root, snap.path);
+  const snapshotRelPaths = snapshots.map((snap) => toPosixRelative(root, snap.path));
+  const candidateScanned = scannedFiles.filter((relPath) => {
+    const ext = extname(relPath).toLowerCase();
+    const isMedia = IMAGE_EXTS.has(ext) || ext === '.svg';
+    const isPartDoc = relPath.includes('/资料/') && DOC_EXTS.has(ext);
+    const isSimPlan = relPath.startsWith('sim/') && (ext === '.json' || ext === '.yaml' || ext === '.yml');
+    return isMedia || isPartDoc || isSimPlan;
+  });
+  await prefetchStats([...snapshotRelPaths, ...candidateScanned]);
+
+  for (let i = 0; i < snapshots.length; i++) {
+    const snap = snapshots[i];
+    const relPath = snapshotRelPaths[i];
     await addLocalFile(relPath);
     if (!snap.value || typeof snap.value !== 'object' || Array.isArray(snap.value)) continue;
     const obj = snap.value;
@@ -199,24 +241,9 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
   }
 
   // 3. 扫描 选型/、board/、design/、docs/、sim/、exports/ 中的本地图片（实物图/板图/3D 渲染/仿真截图）与资料文档
-  const scannedFiles = [];
-  await Promise.all([
-    scanDirectoryFiles(root, '选型', 3, scannedFiles),
-    scanDirectoryFiles(root, 'board', 2, scannedFiles),
-    scanDirectoryFiles(root, 'design', 2, scannedFiles),
-    scanDirectoryFiles(root, 'docs', 2, scannedFiles),
-    scanDirectoryFiles(root, 'sim', 2, scannedFiles),
-    scanDirectoryFiles(root, 'exports', 2, scannedFiles),
-  ]);
-  for (const relPath of scannedFiles) {
+  for (const relPath of candidateScanned) {
     if (seenRefs.has(relPath)) continue;
-    const ext = extname(relPath).toLowerCase();
-    const isMedia = IMAGE_EXTS.has(ext) || ext === '.svg';
-    const isPartDoc = relPath.includes('/资料/') && DOC_EXTS.has(ext);
-    const isSimPlan = relPath.startsWith('sim/') && (ext === '.json' || ext === '.yaml' || ext === '.yml');
-    if (isMedia || isPartDoc || isSimPlan) {
-      await addLocalFile(relPath);
-    }
+    await addLocalFile(relPath);
   }
 
   // 4. 额外来源 URL（如 B1 网络来源焊盘参考图纸）

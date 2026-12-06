@@ -11,13 +11,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { openWorkspaceProject } from '../bridge/workspace.mjs';
 import { parse, usage } from '../bridge/args.mjs';
 import { realPath } from '../bridge/desktop.mjs';
 import { findProjectRoot } from '../project/load.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { progressReporter } from '../core/progress.mjs';
-import { readPayload } from './project.mjs';
 
 export const SUBCOMMANDS = [
   'prepare',
@@ -503,6 +501,7 @@ export async function run(ctx) {
 
   if (sub === 'generate') {
     const example = 'iterx assembly generate --args-file assembly.json [--preview] --json';
+    const { readPayload } = await import('./project.mjs');
     const read = await readPayload(ctx, values, example);
     if (read.error) return read.error;
     if (!read.payload) return usage('iterx assembly generate needs a JSON payload (--args-file <file> or --args <json>)', command.usage);
@@ -564,6 +563,7 @@ export async function run(ctx) {
   const reporter = progressReporter({ io: ctx.io, json: ctx.json, env: ctx.env, onProgress: ctx.onProgress });
   let ws;
   try {
+    const { openWorkspaceProject } = await import('../bridge/workspace.mjs');
     ws = await openWorkspaceProject(ctx, root, { report: reporter });
     if (sub === 'prepare') {
       const res = await ws.invoke('product-assembly:prepare', { projectPath: root });
