@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * [INPUT]: 依赖 src/cli.mjs 的 main(argv)，node:child_process 的 spawn，node:os 的信号编号表。
+ * [INPUT]: 依赖 src/cli.mjs 的 main(argv)，node:child_process 的 spawn，node:module 的 enableCompileCache，node:os 的信号编号表。
  * [OUTPUT]: `iterx` 可执行入口（无导出）。
- * [POS]: bin 的唯一文件。环境配置了 HTTP(S) 代理时以 NODE_USE_ENV_PROXY=1 重启自身一次，让 Node 自带 fetch
+ * [POS]: bin 的唯一文件。启动时在 ITERX_HOME 已存在且未禁用时启用 Node 22 内置 V8 字节码编译缓存（`$ITERX_HOME/cache/v8-compile-cache`）。环境配置了 HTTP(S) 代理时以 NODE_USE_ENV_PROXY=1 重启自身一次，让 Node 自带 fetch
  *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）；纯本地零网络调用（ITERX_OFFLINE=1、空参数、`--version`/`-v`、`--help`/`-h`、`help`、`whoami/doctor --offline`，以及 auth-check.json 12 小时有效期内且未吊销时的纯本地命令 rules/status/netlist/sync/render/bridge/open/record/devices/flash/monitor/`deliver --offline`/`parts sync --status`）跳过重启直入分发器。重启时把 localhost/127.0.0.1/::1
  *        并入 NO_PROXY 与 no_proxy（保留用户原有条目），本机回环（桌面端桥接、测试假服务）永不经代理。
  *        子进程被信号杀死时以 128+信号号退出（Ctrl-C → 130）；终端信号（SIGINT/SIGQUIT）本就发给整个前台进程组，
@@ -11,7 +11,8 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { enableCompileCache } from 'node:module';
 import { constants, homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -125,8 +126,20 @@ for (const stream of [process.stdout, process.stderr]) {
   });
 }
 
+/** 启用 Node 22 内置 V8 字节码编译缓存（仅在 ITERX_HOME 已存在且未禁用时启用，避免副作用建目录）。 */
+function maybeEnableCompileCache(env) {
+  if (typeof enableCompileCache !== 'function') return;
+  if (env.NODE_DISABLE_COMPILE_CACHE === '1' || env.ITERX_NO_COMPILE_CACHE === '1') return;
+  try {
+    const home = env.ITERX_HOME || join(env.HOME || homedir(), '.iterx');
+    if (!existsSync(home)) return;
+    enableCompileCache(env.NODE_COMPILE_CACHE || join(home, 'cache', 'v8-compile-cache'));
+  } catch { /* 只读目录或不支持的平台静默跳过 */ }
+}
+
 if (wantsProxyReexec(process.env, process.argv.slice(2))) reexec(process.env);
 else {
+  maybeEnableCompileCache(process.env);
   const { main } = await import('../src/cli.mjs');
   process.exitCode = await main(process.argv.slice(2));
 }

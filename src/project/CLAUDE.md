@@ -2,7 +2,7 @@
 > L2 | 父级: ../../CLAUDE.md
 
 成员清单
-load.mjs: 向上定位 iterx.json，容错读取项目核心文件（manifest/selection/netlist/firmware/receipt/constraints、src/ 附属源码集合与 选型/ 快照索引，支持 `{ includeConstraints, includeCompanions, includeSnapshots }` 按需裁剪读取，约束路径取 cli-core DESIGN_CONSTRAINTS_PATH）；提供原子写 writeJsonAtomic 与跨进程项目写锁原语 withProjectLock。
+load.mjs: 向上定位 iterx.json，容错读取项目核心文件（manifest/selection/netlist/firmware/receipt/constraints、src/ 附属源码集合与 选型/ 快照索引，支持 `{ includeConstraints, includeCompanions, includeSnapshots }` 按需裁剪读取；零 cli-core 顶层依赖，仅在 includeSnapshots=true 时懒加载 catalog-snapshots.mjs，常量由 test/usage-hints.test.mjs 守卫与 cli-core 一致）；提供原子写 writeJsonAtomic 与跨进程项目写锁原语 withProjectLock。
 board-status.mjs: 只读成板阶段判定（classifyBoardStatus / readProjectBoardFacts），显式区分 'none' | 'invalid' | 'prototype-only'（traces === 0） | 'routed' | 'jlc-ready'，供 commands/board.mjs 与 commands/status.mjs 共用。
 migrate.mjs: 接线 v2 迁移唯一入口：migrateProjectWiring(root) 调 cli-core migrateProjectWiringV2 并原子写出 changes（先备份），迁移结果转成带 fix 的 warning；withMigratedProject(root, fn) 是本地写命令取锁的唯一方式（锁内先迁移），withMigrationWarnings 把 warning 并入信封；二次运行零变更。
 adopt.mjs: 项目写锁内一步落盘选型条目、网表成员（只存实例引用，不含 part_model/part_pins）及 选型/ 采用快照并重算派生字段；--replace 换成不同元件只走 cli-core componentReplacementPinMap + replaceComponentWiring（同一 pinMap 改写网表与约束针脚引用），映射不了 PART_REPLACE_PIN_UNMAPPED 且不写；removePartFromProject 删选型条目与网表成员/端点，约束不动。

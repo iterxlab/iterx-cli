@@ -13,7 +13,17 @@ import path from 'node:path';
 import { main } from '../src/cli.mjs';
 import { registry, loadCommand, COMMAND_META } from '../src/commands/index.mjs';
 import { DELIVERY_CHECKLIST_ITEM_IDS as MCP_DELIVERY_IDS } from '../src/mcp/delivery-tools.mjs';
-import { DELIVERY_CHECKLIST_ITEM_IDS as CORE_DELIVERY_IDS } from '../src/generated/cli-core.generated.js';
+import { CATALOG_V5_PROJECTION_REV as META_PROJECTION_REV } from '../src/parts/cache-meta.mjs';
+import { PROJECT_LOAD_CONSTANTS } from '../src/project/load.mjs';
+import {
+  DELIVERY_CHECKLIST_ITEM_IDS as CORE_DELIVERY_IDS,
+  CATALOG_V5_PROJECTION_REV as CORE_PROJECTION_REV,
+  DESIGN_CONSTRAINTS_PATH,
+  PROJECT_FILE_LOCK_PATH,
+  PROJECT_FILE_LOCK_POLL_MS,
+  PROJECT_FILE_LOCK_STALE_MS,
+  PROJECT_FILE_LOCK_WAIT_MS,
+} from '../src/generated/cli-core.generated.js';
 import { usageFor, declaredSubcommands } from '../src/core/usage.mjs';
 import { gateEnv } from './helpers/auth.mjs';
 
@@ -72,6 +82,14 @@ test('COMMAND_META matches every registered command module export and MCP delive
     assert.deepEqual(COMMAND_META[name], command, `COMMAND_META.${name} drifted from src/commands/${name}.mjs`);
   }
   assert.deepEqual([...MCP_DELIVERY_IDS], [...CORE_DELIVERY_IDS], 'mcp/delivery-tools DELIVERY_CHECKLIST_ITEM_IDS drifted from cli-core');
+  assert.equal(META_PROJECTION_REV, CORE_PROJECTION_REV, 'parts/cache-meta CATALOG_V5_PROJECTION_REV drifted from cli-core');
+  assert.deepEqual(PROJECT_LOAD_CONSTANTS, {
+    DESIGN_CONSTRAINTS_PATH,
+    PROJECT_FILE_LOCK_PATH,
+    PROJECT_FILE_LOCK_POLL_MS,
+    PROJECT_FILE_LOCK_STALE_MS,
+    PROJECT_FILE_LOCK_WAIT_MS,
+  }, 'project/load PROJECT_LOAD_CONSTANTS drifted from cli-core');
 });
 
 test('every command declares exactly the subcommands its usage text shows', async () => {

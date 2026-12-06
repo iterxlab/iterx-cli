@@ -11,17 +11,19 @@
  *        读包、校验与投影全部来自 shared 生成产物，本文件只做网络、缓存与锁；被 service.mjs、commands/parts、commands/doctor 消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writevSync } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writevSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { CATALOG_V5_PROJECTION_REV, CatalogPopularitySchema, assertCatalogV5ProjectionComplete, catalogUsageByPart, openCatalogPackage, projectCatalogV5Rows, withCatalogIndexRow, withCatalogUsage } from '../generated/cli-core.generated.js';
-import { cacheDir, toRecord } from './catalog.mjs';
+import { toRecord } from './catalog.mjs';
+import { apiBase, catalogLane, apiCachePaths, fileStatSig, readSyncStatus, readSidecarHeader, readCacheSummaryFast } from './cache-meta.mjs';
 import { authState } from '../core/capabilities.mjs';
-import { DEFAULT_API_BASE } from '../core/config.mjs';
 import { writeAtomic, renameRetry, withLock, lockHolder } from '../core/fsx.mjs';
+
+export { apiBase, catalogLane, apiCachePaths, fileStatSig, readSyncStatus };
 
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
@@ -57,33 +59,6 @@ function catalogError(code, message, extra = {}) {
 function backendReason(body) {
   if (!body || typeof body !== 'object' || typeof body.message !== 'string' || !body.message.trim()) return '';
   return ` (${typeof body.code === 'string' ? `${body.code}: ` : ''}${body.message.trim().slice(0, 300)})`;
-}
-
-// ── 地址与缓存位置 ────────────────────────────────────────────────────────
-export function apiBase(env) {
-  const b = (env.ITERX_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, '');
-  return /\/api$/.test(b) ? b : `${b}/api`;
-}
-
-/** 正式后端（api.iterx.ai）用 product 元件库，其余自定义或本地后端用 dev，与桌面端同一规则。 */
-export function catalogLane(env) {
-  try { return new URL(apiBase(env)).origin === PRODUCTION_ORIGIN ? 'product' : 'dev'; } catch { return 'dev'; }
-}
-
-export function apiCachePaths(env) {
-  const base = apiBase(env);
-  const h = createHash('sha256').update(base).digest('hex').slice(0, 12);
-  const dir = cacheDir(env);
-  return {
-    base,
-    lane: catalogLane(env),
-    cacheFile: join(dir, `parts-v5-${h}.json`),
-    searchIndexFile: join(dir, `parts-v5-${h}.search-index.json`),
-    getIndexFile: join(dir, `parts-v5-${h}.get-index.json`),
-    checkedFile: join(dir, `parts-v5-${h}.checked`),
-    lockFile: join(dir, `parts-v5-${h}.lock`),
-    popularityFile: join(dir, `parts-v5-${h}.popularity.json`),
-  };
 }
 
 // ── 版本授权与下载 ────────────────────────────────────────────────────────
@@ -337,49 +312,14 @@ function readCache(p) {
   return readCacheRaw(p)?.cache ?? null;
 }
 
-/** 仅读 sidecar 前 4 KB 头部元数据（避开解析数 MB parts/rows 数组）；结构不匹配时回落整文件 JSON.parse。 */
-function readSidecarHeader(filePath) {
-  const fd = openSync(filePath, 'r');
-  try {
-    const buf = Buffer.allocUnsafe(4096);
-    const n = readSync(fd, buf, 0, buf.length, 0);
-    const head = buf.toString('utf8', 0, n);
-    for (const marker of [',"parts":[', ',"rows":[', ',"skus":[']) {
-      const idx = head.indexOf(marker);
-      if (idx > 0) return JSON.parse(`${head.slice(0, idx)}}`);
-    }
-  } finally {
-    closeSync(fd);
-  }
-  return JSON.parse(readFileSync(filePath, 'utf8'));
-}
-
 /** 读取云端缓存摘要（优先命中轻量 sidecar 头部，避免解析 120MB 主缓存或数 MB sidecar 正文）。 */
 export function readCacheSummary(env) {
+  const fast = readCacheSummaryFast(env);
+  if (fast.hit) return fast.summary;
   const p = apiCachePaths(env);
-  const cacheStat = fileStatSig(p.cacheFile);
-  if (!cacheStat.exists) return null;
-  for (const sidecarPath of [p.getIndexFile, p.searchIndexFile]) {
-    try {
-      const s = readSidecarHeader(sidecarPath);
-      if (s && s.base === p.base && s.cacheMtimeMs === cacheStat.mtimeMs && s.cacheSize === cacheStat.size && s.projectionRev === CATALOG_V5_PROJECTION_REV) {
-        return { base: p.base, lane: s.lane ?? p.lane, manifest: s.manifestSha256?.slice(0, 12), parts: s.counts?.parts ?? 0, skus: s.counts?.skus ?? 0, fetchedAt: s.fetchedAt, cacheFile: p.cacheFile };
-      }
-    } catch { /* 回落下一个或主缓存 */ }
-  }
   const c = readCache(p);
   if (!c) return null;
   return { base: p.base, lane: c.lane ?? p.lane, manifest: c.manifestSha256?.slice(0, 12), parts: c.counts?.parts ?? 0, skus: c.counts?.skus ?? 0, fetchedAt: c.fetchedAt, cacheFile: p.cacheFile };
-}
-
-/** 文件存在性、mtimeMs 与 size 签名（缺失或不可读返回 0:0）。 */
-export function fileStatSig(filePath) {
-  try {
-    const s = statSync(filePath);
-    return { exists: true, mtimeMs: s.mtimeMs, size: s.size, sig: `${s.mtimeMs}:${s.size}` };
-  } catch {
-    return { exists: false, mtimeMs: 0, size: 0, sig: '0:0' };
-  }
 }
 
 /** 进程内 LRU + WeakRef 缓存读取：命中即提升为最近使用，跳过 JSON.parse 与 indexOf 重算。 */
@@ -1261,11 +1201,6 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
     if (e.code === 'LOCK_TIMEOUT') throw catalogError('PARTS_CATALOG_SYNCING', 'another iterx process is downloading the parts catalog');
     throw e;
   }
-}
-
-/** 是否有进程正在下载元件库（状态展示用，不发请求）。 */
-export function readSyncStatus(env) {
-  return { running: Boolean(lockHolder(apiCachePaths(env).lockFile, LOCK_STALE_MS)) };
 }
 
 /** 派生脱离父进程的 `iterx parts sync` 在后台拉完新版（ITERX_PARTS_BACKGROUND=0 关闭）。 */

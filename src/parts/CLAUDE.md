@@ -2,6 +2,7 @@
 
 > L2 | 父级: ../../CLAUDE.md
 
+cache-meta.mjs: 零 cli-core 依赖的云端缓存元数据叶子（apiBase/catalogLane/apiCachePaths/fileStatSig/readSyncStatus/readSidecarHeader/readCacheSummaryFast），供 `parts sync --status`、cloud.mjs 与 doctor.mjs 秒读 sidecar 头部摘要。
 catalog.mjs: 读取离线 canonical Part，生成索引与紧凑记录（含 defaultSku 与排针间距 pitchMm）；云端投影复用记录形状。
 adopt.mjs: 目录采用接缝 openAdoptionCatalog；走 lazyEntries 字节偏移索引按需读取单行，默认自动绑定 Part 的默认 SKU（--no-sku 关闭），为主控板推导 firmwareBoardId，交 cli-core adoptCatalogPart 生成选型条目、网表成员事实与 选型/ 快照（采用结果原样返回；part_pins 只供换件映射与回执，网表不落盘 part_model/part_pins）。
 bundle.mjs: 本地制作验证包（ITERX_CATALOG_V5_BUNDLE）数据源：来源判定（目录 / remote / 关闭）、目录核验、etag 与投影来自 cli-core（与桌面 catalog-sync 同一份），清单没变复用缓存投影行与紧凑 sidecar（searchOnly 读 `*.search-index.json`，lazyEntries 读字节偏移 `*.get-index.json` 按需 `pread` 单行，免全量解析 120MB JSON），核验失败 PARTS_BUNDLE_INVALID 不回退；service 在 auto/api 时先于云端使用，parts sync / doctor 按同一来源报告。

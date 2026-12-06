@@ -1,6 +1,7 @@
 /**
- * [INPUT]: 依赖 node:fs、../core/fsx.mjs 的原子写与跨进程锁、./sources.mjs 的固件源码摘要、./catalog-snapshots.mjs 的采用快照索引，以及 cli-core 导出的项目锁协议常量与约束路径 DESIGN_CONSTRAINTS_PATH。
- * [OUTPUT]: 对外提供 PROJECT_FILES、MAIN_INO_SECTION_MARKERS、findProjectRoot、readProjectFile、loadProject（含 选型/ 采用快照索引）、
+ * [INPUT]: 依赖 node:fs、../core/fsx.mjs 的原子写与跨进程锁、./sources.mjs 的固件源码摘要；仅在 includeSnapshots=true 时按需懒加载 ./catalog-snapshots.mjs；
+ *          静态镜像 cli-core 的 5 个项目锁与约束路径常量（由 test/usage-hints.test.mjs 守卫一致性），避免 findProjectRoot 等轻量路径加载 2 MB cli-core。
+ * [OUTPUT]: 对外提供 PROJECT_FILES、MAIN_INO_SECTION_MARKERS、PROJECT_LOAD_CONSTANTS、findProjectRoot、readProjectFile、loadProject（含 选型/ 采用快照索引）、
  *           sourceSha256、projectBoardId、receiptFreshness、writeJsonAtomic、withProjectLock 与 projectLockedFailure。
  * [POS]: project 的基础 IO 与锁边界：向上定位 iterx.json 并容错读取全部项目核心文件，供 sync/status/adopt/connect/toolchain 等模块共用；
  *        本地写命令经 ./migrate.mjs 的 withMigratedProject 取锁（锁内先做接线 v2 迁移）。
@@ -11,8 +12,21 @@ import { realpathSync } from 'node:fs';
 import { writeAtomic, withLock } from '../core/fsx.mjs';
 import { dirname, join, resolve, parse as parsePath } from 'node:path';
 import { firmwareSourceDigest, compareReceiptSources, collectCompanionSources } from './sources.mjs';
-import { loadProjectCatalogIndex } from './catalog-snapshots.mjs';
-import { DESIGN_CONSTRAINTS_PATH, PROJECT_FILE_LOCK_PATH, PROJECT_FILE_LOCK_POLL_MS, PROJECT_FILE_LOCK_STALE_MS, PROJECT_FILE_LOCK_WAIT_MS } from '../generated/cli-core.generated.js';
+
+export const PROJECT_LOAD_CONSTANTS = Object.freeze({
+  DESIGN_CONSTRAINTS_PATH: 'design/constraints.json',
+  PROJECT_FILE_LOCK_PATH: '.iterx/project.lock',
+  PROJECT_FILE_LOCK_POLL_MS: 200,
+  PROJECT_FILE_LOCK_STALE_MS: 3600000,
+  PROJECT_FILE_LOCK_WAIT_MS: 1200000,
+});
+const {
+  DESIGN_CONSTRAINTS_PATH,
+  PROJECT_FILE_LOCK_PATH,
+  PROJECT_FILE_LOCK_POLL_MS,
+  PROJECT_FILE_LOCK_STALE_MS,
+  PROJECT_FILE_LOCK_WAIT_MS,
+} = PROJECT_LOAD_CONSTANTS;
 
 export const PROJECT_FILES = Object.freeze({
   manifest: 'iterx.json',
@@ -83,7 +97,7 @@ export async function loadProject(cwd, { includeConstraints = true, includeCompa
     readProjectFile(root, PROJECT_FILES.receipt),
     includeConstraints ? readProjectFile(root, DESIGN_CONSTRAINTS_PATH) : emptyConstraints,
     includeCompanions ? collectCompanionSources(root) : [],
-    includeSnapshots ? loadProjectCatalogIndex(root) : new Map(),
+    includeSnapshots ? import('./catalog-snapshots.mjs').then(({ loadProjectCatalogIndex }) => loadProjectCatalogIndex(root)) : new Map(),
   ]);
   return { root, manifest, selection, netlist, firmware, receipt, constraints, companionSources, catalogSnapshots };
 }

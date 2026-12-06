@@ -10,7 +10,7 @@
  */
 import { parseArgs } from 'node:util';
 import { ok, fail, EXIT } from '../core/output.mjs';
-import { syncApiCatalog, readSyncStatus, readCacheSummary, apiBase, catalogLane } from '../parts/cloud.mjs';
+import { readSyncStatus, readCacheSummaryFast, apiBase, catalogLane } from '../parts/cache-meta.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -40,8 +40,11 @@ const OPTIONS = {
   ref: { type: 'string' }, role: { type: 'string' }, replace: { type: 'boolean' }, 'no-sku': { type: 'boolean' },
 };
 
-/** 本机缓存的云端元件库版本（不发请求；优先读紧凑 sidecar 摘要）。 */
-function cacheSummary(env) {
+/** 本机缓存的云端元件库版本（不发请求；优先零 cli-core 读 sidecar 头部，缺失时才回落 cloud.mjs 读主缓存）。 */
+async function cacheSummary(env) {
+  const fast = readCacheSummaryFast(env);
+  if (fast.hit) return fast.summary;
+  const { readCacheSummary } = await import('../parts/cloud.mjs');
   return readCacheSummary(env);
 }
 
@@ -56,7 +59,7 @@ async function runSync(ctx, values, report) {
   const env = ctx.env;
   const finish = (data) => { if (ctx.json) delete data.text; return ok(data); };
   if (values.status) {
-    const cache = cacheSummary(env);
+    const cache = await cacheSummary(env);
     const { running } = readSyncStatus(env);
     return finish({ base: apiBase(env), lane: catalogLane(env), cache, running, text: `${cache ? `catalog cache (${cache.lane}): ${cache.parts} parts / ${cache.skus} SKUs, manifest ${cache.manifest} (${cache.fetchedAt})` : 'catalog cache: none'}${running ? '; download running' : ''}` });
   }
@@ -75,6 +78,7 @@ async function runSync(ctx, values, report) {
   }
   if (bundle.kind === 'disabled') return fail('PARTS_CLOUD_DISABLED', `the cloud parts catalog is turned off (ITERX_CATALOG_V5_BUNDLE=${bundle.value})`, { fix: 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote to sync the cloud catalog, or set it to an unpacked catalog version directory', exit: EXIT.ENV });
   const onProgress = ({ received, total }) => report({ phase: 'parts-sync', id: apiBase(env), message: `${Math.round(received / 1024)}/${Math.round(total / 1024)} KB` });
+  const { syncApiCatalog } = await import('../parts/cloud.mjs');
   let res;
   try {
     res = await syncApiCatalog(env, { fetchImpl: ctx.fetchImpl || globalThis.fetch, refresh: Boolean(values.refresh), onProgress });
@@ -85,7 +89,7 @@ async function runSync(ctx, values, report) {
   const upToDate = res.status === 'current';
   report({ phase: 'parts-sync', id: apiBase(env), message: `${res.counts.parts} parts / ${res.counts.skus} SKUs`, done: true });
   return finish({
-    source: 'api', ...cacheSummary(env), upToDate, popularity: res.popularity, durationMs: Date.now() - started,
+    source: 'api', ...(await cacheSummary(env)), upToDate, popularity: res.popularity, durationMs: Date.now() - started,
     text: upToDate ? `parts catalog up to date (${res.counts.parts} parts / ${res.counts.skus} SKUs)` : `parts catalog synced: ${res.counts.parts} parts / ${res.counts.skus} SKUs in ${Math.round((Date.now() - started) / 1000)}s`,
   });
 }

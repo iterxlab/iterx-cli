@@ -6,7 +6,7 @@
  *        锁协议延迟至首次调用 lockHolder / withLockSync / withLock 时加载，避免 --version/--help/mcp 启动等无锁路径提前解析 2 MB cli-core。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-import { mkdirSync, writeFileSync, renameSync, rmSync, chmodSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, renameSync, rmSync, chmodSync } from 'node:fs';
 import * as lockFs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createHash, randomBytes } from 'node:crypto';
@@ -83,6 +83,7 @@ async function getProtocolAsync() {
 }
 
 export function lockHolder(lockPath, staleMs = 30 * 60_000) {
+  if (!existsSync(lockPath)) return null;
   return getProtocolSync().holder(lockPath, staleMs);
 }
 
