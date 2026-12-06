@@ -10,10 +10,9 @@
  * Project files come from src/project/scaffold.mjs (desktop ProjectService.create replica).
  */
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, resolve, basename } from 'node:path';
 import { ok, fail, EXIT } from '../core/output.mjs';
-import { projectFiles } from '../project/scaffold.mjs';
-import { scaffoldBoardTable, resolveBoard as resolveCoreBoard, FIRMWARE_BOARDS } from '../core/boards.mjs';
 import {
   HARNESSES,
   whichOnPath,
@@ -28,6 +27,10 @@ import {
   skippedWarnings,
   summaryText,
 } from './harness.mjs';
+
+const req = createRequire(import.meta.url);
+const loadBoards = () => req('../core/boards.mjs');
+const loadScaffold = () => req('../project/scaffold.mjs');
 
 export {
   HARNESSES,
@@ -58,7 +61,7 @@ export const command = {
 function readJson(url) { return JSON.parse(readFileSync(url, 'utf8')); }
 
 /** Scaffold board table from the shared board source (src/core/boards.mjs). */
-export function boardTable() { return scaffoldBoardTable(); }
+export function boardTable() { return loadBoards().scaffoldBoardTable(); }
 export function listRecipes() {
   return readdirSync(TEMPLATES).filter((d) => !d.startsWith('_') && existsSync(new URL(`${d}/recipe.json`, TEMPLATES)));
 }
@@ -76,6 +79,7 @@ export function resolveBoard(input = DEFAULT_BOARD) {
 export function resolveChoice(values) {
   const resolved = resolveBoard(values.board ?? DEFAULT_BOARD);
   if (!resolved) {
+    const { resolveBoard: resolveCoreBoard, FIRMWARE_BOARDS } = loadBoards();
     const scaffolds = Object.keys(boardTable()).join(', ');
     const known = resolveCoreBoard(values.board) ?? FIRMWARE_BOARDS.find((b) => b.partIds.includes(values.board));
     // 脚手架只是起点：主控是用户点名的，不能因此换件。
@@ -104,7 +108,7 @@ function templateVars({ name, boardId, board, recipe, spec }) {
 }
 
 /** Project (non-harness) files, byte-format-identical to the desktop's ProjectService.create — see src/project/scaffold.mjs. */
-export { projectFiles };
+export function projectFiles(...args) { return loadScaffold().projectFiles(...args); }
 
 /** 起步工程只是起点；改选件/网表前先知道写入合同（模型常在这里连错 3-4 次：缺 items、kind 取值、主控没有的针名）。 */
 const EDIT_GUIDE = 'To change the parts or wiring use the high-level commands, not hand-written JSON: `iterx parts add <catalog id|model> --ref <REF>` (MCP add_part) puts a part into selection + netlist + 选型/ snapshot (pin table) in one step; `iterx netlist connect <REF.PIN> <REF.PIN> --name <NET>` (MCP connect_pins) wires it with pin validation; `iterx netlist pins` (list_pins) shows the pin ids. The starter sim/smoke.plan.json asserts what the starter firmware does (blink toggles a pin / prints iterx:ready): after you replace src/main.ino either keep that behaviour or rewrite the plan — valid shape: {"steps":[{"action":"wait","duration_ms":3000,"expect":[{"ref":"U1","path":"serial.text","contains":"T:"}]}],"serial_expect":[{"text":"T:","count":1}]} (serial_expect is top-level; a controller can only be asserted on pins.<PIN> or serial.text, peripherals on their own paths, e.g. D1.display_on; `iterx sim devices --type <name>` shows them). Only if those cannot express a change, read the rules topics selection and netlist (iterx rules / MCP get_rules) and write the files: docs/01-selection.json needs items[] ({source:"catalog", id, instance_id, qty}) and no relations (module relations are derived from the netlist); board/netlist.json components[] are instance references only (no part_model/part_pins), components[].kind is one of mcu|sensor|display|actuator|power|button|connector|passive|unknown, nets[].kind one of power|ground|bus|signal, endpoints are REF.PIN with pin ids taken from `parts get <id> --facts pins` (the main board\'s own pin names, e.g. GP4 or 3V3_OUT, not generic ones).';
@@ -126,8 +130,12 @@ async function recipeAdoptions(ctx, choice) {
     return { adopted, warnings };
   }
   const skipped = [];
-  for (const id of ids) {
-    try { adopted.set(id, await catalog.resolve(id)); } catch (e) { skipped.push(`${id} (${e.code ?? e.message})`); }
+  const results = await Promise.all(ids.map(async (id) => {
+    try { return { id, ok: true, value: await catalog.resolve(id) }; } catch (e) { return { id, ok: false, reason: `${id} (${e.code ?? e.message})` }; }
+  }));
+  for (const r of results) {
+    if (r.ok) adopted.set(r.id, r.value);
+    else skipped.push(r.reason);
   }
   const unexpected = skipped.filter((x) => !x.startsWith('local-iterx-board-'));
   if (unexpected.length) warnings.push({ code: 'RECIPE_ADOPTION_PARTIAL', message: `these recipe parts are not adoptable from the catalog and keep the static recipe form: ${unexpected.join(', ')}`, fix: 'normal for desktop built-in boards (local-iterx-board-*); for others run iterx parts sync --refresh, then iterx parts add <id> --ref <ref>' });

@@ -6,9 +6,9 @@
 import { resolve, basename } from 'node:path';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import {
-  parseScaffoldArgs, resolveChoice, projectFiles, harnessFiles, writePlan, readManifest,
-  skippedWarnings, summaryText, resolveBoard,
-} from './create.mjs';
+  parseScaffoldArgs, harnessFiles, writePlan, readManifest,
+  skippedWarnings, summaryText,
+} from './harness.mjs';
 
 export const command = {
   name: 'init',
@@ -20,6 +20,7 @@ export async function run(ctx) {
   const { values, positionals } = parseScaffoldArgs(ctx.argv);
   const dir = resolve(ctx.cwd, positionals[0] ?? '.');
   const manifest = readManifest(dir);
+  const { resolveChoice, projectFiles, resolveBoard } = await import('./create.mjs');
   const boardFromManifest = manifest?.firmware?.boardId;
   if (!values.board && boardFromManifest) {
     if (resolveBoard(boardFromManifest)) values.board = boardFromManifest;
