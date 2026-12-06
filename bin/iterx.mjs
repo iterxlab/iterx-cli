@@ -3,7 +3,7 @@
  * [INPUT]: 依赖 src/cli.mjs 的 main(argv)，node:child_process 的 spawn，node:module 的 enableCompileCache，node:os 的信号编号表。
  * [OUTPUT]: `iterx` 可执行入口（无导出）。
  * [POS]: bin 的唯一文件。启动时在 ITERX_HOME 已存在且未禁用时启用 Node 22 内置 V8 字节码编译缓存（`$ITERX_HOME/cache/v8-compile-cache`）。环境配置了 HTTP(S) 代理时以 NODE_USE_ENV_PROXY=1 重启自身一次，让 Node 自带 fetch
- *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）；纯本地零网络调用（ITERX_OFFLINE=1、空参数、`--version`/`-v`、`--help`/`-h`、`help`、`whoami/doctor --offline`，以及 auth-check.json 12 小时有效期内且未吊销时的纯本地命令 rules/status/netlist/sync/render/bridge/open/record/devices/flash/monitor/`deliver --offline`/`parts sync --status`）跳过重启直入分发器。重启时把 localhost/127.0.0.1/::1
+ *        也走代理（Node 22.21+/24+，须启动时设置；ITERX_NO_PROXY_REEXEC=1 关闭）；纯本地零网络调用（ITERX_OFFLINE=1、空参数、`--version`/`-v`、`--help`/`-h`、`help`、`whoami/doctor --offline`，以及 auth-check.json 12 小时有效期内且未吊销时的纯本地命令 rules/status/netlist/sync/render/bridge/open/record/devices/flash/monitor/`deliver --offline`/`parts sync --status` 及本地缓存 1 小时有效期内无 `--refresh` 的 `parts search|batch-search|get|batch-get`）跳过重启直入分发器。重启时把 localhost/127.0.0.1/::1
  *        并入 NO_PROXY 与 no_proxy（保留用户原有条目），本机回环（桌面端桥接、测试假服务）永不经代理。
  *        子进程被信号杀死时以 128+信号号退出（Ctrl-C → 130）；终端信号（SIGINT/SIGQUIT）本就发给整个前台进程组，
  *        有终端时不再转发，避免子进程收到两次。
@@ -20,10 +20,12 @@ import { fileURLToPath } from 'node:url';
 const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
 const DEFAULT_API_BASE = 'https://api.iterx.ai';
 const REVALIDATE_MS = 12 * 3600_000;
+const CATALOG_API_TTL_MS = 60 * 60 * 1000;
 const LOCAL_ONLY_COMMANDS = new Set([
   'rules', 'status', 'netlist', 'sync', 'render',
   'bridge', 'open', 'record', 'devices', 'flash', 'monitor',
 ]);
+const PARTS_CACHE_READ_SUBS = new Set(['search', 'batch-search', 'get', 'batch-get']);
 
 /** NO_PROXY ∪ no_proxy ∪ 回环。undici 先读小写 no_proxy，所以两个变量写成同一份。 */
 function noProxyWithLoopback(env) {
@@ -57,6 +59,26 @@ function hasFreshAuthCache(env) {
   }
 }
 
+/** 轻量只读检查云端元件库本地缓存是否在 1 小时有效期内（与 parts/cloud.mjs 同口径）；任何异常返回 false 回退代理重启。 */
+function hasFreshCatalogCache(env, sourceFlag) {
+  if (sourceFlag === 'local' || env.ITERX_PARTS_SOURCE === 'local') return true;
+  const bundle = env.ITERX_CATALOG_V5_BUNDLE;
+  if (bundle && bundle !== 'remote') return true;
+  try {
+    const home = env.ITERX_HOME || join(env.HOME || homedir(), '.iterx');
+    const b = (env.ITERX_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, '');
+    const base = /\/api$/.test(b) ? b : `${b}/api`;
+    const h = createHash('sha256').update(base).digest('hex').slice(0, 12);
+    const dir = join(home, 'cache');
+    if (!existsSync(join(dir, `parts-v5-${h}.json`))) return false;
+    const checkedAt = Date.parse(readFileSync(join(dir, `parts-v5-${h}.checked`), 'utf8').trim());
+    const now = Date.now();
+    return Number.isFinite(checkedAt) && checkedAt <= now + 5 * 60_000 && now - checkedAt < CATALOG_API_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
 function isPureLocalInvocation(argv, env) {
   if (env?.ITERX_OFFLINE === '1') return true;
   if (!argv.length) return true;
@@ -64,6 +86,8 @@ function isPureLocalInvocation(argv, env) {
   let secondPos = null;
   let hasOffline = false;
   let hasStatus = false;
+  let hasRefresh = false;
+  let sourceFlag = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') break;
@@ -71,6 +95,9 @@ function isPureLocalInvocation(argv, env) {
     if (!firstCmd && (a === '--version' || a === '-v')) return true;
     if (a === '--offline') { hasOffline = true; continue; }
     if (a === '--status') { hasStatus = true; continue; }
+    if (a === '--refresh') { hasRefresh = true; continue; }
+    if (a === '--source') { sourceFlag = argv[++i] ?? null; continue; }
+    if (a.startsWith('--source=')) { sourceFlag = a.slice('--source='.length); continue; }
     if (a === '--cwd') { i++; continue; }
     if (a.startsWith('-')) continue;
     if (!firstCmd) {
@@ -84,7 +111,11 @@ function isPureLocalInvocation(argv, env) {
   const localCmd = LOCAL_ONLY_COMMANDS.has(firstCmd)
     || (firstCmd === 'deliver' && hasOffline)
     || (firstCmd === 'parts' && secondPos === 'sync' && hasStatus);
-  return localCmd && hasFreshAuthCache(env);
+  if (localCmd) return hasFreshAuthCache(env);
+  if (firstCmd === 'parts' && !hasRefresh && PARTS_CACHE_READ_SUBS.has(secondPos)) {
+    return hasFreshAuthCache(env) && hasFreshCatalogCache(env, sourceFlag);
+  }
+  return false;
 }
 
 function wantsProxyReexec(env, argv = []) {

@@ -19,13 +19,9 @@ import { ok, fail, EXIT } from '../core/output.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { parseCmdArgs, parseDuration, resolveProjectBoard } from '../toolchain/common.mjs';
 import { realPathOf } from '../toolchain/project.mjs';
-import { simDevices, simCapabilities, iterbEnvelope, IterError } from '../toolchain/iterb.mjs';
 import { findProjectRoot, projectLockedFailure } from '../project/load.mjs';
-import { withMigratedProject, withMigrationWarnings } from '../project/migrate.mjs';
-import { runSimulation, loadPlanFile, scenarioText } from '../sim/iterb-sim.mjs';
 import { call, discover } from '../bridge/client.mjs';
 import { realPath } from '../bridge/desktop.mjs';
-import { openWorkspaceProject } from '../bridge/workspace.mjs';
 import { readPayload } from './project.mjs';
 import {
   ProjectSimulationFactsReqSchema,
@@ -136,6 +132,7 @@ async function runFacts(ctx, values, rest) {
   const reporter = progressReporter(ctx);
   let ws;
   try {
+    const { openWorkspaceProject } = await import('../bridge/workspace.mjs');
     ws = await openWorkspaceProject(ctx, root, { report: reporter });
   } catch (e) {
     if (!e.code) throw e;
@@ -218,6 +215,7 @@ async function runPreviewTests(ctx, values, rest) {
   const reporter = progressReporter(ctx);
   let ws;
   try {
+    const { openWorkspaceProject } = await import('../bridge/workspace.mjs');
     ws = await openWorkspaceProject(ctx, root, { report: reporter });
   } catch (e) {
     if (!e.code) throw e;
@@ -290,6 +288,7 @@ export async function run(ctx) {
   if (sub === 'facts') return runFacts(ctx, a.values, rest);
   if (sub === 'preview-tests') return runPreviewTests(ctx, a.values, rest);
   if (sub === 'devices') {
+    const { simDevices, iterbEnvelope } = await import('../toolchain/iterb.mjs');
     try {
       const all = await simDevices();
       const needle = a.values.type?.trim().toLowerCase();
@@ -304,6 +303,7 @@ export async function run(ctx) {
   if (sub === 'capabilities') {
     const pb = await resolveProjectBoard(ctx.cwd, a.values.board);
     if (pb.error) return pb.error;
+    const { simCapabilities, iterbEnvelope, IterError } = await import('../toolchain/iterb.mjs');
     try {
       const caps = await simCapabilities(env, pb.board, { signal: ctx.signal });
       return ok({ boardId: pb.board.id, ...caps, text: caps.engine
@@ -331,6 +331,7 @@ export async function run(ctx) {
     const rel = path.relative(pb.root, abs);
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return fail('SCENARIO_OUTSIDE_PROJECT', `${flag} ${file} resolves outside the project (${pb.root})`, { fix: 'keep simulation plans in the project, e.g. sim/smoke.plan.json', exit: EXIT.USAGE });
   }
+  const { runSimulation, loadPlanFile } = await import('../sim/iterb-sim.mjs');
   let plan;
   if (a.values.plan) {
     const loaded = await loadPlanFile(a.values.plan, cwd);
@@ -345,6 +346,7 @@ export async function run(ctx) {
   }
   const progress = progressReporter(ctx);
   const onEvent = (e) => progress(e.type === 'progress' ? { phase: 'download', id: e.label, bytes: e.done, total: e.total, done: e.percent === 100 } : { phase: 'sim', id: pb.board.fqbn, message: e.message });
+  const { withMigratedProject, withMigrationWarnings } = await import('../project/migrate.mjs');
   // 仿真构建目录在项目内（.iterx/sim）：与本地 build/sync 同一把项目写锁，不交错
   try {
     return await withMigratedProject(pb.root, async (migration) => withMigrationWarnings(await runSimulation({ env, root: pb.root, board: pb.board, plan, legacy: a.values.scenario ? { file: path.resolve(cwd, a.values.scenario) } : undefined, durationMs, signal: ctx.signal, onEvent }), migration));
@@ -368,6 +370,7 @@ async function desktopScenario(ctx, env, root, plan) {
     : { via: 'desktop', ...(observeOnly ? { judged: false } : {}), result: res.data ?? null };
   // 桌面回执可上千行（运行时模块、证据）：终端只打印与本地同一份人读摘要，--json 仍是完整回执
   if (data.scenario && typeof data.text !== 'string') {
+    const { scenarioText } = await import('../sim/iterb-sim.mjs');
     const verdict = data.verdict ?? data.scenario.verdict ?? 'unknown';
     data.text = scenarioText({ head: `sim plan on ${data.runtime?.engine ?? 'desktop'} via IterxAI desktop: ${verdict}${observeOnly ? ' (observe-only, not judged)' : ''}${data.scenario.reason ? ` — ${data.scenario.reason}` : ''}`, scenario: data.scenario });
   }

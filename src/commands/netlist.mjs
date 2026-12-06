@@ -10,7 +10,6 @@ import { parseArgs } from 'node:util';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { usageFor, subOf } from '../core/usage.mjs';
 import { loadProject, projectLockedFailure } from '../project/load.mjs';
-import { withMigratedProject, withMigrationWarnings } from '../project/migrate.mjs';
 import { connectPins, disconnectPins, listPins, ConnectError } from '../project/connect.mjs';
 
 export const command = {
@@ -56,20 +55,26 @@ export async function run(ctx) {
       const text = components.map((c) => `${c.ref}  ${c.model}${c.catalog_ref ? ` [${c.catalog_ref}]` : ''}\n  ${c.pins.length ? c.pins.join('  ') : '(no pin table: wire by the pin names on the module; connect will not verify them)'}`).join('\n');
       return ok({ root: found.root, components, ...(ctx.json ? {} : { text }) });
     }
+    const { withMigratedProject, withMigrationWarnings } = await import('../project/migrate.mjs');
     const write = (fn) => withMigratedProject(found.root, async (migration) => ({ r: await fn(await loadProject(found.root)), migration }));
-    if (sub === 'connect') {
-      const { r, migration } = await write((project) => connectPins(project, rest, { name: values.name, kind: values.kind, purpose: values.purpose, lookup }));
-      const warnings = r.mismatched.length ? [{ code: 'NETLIST_SIGNAL_MISMATCH', message: `signal names differ from the net: ${r.mismatched.join('; ')}`, fix: 'if that is a wiring mistake, `iterx netlist disconnect <REF.PIN>` and connect it to the right net; otherwise ignore' }] : [];
-      if (r.unverified.length) warnings.push(...[{ code: 'NETLIST_PIN_UNVERIFIED', message: `no pin table for ${r.unverified.join(', ')}, so the pin names were not verified`, fix: 'check them against the module silkscreen / datasheet; `iterx parts get <id> --facts pins` shows what the catalog knows' }]);
-      const text = `${r.created ? 'created' : 'extended'} net ${r.name ?? r.net} [${r.kind}]: ${r.endpoints.join(' - ')}`;
-      return withMigrationWarnings(ok({ root: found.root, ...r, next: ['iterx check --json'], ...(ctx.json ? {} : { text }) }, warnings), migration);
+    try {
+      if (sub === 'connect') {
+        const { r, migration } = await write((project) => connectPins(project, rest, { name: values.name, kind: values.kind, purpose: values.purpose, lookup }));
+        const warnings = r.mismatched.length ? [{ code: 'NETLIST_SIGNAL_MISMATCH', message: `signal names differ from the net: ${r.mismatched.join('; ')}`, fix: 'if that is a wiring mistake, `iterx netlist disconnect <REF.PIN>` and connect it to the right net; otherwise ignore' }] : [];
+        if (r.unverified.length) warnings.push(...[{ code: 'NETLIST_PIN_UNVERIFIED', message: `no pin table for ${r.unverified.join(', ')}, so the pin names were not verified`, fix: 'check them against the module silkscreen / datasheet; `iterx parts get <id> --facts pins` shows what the catalog knows' }]);
+        const text = `${r.created ? 'created' : 'extended'} net ${r.name ?? r.net} [${r.kind}]: ${r.endpoints.join(' - ')}`;
+        return withMigrationWarnings(ok({ root: found.root, ...r, next: ['iterx check --json'], ...(ctx.json ? {} : { text }) }, warnings), migration);
+      }
+      const { r, migration } = await write((project) => disconnectPins(project, rest, { lookup }));
+      return withMigrationWarnings(ok({ root: found.root, ...r, ...(ctx.json ? {} : { text: `removed ${r.removed.join(', ')}${r.deletedNets.length ? `; deleted net(s) left with fewer than 2 endpoints: ${r.deletedNets.join(', ')}` : ''}` }) }), migration);
+    } catch (e) {
+      if (e instanceof ConnectError) return withMigrationWarnings(fail(e.code, e.message, { fix: e.fix, details: e.details }), e.migration);
+      throw e;
     }
-    const { r, migration } = await write((project) => disconnectPins(project, rest, { lookup }));
-    return withMigrationWarnings(ok({ root: found.root, ...r, ...(ctx.json ? {} : { text: `removed ${r.removed.join(', ')}${r.deletedNets.length ? `; deleted net(s) left with fewer than 2 endpoints: ${r.deletedNets.join(', ')}` : ''}` }) }), migration);
   } catch (e) {
     const locked = projectLockedFailure(e, found.root);
     if (locked) return fail(locked.code, locked.message, { fix: locked.fix, exit: EXIT.ENV });
-    if (e instanceof ConnectError) return withMigrationWarnings(fail(e.code, e.message, { fix: e.fix, details: e.details }), e.migration);
+    if (e instanceof ConnectError) return fail(e.code, e.message, { fix: e.fix, details: e.details });
     throw e;
   }
 }

@@ -10,7 +10,6 @@ import { parseCmdArgs, resolveProjectBoard, tryBridge } from '../toolchain/commo
 import { readReceipt, receiptSourceState, RECEIPT_PATH } from '../toolchain/project.mjs';
 import { buildLicenses } from '../toolchain/libraries.mjs';
 import { compileLocal, adoptDesktopBuild, replaceArtifacts } from '../toolchain/compile.mjs';
-import { prepareSimulationArtifact } from '../sim/iterb-sim.mjs';
 
 export { replaceArtifacts };
 
@@ -32,6 +31,7 @@ export const command = {
 
 async function withSimIfRequested(ctx, values, board, root, res) {
   if (!values['with-sim'] || !res?.ok) return res;
+  const { prepareSimulationArtifact } = await import('../sim/iterb-sim.mjs');
   const simRes = await prepareSimulationArtifact({
     env: ctx.env,
     root,
