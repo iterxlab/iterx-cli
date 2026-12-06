@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 fd22f672adf31002adc3d8c7816aafaaf5a03fd14a9e8b3a8290f22c17fbac41.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 5dfbf1ba741bee24af0bcec9257d5f214add989d1b3143f6942dc1383303434d.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -19093,11 +19093,13 @@ export { ProjectCancelVerifyReqSchema, ProjectSimulationTestsPreviewReqSchema, P
 export { ProjectSimulationFactsReqSchema, ProjectSimulationFactsResSchema, type ProjectSimulationFactsReq, type ProjectSimulationFactsRes, } from 'cli-core:shared/ipc/project-simulation-facts';
 export { PROJECT_VERIFICATION_CHECK_REASON_CODES, PROJECT_VERIFICATION_REPORT_DIR, PROJECT_VERIFICATION_VERDICTS, ProjectVerificationCheckReasonCodeSchema, ProjectVerificationReportSchema, ProjectVerificationRunSchema, projectVerificationReportPath, toolEnvelopeFromReport, toolEnvelopeFromRun, verificationDecision, type ProjectVerificationCheckReasonCode, type ProjectVerificationReport, type ProjectVerificationRun, type VerificationDecision, } from 'cli-core:shared/project-verification/report';
 export * from 'cli-core:shared/codex-exec-policy';
+export * from 'cli-core:shared/models/delivery-ai-verification';
 export * from 'cli-core:shared/models/delivery-checklist';
+export * from 'cli-core:shared/models/board-network-risk';
 export * from 'cli-core:shared/ipc/project-delivery-checklist';
 export { boardIssueCategory, boardWithCurrentDesignConstraints, DESIGN_CONSTRAINTS_INVALID_MESSAGE, parseProjectDesignConstraintsContent, } from 'cli-core:shared/models/board-issues';
-export { WEB_GEOMETRY_CONFIRMATION_PATH, WebGeometryConfirmationRecordSchema, webGeometryConfirmationState, } from 'cli-core:shared/models/board-web-geometry';
-export { hasNominalPadGeometry, inspectNominalAndEstimatedPadGeometry, UNVERIFIED_PAD_ACCEPTANCE_PATH, UnverifiedPadAcceptanceRecordSchema, unverifiedPadAcceptanceState, type BasicUnverifiedPadGeometry, } from 'cli-core:shared/models/board-unverified-pad-acceptance';
+export { applyAiWebGeometryVerification, applyHumanWebGeometryConfirmation, BoardResetWebGeometryReqSchema, BoardResetWebGeometryResSchema, resetWebGeometryConfirmationRecord, WEB_GEOMETRY_CONFIRMATION_PATH, WebGeometryConfirmationRecordSchema, webGeometryConfirmationState, } from 'cli-core:shared/models/board-web-geometry';
+export { applyAiUnverifiedPadVerification, applyHumanUnverifiedPadAcceptance, BoardResetUnverifiedPadsReqSchema, BoardResetUnverifiedPadsResSchema, hasNominalPadGeometry, inspectNominalAndEstimatedPadGeometry, resetUnverifiedPadAcceptanceRecord, UNVERIFIED_PAD_ACCEPTANCE_PATH, UnverifiedPadAcceptanceRecordSchema, unverifiedPadAcceptanceState, type BasicUnverifiedPadGeometry, } from 'cli-core:shared/models/board-unverified-pad-acceptance';
 export { PROJECT_TRUTH_PATHS_BY_TARGET } from 'cli-core:shared/ipc/project-truth';
 export { MountingDocumentSchema, type MountingDocument } from 'cli-core:shared/models/mounting';
 export { BoardSchema, type Board } from 'cli-core:shared/models/board';
@@ -30914,9 +30916,9 @@ export const JsonValueSchema: z.ZodType<JsonValue>;
 
 declare module 'cli-core:shared/ipc/project-delivery-checklist' {
 /**
- * [INPUT]: 依赖 zod 与 shared/models/delivery-checklist 的最终交付确认清单合同与枚举。
- * [OUTPUT]: 对外提供 project:inspect-delivery-checklist / project:confirm-delivery-checklist / project:reset-delivery-checklist 的严格 IPC 请求与回执 Schema。
- * [POS]: shared/ipc 的最终交付前强阻断确认层 wire 合同；桌面 StageMakePage、主进程与 iterx CLI（经 cli-core）共用，只作用于最终交付阶段。
+ * [INPUT]: 依赖 zod、shared/models/delivery-ai-verification 的双轨验证与目标联合合同，以及 shared/models/delivery-checklist 的最终交付确认清单合同与枚举。
+ * [OUTPUT]: 对外提供 project:inspect-delivery-checklist / project:confirm-delivery-checklist / project:reset-delivery-checklist（支持 track: human|ai|all）/ project:prepare-delivery-verification / project:submit-delivery-ai-verification 的严格 IPC 请求与回执 Schema，以及交付 AI 审查工具（prepare_delivery_verification / submit_delivery_ai_verification）的模型参数 Schema。
+ * [POS]: shared/ipc 的最终交付前双轨强阻断确认层 wire 合同；桌面 StageMakePage、主进程、Agent 工具适配器与 iterx CLI（经 cli-core）共用，只作用于最终交付阶段。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { z } from 'cli-core:zod/index';
@@ -30941,12 +30943,12 @@ export const ProjectConfirmDeliveryChecklistReqSchema: z.ZodObject<{
         note: z.ZodOptional<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }, {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }>, "many">>;
@@ -30954,11 +30956,11 @@ export const ProjectConfirmDeliveryChecklistReqSchema: z.ZodObject<{
     note: string;
     fingerprint: string;
     projectPath: string;
-    confirmedBy: "desktop-ui" | "cli-user";
     itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    confirmedBy: "desktop-ui" | "cli-user";
     moduleOrientations?: {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }[] | undefined;
@@ -30967,13 +30969,13 @@ export const ProjectConfirmDeliveryChecklistReqSchema: z.ZodObject<{
     fingerprint: string;
     projectPath: string;
     itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-    confirmedBy?: "desktop-ui" | "cli-user" | undefined;
     moduleOrientations?: {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }[] | undefined;
+    confirmedBy?: "desktop-ui" | "cli-user" | undefined;
 }>;
 export type ProjectConfirmDeliveryChecklistReq = z.infer<typeof ProjectConfirmDeliveryChecklistReqSchema>;
 export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
@@ -30984,6 +30986,7 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
         verdict: z.ZodEnum<["ready", "blocked", "failed"]>;
         deliveryFingerprint: z.ZodString;
         staleConfirmationIds: z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">;
+        staleAiVerificationIds: z.ZodDefault<z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">>;
         summary: z.ZodObject<{
             total: z.ZodNumber;
             passed: z.ZodNumber;
@@ -31066,40 +31069,131 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                     note: z.ZodOptional<z.ZodString>;
                 }, "strict", z.ZodTypeAny, {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }, {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             }, {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             }>>;
+            aiVerification: z.ZodOptional<z.ZodObject<{
+                verdict: z.ZodEnum<["passed", "failed"]>;
+                fingerprint: z.ZodString;
+                verifiedAt: z.ZodString;
+                verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                modelId: z.ZodString;
+                summary: z.ZodString;
+                evidences: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                    ref: z.ZodString;
+                    title: z.ZodOptional<z.ZodString>;
+                    summary: z.ZodString;
+                    sha256: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }>, "many">;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+                concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                runId: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }>>;
+            staleAiVerification: z.ZodBoolean;
+            verifiedByTrack: z.ZodEnum<["none", "human", "ai", "both"]>;
             summary: z.ZodString;
             findings: z.ZodArray<z.ZodObject<{
                 code: z.ZodString;
@@ -31141,19 +31235,44 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
@@ -31172,19 +31291,44 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
@@ -31212,29 +31356,55 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
             reason: string;
             ref: string;
@@ -31272,27 +31442,52 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
@@ -31310,6 +31505,7 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
             declaredInsertionDirection?: string | undefined;
             purchaseUrl?: string | undefined;
         }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
     }>;
 }, "strict", z.ZodTypeAny, {
     ok: true;
@@ -31335,29 +31531,55 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
             reason: string;
             ref: string;
@@ -31398,27 +31620,52 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
@@ -31436,6 +31683,7 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
             declaredInsertionDirection?: string | undefined;
             purchaseUrl?: string | undefined;
         }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
     };
 }>, z.ZodObject<{
     ok: z.ZodLiteral<false>;
@@ -31447,6 +31695,7 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
         verdict: z.ZodEnum<["ready", "blocked", "failed"]>;
         deliveryFingerprint: z.ZodString;
         staleConfirmationIds: z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">;
+        staleAiVerificationIds: z.ZodDefault<z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">>;
         summary: z.ZodObject<{
             total: z.ZodNumber;
             passed: z.ZodNumber;
@@ -31529,40 +31778,131 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                     note: z.ZodOptional<z.ZodString>;
                 }, "strict", z.ZodTypeAny, {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }, {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             }, {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             }>>;
+            aiVerification: z.ZodOptional<z.ZodObject<{
+                verdict: z.ZodEnum<["passed", "failed"]>;
+                fingerprint: z.ZodString;
+                verifiedAt: z.ZodString;
+                verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                modelId: z.ZodString;
+                summary: z.ZodString;
+                evidences: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                    ref: z.ZodString;
+                    title: z.ZodOptional<z.ZodString>;
+                    summary: z.ZodString;
+                    sha256: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }>, "many">;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+                concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                runId: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }>>;
+            staleAiVerification: z.ZodBoolean;
+            verifiedByTrack: z.ZodEnum<["none", "human", "ai", "both"]>;
             summary: z.ZodString;
             findings: z.ZodArray<z.ZodObject<{
                 code: z.ZodString;
@@ -31604,19 +31944,44 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
@@ -31635,19 +32000,44 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
@@ -31675,29 +32065,55 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
             reason: string;
             ref: string;
@@ -31735,27 +32151,52 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
@@ -31773,6 +32214,7 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
             declaredInsertionDirection?: string | undefined;
             purchaseUrl?: string | undefined;
         }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
     }>;
 }, "strict", z.ZodTypeAny, {
     code: "DELIVERY_FINGERPRINT_MISMATCH" | "DELIVERY_ITEM_HARD_FAILED" | "DELIVERY_ITEM_NOT_CONFIRMABLE" | "DELIVERY_CONFIRM_NOTE_TOO_SHORT" | "DELIVERY_PIN_ORIENTATION_INCOMPLETE";
@@ -31800,29 +32242,55 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
             reason: string;
             ref: string;
@@ -31865,27 +32333,52 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
@@ -31903,17 +32396,22 @@ export const ProjectConfirmDeliveryChecklistResSchema: z.ZodDiscriminatedUnion<"
             declaredInsertionDirection?: string | undefined;
             purchaseUrl?: string | undefined;
         }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
     };
 }>]>;
 export type ProjectConfirmDeliveryChecklistRes = z.infer<typeof ProjectConfirmDeliveryChecklistResSchema>;
 export const ProjectResetDeliveryChecklistReqSchema: z.ZodObject<{
     projectPath: z.ZodString;
     itemId: z.ZodOptional<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>>;
+    /** 支持按轨重置：human（仅清人工确认）、ai（仅清 AI 验证）或 all（默认全清）。 */
+    track: z.ZodDefault<z.ZodEnum<["human", "ai", "all"]>>;
 }, "strict", z.ZodTypeAny, {
+    track: "all" | "ai" | "human";
     projectPath: string;
     itemId?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
 }, {
     projectPath: string;
+    track?: "all" | "ai" | "human" | undefined;
     itemId?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
 }>;
 export type ProjectResetDeliveryChecklistReq = z.infer<typeof ProjectResetDeliveryChecklistReqSchema>;
@@ -31925,6 +32423,7 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
         verdict: z.ZodEnum<["ready", "blocked", "failed"]>;
         deliveryFingerprint: z.ZodString;
         staleConfirmationIds: z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">;
+        staleAiVerificationIds: z.ZodDefault<z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">>;
         summary: z.ZodObject<{
             total: z.ZodNumber;
             passed: z.ZodNumber;
@@ -32007,40 +32506,131 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                     note: z.ZodOptional<z.ZodString>;
                 }, "strict", z.ZodTypeAny, {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }, {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }>, "many">>;
             }, "strict", z.ZodTypeAny, {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             }, {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             }>>;
+            aiVerification: z.ZodOptional<z.ZodObject<{
+                verdict: z.ZodEnum<["passed", "failed"]>;
+                fingerprint: z.ZodString;
+                verifiedAt: z.ZodString;
+                verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                modelId: z.ZodString;
+                summary: z.ZodString;
+                evidences: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                    ref: z.ZodString;
+                    title: z.ZodOptional<z.ZodString>;
+                    summary: z.ZodString;
+                    sha256: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }>, "many">;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+                concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                runId: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }>>;
+            staleAiVerification: z.ZodBoolean;
+            verifiedByTrack: z.ZodEnum<["none", "human", "ai", "both"]>;
             summary: z.ZodString;
             findings: z.ZodArray<z.ZodObject<{
                 code: z.ZodString;
@@ -32082,19 +32672,44 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
@@ -32113,19 +32728,44 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
@@ -32153,29 +32793,55 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
             reason: string;
             ref: string;
@@ -32213,27 +32879,52 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
@@ -32251,6 +32942,7 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             declaredInsertionDirection?: string | undefined;
             purchaseUrl?: string | undefined;
         }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
     }>;
 }, "strict", z.ZodTypeAny, {
     ok: true;
@@ -32276,29 +32968,55 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
             reason: string;
             ref: string;
@@ -32339,27 +33057,52 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 suggestedAction?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
-            canConfirm: boolean;
+            staleAiVerification: boolean;
             confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
             staleConfirmation: boolean;
             requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
             confirmation?: {
                 note: string;
                 fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 confirmedAt: string;
                 confirmedBy: "desktop-ui" | "cli-user";
-                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
                 moduleOrientations?: {
                     ref: string;
-                    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                     note?: string | undefined;
                     skuId?: string | undefined;
                 }[] | undefined;
             } | undefined;
         }[];
         schemaVersion: 1;
-        ready: boolean;
         verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
         pinOrientationAudit: {
@@ -32377,9 +33120,2346 @@ export const ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             declaredInsertionDirection?: string | undefined;
             purchaseUrl?: string | undefined;
         }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
     };
 }>;
 export type ProjectResetDeliveryChecklistRes = z.infer<typeof ProjectResetDeliveryChecklistResSchema>;
+export const DeliveryVerificationAvailableAssetSchema: z.ZodObject<{
+    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+    ref: z.ZodString;
+    title: z.ZodOptional<z.ZodString>;
+    sourcePath: z.ZodOptional<z.ZodString>;
+    url: z.ZodOptional<z.ZodString>;
+    imageRef: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    kind: "image" | "tool" | "document" | "web";
+    ref: string;
+    url?: string | undefined;
+    title?: string | undefined;
+    sourcePath?: string | undefined;
+    imageRef?: string | undefined;
+}, {
+    kind: "image" | "tool" | "document" | "web";
+    ref: string;
+    url?: string | undefined;
+    title?: string | undefined;
+    sourcePath?: string | undefined;
+    imageRef?: string | undefined;
+}>;
+export type DeliveryVerificationAvailableAsset = z.infer<typeof DeliveryVerificationAvailableAssetSchema>;
+export const ProjectPrepareDeliveryVerificationReqSchema: z.ZodObject<{
+    projectPath: z.ZodString;
+    target: z.ZodDiscriminatedUnion<"group", [z.ZodObject<{
+        group: z.ZodLiteral<"checklist">;
+        itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+    }, "strict", z.ZodTypeAny, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"web-geometry">;
+    }, "strict", z.ZodTypeAny, {
+        group: "web-geometry";
+    }, {
+        group: "web-geometry";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"unverified-pads">;
+    }, "strict", z.ZodTypeAny, {
+        group: "unverified-pads";
+    }, {
+        group: "unverified-pads";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"network-design-risk">;
+    }, "strict", z.ZodTypeAny, {
+        group: "network-design-risk";
+    }, {
+        group: "network-design-risk";
+    }>]>;
+}, "strict", z.ZodTypeAny, {
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    projectPath: string;
+}, {
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    projectPath: string;
+}>;
+export type ProjectPrepareDeliveryVerificationReq = z.infer<typeof ProjectPrepareDeliveryVerificationReqSchema>;
+export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
+    target: z.ZodDiscriminatedUnion<"group", [z.ZodObject<{
+        group: z.ZodLiteral<"checklist">;
+        itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+    }, "strict", z.ZodTypeAny, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"web-geometry">;
+    }, "strict", z.ZodTypeAny, {
+        group: "web-geometry";
+    }, {
+        group: "web-geometry";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"unverified-pads">;
+    }, "strict", z.ZodTypeAny, {
+        group: "unverified-pads";
+    }, {
+        group: "unverified-pads";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"network-design-risk">;
+    }, "strict", z.ZodTypeAny, {
+        group: "network-design-risk";
+    }, {
+        group: "network-design-risk";
+    }>]>;
+    fingerprint: z.ZodString;
+    canVerify: z.ZodBoolean;
+    blockedReason: z.ZodOptional<z.ZodString>;
+    title: z.ZodString;
+    summary: z.ZodString;
+    findings: z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        severity: z.ZodEnum<["error", "warn", "info"]>;
+        ref: z.ZodOptional<z.ZodString>;
+        skuId: z.ZodOptional<z.ZodString>;
+        fieldPath: z.ZodOptional<z.ZodString>;
+        message: z.ZodString;
+        suggestedAction: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        code: string;
+        message: string;
+        severity: "error" | "info" | "warn";
+        ref?: string | undefined;
+        skuId?: string | undefined;
+        suggestedAction?: string | undefined;
+        fieldPath?: string | undefined;
+    }, {
+        code: string;
+        message: string;
+        severity: "error" | "info" | "warn";
+        ref?: string | undefined;
+        skuId?: string | undefined;
+        suggestedAction?: string | undefined;
+        fieldPath?: string | undefined;
+    }>, "many">;
+    pinOrientationAudit: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        ref: z.ZodString;
+        partId: z.ZodOptional<z.ZodString>;
+        skuId: z.ZodOptional<z.ZodString>;
+        displayName: z.ZodString;
+        boardMounting: z.ZodEnum<["on_board", "off_board"]>;
+        hasPinnedContacts: z.ZodBoolean;
+        detectedPinStyle: z.ZodEnum<["right-angle", "straight", "unsoldered", "mixed-or-ambiguous", "unknown"]>;
+        detectedClues: z.ZodArray<z.ZodString, "many">;
+        declaredInsertionDirection: z.ZodOptional<z.ZodString>;
+        riskLevel: z.ZodEnum<["high", "medium", "low"]>;
+        purchaseUrl: z.ZodOptional<z.ZodString>;
+        requiresPhysicalConfirmation: z.ZodBoolean;
+        reason: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        reason: string;
+        ref: string;
+        displayName: string;
+        boardMounting: "off_board" | "on_board";
+        hasPinnedContacts: boolean;
+        detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+        detectedClues: string[];
+        riskLevel: "high" | "low" | "medium";
+        requiresPhysicalConfirmation: boolean;
+        partId?: string | undefined;
+        skuId?: string | undefined;
+        declaredInsertionDirection?: string | undefined;
+        purchaseUrl?: string | undefined;
+    }, {
+        reason: string;
+        ref: string;
+        displayName: string;
+        boardMounting: "off_board" | "on_board";
+        hasPinnedContacts: boolean;
+        detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+        detectedClues: string[];
+        riskLevel: "high" | "low" | "medium";
+        requiresPhysicalConfirmation: boolean;
+        partId?: string | undefined;
+        skuId?: string | undefined;
+        declaredInsertionDirection?: string | undefined;
+        purchaseUrl?: string | undefined;
+    }>, "many">>;
+    /** 针对 B1 网络焊盘 / B2 未核实焊盘 / B3 网表变更的结构化待核对上下文。 */
+    boardContext: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    /** 已归档进只读视觉/文本证据工作区的会话引用（供 inspect_visual_evidence / inspect_text_evidence 消费）。 */
+    researchRef: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    availableAssets: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+        ref: z.ZodString;
+        title: z.ZodOptional<z.ZodString>;
+        sourcePath: z.ZodOptional<z.ZodString>;
+        url: z.ZodOptional<z.ZodString>;
+        imageRef: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        kind: "image" | "tool" | "document" | "web";
+        ref: string;
+        url?: string | undefined;
+        title?: string | undefined;
+        sourcePath?: string | undefined;
+        imageRef?: string | undefined;
+    }, {
+        kind: "image" | "tool" | "document" | "web";
+        ref: string;
+        url?: string | undefined;
+        title?: string | undefined;
+        sourcePath?: string | undefined;
+        imageRef?: string | undefined;
+    }>, "many">;
+    existingHumanConfirmed: z.ZodBoolean;
+    existingAiVerification: z.ZodOptional<z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed"]>;
+        fingerprint: z.ZodString;
+        verifiedAt: z.ZodString;
+        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+        modelId: z.ZodString;
+        summary: z.ZodString;
+        evidences: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+            ref: z.ZodString;
+            title: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+            sha256: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }>, "many">;
+        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            skuId: z.ZodOptional<z.ZodString>;
+            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+            note: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }>, "many">>;
+        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        runId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    title: string;
+    summary: string;
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    fingerprint: string;
+    findings: {
+        code: string;
+        message: string;
+        severity: "error" | "info" | "warn";
+        ref?: string | undefined;
+        skuId?: string | undefined;
+        suggestedAction?: string | undefined;
+        fieldPath?: string | undefined;
+    }[];
+    canVerify: boolean;
+    availableAssets: {
+        kind: "image" | "tool" | "document" | "web";
+        ref: string;
+        url?: string | undefined;
+        title?: string | undefined;
+        sourcePath?: string | undefined;
+        imageRef?: string | undefined;
+    }[];
+    existingHumanConfirmed: boolean;
+    pinOrientationAudit?: {
+        reason: string;
+        ref: string;
+        displayName: string;
+        boardMounting: "off_board" | "on_board";
+        hasPinnedContacts: boolean;
+        detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+        detectedClues: string[];
+        riskLevel: "high" | "low" | "medium";
+        requiresPhysicalConfirmation: boolean;
+        partId?: string | undefined;
+        skuId?: string | undefined;
+        declaredInsertionDirection?: string | undefined;
+        purchaseUrl?: string | undefined;
+    }[] | undefined;
+    blockedReason?: string | undefined;
+    boardContext?: Record<string, unknown> | undefined;
+    researchRef?: string | null | undefined;
+    existingAiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+}, {
+    title: string;
+    summary: string;
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    fingerprint: string;
+    findings: {
+        code: string;
+        message: string;
+        severity: "error" | "info" | "warn";
+        ref?: string | undefined;
+        skuId?: string | undefined;
+        suggestedAction?: string | undefined;
+        fieldPath?: string | undefined;
+    }[];
+    canVerify: boolean;
+    availableAssets: {
+        kind: "image" | "tool" | "document" | "web";
+        ref: string;
+        url?: string | undefined;
+        title?: string | undefined;
+        sourcePath?: string | undefined;
+        imageRef?: string | undefined;
+    }[];
+    existingHumanConfirmed: boolean;
+    pinOrientationAudit?: {
+        reason: string;
+        ref: string;
+        displayName: string;
+        boardMounting: "off_board" | "on_board";
+        hasPinnedContacts: boolean;
+        detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+        detectedClues: string[];
+        riskLevel: "high" | "low" | "medium";
+        requiresPhysicalConfirmation: boolean;
+        partId?: string | undefined;
+        skuId?: string | undefined;
+        declaredInsertionDirection?: string | undefined;
+        purchaseUrl?: string | undefined;
+    }[] | undefined;
+    blockedReason?: string | undefined;
+    boardContext?: Record<string, unknown> | undefined;
+    researchRef?: string | null | undefined;
+    existingAiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+}>;
+export type ProjectPrepareDeliveryVerificationRes = z.infer<typeof ProjectPrepareDeliveryVerificationResSchema>;
+export const DELIVERY_AI_VERIFICATION_ERROR_CODES: readonly ["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"];
+export const DeliveryAiVerificationErrorCodeSchema: z.ZodEnum<["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"]>;
+export type DeliveryAiVerificationErrorCode = z.infer<typeof DeliveryAiVerificationErrorCodeSchema>;
+export const ProjectSubmitDeliveryAiVerificationReqSchema: z.ZodObject<{
+    projectPath: z.ZodString;
+    target: z.ZodDiscriminatedUnion<"group", [z.ZodObject<{
+        group: z.ZodLiteral<"checklist">;
+        itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+    }, "strict", z.ZodTypeAny, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"web-geometry">;
+    }, "strict", z.ZodTypeAny, {
+        group: "web-geometry";
+    }, {
+        group: "web-geometry";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"unverified-pads">;
+    }, "strict", z.ZodTypeAny, {
+        group: "unverified-pads";
+    }, {
+        group: "unverified-pads";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"network-design-risk">;
+    }, "strict", z.ZodTypeAny, {
+        group: "network-design-risk";
+    }, {
+        group: "network-design-risk";
+    }>]>;
+    fingerprint: z.ZodString;
+    verdict: z.ZodEnum<["passed", "failed"]>;
+    verifiedBy: z.ZodDefault<z.ZodEnum<["desktop-ai", "cli-ai"]>>;
+    modelId: z.ZodString;
+    summary: z.ZodString;
+    evidences: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+        ref: z.ZodString;
+        title: z.ZodOptional<z.ZodString>;
+        summary: z.ZodString;
+        sha256: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }>, "many">;
+    moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        ref: z.ZodString;
+        skuId: z.ZodOptional<z.ZodString>;
+        actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+        note: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }>, "many">>;
+    concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    runId: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    summary: string;
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    projectPath: string;
+    verifiedBy: "desktop-ai" | "cli-ai";
+    modelId: string;
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    runId?: string | undefined;
+    moduleOrientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+    concerns?: string[] | undefined;
+}, {
+    summary: string;
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    projectPath: string;
+    modelId: string;
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    runId?: string | undefined;
+    verifiedBy?: "desktop-ai" | "cli-ai" | undefined;
+    moduleOrientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+    concerns?: string[] | undefined;
+}>;
+export type ProjectSubmitDeliveryAiVerificationReq = z.infer<typeof ProjectSubmitDeliveryAiVerificationReqSchema>;
+export const ProjectSubmitDeliveryAiVerificationResSchema: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
+    ok: z.ZodLiteral<true>;
+    target: z.ZodDiscriminatedUnion<"group", [z.ZodObject<{
+        group: z.ZodLiteral<"checklist">;
+        itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+    }, "strict", z.ZodTypeAny, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }, {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"web-geometry">;
+    }, "strict", z.ZodTypeAny, {
+        group: "web-geometry";
+    }, {
+        group: "web-geometry";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"unverified-pads">;
+    }, "strict", z.ZodTypeAny, {
+        group: "unverified-pads";
+    }, {
+        group: "unverified-pads";
+    }>, z.ZodObject<{
+        group: z.ZodLiteral<"network-design-risk">;
+    }, "strict", z.ZodTypeAny, {
+        group: "network-design-risk";
+    }, {
+        group: "network-design-risk";
+    }>]>;
+    record: z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed"]>;
+        fingerprint: z.ZodString;
+        verifiedAt: z.ZodString;
+        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+        modelId: z.ZodString;
+        summary: z.ZodString;
+        evidences: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+            ref: z.ZodString;
+            title: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+            sha256: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }>, "many">;
+        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            skuId: z.ZodOptional<z.ZodString>;
+            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+            note: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }>, "many">>;
+        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        runId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }>;
+    checklistReport: z.ZodObject<{
+        schemaVersion: z.ZodLiteral<1>;
+        ready: z.ZodBoolean;
+        verdict: z.ZodEnum<["ready", "blocked", "failed"]>;
+        deliveryFingerprint: z.ZodString;
+        staleConfirmationIds: z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">;
+        staleAiVerificationIds: z.ZodDefault<z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">>;
+        summary: z.ZodObject<{
+            total: z.ZodNumber;
+            passed: z.ZodNumber;
+            failed: z.ZodNumber;
+            blocked: z.ZodNumber;
+            needsConfirmation: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        }, {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        }>;
+        pinOrientationAudit: z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            partId: z.ZodOptional<z.ZodString>;
+            skuId: z.ZodOptional<z.ZodString>;
+            displayName: z.ZodString;
+            boardMounting: z.ZodEnum<["on_board", "off_board"]>;
+            hasPinnedContacts: z.ZodBoolean;
+            detectedPinStyle: z.ZodEnum<["right-angle", "straight", "unsoldered", "mixed-or-ambiguous", "unknown"]>;
+            detectedClues: z.ZodArray<z.ZodString, "many">;
+            declaredInsertionDirection: z.ZodOptional<z.ZodString>;
+            riskLevel: z.ZodEnum<["high", "medium", "low"]>;
+            purchaseUrl: z.ZodOptional<z.ZodString>;
+            requiresPhysicalConfirmation: z.ZodBoolean;
+            reason: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }, {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }>, "many">;
+        items: z.ZodArray<z.ZodObject<{
+            id: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+            title: z.ZodString;
+            status: z.ZodEnum<["passed", "failed", "blocked", "needs_confirmation"]>;
+            canConfirm: z.ZodBoolean;
+            confirmed: z.ZodBoolean;
+            staleConfirmation: z.ZodBoolean;
+            confirmation: z.ZodOptional<z.ZodObject<{
+                itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+                fingerprint: z.ZodString;
+                confirmedAt: z.ZodString;
+                confirmedBy: z.ZodEnum<["desktop-ui", "cli-user"]>;
+                note: z.ZodString;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+            }, "strict", z.ZodTypeAny, {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            }, {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            }>>;
+            aiVerification: z.ZodOptional<z.ZodObject<{
+                verdict: z.ZodEnum<["passed", "failed"]>;
+                fingerprint: z.ZodString;
+                verifiedAt: z.ZodString;
+                verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                modelId: z.ZodString;
+                summary: z.ZodString;
+                evidences: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                    ref: z.ZodString;
+                    title: z.ZodOptional<z.ZodString>;
+                    summary: z.ZodString;
+                    sha256: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }>, "many">;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+                concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                runId: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }>>;
+            staleAiVerification: z.ZodBoolean;
+            verifiedByTrack: z.ZodEnum<["none", "human", "ai", "both"]>;
+            summary: z.ZodString;
+            findings: z.ZodArray<z.ZodObject<{
+                code: z.ZodString;
+                severity: z.ZodEnum<["error", "warn", "info"]>;
+                ref: z.ZodOptional<z.ZodString>;
+                skuId: z.ZodOptional<z.ZodString>;
+                fieldPath: z.ZodOptional<z.ZodString>;
+                message: z.ZodString;
+                suggestedAction: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }, {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }>, "many">;
+            requiredAction: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }, {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }>, "many">;
+    }, "strict", z.ZodTypeAny, {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+    }, {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
+    }>;
+}, "strict", z.ZodTypeAny, {
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    ok: true;
+    record: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    };
+    checklistReport: {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+    };
+}, {
+    target: {
+        group: "checklist";
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+    } | {
+        group: "web-geometry";
+    } | {
+        group: "unverified-pads";
+    } | {
+        group: "network-design-risk";
+    };
+    ok: true;
+    record: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    };
+    checklistReport: {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
+    };
+}>, z.ZodObject<{
+    ok: z.ZodLiteral<false>;
+    code: z.ZodEnum<["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"]>;
+    message: z.ZodString;
+    checklistReport: z.ZodOptional<z.ZodObject<{
+        schemaVersion: z.ZodLiteral<1>;
+        ready: z.ZodBoolean;
+        verdict: z.ZodEnum<["ready", "blocked", "failed"]>;
+        deliveryFingerprint: z.ZodString;
+        staleConfirmationIds: z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">;
+        staleAiVerificationIds: z.ZodDefault<z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">>;
+        summary: z.ZodObject<{
+            total: z.ZodNumber;
+            passed: z.ZodNumber;
+            failed: z.ZodNumber;
+            blocked: z.ZodNumber;
+            needsConfirmation: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        }, {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        }>;
+        pinOrientationAudit: z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            partId: z.ZodOptional<z.ZodString>;
+            skuId: z.ZodOptional<z.ZodString>;
+            displayName: z.ZodString;
+            boardMounting: z.ZodEnum<["on_board", "off_board"]>;
+            hasPinnedContacts: z.ZodBoolean;
+            detectedPinStyle: z.ZodEnum<["right-angle", "straight", "unsoldered", "mixed-or-ambiguous", "unknown"]>;
+            detectedClues: z.ZodArray<z.ZodString, "many">;
+            declaredInsertionDirection: z.ZodOptional<z.ZodString>;
+            riskLevel: z.ZodEnum<["high", "medium", "low"]>;
+            purchaseUrl: z.ZodOptional<z.ZodString>;
+            requiresPhysicalConfirmation: z.ZodBoolean;
+            reason: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }, {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }>, "many">;
+        items: z.ZodArray<z.ZodObject<{
+            id: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+            title: z.ZodString;
+            status: z.ZodEnum<["passed", "failed", "blocked", "needs_confirmation"]>;
+            canConfirm: z.ZodBoolean;
+            confirmed: z.ZodBoolean;
+            staleConfirmation: z.ZodBoolean;
+            confirmation: z.ZodOptional<z.ZodObject<{
+                itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+                fingerprint: z.ZodString;
+                confirmedAt: z.ZodString;
+                confirmedBy: z.ZodEnum<["desktop-ui", "cli-user"]>;
+                note: z.ZodString;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+            }, "strict", z.ZodTypeAny, {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            }, {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            }>>;
+            aiVerification: z.ZodOptional<z.ZodObject<{
+                verdict: z.ZodEnum<["passed", "failed"]>;
+                fingerprint: z.ZodString;
+                verifiedAt: z.ZodString;
+                verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                modelId: z.ZodString;
+                summary: z.ZodString;
+                evidences: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                    ref: z.ZodString;
+                    title: z.ZodOptional<z.ZodString>;
+                    summary: z.ZodString;
+                    sha256: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }>, "many">;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+                concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                runId: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }>>;
+            staleAiVerification: z.ZodBoolean;
+            verifiedByTrack: z.ZodEnum<["none", "human", "ai", "both"]>;
+            summary: z.ZodString;
+            findings: z.ZodArray<z.ZodObject<{
+                code: z.ZodString;
+                severity: z.ZodEnum<["error", "warn", "info"]>;
+                ref: z.ZodOptional<z.ZodString>;
+                skuId: z.ZodOptional<z.ZodString>;
+                fieldPath: z.ZodOptional<z.ZodString>;
+                message: z.ZodString;
+                suggestedAction: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }, {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }>, "many">;
+            requiredAction: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }, {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }>, "many">;
+    }, "strict", z.ZodTypeAny, {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+    }, {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    code: "DELIVERY_FINGERPRINT_MISMATCH" | "AI_VERIFICATION_SUMMARY_TOO_SHORT" | "AI_VERIFICATION_EVIDENCE_REQUIRED" | "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "WEB_GEOMETRY_NOT_REQUIRED" | "DELIVERY_ITEM_HARD_FAILED" | "DELIVERY_ITEM_NOT_CONFIRMABLE" | "DELIVERY_PIN_ORIENTATION_INCOMPLETE" | "UNVERIFIED_PADS_NOT_REQUIRED";
+    message: string;
+    ok: false;
+    checklistReport?: {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+    } | undefined;
+}, {
+    code: "DELIVERY_FINGERPRINT_MISMATCH" | "AI_VERIFICATION_SUMMARY_TOO_SHORT" | "AI_VERIFICATION_EVIDENCE_REQUIRED" | "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "WEB_GEOMETRY_NOT_REQUIRED" | "DELIVERY_ITEM_HARD_FAILED" | "DELIVERY_ITEM_NOT_CONFIRMABLE" | "DELIVERY_PIN_ORIENTATION_INCOMPLETE" | "UNVERIFIED_PADS_NOT_REQUIRED";
+    message: string;
+    ok: false;
+    checklistReport?: {
+        summary: {
+            total: number;
+            passed: number;
+            failed: number;
+            blocked: number;
+            needsConfirmation: number;
+        };
+        items: {
+            id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            title: string;
+            summary: string;
+            findings: {
+                code: string;
+                message: string;
+                severity: "error" | "info" | "warn";
+                ref?: string | undefined;
+                skuId?: string | undefined;
+                suggestedAction?: string | undefined;
+                fieldPath?: string | undefined;
+            }[];
+            staleAiVerification: boolean;
+            confirmed: boolean;
+            verifiedByTrack: "none" | "both" | "ai" | "human";
+            canConfirm: boolean;
+            staleConfirmation: boolean;
+            requiredAction: string;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            confirmation?: {
+                note: string;
+                fingerprint: string;
+                itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+                confirmedAt: string;
+                confirmedBy: "desktop-ui" | "cli-user";
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+            } | undefined;
+        }[];
+        schemaVersion: 1;
+        verdict: "failed" | "blocked" | "ready";
+        ready: boolean;
+        deliveryFingerprint: string;
+        staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+        pinOrientationAudit: {
+            reason: string;
+            ref: string;
+            displayName: string;
+            boardMounting: "off_board" | "on_board";
+            hasPinnedContacts: boolean;
+            detectedPinStyle: "unknown" | "straight" | "right-angle" | "unsoldered" | "mixed-or-ambiguous";
+            detectedClues: string[];
+            riskLevel: "high" | "low" | "medium";
+            requiresPhysicalConfirmation: boolean;
+            partId?: string | undefined;
+            skuId?: string | undefined;
+            declaredInsertionDirection?: string | undefined;
+            purchaseUrl?: string | undefined;
+        }[];
+        staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
+    } | undefined;
+}>]>;
+export type ProjectSubmitDeliveryAiVerificationRes = z.infer<typeof ProjectSubmitDeliveryAiVerificationResSchema>;
+/** Agent 工具 prepare_delivery_verification 的扁平参数契约（与 PRODUCT_TOOL_RECOVERY_SCOPES 对齐）。 */
+export const DeliveryVerificationToolPrepareInputSchema: z.ZodEffects<z.ZodObject<{
+    target_group: z.ZodEnum<["checklist", "web-geometry", "unverified-pads", "network-design-risk"]>;
+    item_id: z.ZodOptional<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>>;
+}, "strict", z.ZodTypeAny, {
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+}, {
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+}>, {
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+}, {
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+}>;
+export type DeliveryVerificationToolPrepareInput = z.infer<typeof DeliveryVerificationToolPrepareInputSchema>;
+/** Agent 工具 submit_delivery_ai_verification 的扁平参数契约（modelId / verifiedBy 由宿主注入，模型不可自填）。 */
+export const DeliveryVerificationToolSubmitInputSchema: z.ZodEffects<z.ZodObject<{
+    target_group: z.ZodEnum<["checklist", "web-geometry", "unverified-pads", "network-design-risk"]>;
+    item_id: z.ZodOptional<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>>;
+    fingerprint: z.ZodString;
+    verdict: z.ZodEnum<["passed", "failed"]>;
+    summary: z.ZodString;
+    evidences: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+        ref: z.ZodString;
+        title: z.ZodOptional<z.ZodString>;
+        summary: z.ZodString;
+        sha256: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }>, "many">;
+    module_orientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        ref: z.ZodString;
+        skuId: z.ZodOptional<z.ZodString>;
+        actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+        note: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }>, "many">>;
+    concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+}, "strict", z.ZodTypeAny, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    concerns?: string[] | undefined;
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+    module_orientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+}, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    concerns?: string[] | undefined;
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+    module_orientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+}>, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    concerns?: string[] | undefined;
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+    module_orientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+}, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    concerns?: string[] | undefined;
+    item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
+    module_orientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+}>;
+export type DeliveryVerificationToolSubmitInput = z.infer<typeof DeliveryVerificationToolSubmitInputSchema>;
 }
 
 declare module 'cli-core:shared/ipc/project-evidence' {
@@ -54860,15 +57940,207 @@ export const BoardNetworkDesignStateSchema: z.ZodObject<{
     signatures: z.ZodRecord<z.ZodString, z.ZodString>;
 } & {
     staleNetworkIds: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
-    manufacturingOverride: z.ZodOptional<z.ZodObject<{
+    manufacturingOverride: z.ZodOptional<z.ZodEffects<z.ZodObject<{
         designDigest: z.ZodString;
-        acknowledgedAt: z.ZodString;
+        acknowledgedAt: z.ZodOptional<z.ZodString>;
+        acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
     }, "strict", z.ZodTypeAny, {
         designDigest: string;
-        acknowledgedAt: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
     }, {
         designDigest: string;
-        acknowledgedAt: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }>, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
     }>>;
 }, "strict", z.ZodTypeAny, {
     digest: string;
@@ -54876,7 +58148,31 @@ export const BoardNetworkDesignStateSchema: z.ZodObject<{
     staleNetworkIds: string[];
     manufacturingOverride?: {
         designDigest: string;
-        acknowledgedAt: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
     } | undefined;
 }, {
     digest: string;
@@ -54884,7 +58180,31 @@ export const BoardNetworkDesignStateSchema: z.ZodObject<{
     staleNetworkIds?: string[] | undefined;
     manufacturingOverride?: {
         designDigest: string;
-        acknowledgedAt: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
     } | undefined;
 }>;
 export type BoardNetworkDesignState = z.infer<typeof BoardNetworkDesignStateSchema>;
@@ -54943,15 +58263,207 @@ const BoardObjectSchema: z.ZodObject<{
         signatures: z.ZodRecord<z.ZodString, z.ZodString>;
     } & {
         staleNetworkIds: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
-        manufacturingOverride: z.ZodOptional<z.ZodObject<{
+        manufacturingOverride: z.ZodOptional<z.ZodEffects<z.ZodObject<{
             designDigest: z.ZodString;
-            acknowledgedAt: z.ZodString;
+            acknowledgedAt: z.ZodOptional<z.ZodString>;
+            acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+            aiVerification: z.ZodOptional<z.ZodObject<{
+                verdict: z.ZodEnum<["passed", "failed"]>;
+                fingerprint: z.ZodString;
+                verifiedAt: z.ZodString;
+                verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                modelId: z.ZodString;
+                summary: z.ZodString;
+                evidences: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                    ref: z.ZodString;
+                    title: z.ZodOptional<z.ZodString>;
+                    summary: z.ZodString;
+                    sha256: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }>, "many">;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+                concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                runId: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }>>;
         }, "strict", z.ZodTypeAny, {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         }, {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
+        }>, {
+            designDigest: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
+        }, {
+            designDigest: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         }>>;
     }, "strict", z.ZodTypeAny, {
         digest: string;
@@ -54959,7 +58471,31 @@ const BoardObjectSchema: z.ZodObject<{
         staleNetworkIds: string[];
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     }, {
         digest: string;
@@ -54967,7 +58503,31 @@ const BoardObjectSchema: z.ZodObject<{
         staleNetworkIds?: string[] | undefined;
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     }>>;
     /** Derived snapshot for Worker/DRC（只含成板读取段 boardDesignConstraintFacts）；design/constraints.json remains authoritative. */
@@ -69357,7 +72917,31 @@ const BoardObjectSchema: z.ZodObject<{
         staleNetworkIds: string[];
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     } | undefined;
     designConstraints?: {
@@ -70940,7 +74524,31 @@ const BoardObjectSchema: z.ZodObject<{
         staleNetworkIds?: string[] | undefined;
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     } | undefined;
     designConstraints?: {
@@ -71584,15 +75192,207 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         signatures: z.ZodRecord<z.ZodString, z.ZodString>;
     } & {
         staleNetworkIds: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
-        manufacturingOverride: z.ZodOptional<z.ZodObject<{
+        manufacturingOverride: z.ZodOptional<z.ZodEffects<z.ZodObject<{
             designDigest: z.ZodString;
-            acknowledgedAt: z.ZodString;
+            acknowledgedAt: z.ZodOptional<z.ZodString>;
+            acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+            aiVerification: z.ZodOptional<z.ZodObject<{
+                verdict: z.ZodEnum<["passed", "failed"]>;
+                fingerprint: z.ZodString;
+                verifiedAt: z.ZodString;
+                verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                modelId: z.ZodString;
+                summary: z.ZodString;
+                evidences: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                    ref: z.ZodString;
+                    title: z.ZodOptional<z.ZodString>;
+                    summary: z.ZodString;
+                    sha256: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }, {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }>, "many">;
+                moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    ref: z.ZodString;
+                    skuId: z.ZodOptional<z.ZodString>;
+                    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                    note: z.ZodOptional<z.ZodString>;
+                }, "strict", z.ZodTypeAny, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }, {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }>, "many">>;
+                concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                runId: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }, {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            }>>;
         }, "strict", z.ZodTypeAny, {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         }, {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
+        }>, {
+            designDigest: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
+        }, {
+            designDigest: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         }>>;
     }, "strict", z.ZodTypeAny, {
         digest: string;
@@ -71600,7 +75400,31 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         staleNetworkIds: string[];
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     }, {
         digest: string;
@@ -71608,7 +75432,31 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         staleNetworkIds?: string[] | undefined;
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     }>>;
     /** Derived snapshot for Worker/DRC（只含成板读取段 boardDesignConstraintFacts）；design/constraints.json remains authoritative. */
@@ -85998,7 +89846,31 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         staleNetworkIds: string[];
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     } | undefined;
     designConstraints?: {
@@ -87581,7 +91453,31 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         staleNetworkIds?: string[] | undefined;
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     } | undefined;
     designConstraints?: {
@@ -88576,7 +92472,31 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         staleNetworkIds: string[];
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     } | undefined;
     designConstraints?: {
@@ -90159,7 +94079,31 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         staleNetworkIds?: string[] | undefined;
         manufacturingOverride?: {
             designDigest: string;
-            acknowledgedAt: string;
+            acknowledgedAt?: string | undefined;
+            aiVerification?: {
+                summary: string;
+                fingerprint: string;
+                verdict: "passed" | "failed";
+                verifiedAt: string;
+                verifiedBy: "desktop-ai" | "cli-ai";
+                modelId: string;
+                evidences: {
+                    kind: "image" | "tool" | "document" | "web";
+                    summary: string;
+                    ref: string;
+                    sha256?: string | undefined;
+                    title?: string | undefined;
+                }[];
+                runId?: string | undefined;
+                moduleOrientations?: {
+                    ref: string;
+                    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                    note?: string | undefined;
+                    skuId?: string | undefined;
+                }[] | undefined;
+                concerns?: string[] | undefined;
+            } | undefined;
+            acknowledgedBy?: "user-interface" | undefined;
         } | undefined;
     } | undefined;
     designConstraints?: {
@@ -95334,6 +99278,820 @@ export function networkDesignDocumentFromBoardNetlist(value: unknown): NetworkDe
 export const EMPTY_BOARD_NETLIST: BoardNetlist;
 }
 
+declare module 'cli-core:shared/models/board-network-risk' {
+/**
+ * [INPUT]: 依赖 zod 与 delivery-ai-verification 的双轨验证结构（AiVerificationRecordSchema、DELIVERY_VERIFICATION_FINGERPRINT_PATTERN、DeliveryVerificationTrackSchema、resolveVerifiedByTrack）。
+ * [OUTPUT]: 对外提供 B3（网表变更风险）双轨确认唯一合同：BoardNetworkManufacturingOverrideSchema（100% 向后兼容旧 { designDigest, acknowledgedAt }）、NetworkDesignRiskVerificationState、networkDesignRiskVerificationState、applyHumanNetworkDesignRiskOverride、applyAiNetworkDesignRiskVerification、resetNetworkDesignRiskOverride，以及专用 IPC 通道请求/回执 Schema（BoardAcknowledgeNetworkDesignRiskReq/ResSchema、BoardResetNetworkDesignRiskReq/ResSchema）。
+ * [POS]: shared/models 的网表变更风险确认纯合同叶子；被 board.ts（BoardNetworkDesignStateSchema）、主进程专用服务 board-network-risk-confirmation、StageMakePage 与 cli-core 共同消费。AI 事务禁止直接修改 board.json#networkDesign.manufacturingOverride，必须走专用通道。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { z } from 'cli-core:zod/index';
+import { type AiVerificationRecord, type DeliveryVerificationTrack, type DeliveryVerifiedByTrack } from 'cli-core:shared/models/delivery-ai-verification';
+/**
+ * 写入 board.json#networkDesign.manufacturingOverride 的双轨记录：
+ * - 向后兼容旧文件仅含 `{ designDigest, acknowledgedAt }`（无 acknowledgedBy 视为人工确认）；
+ * - 支持仅含 `aiVerification`（通过时放行，不通过时持久化展示但继续阻断）；
+ * - 支持人工与 AI 双轨共存；网表摘要一变即自动失效。
+ */
+export const BoardNetworkManufacturingOverrideSchema: z.ZodEffects<z.ZodObject<{
+    designDigest: z.ZodString;
+    acknowledgedAt: z.ZodOptional<z.ZodString>;
+    acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+    aiVerification: z.ZodOptional<z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed"]>;
+        fingerprint: z.ZodString;
+        verifiedAt: z.ZodString;
+        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+        modelId: z.ZodString;
+        summary: z.ZodString;
+        evidences: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+            ref: z.ZodString;
+            title: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+            sha256: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }>, "many">;
+        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            skuId: z.ZodOptional<z.ZodString>;
+            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+            note: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }>, "many">>;
+        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        runId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    designDigest: string;
+    acknowledgedAt?: string | undefined;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acknowledgedBy?: "user-interface" | undefined;
+}, {
+    designDigest: string;
+    acknowledgedAt?: string | undefined;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acknowledgedBy?: "user-interface" | undefined;
+}>, {
+    designDigest: string;
+    acknowledgedAt?: string | undefined;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acknowledgedBy?: "user-interface" | undefined;
+}, {
+    designDigest: string;
+    acknowledgedAt?: string | undefined;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acknowledgedBy?: "user-interface" | undefined;
+}>;
+export type BoardNetworkManufacturingOverride = z.infer<typeof BoardNetworkManufacturingOverrideSchema>;
+export type NetworkDesignRiskVerificationState = {
+    currentDigest: string;
+    staleNetworkIds: string[];
+    /** 网表相对板图存在过期网络，制造/交付前需要人工确认或 AI 验证通过。 */
+    required: boolean;
+    /** 人工确认或 AI 验证通过且绑定当前网表摘要时放行（人类优先）。 */
+    overrideValid: boolean;
+    humanAcknowledged: boolean;
+    acknowledgedAt?: string;
+    /** 绑定当前网表摘要的 AI 验证记录（无论通过还是不通过均返回供界面展示）。 */
+    aiVerification?: AiVerificationRecord;
+    /** 曾有人工确认但网表摘要已变（失配失效）。 */
+    stale?: boolean;
+    /** 曾有 AI 验证但网表摘要已变（失配失效）。 */
+    staleAiVerification?: boolean;
+    verifiedByTrack: DeliveryVerifiedByTrack;
+};
+export function networkDesignRiskVerificationState(staleness: {
+    currentDigest: string;
+    staleNetworkIds: readonly string[];
+}, override: BoardNetworkManufacturingOverride | null | undefined): NetworkDesignRiskVerificationState;
+/** 人工确认当前网表变更风险：保留同摘要下已有 AI 验证记录，签发人工确认时间戳与来源。 */
+export function applyHumanNetworkDesignRiskOverride(existing: BoardNetworkManufacturingOverride | null | undefined, currentDigest: string, now?: () => Date): BoardNetworkManufacturingOverride;
+/** 写入当前网表变更风险的 AI 验证记录：保留同摘要下已有人工确认，绝不伪造人工字段。 */
+export function applyAiNetworkDesignRiskVerification(existing: BoardNetworkManufacturingOverride | null | undefined, currentDigest: string, aiVerification: AiVerificationRecord): BoardNetworkManufacturingOverride;
+/** 按轨道重置网表变更风险确认：human / ai / all；若两侧均清空返回 undefined 以便从 board.json 移除字段。 */
+export function resetNetworkDesignRiskOverride(existing: BoardNetworkManufacturingOverride | null | undefined, currentDigest: string, track?: DeliveryVerificationTrack): BoardNetworkManufacturingOverride | undefined;
+/** 交付页专用人工确认通道：替代原先前端裸写 ipc.board.save，主进程重算网表摘要一致才落盘。 */
+export const BoardAcknowledgeNetworkDesignRiskReqSchema: z.ZodObject<{
+    projectPath: z.ZodString;
+    designDigest: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    designDigest: string;
+    projectPath: string;
+}, {
+    designDigest: string;
+    projectPath: string;
+}>;
+export type BoardAcknowledgeNetworkDesignRiskReq = z.infer<typeof BoardAcknowledgeNetworkDesignRiskReqSchema>;
+export const BoardAcknowledgeNetworkDesignRiskResSchema: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
+    ok: z.ZodLiteral<true>;
+    override: z.ZodEffects<z.ZodObject<{
+        designDigest: z.ZodString;
+        acknowledgedAt: z.ZodOptional<z.ZodString>;
+        acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
+    }, "strict", z.ZodTypeAny, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }>, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }>;
+}, "strict", z.ZodTypeAny, {
+    ok: true;
+    override: {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    };
+}, {
+    ok: true;
+    override: {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    };
+}>, z.ZodObject<{
+    ok: z.ZodLiteral<false>;
+    code: z.ZodEnum<["BOARD_REQUIRED", "NETLIST_REQUIRED", "NETWORK_DESIGN_NOT_STALE", "NETWORK_DESIGN_CHANGED"]>;
+    message: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    code: "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "NETWORK_DESIGN_CHANGED";
+    message: string;
+    ok: false;
+}, {
+    code: "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "NETWORK_DESIGN_CHANGED";
+    message: string;
+    ok: false;
+}>]>;
+export type BoardAcknowledgeNetworkDesignRiskRes = z.infer<typeof BoardAcknowledgeNetworkDesignRiskResSchema>;
+export const BoardResetNetworkDesignRiskReqSchema: z.ZodObject<{
+    projectPath: z.ZodString;
+    track: z.ZodDefault<z.ZodEnum<["human", "ai", "all"]>>;
+}, "strict", z.ZodTypeAny, {
+    track: "all" | "ai" | "human";
+    projectPath: string;
+}, {
+    projectPath: string;
+    track?: "all" | "ai" | "human" | undefined;
+}>;
+export type BoardResetNetworkDesignRiskReq = z.infer<typeof BoardResetNetworkDesignRiskReqSchema>;
+export const BoardResetNetworkDesignRiskResSchema: z.ZodObject<{
+    ok: z.ZodLiteral<true>;
+    override: z.ZodNullable<z.ZodEffects<z.ZodObject<{
+        designDigest: z.ZodString;
+        acknowledgedAt: z.ZodOptional<z.ZodString>;
+        acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
+    }, "strict", z.ZodTypeAny, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }>, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }, {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    ok: true;
+    override: {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    } | null;
+}, {
+    ok: true;
+    override: {
+        designDigest: string;
+        acknowledgedAt?: string | undefined;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acknowledgedBy?: "user-interface" | undefined;
+    } | null;
+}>;
+export type BoardResetNetworkDesignRiskRes = z.infer<typeof BoardResetNetworkDesignRiskResSchema>;
+}
+
 declare module 'cli-core:shared/models/board-outline' {
 /**
  * [INPUT]: 依赖 zod。
@@ -95662,17 +100420,19 @@ export {};
 
 declare module 'cli-core:shared/models/board-unverified-pad-acceptance' {
 /**
- * [INPUT]: 依赖 zod、Board 元件与 board-pad-fingerprint 的焊盘本体几何元组/指纹；哪些器件属于旧版内置 profile（superseded）由桌面
+ * [INPUT]: 依赖 zod、Board 元件、board-pad-fingerprint 的焊盘本体几何元组/指纹与 delivery-ai-verification 的双轨验证契约；哪些器件属于旧版内置 profile（superseded）由桌面
  *          唯一判定（desktop board-nominal-geometry.inspectUnverifiedPadGeometry）补充，名义/估计几何判定由本文件提供单一纯函数真相源。
- * [OUTPUT]: 对外提供纯焊盘来源判定 hasNominalPadGeometry、inspectNominalAndEstimatedPadGeometry（供桌面与 CLI 离线共用），以及用户“已知晓、按现有焊盘打板”的确认合同：固定路径 UNVERIFIED_PAD_ACCEPTANCE_PATH（board/unverified-pad-acceptance.json）、
+ * [OUTPUT]: 对外提供纯焊盘来源判定 hasNominalPadGeometry、inspectNominalAndEstimatedPadGeometry（供桌面与 CLI 离线共用），以及双轨“知晓/AI 验证按现有焊盘打板”合同：固定路径 UNVERIFIED_PAD_ACCEPTANCE_PATH（board/unverified-pad-acceptance.json）、
  *           可知晓的种类 UNVERIFIED_PAD_ACCEPTABLE_KINDS（nominal/estimated）、板上清单 unverifiedPadAcceptanceItems、几何指纹
  *           unverifiedPadAcceptanceFingerprint（覆盖位号、元件身份、种类与这些焊盘的本体局部几何；器件移动旋转不失效）、
- *           记录 UnverifiedPadAcceptanceRecordSchema、状态判定 unverifiedPadAcceptanceState，以及打板页 IPC 的请求/回执 Schema。
- * [POS]: shared/models 的“未核实焊盘判定与用户知晓放行”合同（2026-11-18）。分层：名义/估计焊盘只依赖 Board 字段，留在 shared 供桌面与 CLI 共用；
- *        superseded（旧版内置封装）依赖桌面内置制造 profile 版本表，由 desktop 补充判定且不给“知晓”（只能重新生成）。确认只能由界面写入，焊盘一变指纹失配即失效。
+ *           双轨记录 UnverifiedPadAcceptanceRecordSchema（兼容旧仅人工知晓 JSON）、双轨状态判定 unverifiedPadAcceptanceState、
+ *           记录变更纯函数（applyHumanUnverifiedPadAcceptance / applyAiUnverifiedPadVerification / resetUnverifiedPadAcceptanceRecord），以及打板页确认/重置 IPC 的请求/回执 Schema。
+ * [POS]: shared/models 的“未核实焊盘判定与双轨知晓放行”合同（2026-11-18，双轨升级）。分层：名义/估计焊盘只依赖 Board 字段，留在 shared 供桌面与 CLI 共用；
+ *        superseded（旧版内置封装）依赖桌面内置制造 profile 版本表，由 desktop 补充判定且人工与 AI 均不可绕过（只能重新生成）。文件对 AI 项目事务只读，焊盘一变指纹失配即失效。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
+import { type AiVerificationRecord, type DeliveryVerificationTrack, type DeliveryVerifiedByTrack } from 'cli-core:shared/models/delivery-ai-verification';
 import type { Board, BoardComponent, BoardComponentManufacturing } from 'cli-core:shared/models/board';
 export const UNVERIFIED_PAD_ACCEPTANCE_PATH: "board/unverified-pad-acceptance.json";
 /** 判断板上元件是否仍使用名义几何（缺几何来源、目录封装尺寸未知或制造状态未 resolved），桌面与 CLI 共用。 */
@@ -95712,13 +100472,103 @@ export function unverifiedPadAcceptanceItems(board: Pick<Board, 'components'>, c
  * 器件在板上移动或旋转不改变指纹；焊盘改了、换了元件、多了/少了未核实器件都会失配。
  */
 export function unverifiedPadAcceptanceFingerprint(board: Pick<Board, 'components'>, items: readonly UnverifiedPadAcceptanceItem[]): string;
-export const UnverifiedPadAcceptanceRecordSchema: z.ZodObject<{
+export const UnverifiedPadAcceptanceRecordSchema: z.ZodEffects<z.ZodObject<{
     version: z.ZodLiteral<1>;
     /** 确认时的几何指纹；与当前板图不一致即失效。 */
     fingerprint: z.ZodString;
-    acceptedAt: z.ZodString;
-    /** 只能来自打板页界面操作。 */
-    acceptedBy: z.ZodLiteral<"user-interface">;
+    acceptedAt: z.ZodOptional<z.ZodString>;
+    /** 人工知晓只能来自打板页界面操作。 */
+    acceptedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+    /** 受控 AI 验证记录（通过时放行，不通过时持久化展示但继续阻断）。 */
+    aiVerification: z.ZodOptional<z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed"]>;
+        fingerprint: z.ZodString;
+        verifiedAt: z.ZodString;
+        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+        modelId: z.ZodString;
+        summary: z.ZodString;
+        evidences: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+            ref: z.ZodString;
+            title: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+            sha256: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }>, "many">;
+        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            skuId: z.ZodOptional<z.ZodString>;
+            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+            note: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }>, "many">>;
+        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        runId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }>>;
     items: z.ZodArray<z.ZodObject<{
         ref: z.ZodString;
         part: z.ZodString;
@@ -95744,8 +100594,31 @@ export const UnverifiedPadAcceptanceRecordSchema: z.ZodObject<{
         padIds: string[];
     }[];
     fingerprint: string;
-    acceptedAt: string;
-    acceptedBy: "user-interface";
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acceptedAt?: string | undefined;
+    acceptedBy?: "user-interface" | undefined;
 }, {
     version: 1;
     items: {
@@ -95755,21 +100628,126 @@ export const UnverifiedPadAcceptanceRecordSchema: z.ZodObject<{
         padIds: string[];
     }[];
     fingerprint: string;
-    acceptedAt: string;
-    acceptedBy: "user-interface";
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acceptedAt?: string | undefined;
+    acceptedBy?: "user-interface" | undefined;
+}>, {
+    version: 1;
+    items: {
+        kind: "nominal" | "estimated";
+        ref: string;
+        part: string;
+        padIds: string[];
+    }[];
+    fingerprint: string;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acceptedAt?: string | undefined;
+    acceptedBy?: "user-interface" | undefined;
+}, {
+    version: 1;
+    items: {
+        kind: "nominal" | "estimated";
+        ref: string;
+        part: string;
+        padIds: string[];
+    }[];
+    fingerprint: string;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    acceptedAt?: string | undefined;
+    acceptedBy?: "user-interface" | undefined;
 }>;
 export type UnverifiedPadAcceptanceRecord = z.infer<typeof UnverifiedPadAcceptanceRecordSchema>;
 export type UnverifiedPadAcceptanceState = {
-    /** 板上有名义/估计焊盘，下单前需要用户知晓（或补资料重新生成）。 */
+    /** 板上有名义/估计焊盘，下单前需要人工知晓或 AI 验证通过（或补资料重新生成）。 */
     required: boolean;
-    /** 已有与当前指纹一致的知晓记录。 */
+    /** 已有与当前指纹一致的有效人工知晓或 AI 通过验证（人类优先）。 */
     accepted: boolean;
+    /** 已有与当前指纹一致的人工知晓记录。 */
+    humanAccepted: boolean;
+    acceptedAt?: string;
+    /** 与当前指纹一致的 AI 验证记录（无论 passed 或 failed 均返回供展示）。 */
+    aiVerification?: AiVerificationRecord;
     fingerprint: string;
     items: UnverifiedPadAcceptanceItem[];
     /** 有记录但焊盘后来又改了（指纹失配）。 */
     stale?: boolean;
+    /** 有 AI 验证记录但焊盘后来又改了（指纹失配）。 */
+    staleAiVerification?: boolean;
+    verifiedByTrack: DeliveryVerifiedByTrack;
 };
 export function unverifiedPadAcceptanceState(board: Pick<Board, 'components'>, candidates: readonly UnverifiedPadCandidate[], record: UnverifiedPadAcceptanceRecord | null | undefined): UnverifiedPadAcceptanceState;
+/** 构造人工知晓后的落盘记录：保留同指纹下已有的 AI 验证记录。 */
+export function applyHumanUnverifiedPadAcceptance(existing: UnverifiedPadAcceptanceRecord | null | undefined, state: Pick<UnverifiedPadAcceptanceState, 'fingerprint' | 'items'>, now?: () => Date): UnverifiedPadAcceptanceRecord;
+/** 构造 AI 验证后的落盘记录：保留同指纹下已有的人工知晓，绝不伪造人工字段。 */
+export function applyAiUnverifiedPadVerification(existing: UnverifiedPadAcceptanceRecord | null | undefined, state: Pick<UnverifiedPadAcceptanceState, 'fingerprint' | 'items'>, aiVerification: AiVerificationRecord): UnverifiedPadAcceptanceRecord;
+/** 按轨道重置未核实焊盘确认：human / ai / all；若两侧均清空返回 null 以便删除文件。 */
+export function resetUnverifiedPadAcceptanceRecord(existing: UnverifiedPadAcceptanceRecord | null | undefined, fingerprint: string, track?: DeliveryVerificationTrack): UnverifiedPadAcceptanceRecord | null;
 /** 打板页“我已知晓，按现在的焊盘打板”：请求携带界面所见指纹，主进程按当前板图重算一致才写记录。 */
 export const BoardAcceptUnverifiedPadsReqSchema: z.ZodObject<{
     projectPath: z.ZodString;
@@ -95784,13 +100762,103 @@ export const BoardAcceptUnverifiedPadsReqSchema: z.ZodObject<{
 export type BoardAcceptUnverifiedPadsReq = z.infer<typeof BoardAcceptUnverifiedPadsReqSchema>;
 export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
     ok: z.ZodLiteral<true>;
-    record: z.ZodObject<{
+    record: z.ZodEffects<z.ZodObject<{
         version: z.ZodLiteral<1>;
         /** 确认时的几何指纹；与当前板图不一致即失效。 */
         fingerprint: z.ZodString;
-        acceptedAt: z.ZodString;
-        /** 只能来自打板页界面操作。 */
-        acceptedBy: z.ZodLiteral<"user-interface">;
+        acceptedAt: z.ZodOptional<z.ZodString>;
+        /** 人工知晓只能来自打板页界面操作。 */
+        acceptedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+        /** 受控 AI 验证记录（通过时放行，不通过时持久化展示但继续阻断）。 */
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
         items: z.ZodArray<z.ZodObject<{
             ref: z.ZodString;
             part: z.ZodString;
@@ -95816,8 +100884,31 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             padIds: string[];
         }[];
         fingerprint: string;
-        acceptedAt: string;
-        acceptedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
     }, {
         version: 1;
         items: {
@@ -95827,8 +100918,99 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             padIds: string[];
         }[];
         fingerprint: string;
-        acceptedAt: string;
-        acceptedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    }>, {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    }, {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
     }>;
 }, "strict", z.ZodTypeAny, {
     ok: true;
@@ -95841,8 +101023,31 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             padIds: string[];
         }[];
         fingerprint: string;
-        acceptedAt: string;
-        acceptedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
     };
 }, {
     ok: true;
@@ -95855,8 +101060,31 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             padIds: string[];
         }[];
         fingerprint: string;
-        acceptedAt: string;
-        acceptedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
     };
 }>, z.ZodObject<{
     ok: z.ZodLiteral<false>;
@@ -95872,22 +101100,363 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
     ok: false;
 }>]>;
 export type BoardAcceptUnverifiedPadsRes = z.infer<typeof BoardAcceptUnverifiedPadsResSchema>;
+export const BoardResetUnverifiedPadsReqSchema: z.ZodObject<{
+    projectPath: z.ZodString;
+    track: z.ZodDefault<z.ZodEnum<["human", "ai", "all"]>>;
+}, "strict", z.ZodTypeAny, {
+    track: "all" | "ai" | "human";
+    projectPath: string;
+}, {
+    projectPath: string;
+    track?: "all" | "ai" | "human" | undefined;
+}>;
+export type BoardResetUnverifiedPadsReq = z.infer<typeof BoardResetUnverifiedPadsReqSchema>;
+export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
+    ok: z.ZodLiteral<true>;
+    record: z.ZodNullable<z.ZodEffects<z.ZodObject<{
+        version: z.ZodLiteral<1>;
+        /** 确认时的几何指纹；与当前板图不一致即失效。 */
+        fingerprint: z.ZodString;
+        acceptedAt: z.ZodOptional<z.ZodString>;
+        /** 人工知晓只能来自打板页界面操作。 */
+        acceptedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+        /** 受控 AI 验证记录（通过时放行，不通过时持久化展示但继续阻断）。 */
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
+        items: z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            part: z.ZodString;
+            kind: z.ZodEnum<["nominal", "estimated"]>;
+            padIds: z.ZodArray<z.ZodString, "many">;
+        }, "strict", z.ZodTypeAny, {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }, {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }>, "many">;
+    }, "strict", z.ZodTypeAny, {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    }, {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    }>, {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    }, {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    ok: true;
+    record: {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    } | null;
+}, {
+    ok: true;
+    record: {
+        version: 1;
+        items: {
+            kind: "nominal" | "estimated";
+            ref: string;
+            part: string;
+            padIds: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        acceptedAt?: string | undefined;
+        acceptedBy?: "user-interface" | undefined;
+    } | null;
+}>;
+export type BoardResetUnverifiedPadsRes = z.infer<typeof BoardResetUnverifiedPadsResSchema>;
 }
 
 declare module 'cli-core:shared/models/board-web-geometry' {
 /**
- * [INPUT]: 依赖 zod 与 Board 元件的 manufacturing.webGeometry（焊盘来自网络尺寸图/规格书时由成板工厂写入）。
+ * [INPUT]: 依赖 zod、Board 元件的 manufacturing.webGeometry（焊盘来自网络尺寸图/规格书时由成板工厂写入）与 delivery-ai-verification 的双轨验证契约。
  * [OUTPUT]: 对外提供网络来源焊盘标记 BoardWebPadGeometrySchema、板上网络焊盘清单 webPadGeometryItems、
- *           几何指纹 webGeometryFingerprint（覆盖位号、元件身份、焊盘本体局部几何与来源链接）、用户确认记录
- *           WebGeometryConfirmationRecordSchema（固定路径 board/web-geometry-confirmation.json）、确认状态判定
- *           webGeometryConfirmationState，以及打板页确认 IPC 的请求/回执 Schema；位号固定按 en-US 排序，指纹不随进程语言改变。
- * [POS]: shared/models 的“网络来源焊盘需用户确认才可下单”合同（M8 A5-a/A5-b）。来源等级不扩展 catalog v5 共享枚举：
+ *           几何指纹 webGeometryFingerprint（覆盖位号、元件身份、焊盘本体局部几何与来源链接）、双轨确认记录
+ *           WebGeometryConfirmationRecordSchema（固定路径 board/web-geometry-confirmation.json，兼容既有仅含人工确认的旧 JSON）、
+ *           双轨确认状态判定 webGeometryConfirmationState、记录变更纯函数（applyHumanWebGeometryConfirmation / applyAiWebGeometryVerification / resetWebGeometryConfirmationRecord），
+ *           以及打板页确认/重置 IPC 的请求/回执 Schema；位号固定按 en-US 排序，指纹不随进程语言改变。
+ * [POS]: shared/models 的“网络来源焊盘需人工确认或受控 AI 验证通过才可下单”合同（M8 A5-a/A5-b 双轨升级）。来源等级不扩展 catalog v5 共享枚举：
  *        针坐标仍用 coordinate_source（drawing/seller），是否来自网络由项目副本的针 source_note=web:<id> 与
- *        meta_ext.web_sources[] 的 provenance 表达，只在项目级生效。确认只能由界面操作写入，几何一变指纹失配即失效。
+ *        meta_ext.web_sources[] 的 provenance 表达，只在项目级生效。确认文件对 AI 项目事务只读，几何一变指纹失配即失效。
  * [UPDATE 2026-11-18]: 焊盘本体几何元组与 fnv1a64 指纹抽到 board-pad-fingerprint，与未核实焊盘知晓（board-unverified-pad-acceptance）共用同一口径；指纹值不变。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
+import { type AiVerificationRecord, type DeliveryVerificationTrack, type DeliveryVerifiedByTrack } from 'cli-core:shared/models/delivery-ai-verification';
 import type { Board } from 'cli-core:shared/models/board';
 export const WEB_GEOMETRY_CONFIRMATION_PATH: "board/web-geometry-confirmation.json";
 export const BoardWebPadSourceSchema: z.ZodObject<{
@@ -95952,13 +101521,103 @@ export function webPadGeometryItems(board: Pick<Board, 'components'>): WebGeomet
  * 器件在板上移动或旋转不改变焊盘相对实物的几何，不使确认失效；焊盘或来源一变即失配。
  */
 export function webGeometryFingerprint(board: Pick<Board, 'components'>): string;
-export const WebGeometryConfirmationRecordSchema: z.ZodObject<{
+export const WebGeometryConfirmationRecordSchema: z.ZodEffects<z.ZodObject<{
     version: z.ZodLiteral<1>;
     /** 确认时的几何指纹；与当前板图不一致即失效。 */
     fingerprint: z.ZodString;
-    confirmedAt: z.ZodString;
-    /** 确认只能来自打板页界面操作。 */
-    confirmedBy: z.ZodLiteral<"user-interface">;
+    confirmedAt: z.ZodOptional<z.ZodString>;
+    /** 人工确认只能来自打板页界面操作。 */
+    confirmedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+    /** 受控 AI 验证记录（通过时放行，不通过时持久化展示但继续阻断）。 */
+    aiVerification: z.ZodOptional<z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed"]>;
+        fingerprint: z.ZodString;
+        verifiedAt: z.ZodString;
+        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+        modelId: z.ZodString;
+        summary: z.ZodString;
+        evidences: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+            ref: z.ZodString;
+            title: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+            sha256: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }>, "many">;
+        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            skuId: z.ZodOptional<z.ZodString>;
+            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+            note: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }>, "many">>;
+        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        runId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }>>;
     items: z.ZodArray<z.ZodObject<{
         ref: z.ZodString;
         part: z.ZodString;
@@ -95980,8 +101639,31 @@ export const WebGeometryConfirmationRecordSchema: z.ZodObject<{
         sources: string[];
     }[];
     fingerprint: string;
-    confirmedAt: string;
-    confirmedBy: "user-interface";
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    confirmedAt?: string | undefined;
+    confirmedBy?: "user-interface" | undefined;
 }, {
     version: 1;
     items: {
@@ -95990,21 +101672,124 @@ export const WebGeometryConfirmationRecordSchema: z.ZodObject<{
         sources: string[];
     }[];
     fingerprint: string;
-    confirmedAt: string;
-    confirmedBy: "user-interface";
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    confirmedAt?: string | undefined;
+    confirmedBy?: "user-interface" | undefined;
+}>, {
+    version: 1;
+    items: {
+        ref: string;
+        part: string;
+        sources: string[];
+    }[];
+    fingerprint: string;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    confirmedAt?: string | undefined;
+    confirmedBy?: "user-interface" | undefined;
+}, {
+    version: 1;
+    items: {
+        ref: string;
+        part: string;
+        sources: string[];
+    }[];
+    fingerprint: string;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
+    confirmedAt?: string | undefined;
+    confirmedBy?: "user-interface" | undefined;
 }>;
 export type WebGeometryConfirmationRecord = z.infer<typeof WebGeometryConfirmationRecordSchema>;
 export type WebGeometryConfirmationState = {
-    /** 板上有网络来源焊盘，下单前需要用户确认。 */
+    /** 板上有网络来源焊盘，下单前需要人工确认或 AI 验证通过。 */
     required: boolean;
-    /** 已有与当前几何指纹一致的确认记录。 */
+    /** 已有与当前几何指纹一致的有效人工确认或 AI 通过验证（人类优先）。 */
     confirmed: boolean;
+    /** 已有与当前几何指纹一致的人工确认。 */
+    humanConfirmed: boolean;
+    confirmedAt?: string;
+    /** 与当前几何指纹一致的 AI 验证记录（无论 passed 或 failed 均返回供展示）。 */
+    aiVerification?: AiVerificationRecord;
     fingerprint: string;
     items: WebGeometryItem[];
     /** 有确认记录但几何已变（指纹失配）。 */
     stale?: boolean;
+    /** 有 AI 验证记录但几何已变（指纹失配）。 */
+    staleAiVerification?: boolean;
+    verifiedByTrack: DeliveryVerifiedByTrack;
 };
 export function webGeometryConfirmationState(board: Pick<Board, 'components'>, record: WebGeometryConfirmationRecord | null | undefined): WebGeometryConfirmationState;
+/** 构造人工确认后的落盘记录：保留同指纹下已有的 AI 验证记录。 */
+export function applyHumanWebGeometryConfirmation(existing: WebGeometryConfirmationRecord | null | undefined, state: Pick<WebGeometryConfirmationState, 'fingerprint' | 'items'>, now?: () => Date): WebGeometryConfirmationRecord;
+/** 构造 AI 验证后的落盘记录：保留同指纹下已有的人工确认，绝不伪造人工字段。 */
+export function applyAiWebGeometryVerification(existing: WebGeometryConfirmationRecord | null | undefined, state: Pick<WebGeometryConfirmationState, 'fingerprint' | 'items'>, aiVerification: AiVerificationRecord): WebGeometryConfirmationRecord;
+/** 按轨道重置网络来源焊盘确认：human / ai / all；若两侧均清空返回 null 以便删除文件。 */
+export function resetWebGeometryConfirmationRecord(existing: WebGeometryConfirmationRecord | null | undefined, fingerprint: string, track?: DeliveryVerificationTrack): WebGeometryConfirmationRecord | null;
 /** 打板页“确认网络来源焊盘”：请求携带界面看到的指纹，主进程按当前板图重算一致才写记录。 */
 export const BoardWebGeometryConfirmReqSchema: z.ZodObject<{
     projectPath: z.ZodString;
@@ -96019,13 +101804,103 @@ export const BoardWebGeometryConfirmReqSchema: z.ZodObject<{
 export type BoardWebGeometryConfirmReq = z.infer<typeof BoardWebGeometryConfirmReqSchema>;
 export const BoardWebGeometryConfirmResSchema: z.ZodDiscriminatedUnion<"ok", [z.ZodObject<{
     ok: z.ZodLiteral<true>;
-    record: z.ZodObject<{
+    record: z.ZodEffects<z.ZodObject<{
         version: z.ZodLiteral<1>;
         /** 确认时的几何指纹；与当前板图不一致即失效。 */
         fingerprint: z.ZodString;
-        confirmedAt: z.ZodString;
-        /** 确认只能来自打板页界面操作。 */
-        confirmedBy: z.ZodLiteral<"user-interface">;
+        confirmedAt: z.ZodOptional<z.ZodString>;
+        /** 人工确认只能来自打板页界面操作。 */
+        confirmedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+        /** 受控 AI 验证记录（通过时放行，不通过时持久化展示但继续阻断）。 */
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
         items: z.ZodArray<z.ZodObject<{
             ref: z.ZodString;
             part: z.ZodString;
@@ -96047,8 +101922,31 @@ export const BoardWebGeometryConfirmResSchema: z.ZodDiscriminatedUnion<"ok", [z.
             sources: string[];
         }[];
         fingerprint: string;
-        confirmedAt: string;
-        confirmedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
     }, {
         version: 1;
         items: {
@@ -96057,8 +101955,97 @@ export const BoardWebGeometryConfirmResSchema: z.ZodDiscriminatedUnion<"ok", [z.
             sources: string[];
         }[];
         fingerprint: string;
-        confirmedAt: string;
-        confirmedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    }>, {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    }, {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
     }>;
 }, "strict", z.ZodTypeAny, {
     ok: true;
@@ -96070,8 +102057,31 @@ export const BoardWebGeometryConfirmResSchema: z.ZodDiscriminatedUnion<"ok", [z.
             sources: string[];
         }[];
         fingerprint: string;
-        confirmedAt: string;
-        confirmedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
     };
 }, {
     ok: true;
@@ -96083,8 +102093,31 @@ export const BoardWebGeometryConfirmResSchema: z.ZodDiscriminatedUnion<"ok", [z.
             sources: string[];
         }[];
         fingerprint: string;
-        confirmedAt: string;
-        confirmedBy: "user-interface";
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
     };
 }>, z.ZodObject<{
     ok: z.ZodLiteral<false>;
@@ -96100,6 +102133,336 @@ export const BoardWebGeometryConfirmResSchema: z.ZodDiscriminatedUnion<"ok", [z.
     ok: false;
 }>]>;
 export type BoardWebGeometryConfirmRes = z.infer<typeof BoardWebGeometryConfirmResSchema>;
+export const BoardResetWebGeometryReqSchema: z.ZodObject<{
+    projectPath: z.ZodString;
+    track: z.ZodDefault<z.ZodEnum<["human", "ai", "all"]>>;
+}, "strict", z.ZodTypeAny, {
+    track: "all" | "ai" | "human";
+    projectPath: string;
+}, {
+    projectPath: string;
+    track?: "all" | "ai" | "human" | undefined;
+}>;
+export type BoardResetWebGeometryReq = z.infer<typeof BoardResetWebGeometryReqSchema>;
+export const BoardResetWebGeometryResSchema: z.ZodObject<{
+    ok: z.ZodLiteral<true>;
+    record: z.ZodNullable<z.ZodEffects<z.ZodObject<{
+        version: z.ZodLiteral<1>;
+        /** 确认时的几何指纹；与当前板图不一致即失效。 */
+        fingerprint: z.ZodString;
+        confirmedAt: z.ZodOptional<z.ZodString>;
+        /** 人工确认只能来自打板页界面操作。 */
+        confirmedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+        /** 受控 AI 验证记录（通过时放行，不通过时持久化展示但继续阻断）。 */
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
+        items: z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            part: z.ZodString;
+            sources: z.ZodArray<z.ZodString, "many">;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            part: string;
+            sources: string[];
+        }, {
+            ref: string;
+            part: string;
+            sources: string[];
+        }>, "many">;
+    }, "strict", z.ZodTypeAny, {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    }, {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    }>, {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    }, {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    ok: true;
+    record: {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    } | null;
+}, {
+    ok: true;
+    record: {
+        version: 1;
+        items: {
+            ref: string;
+            part: string;
+            sources: string[];
+        }[];
+        fingerprint: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
+        confirmedAt?: string | undefined;
+        confirmedBy?: "user-interface" | undefined;
+    } | null;
+}>;
+export type BoardResetWebGeometryRes = z.infer<typeof BoardResetWebGeometryResSchema>;
 }
 
 declare module 'cli-core:shared/models/catalog-part' {
@@ -120700,20 +127063,337 @@ export function fromCatalogKind(catalogKind: string | undefined | null): Compone
 export function normalizeComponentKindToken(value: unknown): unknown;
 }
 
-declare module 'cli-core:shared/models/delivery-checklist' {
+declare module 'cli-core:shared/models/delivery-ai-verification' {
 /**
- * [INPUT]: 依赖 zod、board-pad-fingerprint 的 fnv1a64Fingerprint、product-assembly/pin-connection-lint 的插针连接规则、product-assembly/connection-graph 的件间连接图与 delivery-checklist-audits 的七大领域审计叶子。
- * [OUTPUT]: 对外提供最终交付前强阻断确认层唯一合同与规则引擎：DELIVERY_CHECKLIST_PATH（design/delivery-checklist.json）、七大检查项 ID（DELIVERY_CHECKLIST_ITEM_IDS）、记录与报告 Schema、deliveryFingerprint、evaluateDeliveryChecklist（任一未通过项均阻断交付）、validateDeliveryConfirmation（禁止绕过硬失败项与过期指纹）与 applyDeliveryConfirmation / resetDeliveryConfirmation。
- * [POS]: shared/models 的“最终交付前确认清单”单一真相源，经 cli-core 同步到 iterx CLI，桌面主进程、StageMakePage 与 CLI `iterx deliver` 共同消费；只作用于最终交付，不干扰前置设计迭代。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [INPUT]: 依赖 zod，无任何 Node/Electron 或上层模块依赖。
+ * [OUTPUT]: 对外提供最终交付双轨验证（人工验证 + AI 验证）的唯一共享契约叶子：指纹格式 DELIVERY_VERIFICATION_FINGERPRINT_PATTERN、七大清单项 ID（DELIVERY_CHECKLIST_ITEM_IDS）、排针确认形态（ConfirmedPinStyleSchema / ConfirmedModulePinOrientationSchema）、验证轨枚举（DeliveryVerificationTrackSchema / DeliveryVerifiedByTrackSchema / resolveVerifiedByTrack）、结构化 AI 验证证据与记录（AiVerificationEvidenceItemSchema / AiVerificationRecordSchema / AiVerificationSubmissionPayloadSchema）、目标定位联合（DeliveryVerificationTargetSchema / deliveryVerificationTargetFromParts / deliveryVerificationTargetKey）与记录构造校验器 buildAiVerificationRecord。
+ * [POS]: shared/models 的双轨验证纯数据与校验叶子，被 delivery-checklist、board-web-geometry、board-unverified-pad-acceptance、board-network-risk、IPC 合同与 cli-core 共同消费，消除跨模块循环依赖。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
-import { type DeliveryChecklistAuditInput } from 'cli-core:shared/models/delivery-checklist-audits';
-export { auditPinOrientations, auditStructuralConnectivity, computeDeliveryBoardContractPreflight, resolveEffectiveMechanicalRelations, type DeliveryAssemblyVerificationInput, type DeliveryBoardPreflightInput, type DeliveryCatalogSnapshot, type DeliveryChecklistAuditInput, type DeliveryCorruptFileInput, type DeliveryModuleInsertionCheck, type DeliverySelectionItemInput, type DeliveryVerificationSummaryInput, } from 'cli-core:shared/models/delivery-checklist-audits';
-export const DELIVERY_CHECKLIST_PATH: "design/delivery-checklist.json";
+/**
+ * 覆盖 A 组 deliveryFingerprint（fnv1a64）、B1/B2 焊盘指纹（fnv1a64）、B3 网表摘要（fnv1a64 / sha256）
+ * 及未来带算法前缀的十六进制摘要，禁止空串、空格或自由文本伪造指纹。
+ */
+export const DELIVERY_VERIFICATION_FINGERPRINT_PATTERN: RegExp;
 export const DELIVERY_CHECKLIST_ITEM_IDS: readonly ["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"];
 export const DeliveryChecklistItemIdSchema: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
 export type DeliveryChecklistItemId = z.infer<typeof DeliveryChecklistItemIdSchema>;
+export const ConfirmedPinStyleSchema: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+export type ConfirmedPinStyle = z.infer<typeof ConfirmedPinStyleSchema>;
+export const ConfirmedModulePinOrientationSchema: z.ZodObject<{
+    ref: z.ZodString;
+    skuId: z.ZodOptional<z.ZodString>;
+    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+    note: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    ref: string;
+    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+    note?: string | undefined;
+    skuId?: string | undefined;
+}, {
+    ref: string;
+    actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+    note?: string | undefined;
+    skuId?: string | undefined;
+}>;
+export type ConfirmedModulePinOrientation = z.infer<typeof ConfirmedModulePinOrientationSchema>;
+export const DeliveryVerificationTrackSchema: z.ZodEnum<["human", "ai", "all"]>;
+export type DeliveryVerificationTrack = z.infer<typeof DeliveryVerificationTrackSchema>;
+export const DeliveryVerifiedByTrackSchema: z.ZodEnum<["none", "human", "ai", "both"]>;
+export type DeliveryVerifiedByTrack = z.infer<typeof DeliveryVerifiedByTrackSchema>;
+export function resolveVerifiedByTrack(humanPassed: boolean, aiPassed: boolean): DeliveryVerifiedByTrack;
+export const AiVerificationVerdictSchema: z.ZodEnum<["passed", "failed"]>;
+export type AiVerificationVerdict = z.infer<typeof AiVerificationVerdictSchema>;
+export const AiVerificationEvidenceKindSchema: z.ZodEnum<["image", "document", "web", "tool"]>;
+export type AiVerificationEvidenceKind = z.infer<typeof AiVerificationEvidenceKindSchema>;
+export const AiVerificationActorSchema: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+export type AiVerificationActor = z.infer<typeof AiVerificationActorSchema>;
+export const AiVerificationEvidenceItemSchema: z.ZodObject<{
+    kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+    /** 图片 ref / 项目相对路径 / 网页 URL / 只读工具调用标识。 */
+    ref: z.ZodString;
+    title: z.ZodOptional<z.ZodString>;
+    /** AI 从该依据实际读到的具体事实摘要（至少 4 字符，禁止敷衍占位）。 */
+    summary: z.ZodString;
+    sha256: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    kind: "image" | "tool" | "document" | "web";
+    summary: string;
+    ref: string;
+    sha256?: string | undefined;
+    title?: string | undefined;
+}, {
+    kind: "image" | "tool" | "document" | "web";
+    summary: string;
+    ref: string;
+    sha256?: string | undefined;
+    title?: string | undefined;
+}>;
+export type AiVerificationEvidenceItem = z.infer<typeof AiVerificationEvidenceItemSchema>;
+export const AiVerificationRecordSchema: z.ZodObject<{
+    verdict: z.ZodEnum<["passed", "failed"]>;
+    fingerprint: z.ZodString;
+    verifiedAt: z.ZodString;
+    /** 严格与人类确认来源（desktop-ui / cli-user / user-interface）隔离，仅由受控 AI 验证通道签发。 */
+    verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+    modelId: z.ZodString;
+    summary: z.ZodString;
+    /** 至少提供一条真实查证依据，无证据一律拒收。 */
+    evidences: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+        /** 图片 ref / 项目相对路径 / 网页 URL / 只读工具调用标识。 */
+        ref: z.ZodString;
+        title: z.ZodOptional<z.ZodString>;
+        /** AI 从该依据实际读到的具体事实摘要（至少 4 字符，禁止敷衍占位）。 */
+        summary: z.ZodString;
+        sha256: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }>, "many">;
+    /** 仅 pin-orientation 通过时强制覆盖全部插针模块，与人工确认同口径。 */
+    moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        ref: z.ZodString;
+        skuId: z.ZodOptional<z.ZodString>;
+        actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+        note: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }>, "many">>;
+    concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    runId: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    verifiedAt: string;
+    verifiedBy: "desktop-ai" | "cli-ai";
+    modelId: string;
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    runId?: string | undefined;
+    moduleOrientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+    concerns?: string[] | undefined;
+}, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    verifiedAt: string;
+    verifiedBy: "desktop-ai" | "cli-ai";
+    modelId: string;
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    runId?: string | undefined;
+    moduleOrientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+    concerns?: string[] | undefined;
+}>;
+export type AiVerificationRecord = z.infer<typeof AiVerificationRecordSchema>;
+export const AiVerificationSubmissionPayloadSchema: z.ZodObject<{
+    verdict: z.ZodEnum<["passed", "failed"]>;
+    fingerprint: z.ZodString;
+    verifiedBy: z.ZodDefault<z.ZodEnum<["desktop-ai", "cli-ai"]>>;
+    modelId: z.ZodString;
+    summary: z.ZodString;
+    evidences: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+        /** 图片 ref / 项目相对路径 / 网页 URL / 只读工具调用标识。 */
+        ref: z.ZodString;
+        title: z.ZodOptional<z.ZodString>;
+        /** AI 从该依据实际读到的具体事实摘要（至少 4 字符，禁止敷衍占位）。 */
+        summary: z.ZodString;
+        sha256: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }, {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }>, "many">;
+    moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        ref: z.ZodString;
+        skuId: z.ZodOptional<z.ZodString>;
+        actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+        note: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }, {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }>, "many">>;
+    concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    runId: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    verifiedBy: "desktop-ai" | "cli-ai";
+    modelId: string;
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    runId?: string | undefined;
+    moduleOrientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+    concerns?: string[] | undefined;
+}, {
+    summary: string;
+    fingerprint: string;
+    verdict: "passed" | "failed";
+    modelId: string;
+    evidences: {
+        kind: "image" | "tool" | "document" | "web";
+        summary: string;
+        ref: string;
+        sha256?: string | undefined;
+        title?: string | undefined;
+    }[];
+    runId?: string | undefined;
+    verifiedBy?: "desktop-ai" | "cli-ai" | undefined;
+    moduleOrientations?: {
+        ref: string;
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+        note?: string | undefined;
+        skuId?: string | undefined;
+    }[] | undefined;
+    concerns?: string[] | undefined;
+}>;
+export type AiVerificationSubmissionPayload = z.infer<typeof AiVerificationSubmissionPayloadSchema>;
+export const DELIVERY_VERIFICATION_TARGET_GROUPS: readonly ["checklist", "web-geometry", "unverified-pads", "network-design-risk"];
+export const DeliveryVerificationTargetGroupSchema: z.ZodEnum<["checklist", "web-geometry", "unverified-pads", "network-design-risk"]>;
+export type DeliveryVerificationTargetGroup = z.infer<typeof DeliveryVerificationTargetGroupSchema>;
+export const DeliveryVerificationTargetSchema: z.ZodDiscriminatedUnion<"group", [z.ZodObject<{
+    group: z.ZodLiteral<"checklist">;
+    itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
+}, "strict", z.ZodTypeAny, {
+    group: "checklist";
+    itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+}, {
+    group: "checklist";
+    itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
+}>, z.ZodObject<{
+    group: z.ZodLiteral<"web-geometry">;
+}, "strict", z.ZodTypeAny, {
+    group: "web-geometry";
+}, {
+    group: "web-geometry";
+}>, z.ZodObject<{
+    group: z.ZodLiteral<"unverified-pads">;
+}, "strict", z.ZodTypeAny, {
+    group: "unverified-pads";
+}, {
+    group: "unverified-pads";
+}>, z.ZodObject<{
+    group: z.ZodLiteral<"network-design-risk">;
+}, "strict", z.ZodTypeAny, {
+    group: "network-design-risk";
+}, {
+    group: "network-design-risk";
+}>]>;
+export type DeliveryVerificationTarget = z.infer<typeof DeliveryVerificationTargetSchema>;
+export function deliveryVerificationTargetFromParts(group: DeliveryVerificationTargetGroup, itemId?: string): {
+    ok: true;
+    target: DeliveryVerificationTarget;
+} | {
+    ok: false;
+    message: string;
+};
+export function deliveryVerificationTargetKey(target: DeliveryVerificationTarget): string;
+export type AiVerificationBuildResult = {
+    ok: true;
+    record: AiVerificationRecord;
+} | {
+    ok: false;
+    code: 'DELIVERY_FINGERPRINT_MISMATCH' | 'AI_VERIFICATION_SUMMARY_TOO_SHORT' | 'AI_VERIFICATION_EVIDENCE_REQUIRED';
+    message: string;
+};
+export interface AiVerificationBuildInput {
+    verdict: AiVerificationVerdict;
+    fingerprint: string;
+    verifiedBy: AiVerificationActor;
+    modelId: string;
+    summary: string;
+    evidences: readonly AiVerificationEvidenceItem[];
+    moduleOrientations?: readonly ConfirmedModulePinOrientation[];
+    concerns?: readonly string[];
+    runId?: string;
+}
+/**
+ * 统一构造并校验一条受控 AI 验证记录：强制核对指纹、非空结论（≥8 字符）与至少 1 条结构化证据。
+ * A 组与 B 组 3 项共用同一入口，保证防绕过校验口径一致。
+ */
+export function buildAiVerificationRecord(input: AiVerificationBuildInput, expectedFingerprint: string, now?: () => Date): AiVerificationBuildResult;
+}
+
+declare module 'cli-core:shared/models/delivery-checklist' {
+/**
+ * [INPUT]: 依赖 zod、board-pad-fingerprint 的 fnv1a64Fingerprint、delivery-ai-verification 的双轨验证契约与校验器、product-assembly/pin-connection-lint 的插针连接规则、product-assembly/connection-graph 的件间连接图与 delivery-checklist-audits 的七大领域审计叶子。
+ * [OUTPUT]: 对外提供最终交付前强阻断确认层唯一合同与规则引擎：DELIVERY_CHECKLIST_PATH（design/delivery-checklist.json）、七大检查项 ID（DELIVERY_CHECKLIST_ITEM_IDS）、双轨记录与报告 Schema（兼容既有仅含 confirmations 的旧 JSON）、deliveryFingerprint、evaluateDeliveryChecklist（任一未通过项均阻断交付；支持人工确认与受控 AI 验证双轨放行且人类优先）、validateDeliveryConfirmation / applyDeliveryConfirmation、validateDeliveryAiVerification / applyDeliveryAiVerification 与支持按轨道重置的 resetDeliveryConfirmationRecord。
+ * [POS]: shared/models 的“最终交付前双轨确认清单”单一真相源，经 cli-core 同步到 iterx CLI，桌面主进程、StageMakePage 与 CLI `iterx deliver` 共同消费；只作用于最终交付，不干扰前置设计迭代。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { z } from 'cli-core:zod/index';
+import { ConfirmedModulePinOrientationSchema, ConfirmedPinStyleSchema, DELIVERY_CHECKLIST_ITEM_IDS, DeliveryChecklistItemIdSchema, type AiVerificationActor, type AiVerificationEvidenceItem, type AiVerificationRecord, type AiVerificationVerdict, type ConfirmedModulePinOrientation, type ConfirmedPinStyle, type DeliveryChecklistItemId, type DeliveryVerificationTrack } from 'cli-core:shared/models/delivery-ai-verification';
+import { type DeliveryChecklistAuditInput } from 'cli-core:shared/models/delivery-checklist-audits';
+export { ConfirmedModulePinOrientationSchema, ConfirmedPinStyleSchema, DELIVERY_CHECKLIST_ITEM_IDS, DeliveryChecklistItemIdSchema, type ConfirmedModulePinOrientation, type ConfirmedPinStyle, type DeliveryChecklistItemId, };
+export { auditPinOrientations, auditStructuralConnectivity, computeDeliveryBoardContractPreflight, computeDeliveryFingerprint, resolveEffectiveMechanicalRelations, type DeliveryAssemblyVerificationInput, type DeliveryBoardPreflightInput, type DeliveryCatalogSnapshot, type DeliveryChecklistAuditInput, type DeliveryCorruptFileInput, type DeliveryModuleInsertionCheck, type DeliverySelectionItemInput, type DeliveryVerificationSummaryInput, } from 'cli-core:shared/models/delivery-checklist-audits';
+export const DELIVERY_CHECKLIST_PATH: "design/delivery-checklist.json";
 export const DeliveryChecklistItemStatusSchema: z.ZodEnum<["passed", "failed", "blocked", "needs_confirmation"]>;
 export type DeliveryChecklistItemStatus = z.infer<typeof DeliveryChecklistItemStatusSchema>;
 export const DeliveryChecklistFindingSchema: z.ZodObject<{
@@ -120744,8 +127424,6 @@ export const DeliveryChecklistFindingSchema: z.ZodObject<{
 export type DeliveryChecklistFinding = z.infer<typeof DeliveryChecklistFindingSchema>;
 export const DetectedPinStyleSchema: z.ZodEnum<["right-angle", "straight", "unsoldered", "mixed-or-ambiguous", "unknown"]>;
 export type DetectedPinStyle = z.infer<typeof DetectedPinStyleSchema>;
-export const ConfirmedPinStyleSchema: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
-export type ConfirmedPinStyle = z.infer<typeof ConfirmedPinStyleSchema>;
 export const PinOrientationAuditEntrySchema: z.ZodObject<{
     ref: z.ZodString;
     partId: z.ZodOptional<z.ZodString>;
@@ -120790,23 +127468,6 @@ export const PinOrientationAuditEntrySchema: z.ZodObject<{
     purchaseUrl?: string | undefined;
 }>;
 export type PinOrientationAuditEntry = z.infer<typeof PinOrientationAuditEntrySchema>;
-export const ConfirmedModulePinOrientationSchema: z.ZodObject<{
-    ref: z.ZodString;
-    skuId: z.ZodOptional<z.ZodString>;
-    actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
-    note: z.ZodOptional<z.ZodString>;
-}, "strict", z.ZodTypeAny, {
-    ref: string;
-    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
-    note?: string | undefined;
-    skuId?: string | undefined;
-}, {
-    ref: string;
-    actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
-    note?: string | undefined;
-    skuId?: string | undefined;
-}>;
-export type ConfirmedModulePinOrientation = z.infer<typeof ConfirmedModulePinOrientationSchema>;
 export const DeliveryChecklistConfirmationEntrySchema: z.ZodObject<{
     itemId: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
     fingerprint: z.ZodString;
@@ -120821,36 +127482,36 @@ export const DeliveryChecklistConfirmationEntrySchema: z.ZodObject<{
         note: z.ZodOptional<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }, {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }>, "many">>;
 }, "strict", z.ZodTypeAny, {
     note: string;
     fingerprint: string;
+    itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
     confirmedAt: string;
     confirmedBy: "desktop-ui" | "cli-user";
-    itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
     moduleOrientations?: {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }[] | undefined;
 }, {
     note: string;
     fingerprint: string;
+    itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
     confirmedAt: string;
     confirmedBy: "desktop-ui" | "cli-user";
-    itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
     moduleOrientations?: {
         ref: string;
-        actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+        actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
         note?: string | undefined;
         skuId?: string | undefined;
     }[] | undefined;
@@ -120874,39 +127535,129 @@ export const DeliveryChecklistRecordSchema: z.ZodObject<{
             note: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }, {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }>, "many">>;
     }, "strict", z.ZodTypeAny, {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
     }, {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
+    }>>>;
+    /** 受控 AI 验证记录表（与 confirmations 人类轨严格隔离；旧 JSON 无此字段无缝兼容）。 */
+    aiVerifications: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed"]>;
+        fingerprint: z.ZodString;
+        verifiedAt: z.ZodString;
+        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+        modelId: z.ZodString;
+        summary: z.ZodString;
+        evidences: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+            ref: z.ZodString;
+            title: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+            sha256: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }>, "many">;
+        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            skuId: z.ZodOptional<z.ZodString>;
+            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+            note: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }>, "many">>;
+        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        runId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
     }>>>;
 }, "strict", z.ZodTypeAny, {
     schemaVersion: 1;
@@ -120915,16 +127666,39 @@ export const DeliveryChecklistRecordSchema: z.ZodObject<{
     confirmations: Record<string, {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
     }>;
+    aiVerifications?: Record<string, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }> | undefined;
 }, {
     schemaVersion: 1;
     updatedAt: string;
@@ -120932,15 +127706,38 @@ export const DeliveryChecklistRecordSchema: z.ZodObject<{
     confirmations?: Record<string, {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
+    }> | undefined;
+    aiVerifications?: Record<string, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
     }> | undefined;
 }>;
 export type DeliveryChecklistRecord = z.infer<typeof DeliveryChecklistRecordSchema>;
@@ -120948,8 +127745,9 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
     id: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
     title: z.ZodString;
     status: z.ZodEnum<["passed", "failed", "blocked", "needs_confirmation"]>;
-    /** 仅自动化无硬失败且属于允许人工实物确认的检查项才可由用户显式确认。 */
+    /** 仅自动化无硬失败且属于允许人工/AI 双轨确认的检查项才可确认或 AI 验证。 */
     canConfirm: z.ZodBoolean;
+    /** 是否已有当前指纹下有效的人工确认。 */
     confirmed: z.ZodBoolean;
     staleConfirmation: z.ZodBoolean;
     confirmation: z.ZodOptional<z.ZodObject<{
@@ -120966,40 +127764,134 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
             note: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }, {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }>, "many">>;
     }, "strict", z.ZodTypeAny, {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
     }, {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
     }>>;
+    /** 当前指纹下有效的 AI 验证记录（无论通过或不通过均回传供界面展示）。 */
+    aiVerification: z.ZodOptional<z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed"]>;
+        fingerprint: z.ZodString;
+        verifiedAt: z.ZodString;
+        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+        modelId: z.ZodString;
+        summary: z.ZodString;
+        evidences: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+            ref: z.ZodString;
+            title: z.ZodOptional<z.ZodString>;
+            summary: z.ZodString;
+            sha256: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }, {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }>, "many">;
+        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            skuId: z.ZodOptional<z.ZodString>;
+            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+            note: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }, {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }>, "many">>;
+        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        runId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }, {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    }>>;
+    /** 曾有 AI 验证记录但因上游设计改动导致指纹失配而失效。 */
+    staleAiVerification: z.ZodBoolean;
+    /** 双轨放行归属：none / human / ai / both。 */
+    verifiedByTrack: z.ZodEnum<["none", "human", "ai", "both"]>;
     summary: z.ZodString;
     findings: z.ZodArray<z.ZodObject<{
         code: z.ZodString;
@@ -121041,19 +127933,44 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
         suggestedAction?: string | undefined;
         fieldPath?: string | undefined;
     }[];
-    canConfirm: boolean;
+    staleAiVerification: boolean;
     confirmed: boolean;
+    verifiedByTrack: "none" | "both" | "ai" | "human";
+    canConfirm: boolean;
     staleConfirmation: boolean;
     requiredAction: string;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
     confirmation?: {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
@@ -121072,19 +127989,44 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
         suggestedAction?: string | undefined;
         fieldPath?: string | undefined;
     }[];
-    canConfirm: boolean;
+    staleAiVerification: boolean;
     confirmed: boolean;
+    verifiedByTrack: "none" | "both" | "ai" | "human";
+    canConfirm: boolean;
     staleConfirmation: boolean;
     requiredAction: string;
+    aiVerification?: {
+        summary: string;
+        fingerprint: string;
+        verdict: "passed" | "failed";
+        verifiedAt: string;
+        verifiedBy: "desktop-ai" | "cli-ai";
+        modelId: string;
+        evidences: {
+            kind: "image" | "tool" | "document" | "web";
+            summary: string;
+            ref: string;
+            sha256?: string | undefined;
+            title?: string | undefined;
+        }[];
+        runId?: string | undefined;
+        moduleOrientations?: {
+            ref: string;
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+            note?: string | undefined;
+            skuId?: string | undefined;
+        }[] | undefined;
+        concerns?: string[] | undefined;
+    } | undefined;
     confirmation?: {
         note: string;
         fingerprint: string;
+        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         confirmedAt: string;
         confirmedBy: "desktop-ui" | "cli-user";
-        itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
         moduleOrientations?: {
             ref: string;
-            actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
             note?: string | undefined;
             skuId?: string | undefined;
         }[] | undefined;
@@ -121098,6 +128040,7 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
     verdict: z.ZodEnum<["ready", "blocked", "failed"]>;
     deliveryFingerprint: z.ZodString;
     staleConfirmationIds: z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">;
+    staleAiVerificationIds: z.ZodDefault<z.ZodArray<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>, "many">>;
     summary: z.ZodObject<{
         total: z.ZodNumber;
         passed: z.ZodNumber;
@@ -121164,8 +128107,9 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         id: z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>;
         title: z.ZodString;
         status: z.ZodEnum<["passed", "failed", "blocked", "needs_confirmation"]>;
-        /** 仅自动化无硬失败且属于允许人工实物确认的检查项才可由用户显式确认。 */
+        /** 仅自动化无硬失败且属于允许人工/AI 双轨确认的检查项才可确认或 AI 验证。 */
         canConfirm: z.ZodBoolean;
+        /** 是否已有当前指纹下有效的人工确认。 */
         confirmed: z.ZodBoolean;
         staleConfirmation: z.ZodBoolean;
         confirmation: z.ZodOptional<z.ZodObject<{
@@ -121182,40 +128126,134 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
                 note: z.ZodOptional<z.ZodString>;
             }, "strict", z.ZodTypeAny, {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }, {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }>, "many">>;
         }, "strict", z.ZodTypeAny, {
             note: string;
             fingerprint: string;
+            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             confirmedAt: string;
             confirmedBy: "desktop-ui" | "cli-user";
-            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             moduleOrientations?: {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }[] | undefined;
         }, {
             note: string;
             fingerprint: string;
+            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             confirmedAt: string;
             confirmedBy: "desktop-ui" | "cli-user";
-            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             moduleOrientations?: {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }[] | undefined;
         }>>;
+        /** 当前指纹下有效的 AI 验证记录（无论通过或不通过均回传供界面展示）。 */
+        aiVerification: z.ZodOptional<z.ZodObject<{
+            verdict: z.ZodEnum<["passed", "failed"]>;
+            fingerprint: z.ZodString;
+            verifiedAt: z.ZodString;
+            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+            modelId: z.ZodString;
+            summary: z.ZodString;
+            evidences: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                ref: z.ZodString;
+                title: z.ZodOptional<z.ZodString>;
+                summary: z.ZodString;
+                sha256: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }, {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }>, "many">;
+            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                ref: z.ZodString;
+                skuId: z.ZodOptional<z.ZodString>;
+                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                note: z.ZodOptional<z.ZodString>;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }, {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }>, "many">>;
+            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            runId: z.ZodOptional<z.ZodString>;
+        }, "strict", z.ZodTypeAny, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }, {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        }>>;
+        /** 曾有 AI 验证记录但因上游设计改动导致指纹失配而失效。 */
+        staleAiVerification: z.ZodBoolean;
+        /** 双轨放行归属：none / human / ai / both。 */
+        verifiedByTrack: z.ZodEnum<["none", "human", "ai", "both"]>;
         summary: z.ZodString;
         findings: z.ZodArray<z.ZodObject<{
             code: z.ZodString;
@@ -121257,19 +128295,44 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             suggestedAction?: string | undefined;
             fieldPath?: string | undefined;
         }[];
-        canConfirm: boolean;
+        staleAiVerification: boolean;
         confirmed: boolean;
+        verifiedByTrack: "none" | "both" | "ai" | "human";
+        canConfirm: boolean;
         staleConfirmation: boolean;
         requiredAction: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
         confirmation?: {
             note: string;
             fingerprint: string;
+            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             confirmedAt: string;
             confirmedBy: "desktop-ui" | "cli-user";
-            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             moduleOrientations?: {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }[] | undefined;
@@ -121288,19 +128351,44 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             suggestedAction?: string | undefined;
             fieldPath?: string | undefined;
         }[];
-        canConfirm: boolean;
+        staleAiVerification: boolean;
         confirmed: boolean;
+        verifiedByTrack: "none" | "both" | "ai" | "human";
+        canConfirm: boolean;
         staleConfirmation: boolean;
         requiredAction: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
         confirmation?: {
             note: string;
             fingerprint: string;
+            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             confirmedAt: string;
             confirmedBy: "desktop-ui" | "cli-user";
-            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             moduleOrientations?: {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }[] | undefined;
@@ -121328,29 +128416,55 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             suggestedAction?: string | undefined;
             fieldPath?: string | undefined;
         }[];
-        canConfirm: boolean;
+        staleAiVerification: boolean;
         confirmed: boolean;
+        verifiedByTrack: "none" | "both" | "ai" | "human";
+        canConfirm: boolean;
         staleConfirmation: boolean;
         requiredAction: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
         confirmation?: {
             note: string;
             fingerprint: string;
+            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             confirmedAt: string;
             confirmedBy: "desktop-ui" | "cli-user";
-            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             moduleOrientations?: {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }[] | undefined;
         } | undefined;
     }[];
     schemaVersion: 1;
-    ready: boolean;
     verdict: "failed" | "blocked" | "ready";
+    ready: boolean;
     deliveryFingerprint: string;
     staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
+    staleAiVerificationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
     pinOrientationAudit: {
         reason: string;
         ref: string;
@@ -121388,27 +128502,52 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             suggestedAction?: string | undefined;
             fieldPath?: string | undefined;
         }[];
-        canConfirm: boolean;
+        staleAiVerification: boolean;
         confirmed: boolean;
+        verifiedByTrack: "none" | "both" | "ai" | "human";
+        canConfirm: boolean;
         staleConfirmation: boolean;
         requiredAction: string;
+        aiVerification?: {
+            summary: string;
+            fingerprint: string;
+            verdict: "passed" | "failed";
+            verifiedAt: string;
+            verifiedBy: "desktop-ai" | "cli-ai";
+            modelId: string;
+            evidences: {
+                kind: "image" | "tool" | "document" | "web";
+                summary: string;
+                ref: string;
+                sha256?: string | undefined;
+                title?: string | undefined;
+            }[];
+            runId?: string | undefined;
+            moduleOrientations?: {
+                ref: string;
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                note?: string | undefined;
+                skuId?: string | undefined;
+            }[] | undefined;
+            concerns?: string[] | undefined;
+        } | undefined;
         confirmation?: {
             note: string;
             fingerprint: string;
+            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             confirmedAt: string;
             confirmedBy: "desktop-ui" | "cli-user";
-            itemId: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
             moduleOrientations?: {
                 ref: string;
-                actualPinStyle: "right-angle" | "wire-lead" | "straight-down" | "straight-up" | "unsoldered-header" | "rework-planned";
+                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
                 note?: string | undefined;
                 skuId?: string | undefined;
             }[] | undefined;
         } | undefined;
     }[];
     schemaVersion: 1;
-    ready: boolean;
     verdict: "failed" | "blocked" | "ready";
+    ready: boolean;
     deliveryFingerprint: string;
     staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
     pinOrientationAudit: {
@@ -121426,6 +128565,7 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         declaredInsertionDirection?: string | undefined;
         purchaseUrl?: string | undefined;
     }[];
+    staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
 }>;
 export type DeliveryChecklistReport = z.infer<typeof DeliveryChecklistReportSchema>;
 export interface DeliveryChecklistEvaluationInput extends DeliveryChecklistAuditInput {
@@ -121446,11 +128586,26 @@ export type DeliveryConfirmationValidation = {
     code: 'DELIVERY_FINGERPRINT_MISMATCH' | 'DELIVERY_ITEM_HARD_FAILED' | 'DELIVERY_ITEM_NOT_CONFIRMABLE' | 'DELIVERY_CONFIRM_NOTE_TOO_SHORT' | 'DELIVERY_PIN_ORIENTATION_INCOMPLETE';
     message: string;
 };
-/**
- * 稳定交付指纹：覆盖选型、SKU 快照关键物理字段、网表、成板、插接 mounting、3D 结构与机械关系、外壳意图及验证回执结论。
- * 任一上游设计事实改动都会改变指纹，自动令历史人工确认失效（stale）并重新阻断交付。
- */
-export function computeDeliveryFingerprint(input: DeliveryChecklistAuditInput): string;
+export interface DeliveryAiVerificationRequest {
+    itemId: DeliveryChecklistItemId;
+    fingerprint: string;
+    verdict: AiVerificationVerdict;
+    verifiedBy: AiVerificationActor;
+    modelId: string;
+    summary: string;
+    evidences: readonly AiVerificationEvidenceItem[];
+    moduleOrientations?: readonly ConfirmedModulePinOrientation[];
+    concerns?: readonly string[];
+    runId?: string;
+}
+export type DeliveryAiVerificationValidation = {
+    ok: true;
+    entry: AiVerificationRecord;
+} | {
+    ok: false;
+    code: 'DELIVERY_FINGERPRINT_MISMATCH' | 'DELIVERY_ITEM_HARD_FAILED' | 'DELIVERY_ITEM_NOT_CONFIRMABLE' | 'AI_VERIFICATION_SUMMARY_TOO_SHORT' | 'AI_VERIFICATION_EVIDENCE_REQUIRED' | 'DELIVERY_PIN_ORIENTATION_INCOMPLETE';
+    message: string;
+};
 export function parseDeliveryChecklistRecord(raw: unknown): DeliveryChecklistRecord | null;
 /**
  * 最终交付前全量严格检查：
@@ -121461,8 +128616,11 @@ export function parseDeliveryChecklistRecord(raw: unknown): DeliveryChecklistRec
 export function evaluateDeliveryChecklist(input: DeliveryChecklistEvaluationInput): DeliveryChecklistReport;
 /** 校验一次用户交付前确认请求：硬失败、不可确认的自动化阻断、指纹过期与空敷衍说明一律拒绝。 */
 export function validateDeliveryConfirmation(report: DeliveryChecklistReport, req: DeliveryConfirmationRequest, now?: () => Date): DeliveryConfirmationValidation;
+/** 校验一次受控 AI 交付前验证提交：硬失败、不可确认自动化阻断、指纹过期、无证据或 pin-orientation 漏覆盖一律拒绝。 */
+export function validateDeliveryAiVerification(report: DeliveryChecklistReport, req: DeliveryAiVerificationRequest, now?: () => Date): DeliveryAiVerificationValidation;
 export function applyDeliveryConfirmation(existing: DeliveryChecklistRecord | null, deliveryFingerprint: string, entry: DeliveryChecklistConfirmationEntry, now?: () => Date): DeliveryChecklistRecord;
-export function resetDeliveryConfirmationRecord(existing: DeliveryChecklistRecord | null, deliveryFingerprint: string, itemId?: DeliveryChecklistItemId, now?: () => Date): DeliveryChecklistRecord | null;
+export function applyDeliveryAiVerification(existing: DeliveryChecklistRecord | null, deliveryFingerprint: string, itemId: DeliveryChecklistItemId, entry: AiVerificationRecord, now?: () => Date): DeliveryChecklistRecord;
+export function resetDeliveryConfirmationRecord(existing: DeliveryChecklistRecord | null, deliveryFingerprint: string, itemId?: DeliveryChecklistItemId, now?: () => Date, track?: DeliveryVerificationTrack): DeliveryChecklistRecord | null;
 }
 
 declare module 'cli-core:shared/models/delivery-checklist-assembly-audits' {
@@ -121613,6 +128771,11 @@ export function computeDeliveryBoardContractPreflight(args: {
     board?: Board | null;
 }): Pick<DeliveryBoardPreflightInput, 'networkDesignStale' | 'manufacturingContractErrors'>;
 export function corruptFilesMatching(input: DeliveryChecklistAuditInput, matcher: (normalizedPath: string) => boolean): DeliveryCorruptFileInput[];
+/**
+ * 稳定交付指纹：覆盖选型、SKU 快照关键物理字段、网表、成板、插接 mounting、3D 结构与机械关系、外壳意图及验证回执结论。
+ * 任一上游设计事实改动都会改变指纹，自动令历史人工确认与 AI 验证同时失效（stale）并重新阻断交付。
+ */
+export function computeDeliveryFingerprint(input: DeliveryChecklistAuditInput): string;
 }
 
 declare module 'cli-core:shared/models/delivery-checklist-audits' {
@@ -121622,8 +128785,8 @@ declare module 'cli-core:shared/models/delivery-checklist-audits' {
  * [POS]: shared/models/delivery-checklist 的领域审计聚合门面；各领域审计按职责拆至 ≤800 行独立子模块，保持所有上游 import 路径不变。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-export { computeDeliveryBoardContractPreflight, resolveEffectiveMechanicalRelations, type DeliveryAssemblyVerificationInput, type DeliveryAuditItemDraft, type DeliveryBoardPreflightInput, type DeliveryCatalogSnapshot, type DeliveryChecklistAuditInput, type DeliveryCorruptFileInput, type DeliveryModuleInsertionCheck, type DeliverySelectionItemInput, type DeliveryVerificationSummaryInput, } from 'cli-core:shared/models/delivery-checklist-audit-types';
-export { auditBoardManufacturing, auditPinConnections, auditPinOrientations, } from 'cli-core:shared/models/delivery-checklist-electrical-audits';
+export { computeDeliveryBoardContractPreflight, computeDeliveryFingerprint, resolveEffectiveMechanicalRelations, type DeliveryAssemblyVerificationInput, type DeliveryAuditItemDraft, type DeliveryBoardPreflightInput, type DeliveryCatalogSnapshot, type DeliveryChecklistAuditInput, type DeliveryCorruptFileInput, type DeliveryModuleInsertionCheck, type DeliverySelectionItemInput, type DeliveryVerificationSummaryInput, } from 'cli-core:shared/models/delivery-checklist-audit-types';
+export { auditBoardManufacturing, auditPinConnections, auditPinOrientations, buildPinOrientationItem, } from 'cli-core:shared/models/delivery-checklist-electrical-audits';
 export { auditModelStructure, auditPhysicalSimulation } from 'cli-core:shared/models/delivery-checklist-model-audits';
 export { auditAssembleability, auditStructuralConnectivity, } from 'cli-core:shared/models/delivery-checklist-assembly-audits';
 }
@@ -121633,6 +128796,7 @@ import { type DeliveryAuditItemDraft, type DeliveryChecklistAuditInput } from 'c
 import type { PinOrientationAuditEntry } from 'cli-core:shared/models/delivery-checklist';
 /** 扫描全项目选型、SKU 快照、板图焊盘与 mounting 声明，输出逐模块针脚方向风险审计表。 */
 export function auditPinOrientations(input: DeliveryChecklistAuditInput): PinOrientationAuditEntry[];
+export function buildPinOrientationItem(audit: PinOrientationAuditEntry[], input: DeliveryChecklistAuditInput): DeliveryAuditItemDraft;
 export function auditPinConnections(input: DeliveryChecklistAuditInput): DeliveryAuditItemDraft;
 export function auditBoardManufacturing(input: DeliveryChecklistAuditInput): DeliveryAuditItemDraft;
 }
@@ -121640,7 +128804,7 @@ export function auditBoardManufacturing(input: DeliveryChecklistAuditInput): Del
 declare module 'cli-core:shared/models/delivery-checklist-model-audits' {
 /**
  * [INPUT]: 依赖 delivery-checklist-audit-types 的审计输入合同与 resolveEffectiveMechanicalRelations / corruptFilesMatching 辅助函数。
- * [OUTPUT]: 对外提供三维模型与物理/电路模拟两大交付审计叶子：auditModelStructure（3D 装配新鲜度、CAD 实体、OCCT 干涉覆盖与占位盒复核）与 auditPhysicalSimulation（重力抗倾倒/孤立悬空物理模拟、动态机构提示与电路/固件仿真新鲜度）。
+ * [OUTPUT]: 对外提供三维模型与物理/电路模拟两大交付审计叶子：auditModelStructure（3D 装配新鲜度、CAD 实体、OCCT 干涉覆盖——实时 0 碰撞仅剩目录尺寸估算/未建模面未覆盖项转为可审图确认 warn、占位盒复核）与 auditPhysicalSimulation（重力抗倾倒/孤立悬空物理模拟、动态机构提示与电路/固件仿真新鲜度）。
  * [POS]: shared/models/delivery-checklist 领域审计层的模型与仿真子模块，与 electrical / assembly 审计模块并列，无任何 Node/Electron 依赖。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -163794,6 +170958,11 @@ export function createNetworkDesignSnapshot(document: NetworkDesignDocument): Ne
 export function calculateNetworkDesignStaleness(document: NetworkDesignDocument, snapshot: NetworkDesignSnapshot | null | undefined): NetworkDesignStaleness;
 export function isNetworkDesignManufacturingOverrideValid(currentDigest: string, override: {
     designDigest: string;
+    acknowledgedAt?: string;
+    aiVerification?: {
+        verdict: 'passed' | 'failed';
+        fingerprint: string;
+    };
 } | null | undefined): boolean;
 export function applyNetworkMutations(document: NetworkDesignDocument, mutations: readonly NetworkMutation[]): NetworkDesignDocument;
 export function createNetworkForPin(input: {
@@ -221644,8 +228813,8 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         key: string;
         schemaVersion: 1;
         inputDigest: string;
-        toleranceMm: 0.01;
         designDigest: string;
+        toleranceMm: 0.01;
         fasteners: {
             object: {
                 id: string;
@@ -221835,8 +229004,8 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         key: string;
         schemaVersion: 1;
         inputDigest: string;
-        toleranceMm: 0.01;
         designDigest: string;
+        toleranceMm: 0.01;
         fasteners: {
             object: {
                 id: string;
@@ -222503,8 +229672,8 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         key: string;
         schemaVersion: 1;
         inputDigest: string;
-        toleranceMm: 0.01;
         designDigest: string;
+        toleranceMm: 0.01;
         fasteners: {
             object: {
                 id: string;
@@ -222789,8 +229958,8 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         key: string;
         schemaVersion: 1;
         inputDigest: string;
-        toleranceMm: 0.01;
         designDigest: string;
+        toleranceMm: 0.01;
         fasteners: {
             object: {
                 id: string;
@@ -371957,15 +379126,207 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 signatures: z.ZodRecord<z.ZodString, z.ZodString>;
             } & {
                 staleNetworkIds: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
-                manufacturingOverride: z.ZodOptional<z.ZodObject<{
+                manufacturingOverride: z.ZodOptional<z.ZodEffects<z.ZodObject<{
                     designDigest: z.ZodString;
-                    acknowledgedAt: z.ZodString;
+                    acknowledgedAt: z.ZodOptional<z.ZodString>;
+                    acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+                    aiVerification: z.ZodOptional<z.ZodObject<{
+                        verdict: z.ZodEnum<["passed", "failed"]>;
+                        fingerprint: z.ZodString;
+                        verifiedAt: z.ZodString;
+                        verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                        modelId: z.ZodString;
+                        summary: z.ZodString;
+                        evidences: z.ZodArray<z.ZodObject<{
+                            kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                            ref: z.ZodString;
+                            title: z.ZodOptional<z.ZodString>;
+                            summary: z.ZodString;
+                            sha256: z.ZodOptional<z.ZodString>;
+                        }, "strict", z.ZodTypeAny, {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }, {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }>, "many">;
+                        moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            ref: z.ZodString;
+                            skuId: z.ZodOptional<z.ZodString>;
+                            actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                            note: z.ZodOptional<z.ZodString>;
+                        }, "strict", z.ZodTypeAny, {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }, {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }>, "many">>;
+                        concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                        runId: z.ZodOptional<z.ZodString>;
+                    }, "strict", z.ZodTypeAny, {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    }, {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    }>>;
                 }, "strict", z.ZodTypeAny, {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 }, {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
+                }>, {
+                    designDigest: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
+                }, {
+                    designDigest: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 }>>;
             }, "strict", z.ZodTypeAny, {
                 digest: string;
@@ -371973,7 +379334,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds: string[];
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             }, {
                 digest: string;
@@ -371981,7 +379366,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds?: string[] | undefined;
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             }>>;
             designConstraints: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -386293,7 +393702,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds: string[];
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -387876,7 +395309,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds?: string[] | undefined;
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -388871,7 +396328,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds: string[];
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -390454,7 +397935,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds?: string[] | undefined;
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -391454,7 +398959,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds: string[];
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -393043,7 +400572,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds?: string[] | undefined;
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -394760,7 +402313,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds: string[];
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -397184,7 +404761,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds?: string[] | undefined;
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -399004,7 +406605,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds: string[];
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -401428,7 +409053,31 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 staleNetworkIds?: string[] | undefined;
                 manufacturingOverride?: {
                     designDigest: string;
-                    acknowledgedAt: string;
+                    acknowledgedAt?: string | undefined;
+                    aiVerification?: {
+                        summary: string;
+                        fingerprint: string;
+                        verdict: "passed" | "failed";
+                        verifiedAt: string;
+                        verifiedBy: "desktop-ai" | "cli-ai";
+                        modelId: string;
+                        evidences: {
+                            kind: "image" | "tool" | "document" | "web";
+                            summary: string;
+                            ref: string;
+                            sha256?: string | undefined;
+                            title?: string | undefined;
+                        }[];
+                        runId?: string | undefined;
+                        moduleOrientations?: {
+                            ref: string;
+                            actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                            note?: string | undefined;
+                            skuId?: string | undefined;
+                        }[] | undefined;
+                        concerns?: string[] | undefined;
+                    } | undefined;
+                    acknowledgedBy?: "user-interface" | undefined;
                 } | undefined;
             } | undefined;
             designConstraints?: {
@@ -441216,15 +448865,207 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     signatures: z.ZodRecord<z.ZodString, z.ZodString>;
                 } & {
                     staleNetworkIds: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
-                    manufacturingOverride: z.ZodOptional<z.ZodObject<{
+                    manufacturingOverride: z.ZodOptional<z.ZodEffects<z.ZodObject<{
                         designDigest: z.ZodString;
-                        acknowledgedAt: z.ZodString;
+                        acknowledgedAt: z.ZodOptional<z.ZodString>;
+                        acknowledgedBy: z.ZodOptional<z.ZodLiteral<"user-interface">>;
+                        aiVerification: z.ZodOptional<z.ZodObject<{
+                            verdict: z.ZodEnum<["passed", "failed"]>;
+                            fingerprint: z.ZodString;
+                            verifiedAt: z.ZodString;
+                            verifiedBy: z.ZodEnum<["desktop-ai", "cli-ai"]>;
+                            modelId: z.ZodString;
+                            summary: z.ZodString;
+                            evidences: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<["image", "document", "web", "tool"]>;
+                                ref: z.ZodString;
+                                title: z.ZodOptional<z.ZodString>;
+                                summary: z.ZodString;
+                                sha256: z.ZodOptional<z.ZodString>;
+                            }, "strict", z.ZodTypeAny, {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }, {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }>, "many">;
+                            moduleOrientations: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                ref: z.ZodString;
+                                skuId: z.ZodOptional<z.ZodString>;
+                                actualPinStyle: z.ZodEnum<["straight-down", "straight-up", "right-angle", "unsoldered-header", "wire-lead", "rework-planned"]>;
+                                note: z.ZodOptional<z.ZodString>;
+                            }, "strict", z.ZodTypeAny, {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }, {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }>, "many">>;
+                            concerns: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+                            runId: z.ZodOptional<z.ZodString>;
+                        }, "strict", z.ZodTypeAny, {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        }, {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        }>>;
                     }, "strict", z.ZodTypeAny, {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     }, {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
+                    }>, {
+                        designDigest: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
+                    }, {
+                        designDigest: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     }>>;
                 }, "strict", z.ZodTypeAny, {
                     digest: string;
@@ -441232,7 +449073,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds: string[];
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 }, {
                     digest: string;
@@ -441240,7 +449105,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds?: string[] | undefined;
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 }>>;
                 designConstraints: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -455552,7 +463441,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds: string[];
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -457135,7 +465048,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds?: string[] | undefined;
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -458130,7 +466067,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds: string[];
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -459713,7 +467674,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds?: string[] | undefined;
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -460713,7 +468698,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds: string[];
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -462302,7 +470311,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds?: string[] | undefined;
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -464019,7 +472052,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds: string[];
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -466443,7 +474500,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds?: string[] | undefined;
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -468263,7 +476344,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds: string[];
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -470687,7 +478792,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds?: string[] | undefined;
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -472769,8 +480898,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             key: string;
             schemaVersion: 1;
             inputDigest: string;
-            toleranceMm: 0.01;
             designDigest: string;
+            toleranceMm: 0.01;
             fasteners: {
                 object: {
                     id: string;
@@ -472960,8 +481089,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             key: string;
             schemaVersion: 1;
             inputDigest: string;
-            toleranceMm: 0.01;
             designDigest: string;
+            toleranceMm: 0.01;
             fasteners: {
                 object: {
                     id: string;
@@ -473616,8 +481745,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             key: string;
             schemaVersion: 1;
             inputDigest: string;
-            toleranceMm: 0.01;
             designDigest: string;
+            toleranceMm: 0.01;
             fasteners: {
                 object: {
                     id: string;
@@ -473902,8 +482031,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             key: string;
             schemaVersion: 1;
             inputDigest: string;
-            toleranceMm: 0.01;
             designDigest: string;
+            toleranceMm: 0.01;
             fasteners: {
                 object: {
                     id: string;
@@ -474634,7 +482763,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds: string[];
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -476736,8 +484889,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             key: string;
             schemaVersion: 1;
             inputDigest: string;
-            toleranceMm: 0.01;
             designDigest: string;
+            toleranceMm: 0.01;
             fasteners: {
                 object: {
                     id: string;
@@ -477357,7 +485510,31 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     staleNetworkIds?: string[] | undefined;
                     manufacturingOverride?: {
                         designDigest: string;
-                        acknowledgedAt: string;
+                        acknowledgedAt?: string | undefined;
+                        aiVerification?: {
+                            summary: string;
+                            fingerprint: string;
+                            verdict: "passed" | "failed";
+                            verifiedAt: string;
+                            verifiedBy: "desktop-ai" | "cli-ai";
+                            modelId: string;
+                            evidences: {
+                                kind: "image" | "tool" | "document" | "web";
+                                summary: string;
+                                ref: string;
+                                sha256?: string | undefined;
+                                title?: string | undefined;
+                            }[];
+                            runId?: string | undefined;
+                            moduleOrientations?: {
+                                ref: string;
+                                actualPinStyle: "right-angle" | "straight-down" | "straight-up" | "unsoldered-header" | "wire-lead" | "rework-planned";
+                                note?: string | undefined;
+                                skuId?: string | undefined;
+                            }[] | undefined;
+                            concerns?: string[] | undefined;
+                        } | undefined;
+                        acknowledgedBy?: "user-interface" | undefined;
                     } | undefined;
                 } | undefined;
                 designConstraints?: {
@@ -478742,8 +486919,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             key: string;
             schemaVersion: 1;
             inputDigest: string;
-            toleranceMm: 0.01;
             designDigest: string;
+            toleranceMm: 0.01;
             fasteners: {
                 object: {
                     id: string;

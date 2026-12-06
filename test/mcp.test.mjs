@@ -431,10 +431,101 @@ test('3D assembly and standard parts MCP tools map cleanly to `iterx assembly` s
   assert.equal((await callTool('search_standard_parts', { limit: 0 }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
 });
 
-test('TOOLS registry has unique names and exact expected count (49)', () => {
+test('delivery_ai_verify MCP tool projects onto `iterx deliver ai-verify`, validates schema, and never exposes human confirm/reset', async () => {
+  const seen = [];
+  const load = fakeLoad({ deliver: { run: async (ctx) => { seen.push(ctx.argv); return { ok: true, status: 'ok', data: { verifiedBy: 'cli-ai' }, error: null, warnings: [] }; } } });
+
+  const tool = TOOLS.find((t) => t.name === 'delivery_ai_verify');
+  assert.ok(tool, 'delivery_ai_verify must be registered');
+  assert.match(tool.description, /deliver confirm/);
+  assert.match(tool.description, /passed.*failed|failed.*passed/i);
+  assert.match(tool.description, /inspect/i);
+
+  const evidences = [{ kind: 'image', ref: '选型/btn/photo.jpg', summary: 'verified 90-deg bent header on SKU photo' }];
+  const pinOrientations = [{ ref: 'BTN1', actualPinStyle: 'rework-planned', note: 'swap before assembly' }];
+  const r = await callTool('delivery_ai_verify', {
+    projectPath: '/tmp/p',
+    target: 'checklist:pin-orientation',
+    verdict: 'passed',
+    model: 'claude-sonnet-4-6',
+    summary: 'inspected SKU photos for all pinned modules',
+    evidences,
+    fingerprint: 'fnv1a64:0123456789abcdef',
+    concerns: ['BTN1 requires bent-pin rework'],
+    pinOrientations,
+    offline: true,
+  }, { env: AUTH, load });
+  assert.equal(r.isError, false, JSON.stringify(r.structuredContent));
+  const parsed = parseArgs({
+    args: seen.at(-1),
+    allowPositionals: true,
+    strict: true,
+    options: {
+      target: { type: 'string' },
+      verdict: { type: 'string' },
+      model: { type: 'string' },
+      summary: { type: 'string' },
+      'evidence-json': { type: 'string' },
+      fingerprint: { type: 'string' },
+      'concerns-json': { type: 'string' },
+      'pins-json': { type: 'string' },
+      offline: { type: 'boolean' },
+      json: { type: 'boolean' },
+    },
+  });
+  assert.deepEqual(parsed.positionals, ['ai-verify']);
+  assert.equal(parsed.values.target, 'checklist:pin-orientation');
+  assert.equal(parsed.values.verdict, 'passed');
+  assert.equal(parsed.values.model, 'claude-sonnet-4-6');
+  assert.deepEqual(JSON.parse(parsed.values['evidence-json']), evidences);
+  assert.deepEqual(JSON.parse(parsed.values['pins-json']), pinOrientations);
+  assert.deepEqual(JSON.parse(parsed.values['concerns-json']), ['BTN1 requires bent-pin rework']);
+  assert.equal(parsed.values.offline, true);
+
+  // 空证据 / 未知 target / 非法 verdict / 缺失必填字段在 MCP 层直接拦截
+  assert.equal((await callTool('delivery_ai_verify', {
+    target: 'web-geometry', verdict: 'passed', model: 'm', summary: 'long enough summary', evidences: [],
+  }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
+  assert.equal((await callTool('delivery_ai_verify', {
+    target: 'bogus-target', verdict: 'passed', model: 'm', summary: 'long enough summary', evidences,
+  }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
+  assert.equal((await callTool('delivery_ai_verify', {
+    target: 'web-geometry', verdict: 'maybe', model: 'm', summary: 'long enough summary', evidences,
+  }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
+  assert.equal((await callTool('delivery_ai_verify', {
+    target: 'web-geometry', verdict: 'passed', evidences,
+  }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
+});
+
+test('delivery_ai_prepare MCP tool projects onto `iterx deliver ai-prepare` for single target and --all', async () => {
+  const seen = [];
+  const load = fakeLoad({ deliver: { run: async (ctx) => { seen.push(ctx.argv); return { ok: true, status: 'ok', data: { canVerify: true }, error: null, warnings: [] }; } } });
+
+  const r1 = await callTool('delivery_ai_prepare', {
+    projectPath: '/tmp/p',
+    target: 'checklist:pin-orientation',
+    offline: true,
+  }, { env: AUTH, load });
+  assert.equal(r1.isError, false, JSON.stringify(r1.structuredContent));
+  assert.deepEqual(seen.at(-1), ['ai-prepare', '--target=checklist:pin-orientation', '--offline', '--json']);
+
+  const r2 = await callTool('delivery_ai_prepare', {
+    projectPath: '/tmp/p',
+    all: true,
+  }, { env: AUTH, load });
+  assert.equal(r2.isError, false, JSON.stringify(r2.structuredContent));
+  assert.deepEqual(seen.at(-1), ['ai-prepare', '--all', '--json']);
+
+  assert.equal((await callTool('delivery_ai_prepare', { target: 'bogus' }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
+});
+
+test('TOOLS registry has unique names and exact expected count (51)', () => {
   const names = TOOLS.map((t) => t.name);
   assert.equal(new Set(names).size, names.length, 'duplicate MCP tool names');
-  assert.equal(TOOLS.length, 49);
+  assert.equal(TOOLS.length, 51);
   assert.ok(names.includes('delivery_check'), 'delivery_check MCP tool must be registered');
+  assert.ok(names.includes('delivery_ai_prepare'), 'delivery_ai_prepare MCP tool must be registered');
+  assert.ok(names.includes('delivery_ai_verify'), 'delivery_ai_verify MCP tool must be registered');
   assert.ok(!names.includes('delivery_confirm'), 'delivery_confirm must remain user-only CLI/UI');
+  assert.ok(!names.includes('delivery_reset'), 'delivery_reset must remain CLI/UI only');
 });

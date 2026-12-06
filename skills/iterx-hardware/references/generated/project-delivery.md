@@ -88,4 +88,4 @@ description: 用户要做一个完整项目（含“做一个X”一句话请求
 
 ## 最终交付前强阻断确认层
 
-- 仅在准备进入最终交付（下单打板、采购元件或导出制造包）前生效，不阻塞前置设计迭代。准备最终交付前必须先运行 `iterx deliver check --json` 核对全部 7 项强阻断清单：针脚方向与出厂排针形态（直针/90°弯针/未焊）、插针元件连接与公母配对、PCB DRC/ERC 与焊盘几何、3D 模型结构完整性、物理模拟与电路仿真、可组装性（模块入舱路径/装机顺序/线束空间/工具可达性）以及结构稳固性与防散架。任何一项失败、受阻或未确认都会以退出码 4 阻断交付；AI 禁止自行修改 `design/delivery-checklist.json` 或伪造用户确认，硬失败项必须先修复设计，人工实物确认项须由用户本人执行 `iterx deliver confirm` 或在桌面交付页确认。
+- 仅在准备进入最终交付（下单打板、采购元件或导出整机交付包 ZIP）前生效，不阻塞前置设计迭代。准备最终交付前必须先运行 `iterx deliver check --json` 核对 7 项清单与板级三项风险的双轨状态（`human` 与 `ai` 独立记录），任一项硬失败或未确认都会阻断交付。AI 禁止直接改写 `design/delivery-checklist.json` 或伪造用户执行 `iterx deliver confirm`；硬失败项必须先修设计，人工确认须由用户本人执行 `iterx deliver confirm` 或在桌面交付页完成，AI 查证后只能经 `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）向独立 `cli-ai` 轨提交带证据与指纹的 `passed`/`failed` 判定。

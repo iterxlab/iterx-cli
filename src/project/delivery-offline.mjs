@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 node:crypto、node:fs、node:path、project/catalog-snapshots 的 readProjectComponentSnapshots 与 generated/cli-core.generated.js（evaluateDeliveryChecklist、boardWithCurrentDesignConstraints、parseProjectDesignConstraintsContent、boardIssueCategory、computeDeliveryBoardContractPreflight、inspectNominalAndEstimatedPadGeometry、unverifiedPadAcceptanceState、webGeometryConfirmationState、PROJECT_TRUTH_PATHS_BY_TARGET、joinStructureFiles 等同源规则）。
- * [OUTPUT]: 对外提供 readOptionalJson 与 evaluateDeliveryChecklistOffline(root)：离线读取项目文件、刷新设计约束以检验 DRC 有效性、核对名义/估计焊盘与知晓记录、核对 .iterx/verification/*.json 证据文件 SHA-256 与 选型/ 目录快照摘要新鲜度（无法证明新鲜度或存在未执行实时 OCCT/物理检查的 3D 结构时严格 fail-closed 阻断）。
- * [POS]: project 的离线最终交付评估叶子，被 commands/deliver.mjs 消费；与桌面主进程 project-delivery-checklist.ts 共享同一份 cli-core 判定口径。
+ * [INPUT]: 依赖 node:crypto、node:fs、node:path、project/catalog-snapshots 的 readProjectComponentSnapshots、project/delivery-board-offline 的 B 组板级双轨逻辑与 generated/cli-core.generated.js（evaluateDeliveryChecklist、boardWithCurrentDesignConstraints、parseProjectDesignConstraintsContent、boardIssueCategory、computeDeliveryBoardContractPreflight、inspectNominalAndEstimatedPadGeometry、unverifiedPadAcceptanceState、webGeometryConfirmationState、PROJECT_TRUTH_PATHS_BY_TARGET、joinStructureFiles 等同源规则）。
+ * [OUTPUT]: 对外提供 readOptionalJson、evaluateDeliveryChecklistOffline(root) 以及委托封装的 inspectBoardConfirmationsOffline(root)、submitBoardAiVerificationOffline(root, req)、resetBoardConfirmationOffline(root, group, track)：离线读取项目文件、刷新设计约束以检验 DRC 有效性、核对名义/估计焊盘与知晓记录、核对 .iterx/verification/*.json 证据文件 SHA-256 与 选型/ 目录快照摘要新鲜度（无法证明新鲜度或存在未执行实时 OCCT/物理检查的 3D 结构时严格 fail-closed 阻断）。
+ * [POS]: project 的离线最终交付评估入口，被 commands/deliver.mjs 消费；与桌面主进程 project-delivery-checklist.ts 共享同一份 cli-core 判定口径。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { createHash } from 'node:crypto';
@@ -9,6 +9,11 @@ import { readFileSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { readProjectComponentSnapshots } from './catalog-snapshots.mjs';
+import {
+  inspectBoardConfirmationsOffline as inspectBoardConfirmationsImpl,
+  resetBoardConfirmationOffline as resetBoardConfirmationImpl,
+  submitBoardAiVerificationOffline as submitBoardAiVerificationImpl,
+} from './delivery-board-offline.mjs';
 import {
   boardIssueCategory,
   BoardNetlistSchema,
@@ -47,7 +52,7 @@ async function readTextTracked(root, rel) {
   }
 }
 
-async function readJsonTracked(root, rel) {
+export async function readJsonTracked(root, rel) {
   const raw = await readTextTracked(root, rel);
   if (raw.status !== 'ok') return raw;
   try {
@@ -543,4 +548,18 @@ export async function evaluateDeliveryChecklistOffline(root) {
     corruptFiles,
     existingRecord,
   });
+}
+
+const ioHelpers = { readJsonTracked, readOptionalJson };
+
+export function inspectBoardConfirmationsOffline(root) {
+  return inspectBoardConfirmationsImpl(root, ioHelpers);
+}
+
+export function submitBoardAiVerificationOffline(root, req) {
+  return submitBoardAiVerificationImpl(root, req, ioHelpers);
+}
+
+export function resetBoardConfirmationOffline(root, group, track = 'all') {
+  return resetBoardConfirmationImpl(root, group, track, ioHelpers);
 }

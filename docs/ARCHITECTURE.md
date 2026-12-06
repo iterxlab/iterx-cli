@@ -84,7 +84,7 @@ CLI ──GET/POST──> <loopback-origin>/web-host/health · /web-host/session
 
 ## mcp
 
-`iterx mcp` 启动 stdio MCP server：把命令注册表暴露为 **49 个工具**（包含只读交付检查 `delivery_check`，不含会直接写硬件或对外发布的 `flash`/`monitor`/`publish`/`work` 与交付签字 `deliver confirm/reset`），参数 schema 来自命令元数据，结果为信封 JSON。用户值放在 `--` 之后、选项写成 `--opt=value`，以 `-` 开头的值不会被当成 flag。与 CLI 共用同一实现，因此 harness 选 CLI 还是 MCP 行为一致。
+`iterx mcp` 启动 stdio MCP server：把命令注册表暴露为 **51 个工具**（包含只读交付检查 `delivery_check`、只读 AI 查证准备 `delivery_ai_prepare` 与受控 AI 轨验证 `delivery_ai_verify`，不含会直接写硬件或对外发布的 `flash`/`monitor`/`publish`/`work` 与人类交付签字 `deliver confirm/reset`），参数 schema 来自命令元数据，结果为信封 JSON。用户值放在 `--` 之后、选项写成 `--opt=value`，以 `-` 开头的值不会被当成 flag。与 CLI 共用同一实现，因此 harness 选 CLI 还是 MCP 行为一致。
 
 ## 安全不变量
 

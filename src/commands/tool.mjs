@@ -158,6 +158,8 @@ export const STANDALONE_EQUIVALENT = {
   generate_board: 'iterx board generate --json',
   generate_product_assembly: 'iterx assembly generate --args-file <file> --json',
   search_standard_parts: 'iterx assembly standard-parts --json',
+  prepare_delivery_verification: 'iterx deliver ai-prepare --target <target> --json',
+  submit_delivery_ai_verification: 'iterx deliver ai-verify --target <target> --verdict <passed|failed> --model <id> --summary "<conclusion>" --evidence-json \'[...]\' --json',
   prepare_community_publication: 'iterx publish --dry-run --json',
   publish_community_project: 'iterx publish --json',
   report_issue: "iterx feedback report --category <category> --title '<title>' --json",

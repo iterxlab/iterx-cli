@@ -205,5 +205,8 @@
 | `DELIVERY_CONFIRM_NOTE_TOO_SHORT` | `iterx deliver confirm` 的 `--note` 至少需要 4 个非空白字符，写明真实核对依据（如对照商品图确认排针形态或换针计划） |
 | `DELIVERY_FINGERPRINT_MISMATCH` | 设计文件在检查后已变化，原指纹对应的确认被拒绝；重跑 `iterx deliver check --json` 复核最新清单并使用新指纹确认 |
 | `DELIVERY_ITEM_HARD_FAILED`、`DELIVERY_ITEM_NOT_CONFIRMABLE` | 该项存在自动化硬失败或属于不可人工跳过的门禁，必须修复设计，不能靠 `deliver confirm` 放行 |
-| `DELIVERY_PIN_ORIENTATION_INCOMPLETE` | 确认 `pin-orientation` 时必须通过 `--pin <REF>=<style>` 覆盖全部插针模块（且不能重复位号），补齐全部插针模块后重试 |
+| `DELIVERY_PIN_ORIENTATION_INCOMPLETE` | 确认或 AI 判定 `pin-orientation` 通过时必须通过 `--pin <REF>=<style>`（或 MCP `pinOrientations`）覆盖全部插针模块（且不能重复位号），补齐全部插针模块后重试 |
+| `AI_VERIFICATION_EVIDENCE_REQUIRED`、`AI_VERIFICATION_SUMMARY_TOO_SHORT` | `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）必须附带至少 1 条有效查证依据（`kind`/`ref`/`summary` ≥4 字符）且 `--summary` 至少 8 个字符；先查阅实物图/文档/网页/只读工具回执再提交 |
+| `BOARD_REQUIRED`、`NETLIST_REQUIRED`、`WEB_GEOMETRY_NOT_REQUIRED`、`UNVERIFIED_PADS_NOT_REQUIRED`、`NETWORK_DESIGN_NOT_STALE` | B 组板级 AI 验证前置条件不满足：缺少有效板图/网表，或当前板图不存在对应待确认项（网络来源焊盘、名义/估计未核实焊盘或网表变更过期项）；先运行 `iterx deliver check --json` 查看 `data.boardConfirmations` |
 | `DELIVERY_HOST_FAILED`、`DELIVERY_HOST_INVALID_RESPONSE` | 桌面端或运行时宿主执行交付清单 IPC 失败或返回不合规回执（CLI 绝不静默回退写入不兼容离线确认）：按 `error.message` 排查宿主状态或升级桌面端/运行时，只读离线自检可显式加 `--offline` |
+| `WEB_GEOMETRY_UNCONFIRMED`、`NOMINAL_PAD_GEOMETRY`、`ESTIMATED_PAD_GEOMETRY`、`SUPERSEDED_PAD_PROFILE_UNBYPASSABLE`、`NETWORK_DESIGN_STALE` | `iterx deliver ai-prepare` 产出的 B 组板级核对 findings 码：`SUPERSEDED_PAD_PROFILE_UNBYPASSABLE` 为不可绕过硬错误，必须重新 `iterx board generate` 升级封装；其余 4 项在对照实物图/规格书/网表核对后通过 `iterx deliver ai-verify --target <web-geometry\|unverified-pads\|network-design-risk>` 或桌面交付页人工确认 |
