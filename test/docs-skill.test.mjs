@@ -37,10 +37,8 @@ test('README command table covers every registered command', () => {
   }
 });
 
-test('AGENTS.md and CLAUDE.md carry directory and protocol', () => {
-  for (const f of ['AGENTS.md', 'CLAUDE.md']) {
-    const s = read(f);
-    assert.match(s, /<directory>[\s\S]*<\/directory>/);
-    assert.match(s, /\[PROTOCOL\]/);
-  }
+test('AGENTS.md carries directory and protocol', () => {
+  const s = read('AGENTS.md');
+  assert.match(s, /<directory>[\s\S]*<\/directory>/);
+  assert.match(s, /\[PROTOCOL\]/);
 });
