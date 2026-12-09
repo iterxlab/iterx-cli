@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { DEFAULT_API_BASE, iterxHome } from '../core/config.mjs';
 import { lockHolder } from '../core/fsx.mjs';
 
-export const CATALOG_V5_PROJECTION_REV = 24;
+export const CATALOG_V5_PROJECTION_REV = 26;
 const PRODUCTION_ORIGIN = 'https://api.iterx.ai';
 const LOCK_STALE_MS = 15 * 60 * 1000;
 
