@@ -311,3 +311,120 @@ test('PR-L3: MCP delivery_ai_prepare & delivery_ai_verify expose visual evidence
     cleanDir(root);
   }
 });
+
+test('PR-L3 adversarial: blocks spoofed kind=image JSON, unnormalized circular paths, fake remote URLs, non-URL web refs, and non-image magic bytes', async () => {
+  const root = createProject();
+  try {
+    addPhoto(root, '选型/btn/photo.png');
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    // Spoofed .png containing JSON text (invalid image magic)
+    writeFileSync(join(root, 'docs/fake-image.png'), '{"not":"a real png"}');
+    // Seed a whitelisted image URL in a catalog snapshot
+    mkdirSync(join(root, '选型/btn'), { recursive: true });
+    writeFileSync(
+      join(root, '选型/btn/part.json'),
+      JSON.stringify({ id: 'btn', image_url: 'https://cdn.example.com/whitelisted-btn.png' }),
+    );
+
+    // 1. Spoofing kind:"image" with docs/01-selection.json must be blocked (AI_CIRCULAR_EVIDENCE_FORBIDDEN)
+    const spoofedImage = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'spoofing selection json as image evidence',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: 'docs/01-selection.json', summary: 'pretend json is image' }]),
+      '--pin', 'BTN1=rework-planned',
+      '--pin', 'LED1=rework-planned',
+      '--pin', 'RTC1=straight-down',
+    ]);
+    assert.equal(spoofedImage.ok, false);
+    assert.equal(spoofedImage.exitCode, 4);
+    assert.equal(spoofedImage.error.code, 'AI_CIRCULAR_EVIDENCE_FORBIDDEN');
+
+    // 2. Spoofing pin.photoRef with docs/01-selection.json must also be blocked
+    const spoofedPinPhoto = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'spoofing pin photoRef with selection json',
+      '--evidence', 'image:选型/btn/photo.png:real photo evidence',
+      '--pins-json', JSON.stringify([
+        { ref: 'BTN1', actualPinStyle: 'rework-planned', photoRef: 'docs/01-selection.json', matchesCatalog: true },
+        { ref: 'LED1', actualPinStyle: 'rework-planned', matchesCatalog: true },
+        { ref: 'RTC1', actualPinStyle: 'straight-down', matchesCatalog: true },
+      ]),
+    ]);
+    assert.equal(spoofedPinPhoto.ok, false);
+    assert.equal(spoofedPinPhoto.exitCode, 4);
+    assert.equal(spoofedPinPhoto.error.code, 'AI_CIRCULAR_EVIDENCE_FORBIDDEN');
+
+    // 3. Spoofed .png with non-image magic bytes must be rejected (AI_VISUAL_EVIDENCE_REQUIRED)
+    const fakePngMagic = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:assembleability',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'renamed json to fake-image.png',
+      '--evidence', 'image:docs/fake-image.png:text file masquerading as png',
+    ]);
+    assert.equal(fakePngMagic.ok, false);
+    assert.equal(fakePngMagic.exitCode, 4);
+    assert.equal(fakePngMagic.error.code, 'AI_VISUAL_EVIDENCE_REQUIRED');
+
+    // 4. Unnormalized paths (docs/../docs/01-selection.json and ././docs/01-selection.json) must still hit AI_CIRCULAR_EVIDENCE_FORBIDDEN
+    for (const trickyRef of ['docs/../docs/01-selection.json', '././docs/01-selection.json']) {
+      const tricky = await deliver(root, [
+        'ai-verify',
+        '--target', 'checklist:assembleability',
+        '--verdict', 'passed',
+        '--model', 'claude-sonnet-4-6',
+        '--summary', 'trying unnormalized circular path bypass',
+        '--evidence-json', JSON.stringify([{ kind: 'document', ref: trickyRef, summary: 'tricky circular path' }]),
+      ]);
+      assert.equal(tricky.ok, false, trickyRef);
+      assert.equal(tricky.exitCode, 4, trickyRef);
+      assert.equal(tricky.error.code, 'AI_CIRCULAR_EVIDENCE_FORBIDDEN', trickyRef);
+    }
+
+    // 5. Fabricated external https:// image URL (not in project snapshot whitelist) must be rejected
+    const fakeRemote = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:assembleability',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'fabricated external image url',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: 'https://bogus.invalid/fake.png', summary: 'made up url' }]),
+    ]);
+    assert.equal(fakeRemote.ok, false);
+    assert.equal(fakeRemote.exitCode, 4);
+    assert.equal(fakeRemote.error.code, 'AI_VISUAL_EVIDENCE_REQUIRED');
+
+    // 6. Non-URL path with kind:"web" (../../etc/passwd) must be rejected
+    const badWeb = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:assembleability',
+      '--verdict', 'failed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'sneaking filesystem path into web evidence',
+      '--evidence-json', JSON.stringify([{ kind: 'web', ref: '../../etc/passwd', summary: 'not a url at all' }]),
+    ]);
+    assert.equal(badWeb.ok, false);
+    assert.equal(badWeb.exitCode, 4);
+    assert.equal(badWeb.error.code, 'AI_VERIFICATION_EVIDENCE_REQUIRED');
+
+    // 7. Whitelisted snapshot image URL passes cleanly on visual target
+    const whitelistedRemote = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:assembleability',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'verified using whitelisted catalog snapshot photo url',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: 'https://cdn.example.com/whitelisted-btn.png', summary: 'official snapshot photo' }]),
+    ]);
+    assert.equal(whitelistedRemote.ok, true, JSON.stringify(whitelistedRemote.error));
+  } finally {
+    cleanDir(root);
+  }
+});

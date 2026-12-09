@@ -5,8 +5,8 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { extname, isAbsolute, posix, relative, resolve } from 'node:path';
 import {
   AiVerificationEvidenceItemSchema,
   ConfirmedModulePinOrientationSchema,
@@ -20,6 +20,87 @@ export const TARGET_LIST_HINT = `checklist:<${DELIVERY_CHECKLIST_ITEM_IDS.join('
 
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/iu;
 const HTTP_URL_RE = /^https?:\/\//iu;
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
+
+function parseSafeHttpUrl(rawRef) {
+  const s = String(rawRef ?? '').trim();
+  if (!HTTP_URL_RE.test(s)) return null;
+  try {
+    const u = new URL(s);
+    if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.username || u.password || !u.hostname) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+function hasValidImageMagic(bytes) {
+  if (!bytes || bytes.length < 2) return false;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) return true;
+  // JPEG: FF D8 FF
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  // WebP: RIFF....WEBP
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  ) return true;
+  // GIF: GIF87a / GIF89a
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61
+  ) return true;
+  // BMP: BM
+  if (bytes[0] === 0x42 && bytes[1] === 0x4d) return true;
+  return false;
+}
+
+function extractUrlsFromJsonValue(node, out, depth = 0) {
+  if (!node || depth > 8 || out.size > 256) return;
+  if (typeof node === 'string') {
+    const safe = parseSafeHttpUrl(node);
+    if (safe) out.add(safe);
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) extractUrlsFromJsonValue(item, out, depth + 1);
+    return;
+  }
+  if (typeof node === 'object') {
+    for (const val of Object.values(node)) extractUrlsFromJsonValue(val, out, depth + 1);
+  }
+}
+
+/** 收集项目快照（选型/、docs/01-selection.json、board/board.json）中登记的白名单图片/资料 URL，阻止任意编造外部 URL 绕过视觉审查。 */
+async function collectWhitelistedProjectUrls(root) {
+  const urls = new Set();
+  const scanJson = async (absPath) => {
+    try {
+      const parsed = JSON.parse((await readFile(absPath, 'utf8')).replace(/^\uFEFF/u, ''));
+      extractUrlsFromJsonValue(parsed, urls);
+    } catch { /* ignore unreadable json */ }
+  };
+  await scanJson(resolve(root, 'docs', '01-selection.json'));
+  await scanJson(resolve(root, 'board', 'board.json'));
+  const walkSel = async (dir, depth = 0) => {
+    if (depth > 3) return;
+    let entries;
+    try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const ent of entries) {
+      const full = resolve(dir, ent.name);
+      if (ent.isDirectory()) await walkSel(full, depth + 1);
+      else if (ent.isFile() && ent.name.toLowerCase().endsWith('.json')) await scanJson(full);
+    }
+  };
+  await walkSel(resolve(root, '选型'));
+  return urls;
+}
 
 export const VISUAL_REQUIRED_TARGET_KEYS = Object.freeze([
   'checklist:pin-orientation',
@@ -58,24 +139,33 @@ export function allEvidencePolicies(targetKeys) {
 }
 
 export function isCircularDerivedJsonPath(rawRef) {
-  const norm = String(rawRef ?? '').replaceAll('\\', '/').replace(/^\.\//u, '').trim();
+  const slash = String(rawRef ?? '').replaceAll('\\', '/').trim();
+  if (!slash) return false;
+  const norm = posix.normalize(slash).replace(/^(\.\/)+/u, '');
   const lower = norm.toLowerCase();
   if (lower === 'docs/01-selection.json' || lower === 'board/board.json') return true;
-  if ((norm.startsWith('选型/') || norm.startsWith('选型\\')) && lower.endsWith('.json')) return true;
+  if (norm.startsWith('选型/') && lower.endsWith('.json')) return true;
   return false;
 }
 
-function resolveContainedFile(root, rawRef) {
+async function resolveContainedFile(root, rawRef) {
   const norm = String(rawRef ?? '').replaceAll('\\', '/').trim();
   if (!norm || HTTP_URL_RE.test(norm)) return null;
   const full = resolve(root, norm);
   const rel = relative(root, full);
   if (!rel || isAbsolute(rel) || rel.startsWith('..')) return null;
+  const realRoot = await realpath(root).catch(() => resolve(root));
+  const realFull = await realpath(full).catch(() => null);
+  if (realFull) {
+    const realRel = relative(realRoot, realFull);
+    if (!realRel || isAbsolute(realRel) || realRel.startsWith('..')) return null;
+    return { full: realFull, rel: realRel.replaceAll('\\', '/') };
+  }
   return { full, rel: rel.replaceAll('\\', '/') };
 }
 
-async function verifyLocalFileEvidence(root, rawRef, expectedSha256) {
-  const located = resolveContainedFile(root, rawRef);
+async function verifyLocalFileEvidence(root, rawRef, expectedSha256, { requireRealImage = false, forbidCircularAsImage = false } = {}) {
+  const located = await resolveContainedFile(root, rawRef);
   if (!located) {
     return {
       ok: false,
@@ -116,7 +206,27 @@ async function verifyLocalFileEvidence(root, rawRef, expectedSha256) {
       };
     }
   }
-  return { ok: true, sha256: actualSha256, sizeBytes: bytes.byteLength, rel: located.rel };
+  const circular = isCircularDerivedJsonPath(located.rel);
+  if (forbidCircularAsImage && circular) {
+    return {
+      ok: false,
+      code: 'AI_CIRCULAR_EVIDENCE_FORBIDDEN',
+      message: `derived project JSON "${located.rel}" cannot be submitted as image evidence`,
+      details: { ref: rawRef, normalizedRef: located.rel, forbiddenCircularPaths: [...FORBIDDEN_CIRCULAR_PATHS] },
+    };
+  }
+  if (requireRealImage) {
+    const ext = extname(located.rel).toLowerCase();
+    if (!IMAGE_EXTENSIONS.has(ext) || !hasValidImageMagic(bytes)) {
+      return {
+        ok: false,
+        code: 'AI_VISUAL_EVIDENCE_REQUIRED',
+        message: `image evidence "${rawRef}" is not a valid raster image (requires .png/.jpg/.webp/.bmp/.gif with genuine image magic bytes)`,
+        details: { ref: rawRef, normalizedRef: located.rel },
+      };
+    }
+  }
+  return { ok: true, sha256: actualSha256, sizeBytes: bytes.byteLength, rel: located.rel, circular };
 }
 
 const PIN_SCHEMA_SUPPORTS_EXTENDED = ConfirmedModulePinOrientationSchema.safeParse({
@@ -150,15 +260,27 @@ export function adaptPinsForCoreSchema(pins) {
 export async function validateAiVerificationEvidence(root, { targetKey, verdict, evidences, moduleOrientations }) {
   const policy = evidencePolicyForTarget(targetKey);
   const verifiedEvidences = [];
+  const evidenceMeta = [];
+  let whitelistedUrls = null;
+  const getWhitelistedUrls = async () => {
+    if (!whitelistedUrls) whitelistedUrls = await collectWhitelistedProjectUrls(root);
+    return whitelistedUrls;
+  };
 
   for (const ev of evidences ?? []) {
     const refStr = String(ev.ref ?? '').trim();
     const isRemote = HTTP_URL_RE.test(refStr);
-    if (!isRemote && ev.kind !== 'web') {
-      const check = await verifyLocalFileEvidence(root, refStr, ev.sha256);
-      if (!check.ok) return check;
-      verifiedEvidences.push({ ...ev, sha256: check.sha256 });
-    } else {
+
+    if (ev.kind === 'web') {
+      const safeUrl = parseSafeHttpUrl(refStr);
+      if (!safeUrl) {
+        return {
+          ok: false,
+          code: 'AI_VERIFICATION_EVIDENCE_REQUIRED',
+          message: `web evidence "${refStr}" must be a valid credential-free http(s):// URL`,
+          details: { ref: refStr, kind: 'web' },
+        };
+      }
       if (ev.sha256 !== undefined && ev.sha256 !== null && String(ev.sha256).trim() !== '') {
         const normalized = String(ev.sha256).trim().toLowerCase();
         if (!SHA256_HEX_RE.test(normalized)) {
@@ -169,18 +291,89 @@ export async function validateAiVerificationEvidence(root, { targetKey, verdict,
             details: { ref: refStr, expected: normalized },
           };
         }
-        verifiedEvidences.push({ ...ev, sha256: normalized });
+        verifiedEvidences.push({ ...ev, ref: safeUrl, sha256: normalized });
       } else {
-        verifiedEvidences.push(ev);
+        verifiedEvidences.push({ ...ev, ref: safeUrl });
       }
+      evidenceMeta.push({ circular: false, verifiedRealImage: false });
+      continue;
     }
+
+    if (isRemote) {
+      const safeUrl = parseSafeHttpUrl(refStr);
+      if (!safeUrl) {
+        return {
+          ok: false,
+          code: 'AI_VERIFICATION_EVIDENCE_REQUIRED',
+          message: `remote evidence "${refStr}" must be a valid credential-free http(s):// URL`,
+          details: { ref: refStr, kind: ev.kind },
+        };
+      }
+      let isWhitelistedImage = false;
+      if (ev.kind === 'image') {
+        const allow = await getWhitelistedUrls();
+        isWhitelistedImage = allow.has(safeUrl);
+        if (verdict === 'passed' && !isWhitelistedImage) {
+          return {
+            ok: false,
+            code: 'AI_VISUAL_EVIDENCE_REQUIRED',
+            message: `remote image evidence "${refStr}" is not recorded in project catalog snapshots; download or render a verified local image inside the project`,
+            details: { ref: refStr, targetKey },
+          };
+        }
+      }
+      if (ev.sha256 !== undefined && ev.sha256 !== null && String(ev.sha256).trim() !== '') {
+        const normalized = String(ev.sha256).trim().toLowerCase();
+        if (!SHA256_HEX_RE.test(normalized)) {
+          return {
+            ok: false,
+            code: 'AI_EVIDENCE_HASH_MISMATCH',
+            message: `evidence "${refStr}" has invalid sha256 format`,
+            details: { ref: refStr, expected: normalized },
+          };
+        }
+        verifiedEvidences.push({ ...ev, ref: safeUrl, sha256: normalized });
+      } else {
+        verifiedEvidences.push({ ...ev, ref: safeUrl });
+      }
+      evidenceMeta.push({ circular: false, verifiedRealImage: isWhitelistedImage });
+      continue;
+    }
+
+    // Local file evidence (image / document / tool)
+    const check = await verifyLocalFileEvidence(root, refStr, ev.sha256, {
+      requireRealImage: ev.kind === 'image',
+      forbidCircularAsImage: ev.kind === 'image',
+    });
+    if (!check.ok) return check;
+    verifiedEvidences.push({ ...ev, ref: check.rel, sha256: check.sha256 });
+    evidenceMeta.push({
+      circular: check.circular,
+      verifiedRealImage: ev.kind === 'image' && !check.circular,
+    });
   }
 
-  // 校验 pin-orientation 扩展实物图交叉核验字段
+  // 校验 pin-orientation 扩展实物图交叉核验字段（同样强验真图魔数、防循环 JSON、防 symlink 逃逸与白名单 URL）
   for (const pin of moduleOrientations ?? []) {
-    if (pin.photoRef && !HTTP_URL_RE.test(pin.photoRef)) {
-      const check = await verifyLocalFileEvidence(root, pin.photoRef, pin.photoSha256);
-      if (!check.ok) return check;
+    if (pin.photoRef) {
+      if (HTTP_URL_RE.test(pin.photoRef)) {
+        const safeUrl = parseSafeHttpUrl(pin.photoRef);
+        const allow = await getWhitelistedUrls();
+        if (!safeUrl || (verdict === 'passed' && !allow.has(safeUrl))) {
+          return {
+            ok: false,
+            code: 'AI_VISUAL_EVIDENCE_REQUIRED',
+            message: `module "${pin.ref}" photoRef "${pin.photoRef}" must be a local project image or a URL recorded in project catalog snapshots`,
+            details: { ref: pin.ref, photoRef: pin.photoRef },
+          };
+        }
+      } else {
+        const check = await verifyLocalFileEvidence(root, pin.photoRef, pin.photoSha256, {
+          requireRealImage: true,
+          forbidCircularAsImage: true,
+        });
+        if (!check.ok) return check;
+      }
     }
     if (verdict === 'passed' && pin.matchesCatalog === false) {
       return {
@@ -194,8 +387,8 @@ export async function validateAiVerificationEvidence(root, { targetKey, verdict,
 
   if (verdict === 'passed') {
     const allCircular =
-      verifiedEvidences.length > 0 &&
-      verifiedEvidences.every((ev) => ev.kind !== 'image' && isCircularDerivedJsonPath(ev.ref));
+      evidenceMeta.length > 0 &&
+      evidenceMeta.every((meta) => meta.circular);
     if (policy.forbidCircularDerivedJson && allCircular) {
       return {
         ok: false,
@@ -204,11 +397,11 @@ export async function validateAiVerificationEvidence(root, { targetKey, verdict,
         details: { targetKey, forbiddenCircularPaths: policy.forbiddenCircularPaths },
       };
     }
-    if (policy.requireImageEvidence && !verifiedEvidences.some((ev) => ev.kind === 'image')) {
+    if (policy.requireImageEvidence && !evidenceMeta.some((meta) => meta.verifiedRealImage)) {
       return {
         ok: false,
         code: 'AI_VISUAL_EVIDENCE_REQUIRED',
-        message: `visual-required target "${targetKey}" requires at least 1 real image evidence (kind="image") for verdict=passed`,
+        message: `visual-required target "${targetKey}" requires at least 1 real verified image evidence (local raster image or snapshot-whitelisted image URL) for verdict=passed`,
         details: { targetKey, policy },
       };
     }

@@ -62,11 +62,14 @@ export function validateShowcaseTheme(raw) {
  * 从项目真实 `.iterx/verification/*.json` 与在线 `deliver check` 结果投影 `manifest.verificationSummary`。
  * 仅写入磁盘确实存在且状态合法的阶段，绝不伪造未执行的验收阶段。
  */
-export function projectVerificationSummary(root, deliveryCheckRes = null) {
+export function projectVerificationSummary(root, deliveryCheckRes = null, { hasAssembly = undefined } = {}) {
   const summary = {};
   const timestamps = [];
+  const includeAssembly =
+    hasAssembly !== undefined ? Boolean(hasAssembly) : existsSync(join(root, 'design', 'structure', 'assembly.json'));
+  const targets = includeAssembly ? VERIFY_TARGETS : VERIFY_TARGETS.filter((t) => t !== 'assembly');
 
-  for (const target of VERIFY_TARGETS) {
+  for (const target of targets) {
     const receipt = readJsonOptional(join(root, '.iterx', 'verification', `${target}.json`));
     if (!receipt || typeof receipt !== 'object') continue;
     const status = normalizeStageStatus(receipt.verdict ?? receipt.status);
@@ -95,8 +98,9 @@ export function projectVerificationSummary(root, deliveryCheckRes = null) {
       gateStatus = 'blocked';
     }
     if (gateStatus) {
+      // 严禁使用 new Date() 填充无源时间戳，确保草稿版本中断后重试 publish 时 manifest 完全确定性幂等。
       const gateAt = clip(
-        data.report?.evaluatedAt ?? data.report?.generatedAt ?? data.generatedAt ?? new Date().toISOString(),
+        data.report?.evaluatedAt ?? data.report?.generatedAt ?? data.generatedAt,
         64,
       );
       const passedCount = data.report?.summary?.passed;

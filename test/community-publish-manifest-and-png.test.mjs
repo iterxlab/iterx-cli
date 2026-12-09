@@ -240,6 +240,40 @@ test('CLI-028: publish --theme validates enum and projects real verificationSumm
     // 4. stableJsonEqual treats reordered object keys as equal
     assert.equal(stableJsonEqual({ b: 2, a: { y: 1, x: 0 } }, { a: { x: 0, y: 1 }, b: 2 }), true);
     assert.equal(stableJsonEqual({ a: 1 }, { a: 2 }), false);
+
+    // 5. Deterministic verificationSummary across retries when deliverCheck report has no evaluatedAt (no wall-clock drift)
+    const noTsDeliver = async () => ({
+      ok: true,
+      status: 'ok',
+      data: {
+        mode: 'online',
+        via: 'runtime',
+        offlineOnly: false,
+        finalDeliveryAuthorized: true,
+        ready: true,
+        verdict: 'ready',
+        report: { ready: true, items: [], summary: { passed: 7, total: 7 } },
+      },
+      error: null,
+      warnings: [],
+    });
+    const run1 = await runPublish({ cwd: dir, argv: ['--category', '工具', '--dry-run', '--json'], env: envBase(), deliverCheck: noTsDeliver });
+    const run2 = await runPublish({ cwd: dir, argv: ['--category', '工具', '--dry-run', '--json'], env: envBase(), deliverCheck: noTsDeliver });
+    assert.equal(run1.ok, true);
+    assert.equal(run2.ok, true);
+    assert.equal(run1.data.manifest.verificationSummary.deliveryGate.verifiedAt, undefined);
+    assert.equal(stableJsonEqual(run1.data.manifest, run2.data.manifest), true);
+
+    // 6. Residual assembly.json receipt is NOT projected when project has no assembly (hasAssembly: false)
+    const noAsmDir = await makeRichProject({ withAssembly: false });
+    try {
+      writeVerificationReceipt(noAsmDir, 'assembly', { verdict: 'failed' });
+      const projSummary = projectVerificationSummary(noAsmDir, await noTsDeliver(), { hasAssembly: false });
+      assert.equal(projSummary.assembly, undefined);
+      assert.equal(projSummary.firmware.status, 'passed');
+    } finally {
+      cleanDir(noAsmDir);
+    }
   } finally {
     cleanDir(dir);
   }

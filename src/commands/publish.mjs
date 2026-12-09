@@ -228,7 +228,7 @@ async function planPublish(ctx, v) {
       fix: 'pass --notes "<summary>" or update iterx.json description to describe this project',
     });
   }
-  const verificationSummary = projectVerificationSummary(root, deliveryGate.result);
+  const verificationSummary = projectVerificationSummary(root, deliveryGate.result, { hasAssembly });
   const highlights = projectWorkHighlights(root, { manifest, snapshotFiles: snapshot.files, starterDescriptions });
   const versionManifest = {
     projectId: manifest.id,

@@ -576,9 +576,9 @@ test('offline deliver ai-prepare (--target & --all) collects local photos/docs/U
     btnSnap.purchase_urls = ['https://shop.example.com/item/yx-92892'];
     writeFileSync(btnSnapPath, JSON.stringify(btnSnap, null, 2));
     mkdirSync(join(root, '选型/three-pin-high-level-momentary-button/photos'), { recursive: true });
-    writeFileSync(join(root, '选型/three-pin-high-level-momentary-button/photos/front.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]));
+    writeFileSync(join(root, '选型/three-pin-high-level-momentary-button/photos/front.png'), SAMPLE_PNG);
     mkdirSync(join(root, 'docs/renders'), { recursive: true });
-    writeFileSync(join(root, 'docs/renders/sim-preview.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]));
+    writeFileSync(join(root, 'docs/renders/sim-preview.png'), SAMPLE_PNG);
 
     // 用法错误校验：缺少目标或同时传 --all 与 --target
     const missingArg = await deliver(root, ['ai-prepare']);

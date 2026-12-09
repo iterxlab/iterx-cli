@@ -35,7 +35,7 @@ test('PR-L1: deliver without --offline fails with EXIT.ENV (3) RUNTIME_UNAVAILAB
     ]) {
       // Ensure fake image exists for ai-verify so host check is reached cleanly
       mkdirSync(join(root, 'docs'), { recursive: true });
-      writeFileSync(join(root, 'docs/shot.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]));
+      writeFileSync(join(root, 'docs/shot.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]));
       const res = await runDeliver({ cwd: root, argv, env: noHostEnv, json: true, flags: {}, io: {} });
       assert.equal(res.ok, false, `${argv[0]} must fail when host unavailable`);
       assert.equal(res.exitCode, 3, `${argv[0]} must exit 3 (EXIT.ENV), got ${res.exitCode}: ${JSON.stringify(res.error)}`);
