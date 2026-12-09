@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 ../generated/cli-core.generated.js（shared 生成的读包、验签、清单与记录校验、旧格式投影）、./catalog.mjs 的 toRecord/cacheDir、
- *          core/capabilities 的 authState、core/config 的 DEFAULT_API_BASE、core/fsx 的 writeAtomic/withLock/lockHolder、node:crypto 与 node:zlib。
+ * [INPUT]: 按需懒加载 ../generated/cli-core.generated.js（shared 生成的读包、验签、清单与记录校验、旧格式投影、常用度校验与选型索引构建，热路径/IXS5 缓存命中时零加载）、./catalog.mjs 的 toRecord/cacheDir、
+ *          ./cache-meta.mjs 的 CATALOG_V5_PROJECTION_REV 与路径/签名工具、core/capabilities 的 authState、core/config 的 DEFAULT_API_BASE、core/fsx 的 writeAtomic/withLock/lockHolder、node:crypto 与 node:zlib。
  * [OUTPUT]: 对外提供云端元件库数据源：apiBase/catalogLane/apiCachePaths/syncApiCatalog/loadApiIndex/readSyncStatus/startBackgroundSync/extractSkuPitchMm/normalizeApiPart/resolveProcurement，
  *           以及与本地制作验证包（bundle.mjs）共用的 primitives/projectBundle/indexOf/readPopularity、二级内存与紧凑检索/单件偏移索引 sidecar 缓存（memCacheGet/memCacheSet/writeSearchSidecar/readSearchSidecar/writeCacheWithRowOffsets/scanJsonRowsOffsets/writeGetSidecar/readGetSidecar/fileStatSig）及按需单件查找（buildRowLookup）。
  *           型号选型记录与 SKU 查询表分开，型号详情聚合关联商品采购链接。
@@ -8,24 +8,35 @@
  *           版本与包请求拒绝重定向，只允许 HTTPS 或本机回环 HTTP；完整校验发布指针并绑定签名 key_id。
  * [POS]: parts 的 v5 云端数据源，与桌面端同一条路：登录后经 /v1/catalog-cloud/release?contract=visual-pin-map-v3 取当前签名版本与私有桶限时地址，
  *        下载 .iterxlib → openCatalogPackage 核官方签名、清单哈希与全部记录 → projectCatalogV5Rows 投影成旧格式行（任一行不过旧传输合同整包拒收，与桌面导入同一规则）、型号行挂 v5 索引行（withCatalogIndexRow，与桌面目录同一规则）→ 缓存投影行；条目与紧凑记录读取时由行推出。
- *        读包、校验与投影全部来自 shared 生成产物，本文件只做网络、缓存与锁；被 service.mjs、commands/parts、commands/doctor 消费。
+ *        读包、校验与投影全部来自 shared 生成产物（按需懒加载），本文件只做网络、缓存（含 IXS5 列式 V8 检索索引与行定界 JSON 缓存）与锁；被 service.mjs、commands/parts、commands/doctor 消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writevSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import { createPublicKey, hash as cryptoHash, verify } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { deserialize as v8Deserialize, serialize as v8Serialize } from 'node:v8';
 import { fileURLToPath } from 'node:url';
-import { CATALOG_V5_PROJECTION_REV, CatalogPopularitySchema, assertCatalogV5ProjectionComplete, buildCatalogSelectionIndex, catalogUsageByPart, openCatalogPackage, projectCatalogV5Rows, withCatalogIndexRow, withCatalogUsage } from '../generated/cli-core.generated.js';
 import { toRecord } from './catalog.mjs';
-import { apiBase, catalogLane, apiCachePaths, fileStatSig, readSyncStatus, readSidecarHeader, readCacheSummaryFast } from './cache-meta.mjs';
+import { CATALOG_V5_PROJECTION_REV, apiBase, catalogLane, apiCachePaths, fileStatSig, readSyncStatus, readSidecarHeader, readCacheSummaryFast } from './cache-meta.mjs';
 import { extractSkuPitchMm, normalizeApiPart, resolveProcurement, buildRowLookup, readGetSidecar } from './get-sidecar.mjs';
 import { authState } from '../core/capabilities.mjs';
 import { writeAtomic, renameRetry, withLock, lockHolder } from '../core/fsx.mjs';
 
 export { apiBase, catalogLane, apiCachePaths, fileStatSig, readSyncStatus, extractSkuPitchMm, normalizeApiPart, resolveProcurement, buildRowLookup, readGetSidecar };
+
+const req = createRequire(import.meta.url);
+let cliCore = null;
+function getCliCoreSync() {
+  if (!cliCore) cliCore = req('../generated/cli-core.generated.js');
+  return cliCore;
+}
+async function getCliCoreAsync() {
+  if (!cliCore) cliCore = await import('../generated/cli-core.generated.js');
+  return cliCore;
+}
 
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
@@ -48,7 +59,7 @@ const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
 /** shared 客户端核心需要的 Node 底层能力。 */
 export const primitives = {
-  sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
+  sha256: (bytes) => cryptoHash('sha256', bytes, 'hex'),
   verifyEd25519: (message, signature, publicKey) => verify(null, message, createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, publicKey]), format: 'der', type: 'spki' }), signature),
   gunzip: (bytes, maxOutputLength) => gunzipSync(bytes, { maxOutputLength }),
 };
@@ -118,6 +129,7 @@ async function fetchPopularity(env, { fetchImpl, timeoutMs }) {
   const res = await fetchImpl(url, { headers: { accept: 'application/json', authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.timeout(Math.max(1, timeoutMs)) });
   const body = await res.json().catch(() => null);
   if (!res.ok || !body?.data) throw catalogError('PARTS_API_UNAVAILABLE', `GET ${url} → HTTP ${res.status}${backendReason(body)}`, { status: res.status });
+  const { CatalogPopularitySchema } = await getCliCoreAsync();
   return CatalogPopularitySchema.parse(body.data);
 }
 
@@ -136,11 +148,19 @@ async function refreshPopularity(env, p, { fetchImpl, timeoutMs }) {
 }
 
 export function readPopularity(p) {
-  try { const r = CatalogPopularitySchema.safeParse(JSON.parse(readFileSync(p.popularityFile, 'utf8'))); return r.success ? r.data : null; } catch { return null; }
+  let parsed;
+  try { parsed = JSON.parse(readFileSync(p.popularityFile, 'utf8')); } catch { return null; }
+  try {
+    const { CatalogPopularitySchema } = getCliCoreSync();
+    const r = CatalogPopularitySchema.safeParse(parsed);
+    return r.success ? r.data : null;
+  } catch { return null; }
 }
 
 /** 型号行的索引行挂上真实使用人数（运行时补充，缓存里的投影行不变）。 */
 function withUsage(rows, popularity) {
+  if (!popularity?.parts?.length) return rows;
+  const { catalogUsageByPart, withCatalogUsage } = getCliCoreSync();
   const usage = catalogUsageByPart(popularity, rows);
   if (!usage.size) return rows;
   return rows.map((row) => {
@@ -175,6 +195,7 @@ async function downloadPackage(release, { fetchImpl, signal, onProgress }) {
  * 型号行挂上 v5 索引行（与桌面目录同一规则，模块版本号不进缓存）。云端包与本地制作验证包共用。
  */
 export function projectBundle(bundle) {
+  const { assertCatalogV5ProjectionComplete, projectCatalogV5Rows, withCatalogIndexRow } = getCliCoreSync();
   const indexRows = new Map((bundle.index || []).map(({ modules, ...row }) => [row.part_id, row]));
   // CLI 不签发资产地址（云端资产只在私有桶，本地包资产只给桌面 iterx-file）：图片给空，资料保留投影里的外部 http 链接
   const rows = assertCatalogV5ProjectionComplete(projectCatalogV5Rows(bundle, () => null));
@@ -450,10 +471,21 @@ export function writeSearchSidecar(sidecarFile, cacheFile, popularityFile, rows,
   } catch { /* sidecar 写入失败不影响主功能 */ }
 }
 
-const SEARCH_V8_MAGIC = Buffer.from('IXS4');
+const SEARCH_V8_MAGIC = Buffer.from('IXS5');
+const CAN_WIRE_DEC = [null, false, true];
 
 function v8SidecarPath(sidecarFile) {
   return sidecarFile.endsWith('.json') ? `${sidecarFile.slice(0, -5)}.v8` : `${sidecarFile}.v8`;
+}
+
+function readExactSync(fd, buf, len, pos) {
+  let got = 0;
+  while (got < len) {
+    const n = readSync(fd, buf, got, len - got, pos + got);
+    if (n <= 0) break;
+    got += n;
+  }
+  return got;
 }
 
 function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
@@ -465,11 +497,11 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
     const st = fstatSync(fd);
     if (st.size < 8) return null;
     const hdr = Buffer.allocUnsafe(8);
-    if (readSync(fd, hdr, 0, 8, 0) !== 8 || !hdr.subarray(0, 4).equals(SEARCH_V8_MAGIC)) return null;
+    if (readExactSync(fd, hdr, 8, 0) !== 8 || !hdr.subarray(0, 4).equals(SEARCH_V8_MAGIC)) return null;
     lightLen = hdr.readUInt32LE(4);
     if (lightLen === 0 || 8 + lightLen > st.size) return null;
     lightBuf = Buffer.allocUnsafe(lightLen);
-    if (readSync(fd, lightBuf, 0, lightLen, 8) !== lightLen) return null;
+    if (readExactSync(fd, lightBuf, lightLen, 8) !== lightLen) return null;
   } catch {
     return null;
   } finally {
@@ -483,17 +515,83 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   for (const k in expectedMeta) {
     if (expectedMeta[k] !== undefined && s[k] !== expectedMeta[k]) return null;
   }
-  if (!Array.isArray(s.docs) || !(s.rawOffs instanceof Uint32Array) || !Array.isArray(s.partIndexKeys) || !(s.partIndexOffs instanceof Uint32Array) || !Array.isArray(s.recKeys) || !(s.recOffs instanceof Uint32Array)) return null;
+  const n = s.n;
+  const piCount = s.piCount;
+  const recCount = s.recCount;
+  if (!Number.isInteger(n) || n < 0 || !Number.isInteger(piCount) || piCount < 0 || !Number.isInteger(recCount) || recCount < 0) return null;
+  if (!(s.flags instanceof Uint8Array) || !(s.qualities instanceof Float64Array) || !Array.isArray(s.kindList) || !(s.kindIds instanceof Uint16Array) || !Array.isArray(s.facetList) || !(s.facetIds instanceof Uint32Array)) return null;
+  if (!(s.rawOffs instanceof Uint32Array) || !(s.partIndexOffs instanceof Uint32Array) || !(s.recOffs instanceof Uint32Array)) return null;
+  const totalStrs = n * 8 + piCount + recCount;
+  const strs = s.strBlob ? (totalStrs === 0 ? [] : s.strBlob.toString('utf8').split('\0')) : s.strArr;
+  if (!Array.isArray(strs) || strs.length !== totalStrs) return null;
+
+  const { flags, qualities, kindList, kindIds, facetList, facetIds } = s;
+  const docs = new Array(n);
+  const o1 = n;
+  const o2 = n * 2;
+  const o3 = n * 3;
+  const o4 = n * 4;
+  const o5 = n * 5;
+  const o6 = n * 6;
+  const o7 = n * 7;
+  for (let i = 0; i < n; i++) {
+    const id = strs[i];
+    const f = flags[i];
+    const iname = strs[o3 + i];
+    const ikw = strs[o4 + i];
+    const idet = strs[o5 + i];
+    docs[i] = {
+      identity: id,
+      slug: strs[o1 + i] || id,
+      kind: kindList[kindIds[i]],
+      canWire: CAN_WIRE_DEC[f & 3],
+      verified: (f & 4) !== 0,
+      quality: qualities[i],
+      name: strs[o2 + i],
+      info: {
+        name: iname,
+        keyword: ikw,
+        detail: idet,
+        primary: strs[o6 + i],
+        all: `${iname} ${ikw} ${idet}`,
+        displayName: strs[o7 + i],
+        facets: facetList[facetIds[i]],
+      },
+      _i: i,
+    };
+  }
+  if (Array.isArray(s.rkEntries)) {
+    for (let i = 0; i < s.rkEntries.length; i++) {
+      const pair = s.rkEntries[i];
+      docs[pair[0]]._rk = pair[1];
+    }
+  }
+  if (Array.isArray(s.customAllEntries)) {
+    for (let i = 0; i < s.customAllEntries.length; i++) {
+      const pair = s.customAllEntries[i];
+      docs[pair[0]].info.all = pair[1];
+    }
+  }
 
   const tailBase = 8 + lightLen;
-  for (let i = 0; i < s.docs.length; i++) {
-    const info = s.docs[i].info;
-    if (info && info.all === undefined) info.all = `${info.name} ${info.keyword} ${info.detail}`;
-  }
-  const partIdxPos = new Map();
-  for (let i = 0; i < s.partIndexKeys.length; i++) partIdxPos.set(s.partIndexKeys[i], i);
-  const recPos = new Map();
-  for (let i = 0; i < s.recKeys.length; i++) recPos.set(s.recKeys[i], i);
+  const piBase = n * 8;
+  const recBase = piBase + piCount;
+  let partIdxPos = null;
+  const getPartIdxPos = () => {
+    if (!partIdxPos) {
+      partIdxPos = new Map();
+      for (let i = 0; i < piCount; i++) partIdxPos.set(strs[piBase + i], i);
+    }
+    return partIdxPos;
+  };
+  let recPos = null;
+  const getRecPos = () => {
+    if (!recPos) {
+      recPos = new Map();
+      for (let i = 0; i < recCount; i++) recPos.set(strs[recBase + i], i);
+    }
+    return recPos;
+  };
   const fqbnByIdentity = s.fqbnByIdentity instanceof Map ? s.fqbnByIdentity : new Map();
 
   const rawCache = new Map();
@@ -501,6 +599,7 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   const recCache = new Map();
   let sessionFd = -1;
   let sessionDepth = 0;
+  let tailBuf = Buffer.allocUnsafe(16384);
 
   const openSession = () => {
     if (sessionDepth++ === 0) sessionFd = openSync(v8File, 'r');
@@ -513,15 +612,16 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
     }
   };
   const readTail = (off, len) => {
-    const buf = Buffer.allocUnsafe(len);
+    if (len > tailBuf.length) tailBuf = Buffer.allocUnsafe(Math.max(len, tailBuf.length * 2));
+    const slice = tailBuf.subarray(0, len);
     if (sessionFd >= 0) {
-      readSync(sessionFd, buf, 0, len, tailBase + off);
-      return v8Deserialize(buf);
+      readExactSync(sessionFd, slice, len, tailBase + off);
+      return v8Deserialize(slice);
     }
     const localFd = openSync(v8File, 'r');
     try {
-      readSync(localFd, buf, 0, len, tailBase + off);
-      return v8Deserialize(buf);
+      readExactSync(localFd, slice, len, tailBase + off);
+      return v8Deserialize(slice);
     } finally {
       closeSync(localFd);
     }
@@ -531,7 +631,7 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
     get(partId) {
       let val = piCache.get(partId);
       if (val !== undefined) return val;
-      const idx = partIdxPos.get(partId);
+      const idx = getPartIdxPos().get(partId);
       if (idx === undefined) return undefined;
       val = readTail(s.partIndexOffs[idx * 2], s.partIndexOffs[idx * 2 + 1]);
       piCache.set(partId, val);
@@ -541,7 +641,8 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
 
   const prebuiltIndex = {
     _lazyV8: true,
-    docs: s.docs,
+    allDocsHaveRecord: Boolean(s.allDocsHaveRecord),
+    docs,
     partIndex,
     subcategoryTerms: s.subcategoryTerms,
     segmentTerms: s.segmentTerms,
@@ -560,13 +661,13 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
     resolveRecord(id) {
       let rec = recCache.get(id);
       if (rec !== undefined) return rec;
-      const idx = recPos.get(id);
+      const idx = getRecPos().get(id);
       if (idx === undefined) return undefined;
       rec = readTail(s.recOffs[idx * 2], s.recOffs[idx * 2 + 1]);
       recCache.set(id, rec);
       return rec;
     },
-    hasRecord(id) { return recPos.has(id); },
+    hasRecord(id) { return getRecPos().has(id); },
     fqbnsOf(id) { return fqbnByIdentity.get(id); },
   };
 
@@ -586,6 +687,9 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
 function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) {
   try {
     const docs = index.docs;
+    const n = docs.length;
+    const piCount = index.partIndex.size;
+    const recCount = records.length;
     const chunks = [];
     let tailOff = 0;
     const appendChunk = (val) => {
@@ -596,46 +700,112 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       return [off, b.byteLength];
     };
 
-    const rawOffs = new Uint32Array(docs.length * 2);
-    const lightDocs = new Array(docs.length);
-    for (let i = 0; i < docs.length; i++) {
+    const rawOffs = new Uint32Array(n * 2);
+    const flags = new Uint8Array(n);
+    const qualities = new Float64Array(n);
+    const kindList = [];
+    const kindMap = new Map();
+    const kindIds = new Uint16Array(n);
+    const facetList = [];
+    const facetMap = new Map();
+    const facetIds = new Uint32Array(n);
+    const rkEntries = [];
+    const customAllEntries = [];
+    const strCols = new Array(n * 8 + piCount + recCount);
+    const o1 = n;
+    const o2 = n * 2;
+    const o3 = n * 3;
+    const o4 = n * 4;
+    const o5 = n * 5;
+    const o6 = n * 6;
+    const o7 = n * 7;
+    let hasNul = false;
+    const putStr = (idx, val) => {
+      const s = typeof val === 'string' ? val : '';
+      if (!hasNul && s.indexOf('\0') >= 0) hasNul = true;
+      strCols[idx] = s;
+    };
+
+    for (let i = 0; i < n; i++) {
       const d = docs[i];
       const [off, len] = appendChunk(d.raw);
       rawOffs[i * 2] = off;
       rawOffs[i * 2 + 1] = len;
-      const rawKey = d.raw.part_id || d.raw.slug;
-      let info = d.info;
-      if (info && info.all === `${info.name} ${info.keyword} ${info.detail}`) {
-        const { all: _drop, ...restInfo } = info;
-        info = restInfo;
+
+      const cwBits = d.canWire === true ? 2 : (d.canWire === false ? 1 : 0);
+      flags[i] = cwBits | (d.verified ? 4 : 0);
+      qualities[i] = d.quality;
+
+      const k = d.kind;
+      let kid = kindMap.get(k);
+      if (kid === undefined) {
+        kid = kindList.length;
+        if (kid >= 65535) return;
+        kindMap.set(k, kid);
+        kindList.push(k);
       }
-      lightDocs[i] = rawKey !== d.identity
-        ? { identity: d.identity, slug: d.slug, kind: d.kind, canWire: d.canWire, verified: d.verified, quality: d.quality, name: d.name, info, _i: i, _rk: rawKey }
-        : { identity: d.identity, slug: d.slug, kind: d.kind, canWire: d.canWire, verified: d.verified, quality: d.quality, name: d.name, info, _i: i };
+      kindIds[i] = kid;
+
+      const info = d.info;
+      const fk = JSON.stringify(info.facets);
+      let fid = facetMap.get(fk);
+      if (fid === undefined) {
+        fid = facetList.length;
+        facetMap.set(fk, fid);
+        facetList.push(info.facets);
+      }
+      facetIds[i] = fid;
+
+      putStr(i, d.identity);
+      putStr(o1 + i, d.slug === d.identity ? '' : d.slug);
+      putStr(o2 + i, d.name);
+      putStr(o3 + i, info.name);
+      putStr(o4 + i, info.keyword);
+      putStr(o5 + i, info.detail);
+      putStr(o6 + i, info.primary);
+      putStr(o7 + i, info.displayName);
+
+      const rawKey = d.raw.part_id || d.raw.slug;
+      if (rawKey !== d.identity) rkEntries.push([i, rawKey]);
+      if (info.all !== `${info.name} ${info.keyword} ${info.detail}`) customAllEntries.push([i, info.all]);
     }
 
-    const partIndexKeys = [];
-    const partIndexOffs = new Uint32Array(index.partIndex.size * 2);
+    const piBase = n * 8;
+    const partIndexOffs = new Uint32Array(piCount * 2);
     let pi = 0;
     for (const [k, v] of index.partIndex) {
       const [off, len] = appendChunk(v);
-      partIndexKeys.push(k);
+      putStr(piBase + pi, k);
       partIndexOffs[pi * 2] = off;
       partIndexOffs[pi * 2 + 1] = len;
       pi++;
     }
 
-    const recKeys = [];
-    const recOffs = new Uint32Array(records.length * 2);
+    const recBase = piBase + piCount;
+    const recOffs = new Uint32Array(recCount * 2);
+    const recKeySet = new Set();
     const fqbnByIdentity = new Map();
-    for (let i = 0; i < records.length; i++) {
+    const fqbnPool = new Map();
+    for (let i = 0; i < recCount; i++) {
       const rec = records[i];
       const key = rec.identity || rec.id;
       const [off, len] = appendChunk(rec);
-      recKeys.push(key);
+      putStr(recBase + i, key);
+      recKeySet.add(key);
       recOffs[i * 2] = off;
       recOffs[i * 2 + 1] = len;
-      if (rec.fqbns && rec.fqbns.length) fqbnByIdentity.set(key, rec.fqbns);
+      if (rec.fqbns && rec.fqbns.length) {
+        const fk = JSON.stringify(rec.fqbns);
+        let shared = fqbnPool.get(fk);
+        if (!shared) { shared = rec.fqbns; fqbnPool.set(fk, shared); }
+        fqbnByIdentity.set(key, shared);
+      }
+    }
+
+    let allDocsHaveRecord = true;
+    for (let i = 0; i < n; i++) {
+      const rk = docs[i].raw.part_id || docs[i].raw.slug;
+      if (!recKeySet.has(rk)) { allDocsHaveRecord = false; break; }
     }
 
     const lightBuf = v8Serialize({
@@ -647,14 +817,25 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       cacheSize: cacheStat.size,
       popularityMtimeMs: popStat.mtimeMs,
       popularitySize: popStat.size,
-      docs: lightDocs,
+      n,
+      piCount,
+      recCount,
+      allDocsHaveRecord,
+      strBlob: hasNul ? null : Buffer.from(strCols.join('\0'), 'utf8'),
+      strArr: hasNul ? strCols : null,
+      flags,
+      qualities,
+      kindList,
+      kindIds,
+      facetList,
+      facetIds,
+      rkEntries: rkEntries.length ? rkEntries : null,
+      customAllEntries: customAllEntries.length ? customAllEntries : null,
       subcategoryTerms: index.subcategoryTerms,
       segmentTerms: index.segmentTerms,
       identityCount: index.identityCount,
       rawOffs,
-      partIndexKeys,
       partIndexOffs,
-      recKeys,
       recOffs,
       fqbnByIdentity,
     });
@@ -706,6 +887,7 @@ export function readSearchSidecar(sidecarFile, cacheFile, popularityFile, expect
     rows = withUsage(rows, readPopularity({ popularityFile }));
   }
   const records = s.records.map(hydrateRecord);
+  const { buildCatalogSelectionIndex } = getCliCoreSync();
   const prebuiltIndex = buildCatalogSelectionIndex(rows);
   writeSearchV8Sidecar(v8File, cacheStat, popStat, prebuiltIndex, records, {
     base: s.base,
@@ -754,9 +936,9 @@ export function writeCacheWithRowOffsets(file, headerObj, rows) {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
   const headerJson = JSON.stringify(headerObj);
-  const prefixBuf = Buffer.from(headerJson === '{}' ? '{"rows":[' : `${headerJson.slice(0, -1)},"rows":[`, 'utf8');
-  const commaBuf = Buffer.from(',', 'utf8');
-  const suffixBuf = Buffer.from(']}', 'utf8');
+  const prefixBuf = Buffer.from(headerJson === '{}' ? '{"rows":[ \n' : `${headerJson.slice(0, -1)},"rows":[ \n`, 'utf8');
+  const sepBuf = Buffer.from(', \n', 'utf8');
+  const suffixBuf = Buffer.from(rows.length ? ' \n]}' : ']}', 'utf8');
   const offsets = new Array(rows.length);
   const batch = [prefixBuf];
   let batchBytes = prefixBuf.length;
@@ -767,9 +949,9 @@ export function writeCacheWithRowOffsets(file, headerObj, rows) {
     fd = openSync(tmp, 'w');
     for (let i = 0; i < rows.length; i += 1) {
       if (i > 0) {
-        batch.push(commaBuf);
-        batchBytes += 1;
-        offset += 1;
+        batch.push(sepBuf);
+        batchBytes += 3;
+        offset += 3;
       }
       const rowBuf = Buffer.from(JSON.stringify(rows[i]), 'utf8');
       offsets[i] = [offset, rowBuf.length];
@@ -849,8 +1031,41 @@ function skipJsonValue(buf, i) {
   return i;
 }
 
+/**
+ * 行定界缓存快扫：writeCacheWithRowOffsets 写出的标准 JSON 使用 `[ \n` / `, \n` / ` \n]}` 行定界，
+ * 每行由 JSON.stringify 单行写出（字符串内换行必被转义，不可能含裸 0x0A），因此可用 C++ SIMD `Buffer.indexOf(0x0A)` 以 ~6 GB/s 定位全量行区间。
+ * 任意结构不吻合或行数与 expectedCount 不符时返回 null，回落通用 RFC 8259 扫描器。
+ */
+function tryScanFramedRows(buf, start, expectedCount) {
+  const len = buf.length;
+  if (buf[0] !== 0x7B || buf[1] === 0x0A || buf[1] === 0x0D) return null;
+  if (start + 2 > len || buf[start] !== 0x20 || buf[start + 1] !== 0x0A) return null;
+  if (buf[len - 1] !== 0x7D || buf[len - 2] !== 0x5D) return null;
+  let pos = start + 2;
+  if (pos === len - 2) {
+    return expectedCount === undefined || expectedCount === 0 ? [] : null;
+  }
+  const offsets = [];
+  while (pos < len) {
+    const nl = buf.indexOf(0x0A, pos);
+    if (nl < pos + 3) return null;
+    if (buf[pos] !== 0x7B) return null;
+    if (nl >= pos + 4 && buf[nl - 1] === 0x20 && buf[nl - 2] === 0x2C && buf[nl - 3] === 0x7D) {
+      offsets.push([pos, nl - 2 - pos]);
+      pos = nl + 1;
+    } else if (buf[nl - 1] === 0x20 && buf[nl - 2] === 0x7D && nl + 3 === len && buf[nl + 1] === 0x5D && buf[nl + 2] === 0x7D) {
+      offsets.push([pos, nl - 1 - pos]);
+      if (expectedCount !== undefined && offsets.length !== expectedCount) return null;
+      return offsets;
+    } else {
+      return null;
+    }
+  }
+  return null;
+}
+
 /** 扫描已有 JSON 缓存字节缓冲，定位顶层 `"rows":[ ... ]` 每个元素的精确 `[byteOffset, byteLength]`。 */
-export function scanJsonRowsOffsets(buf) {
+export function scanJsonRowsOffsets(buf, expectedCount) {
   if (!Buffer.isBuffer(buf) || buf.length < 2) return null;
   let i = skipWs(buf, 0);
   if (buf[i] !== 0x7B) return null;
@@ -871,6 +1086,8 @@ export function scanJsonRowsOffsets(buf) {
     if (isRowsKey) {
       if (buf[i] !== 0x5B) return null;
       i += 1;
+      const framed = tryScanFramedRows(buf, i, expectedCount);
+      if (framed) return framed;
       const offsets = [];
       while (i < buf.length) {
         i = skipWs(buf, i);
@@ -1024,12 +1241,15 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
         const meta = { base: p.base, lane: p.lane, manifestSha256: cache.manifestSha256, counts: cache.counts, fetchedAt: cache.fetchedAt };
         writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, idx.rows, idx.records, meta);
         if (!readGetSidecar(p.getIndexFile, p.cacheFile, { base: p.base, lane: p.lane }, 'api')) {
-          writeGetSidecar(p.getIndexFile, p.cacheFile, cache.rows, scanJsonRowsOffsets(raw.rawBuf), meta);
+          writeGetSidecar(p.getIndexFile, p.cacheFile, cache.rows, scanJsonRowsOffsets(raw.rawBuf, cache.rows.length), meta);
         }
       }
       return idx;
     }
-    const bytes = await downloadPackage(release, { fetchImpl, onProgress, signal: AbortSignal.timeout(Math.min(PACKAGE_TIMEOUT_MS, left())) });
+    const [bytes, { openCatalogPackage }] = await Promise.all([
+      downloadPackage(release, { fetchImpl, onProgress, signal: AbortSignal.timeout(Math.min(PACKAGE_TIMEOUT_MS, left())) }),
+      getCliCoreAsync(),
+    ]);
     const { trust, bundle } = openCatalogPackage(bytes, { lane: p.lane, primitives, keys });
     if (trust.kind !== 'official') throw catalogError('PARTS_CATALOG_UNTRUSTED', `cloud catalog signature rejected: ${trust.reason}`);
     if (trust.keyId !== release.pointer.signature.key_id) throw catalogError('PARTS_CATALOG_UNTRUSTED', 'cloud catalog signing key does not match its release record');
@@ -1164,14 +1384,14 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
           };
           if (cacheSig !== '0:0') {
             memCacheSet(`api:lazy:${p.cacheFile}:${cacheSig}:${popSig}`, base);
-            writeGetSidecar(p.getIndexFile, p.cacheFile, rawCache.rows, scanJsonRowsOffsets(raw.rawBuf), meta);
+            writeGetSidecar(p.getIndexFile, p.cacheFile, rawCache.rows, scanJsonRowsOffsets(raw.rawBuf, rawCache.rows.length), meta);
           }
         } else {
           const full = indexOf(rawCache, { fetchedAt: rawCache.fetchedAt, lane: rawCache.lane, projectionRev: rawCache.projectionRev }, pop);
           if (cacheSig !== '0:0') {
             memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, full);
             writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, meta);
-            writeGetSidecar(p.getIndexFile, p.cacheFile, rawCache.rows, scanJsonRowsOffsets(raw.rawBuf), meta);
+            writeGetSidecar(p.getIndexFile, p.cacheFile, rawCache.rows, scanJsonRowsOffsets(raw.rawBuf, rawCache.rows.length), meta);
           }
           base = full;
         }

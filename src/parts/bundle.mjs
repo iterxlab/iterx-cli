@@ -13,7 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createHash } from 'node:crypto';
+import { hash as cryptoHash } from 'node:crypto';
 import { catalogV5BundleEtag, catalogV5BundleManifestSha256, catalogV5BundleSource, readCatalogV5BundleDir } from '../generated/cli-core.generated.js';
 import {
   apiCachePaths, buildRowLookup, fileStatSig, indexOf, memCacheGet, memCacheSet, primitives, projectBundle,
@@ -42,7 +42,7 @@ function dirReader(dir) {
 }
 
 function cachePrefix(env, dir) {
-  return join(cacheDir(env), `parts-v5-bundle-${createHash('sha256').update(dir).digest('hex').slice(0, 12)}`);
+  return join(cacheDir(env), `parts-v5-bundle-${cryptoHash('sha256', dir, 'hex').slice(0, 12)}`);
 }
 
 function cacheFile(env, dir) {
@@ -86,9 +86,9 @@ export function loadBundleIndex(env, dir, { refresh = false, searchOnly = false,
 
   const lazySearchInput = () => {
     const sidecar = readSearchSidecar(sidecarPath, file, apiPaths.popularityFile, { dir, etag, manifestSha256 });
-    if (sidecar) return { rows: sidecar.rows, records: sidecar.records };
+    if (sidecar) return { rows: sidecar.rows, records: sidecar.records, prebuiltIndex: sidecar.prebuiltIndex };
     const full = loadBundleIndex(env, dir, { searchOnly: true });
-    return { rows: full.rows, records: full.records };
+    return { rows: full.rows, records: full.records, prebuiltIndex: full.prebuiltIndex };
   };
 
   if (!refresh && cacheSig !== '0:0') {
@@ -99,7 +99,7 @@ export function loadBundleIndex(env, dir, { refresh = false, searchOnly = false,
       if (memSearch) return { ...memSearch, etag, dir, cached: true, complete: true };
       const sidecar = readSearchSidecar(sidecarPath, file, apiPaths.popularityFile, { dir, etag, manifestSha256 });
       if (sidecar) {
-        const res = { rows: sidecar.rows, records: sidecar.records, manifestSha256: sidecar.manifestSha256, counts: sidecar.counts, fetchedAt: sidecar.fetchedAt };
+        const res = { rows: sidecar.rows, records: sidecar.records, prebuiltIndex: sidecar.prebuiltIndex, manifestSha256: sidecar.manifestSha256, counts: sidecar.counts, fetchedAt: sidecar.fetchedAt };
         if (!sidecar.popularityApplied) {
           writeSearchSidecar(sidecarPath, file, apiPaths.popularityFile, res.rows, res.records, { dir, etag, manifestSha256, counts: res.counts, fetchedAt: res.fetchedAt });
         }
@@ -136,7 +136,7 @@ export function loadBundleIndex(env, dir, { refresh = false, searchOnly = false,
       const res = { rows: cached.rows, lookup, records: lookup.lookupRecords, manifestSha256: cached.manifestSha256, counts: cached.counts };
       if (cacheSig !== '0:0') {
         memCacheSet(`bundle:lazy:${file}:${cacheSig}:${popSig}:${etag}`, res);
-        writeGetSidecar(getSidecarPath, file, cached.rows, scanJsonRowsOffsets(raw.rawBuf), meta);
+        writeGetSidecar(getSidecarPath, file, cached.rows, scanJsonRowsOffsets(raw.rawBuf, cached.rows.length), meta);
       }
       return { ...res, etag, dir, cached: true, complete: true };
     }
@@ -144,7 +144,7 @@ export function loadBundleIndex(env, dir, { refresh = false, searchOnly = false,
     if (cacheSig !== '0:0') {
       memCacheSet(`bundle:full:${file}:${cacheSig}:${popSig}:${etag}`, full);
       writeSearchSidecar(sidecarPath, file, apiPaths.popularityFile, full.rows, full.records, meta);
-      writeGetSidecar(getSidecarPath, file, cached.rows, scanJsonRowsOffsets(raw.rawBuf), meta);
+      writeGetSidecar(getSidecarPath, file, cached.rows, scanJsonRowsOffsets(raw.rawBuf, cached.rows.length), meta);
     }
     return full;
   }

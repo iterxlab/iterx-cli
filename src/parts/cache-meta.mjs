@@ -6,7 +6,7 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { hash as cryptoHash } from 'node:crypto';
 import { join } from 'node:path';
 import { DEFAULT_API_BASE, iterxHome } from '../core/config.mjs';
 import { lockHolder } from '../core/fsx.mjs';
@@ -27,7 +27,7 @@ export function catalogLane(env) {
 
 export function apiCachePaths(env) {
   const base = apiBase(env);
-  const h = createHash('sha256').update(base).digest('hex').slice(0, 12);
+  const h = cryptoHash('sha256', base, 'hex').slice(0, 12);
   const dir = join(iterxHome(env), 'cache');
   return {
     base,
@@ -43,10 +43,13 @@ export function apiCachePaths(env) {
   };
 }
 
+const STAT_OPT = { throwIfNoEntry: false };
+
 /** 文件存在性、mtimeMs 与 size 签名（缺失或不可读返回 0:0）。 */
 export function fileStatSig(filePath) {
   try {
-    const s = statSync(filePath);
+    const s = statSync(filePath, STAT_OPT);
+    if (!s) return { exists: false, mtimeMs: 0, size: 0, sig: '0:0' };
     return { exists: true, mtimeMs: s.mtimeMs, size: s.size, sig: `${s.mtimeMs}:${s.size}` };
   } catch {
     return { exists: false, mtimeMs: 0, size: 0, sig: '0:0' };

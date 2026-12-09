@@ -20,7 +20,12 @@ function pinDefs(component) {
 }
 
 const signalsOf = (def) => (Array.isArray(def.signals) ? def.signals.map((s) => str(isRecord(s) ? s.signal : s)).filter(Boolean) : []);
-const pinLabel = (def) => `${str(def.id) || str(def.name)}${str(def.name) && str(def.name) !== str(def.id) ? `(${str(def.name)})` : ''}${signalsOf(def).filter((s) => s !== str(def.id)).length ? `[${signalsOf(def).filter((s) => s !== str(def.id)).join(',')}]` : ''}`;
+function pinLabel(def) {
+  const id = str(def.id);
+  const name = str(def.name);
+  const sigs = signalsOf(def).filter((s) => s !== id);
+  return `${id || name}${name && name !== id ? `(${name})` : ''}${sigs.length ? `[${sigs.join(',')}]` : ''}`;
+}
 
 function partPinIds(part) {
   const pins = part?.pins ?? part?.part?.pins;
@@ -35,7 +40,10 @@ function partPinIds(part) {
 
 function parseJsonObject(v) {
   if (typeof v === 'string') {
-    try { return isRecord(JSON.parse(v)) ? JSON.parse(v) : null; } catch { return null; }
+    try {
+      const parsed = JSON.parse(v);
+      return isRecord(parsed) ? parsed : null;
+    } catch { return null; }
   }
   return isRecord(v) ? v : null;
 }

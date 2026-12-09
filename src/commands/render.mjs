@@ -10,7 +10,7 @@
 import { parseArgs } from 'node:util';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
-import { createHash } from 'node:crypto';
+import { hash as cryptoHash } from 'node:crypto';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { findProjectRoot, loadModel } from '../preview/model.mjs';
 import { layoutModel, renderSvg } from '../preview/layout.mjs';
@@ -38,14 +38,14 @@ export async function run(ctx) {
   const root = findProjectRoot(ctx.cwd);
   if (!root) return fail('NOT_A_PROJECT', `no iterx.json or board/netlist.json at or above ${ctx.cwd}`, { fix: 'cd into a project or pass --cwd <project>; create one with `iterx create <dir>`' });
 
-  const model = loadModel(root);
+  const model = loadModel(root, { includeSim: false });
   const svg = renderSvg(layoutModel(model, { assets: loadAssetIndex(findAssetsDir({ env: ctx.env })) }));
   const out = resolve(ctx.cwd, values.out);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, svg);
   const warnings = model.issues.filter((i) => i.severity !== 'info').map((i) => ({ code: i.code, message: i.message, fix: 'iterx check' }));
   const data = {
-    out, view: values.view, bytes: Buffer.byteLength(svg), sha256: createHash('sha256').update(svg).digest('hex'),
+    out, view: values.view, bytes: Buffer.byteLength(svg), sha256: cryptoHash('sha256', svg, 'hex'),
     components: model.components.length, nets: model.nets.length, issues: model.issues.length,
     text: `wrote ${out} (${model.components.length} components, ${model.nets.length} nets)`,
   };

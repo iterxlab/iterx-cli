@@ -53,18 +53,33 @@ const BUNDLE_DISABLED_FIX = 'unset ITERX_CATALOG_V5_BUNDLE or set it to remote t
  * @param {{env:Record<string,string|undefined>, cwd?:string, source?:'auto'|'api'|'local', refresh?:boolean, fetchImpl?:typeof fetch, budgetMs?:number, onProgress?:Function, searchOnly?:boolean, lazyEntries?:boolean}} o
  * @returns {Promise<{kind:'api'|'bundle'|'local', records:any[], dir?:string, entries?:Map<string,any>, lookup?:any, cached:boolean, warnings:any[]}>}
  */
+const REMOTE_BUNDLE_RE = /^remote$/iu;
+const LOCAL_ROWS_BY_RECORDS = new WeakMap();
+const STRICT_LOOKUP_BY_RECORDS = new WeakMap();
+
 export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl, budgetMs, onProgress, searchOnly = false, lazyEntries = false, fastGet = false }) {
   const warnings = [];
   source = source || env.ITERX_PARTS_SOURCE || 'auto';
   if (!['auto', 'api', 'local'].includes(source)) throw new PartsError('USAGE', `invalid --source ${source}`, { fix: 'iterx parts search "<query>" --source auto --json  # allowed: auto|api|local', exit: 2 });
-  if (fastGet && lazyEntries && !searchOnly && !refresh && !fetchImpl && source !== 'local' && (!env.ITERX_CATALOG_V5_BUNDLE || env.ITERX_CATALOG_V5_BUNDLE === 'remote')) {
+  const rawBundle = env.ITERX_CATALOG_V5_BUNDLE?.trim();
+  const isRemoteBundle = !rawBundle || REMOTE_BUNDLE_RE.test(rawBundle);
+  if (fastGet && lazyEntries && !searchOnly && !refresh && !fetchImpl && source !== 'local' && isRemoteBundle) {
     const fast = tryOpenFastApiGet(env);
     if (fast) return fast;
   }
   let syncing = null;
   let apiError = null;
-  const { catalogBundleSource, loadBundleIndex } = source === 'local' ? {} : await import('./bundle.mjs');
-  const bundle = source === 'local' ? null : catalogBundleSource(env, cwd);
+  let bundle = null;
+  let loadBundleIndex = null;
+  if (source !== 'local') {
+    if (isRemoteBundle) {
+      bundle = { kind: 'remote' };
+    } else {
+      const bmod = await import('./bundle.mjs');
+      bundle = bmod.catalogBundleSource(env, cwd);
+      loadBundleIndex = bmod.loadBundleIndex;
+    }
+  }
   if (bundle?.kind === 'local') {
     try {
       const r = loadBundleIndex(env, bundle.dir, { refresh, searchOnly, lazyEntries });
@@ -107,7 +122,12 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
     });
   }
   const r = await loadLocalIndexAsync(env, dir, { refresh });
-  return { kind: 'local', rows: r.records.map((rec) => rec.row), records: r.records, dir, cached: r.cached, warnings };
+  let rows = LOCAL_ROWS_BY_RECORDS.get(r.records);
+  if (!rows) {
+    rows = r.records.map((rec) => rec.row);
+    LOCAL_ROWS_BY_RECORDS.set(r.records, rows);
+  }
+  return { kind: 'local', rows, records: r.records, dir, cached: r.cached, warnings };
 }
 
 /** 紧凑搜索结果条目。 */
@@ -142,8 +162,8 @@ export function compactHit(h, full = false) {
 const SEARCHER_BY_ROWS = new WeakMap();
 
 /** 复用同进程内存里的检索器与近期查询结果（按 rows 引用自动随缓存更新失效；偏移索引按需才加载 search sidecar）。 */
-async function getSearcher(cat, fallbackSearch) {
-  const { createSearcher } = await import('./search.mjs');
+async function getSearcher(cat, fallbackSearch, createSearcherFn) {
+  const createSearcher = createSearcherFn ?? (await import('./search.mjs')).createSearcher;
   let target = !cat.rows && typeof cat.getSearchInput === 'function' ? cat.getSearchInput() : cat;
   if (!target?.rows && typeof fallbackSearch === 'function') target = await fallbackSearch();
   if (!target?.rows) return createSearcher(target);
@@ -173,11 +193,12 @@ async function getSearcher(cat, fallbackSearch) {
 }
 
 export async function searchParts({ env, cwd, query, board, kind, limit = 10, full = false, source, refresh, fetchImpl, onProgress }) {
-  const [cat, { CATALOG_POOL_RULE }] = await Promise.all([
+  const [cat, { CATALOG_POOL_RULE }, { createSearcher }] = await Promise.all([
     openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true }),
     import('../generated/cli-core.generated.js'),
+    import('./search.mjs'),
   ]);
-  const search = await getSearcher(cat);
+  const search = await getSearcher(cat, undefined, createSearcher);
   const { total, hits, partial, missing } = search(query, { board, kind, limit });
   const data = { query, board: board || undefined, source: cat.kind, total, count: hits.length, parts: hits.map((h) => compactHit(h, full)) };
   if (hits.length) data.pool_rule = CATALOG_POOL_RULE;
@@ -199,11 +220,12 @@ export async function batchSearchParts({ env, cwd, queries, board, kind, limit =
   if (list.length > MAX_BATCH_SIZE) {
     throw new PartsError('USAGE', `too many queries (${list.length}, max ${MAX_BATCH_SIZE})`, { fix: `pass at most ${MAX_BATCH_SIZE} queries to iterx parts batch-search`, exit: 2 });
   }
-  const [cat, { CATALOG_POOL_RULE }] = await Promise.all([
+  const [cat, { CATALOG_POOL_RULE }, { createSearcher }] = await Promise.all([
     openCatalog({ env, cwd, source, refresh, fetchImpl, onProgress, searchOnly: true }),
     import('../generated/cli-core.generated.js'),
+    import('./search.mjs'),
   ]);
-  const search = await getSearcher(cat);
+  const search = await getSearcher(cat, undefined, createSearcher);
   const warnings = [...cat.warnings];
   const results = list.map((query) => {
     const { total, hits, partial, missing } = search(query, { board, kind, limit });
@@ -475,11 +497,22 @@ export async function batchGetParts({ env, cwd, ids, facts, full = false, source
 export async function createPartLookup({ env = process.env, cwd = process.cwd(), source, budgetMs = 20_000 } = {}) {
   let cat;
   try { cat = await openCatalog({ env, cwd, source, budgetMs, lazyEntries: true, fastGet: true }); } catch { return null; }
-  const byKey = new Map();
-  for (const r of cat.records) {
-    if (r.part_id !== undefined) continue;
-    byKey.set(r.id.toLowerCase(), r);
-    for (const a of r.aliases || []) if (!byKey.has(String(a).toLowerCase())) byKey.set(String(a).toLowerCase(), r);
+  let byKey = STRICT_LOOKUP_BY_RECORDS.get(cat.records);
+  if (!byKey) {
+    byKey = new Map();
+    for (let i = 0; i < cat.records.length; i += 1) {
+      const r = cat.records[i];
+      if (r.part_id !== undefined) continue;
+      byKey.set(r.id.toLowerCase(), r);
+      const al = r.aliases;
+      if (al && al.length) {
+        for (let j = 0; j < al.length; j += 1) {
+          const ak = String(al[j]).toLowerCase();
+          if (!byKey.has(ak)) byKey.set(ak, r);
+        }
+      }
+    }
+    STRICT_LOOKUP_BY_RECORDS.set(cat.records, byKey);
   }
   const lookup = async (id) => {
     const rec = byKey.get(String(id).toLowerCase());
