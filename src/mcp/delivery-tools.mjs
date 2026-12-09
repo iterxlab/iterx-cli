@@ -32,7 +32,7 @@ export function createDeliveryTools({ projectPath, opt }) {
     },
     {
       name: 'delivery_ai_prepare',
-      description: 'Read-only preparation for AI final-delivery verification via `iterx deliver ai-prepare`. Returns the exact current fingerprint, canVerify status, blockedReason (if any), findings, pinOrientationAudit (for checklist:pin-orientation), boardContext (for Group B), researchRef (online), availableAssets (SKU photos, purchase/datasheet URLs, board/3D/simulation images and project docs), and localFiles with absolute paths so the AI can actually inspect photos, docs, and web sources before calling delivery_ai_verify. Pass either target (one item) or all=true (batch all 10 targets).',
+      description: 'Read-only preparation for AI final-delivery verification via `iterx deliver ai-prepare`. Returns the exact current fingerprint, canVerify status, blockedReason (if any), findings, pinOrientationAudit (for checklist:pin-orientation), boardContext (for Group B), researchRef (online), evidencePolicy (declaring visual-required targets that mandate kind="image" and forbidding circular derived JSON self-attestation), availableAssets (SKU photos, purchase/datasheet URLs, board/3D/simulation images and project docs), and localFiles with absolute paths, exact sha256, and sizeBytes so the AI can actually inspect primary photos/renders before calling delivery_ai_verify. Pass either target (one item) or all=true (batch all 10 targets).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -68,7 +68,7 @@ export function createDeliveryTools({ projectPath, opt }) {
     },
     {
       name: 'delivery_ai_verify',
-      description: 'Submit a controlled AI verification verdict ("passed" or "failed") for one final-delivery target (Group A checklist:<id> or Group B web-geometry / unverified-pads / network-design-risk) via `iterx deliver ai-verify`. Writes ONLY to the isolated AI verification track (verifiedBy: "cli-ai") and NEVER impersonates human `iterx deliver confirm` (which is never exposed to MCP). Before calling this tool, the AI MUST actually inspect relevant evidence (product photos/board renders/3D views, datasheets/specs, web sources, or read-only tool receipts) and submit an honest passed/failed verdict with at least 1 concrete evidence entry. When target is "checklist:pin-orientation" and verdict is "passed", pinOrientations MUST cover EVERY pinned module. Hard failures, non-confirmable automated blockers, superseded pads, stale fingerprints, and empty evidence are strictly rejected (exit 4).',
+      description: 'Submit a controlled AI verification verdict ("passed" or "failed") for one final-delivery target (Group A checklist:<id> or Group B web-geometry / unverified-pads / network-design-risk) via `iterx deliver ai-verify`. Writes ONLY to the isolated AI verification track (verifiedBy: "cli-ai") and NEVER impersonates human `iterx deliver confirm` (which is never exposed to MCP). Before calling this tool, the AI MUST actually inspect primary visual/file evidence (product photos, board/3D renders, simulation frames) and submit an honest passed/failed verdict. Every local file evidence is verified to exist on disk, be non-empty, and match sha256 (AI_EVIDENCE_FILE_NOT_FOUND / AI_EVIDENCE_HASH_MISMATCH); visual-required targets reject verdict="passed" without kind="image" (AI_VISUAL_EVIDENCE_REQUIRED) and forbid circular self-attestation using only docs/01-selection.json, board/board.json, or 选型/*.json (AI_CIRCULAR_EVIDENCE_FORBIDDEN). For checklist:pin-orientation with verdict="passed", pinOrientations MUST cover EVERY pinned module and any matchesCatalog=false is rejected (AI_PIN_CATALOG_MISMATCH). Hard failures, non-confirmable automated blockers, superseded pads, stale fingerprints, and empty evidence are strictly rejected (exit 4).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -100,8 +100,18 @@ export function createDeliveryTools({ projectPath, opt }) {
             type: 'array',
             minItems: 1,
             maxItems: 32,
-            items: { type: 'object' },
-            description: 'At least 1 concrete evidence entry: [{ kind: "image"|"document"|"web"|"tool", ref, title?, summary (>=4 chars), sha256? }].',
+            items: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string', enum: ['image', 'document', 'web', 'tool'] },
+                ref: { type: 'string', description: 'Project-relative file path (must exist on disk and be non-empty) or http(s) URL.' },
+                title: { type: 'string' },
+                summary: { type: 'string', description: 'Concrete inspection finding (>=4 chars).' },
+                sha256: { type: 'string', description: '64-hex SHA-256 of the local file (from delivery_ai_prepare localFiles; verified against disk).' },
+              },
+              required: ['kind', 'ref', 'summary'],
+            },
+            description: 'At least 1 concrete evidence entry: [{ kind: "image"|"document"|"web"|"tool", ref, title?, summary (>=4 chars), sha256? }]. Visual-required targets require >=1 kind="image" for passed.',
           },
           fingerprint: {
             type: 'string',
@@ -116,8 +126,21 @@ export function createDeliveryTools({ projectPath, opt }) {
           pinOrientations: {
             type: 'array',
             maxItems: 128,
-            items: { type: 'object' },
-            description: 'Required when target is "checklist:pin-orientation" and verdict is "passed": [{ ref, actualPinStyle, skuId?, note? }] covering EVERY pinned module (actualPinStyle: straight-down | straight-up | right-angle | unsoldered-header | wire-lead | rework-planned).',
+            items: {
+              type: 'object',
+              properties: {
+                ref: { type: 'string' },
+                actualPinStyle: { type: 'string', enum: ['straight-down', 'straight-up', 'right-angle', 'unsoldered-header', 'wire-lead', 'rework-planned'] },
+                skuId: { type: 'string' },
+                note: { type: 'string' },
+                observedSilkscreenOrder: { type: 'array', items: { type: 'string' }, description: 'Pin labels read left-to-right / top-to-bottom directly from the physical module photo silkscreen.' },
+                photoRef: { type: 'string', description: 'Project-relative path (or URL) of the physical photo inspected for this module.' },
+                photoSha256: { type: 'string', description: '64-hex SHA-256 of photoRef (verified against disk when local).' },
+                matchesCatalog: { type: 'boolean', description: 'Whether observed physical silkscreen/pinout matches the catalog snapshot; false rejects verdict="passed".' },
+              },
+              required: ['ref', 'actualPinStyle'],
+            },
+            description: 'Required when target is "checklist:pin-orientation" and verdict is "passed": [{ ref, actualPinStyle, skuId?, note?, observedSilkscreenOrder?, photoRef?, photoSha256?, matchesCatalog? }] covering EVERY pinned module.',
           },
           offline: {
             type: 'boolean',

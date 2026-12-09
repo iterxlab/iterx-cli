@@ -127,8 +127,8 @@ export const COMMAND_META = Object.freeze({
   },
   "dev-verify": {
     "name": "dev-verify",
-    "summary": "One-shot project verification pipeline: check -> build -> sim (plus optional board/assembly summary checks)",
-    "usage": "iterx dev-verify [path] [--board <id>] [--plan <file>] [--skip-sim] [--with-board] [--with-assembly] [--local] [--json]"
+    "summary": "One-shot project verification pipeline: check -> build -> sim (plus optional board/assembly summary checks, or --strict full acceptance chain)",
+    "usage": "iterx dev-verify [path] [--board <id>] [--plan <file>] [--skip-sim] [--with-board] [--with-assembly] [--strict] [--local] [--json]"
   },
   "preview": {
     "name": "preview",

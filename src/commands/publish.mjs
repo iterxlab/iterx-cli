@@ -44,7 +44,7 @@ export async function run(ctx) {
       : command.usage;
     return fail('USAGE', a.error.error.message, { fix, exit: EXIT.USAGE });
   }
-  const plan = await planPublish(ctx.cwd, a.values);
+  const plan = await planPublish(ctx, a.values);
   if (plan.error) return plan.error;
   const base = communityBase(ctx.env);
   if (!base) return fail('COMMUNITY_UNKNOWN', 'no community API is known for this ITERX_API_BASE', { fix: 'set ITERX_COMMUNITY_API_BASE=<community api origin>', exit: EXIT.USAGE });
@@ -75,8 +75,90 @@ export async function run(ctx) {
   }
 }
 
-/** 本地前置：项目、回执新鲜、正文、内嵌图、封面、图库与快照全部就绪才联网，失败不留下半个社区草稿。 */
-async function planPublish(cwd, v) {
+/** 校验发布所需的阶段验收回执（.iterx/verification/{firmware,simulation,board[,assembly]}.json）均存在、通过且新鲜。 */
+async function checkStageVerificationReceipts(root, hasAssembly) {
+  const { computeProjectCatalogDigestLocal, readLocalVerificationSummary } = await import('../project/delivery-offline.mjs');
+  const targets = ['firmware', 'simulation', 'board', ...(hasAssembly ? ['assembly'] : [])];
+  const catalogDigest = await computeProjectCatalogDigestLocal(root);
+  const summaries = await Promise.all(
+    targets.map(async (target) => ({ target, summary: await readLocalVerificationSummary(root, target, catalogDigest) })),
+  );
+  const blockers = [];
+  for (const { target, summary } of summaries) {
+    if (!summary.present) {
+      blockers.push({ target, reason: 'missing', message: `.iterx/verification/${target}.json is missing` });
+    } else if (summary.verdict !== 'passed') {
+      blockers.push({ target, reason: `verdict:${summary.verdict}`, message: `${target} verification verdict is ${summary.verdict} (must be passed)` });
+    } else if (summary.stale) {
+      blockers.push({ target, reason: 'stale', message: `${target} verification receipt is stale after project edits` });
+    } else if (summary.freshnessUnverified) {
+      blockers.push({ target, reason: 'freshness_unverified', message: `${target} verification receipt freshness cannot be proven` });
+    }
+  }
+  if (!blockers.length) return null;
+  const targetsText = blockers.map((b) => `${b.target} (${b.reason})`).join(', ');
+  return fail(
+    'VERIFICATION_RECEIPTS_INCOMPLETE',
+    `cannot publish until all stage verification receipts are fresh and passed; incomplete: ${targetsText}`,
+    {
+      fix: blockers.map((b) => `iterx verify ${b.target} --project "${root}" --json`).join('; '),
+      details: { blockers },
+      exit: EXIT.CHECK,
+    },
+  );
+}
+
+/** 强制执行在线权威交付门禁（deliver check ready === true 且非 offlineOnly），严禁未过验收或仅凭离线诊断放行发布。 */
+async function checkDeliveryGateForPublish(ctx, root) {
+  let deliveryRes;
+  if (typeof ctx.deliverCheck === 'function') {
+    deliveryRes = await ctx.deliverCheck(root);
+  } else {
+    const { runDeliverSubcommand } = await import('../project/delivery-runner.mjs');
+    deliveryRes = await runDeliverSubcommand(ctx, 'check', root, false, {});
+  }
+  if (!deliveryRes?.ok) {
+    if (deliveryRes?.error?.code === 'RUNTIME_UNAVAILABLE' || deliveryRes?.exitCode === EXIT.ENV) {
+      return deliveryRes;
+    }
+    const items = deliveryRes?.data?.report?.items ?? [];
+    const unresolvedIds = items.filter((i) => i.status !== 'passed').map((i) => i.id);
+    const details = deliveryRes?.error?.details ?? (unresolvedIds.length ? { unresolvedIds } : { ready: false });
+    return fail(
+      'DELIVERY_GATE_BLOCKED',
+      `cannot publish until \`iterx deliver check\` passes completely: ${deliveryRes?.error?.message ?? 'delivery gate not ready'}`,
+      {
+        fix: deliveryRes?.error?.fix || `iterx deliver check --project "${root}" --json`,
+        details,
+        exit: EXIT.CHECK,
+      },
+    );
+  }
+  if (
+    deliveryRes.data?.ready !== true ||
+    deliveryRes.data?.offlineOnly === true ||
+    deliveryRes.data?.finalDeliveryAuthorized === false
+  ) {
+    return fail(
+      'DELIVERY_GATE_BLOCKED',
+      'cannot publish on offline-only or unready delivery check; authoritative online `iterx deliver check` must return ready=true',
+      {
+        fix: `iterx deliver check --project "${root}" --json`,
+        details: {
+          ready: Boolean(deliveryRes.data?.ready),
+          offlineOnly: Boolean(deliveryRes.data?.offlineOnly),
+          finalDeliveryAuthorized: Boolean(deliveryRes.data?.finalDeliveryAuthorized),
+        },
+        exit: EXIT.CHECK,
+      },
+    );
+  }
+  return null;
+}
+
+/** 本地前置：项目、回执新鲜、正文、内嵌图、封面、图库、快照、3D 社区预览、阶段验收回执与在线 deliver check 全部就绪才联网，失败不留下半个社区草稿。 */
+async function planPublish(ctx, v) {
+  const cwd = ctx.cwd;
   const usage = (m, fix) => ({ error: fail('USAGE', m, { fix, exit: EXIT.USAGE }) });
   const root = await resolveProjectRoot(cwd);
   if (!root) return usage(`no iterx.json in ${cwd} or its parents`, 'cd into an IterxAI project or pass --cwd <dir>');
@@ -111,13 +193,24 @@ async function planPublish(cwd, v) {
   try { snapshot = await readProjectSnapshot(root); } catch (e) { return { error: fail('SNAPSHOT_INVALID', e.message, { fix: 'add the missing files or remove generated/large files, then retry', exit: EXIT.CHECK }) }; }
   const tags = [...new Set(String(v.tags ?? '').split(/[,，]/).map((t) => t.trim()).filter(Boolean))];
   const warnings = [];
-  if (snapshot.files.includes('design/structure/assembly.json') && !snapshot.files.includes('design/community-preview.json')) {
-    warnings.push({
-      code: 'COMMUNITY_PREVIEW_MISSING',
-      message: 'design/structure/assembly.json is present without design/community-preview.json; the published work will lack an interactive 3D community preview',
-      fix: 're-commit the 3D structure via `iterx assembly generate --json` (online desktop/runtime) to export design/community-preview.json before publishing',
-    });
+  const hasAssembly = snapshot.files.includes('design/structure/assembly.json');
+  if (hasAssembly && !snapshot.files.includes('design/community-preview.json')) {
+    return {
+      error: fail(
+        'COMMUNITY_PREVIEW_MISSING',
+        'design/structure/assembly.json is present without design/community-preview.json; publishing a 3D project without an interactive community 3D preview is forbidden',
+        {
+          fix: 're-commit the 3D structure via `iterx assembly generate --json` (online desktop/runtime) to export design/community-preview.json before publishing',
+          details: { missing: ['design/community-preview.json'] },
+          exit: EXIT.CHECK,
+        },
+      ),
+    };
   }
+  const receiptErr = await checkStageVerificationReceipts(root, hasAssembly);
+  if (receiptErr) return { error: receiptErr };
+  const deliveryErr = await checkDeliveryGateForPublish(ctx, root);
+  if (deliveryErr) return { error: deliveryErr };
   const explicitNotes = typeof v.notes === 'string' && v.notes.trim() ? v.notes : '';
   const manifestDesc = typeof manifest.description === 'string' ? manifest.description.trim() : '';
   let notes = explicitNotes || manifestDesc;

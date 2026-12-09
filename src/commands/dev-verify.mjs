@@ -16,8 +16,8 @@ import { ok, fail, EXIT } from '../core/output.mjs';
 
 export const command = {
   name: 'dev-verify',
-  summary: 'One-shot project verification pipeline: check -> build -> sim (plus optional board/assembly summary checks)',
-  usage: 'iterx dev-verify [path] [--board <id>] [--plan <file>] [--skip-sim] [--with-board] [--with-assembly] [--local] [--json]',
+  summary: 'One-shot project verification pipeline: check -> build -> sim (plus optional board/assembly summary checks, or --strict full acceptance chain)',
+  usage: 'iterx dev-verify [path] [--board <id>] [--plan <file>] [--skip-sim] [--with-board] [--with-assembly] [--strict] [--local] [--json]',
 };
 
 const DEFAULT_RUNNERS = {
@@ -26,6 +26,8 @@ const DEFAULT_RUNNERS = {
   sim: async (ctx) => (await import('./sim.mjs')).run(ctx),
   board: async (ctx) => (await import('./board.mjs')).run(ctx),
   assembly: async (ctx) => (await import('./assembly.mjs')).run(ctx),
+  verify: async (ctx) => (await import('./verify.mjs')).run(ctx),
+  deliver: async (ctx) => (await import('./deliver.mjs')).run(ctx),
 };
 
 function stageFix(stage, root, { boardId, planArg } = {}) {
@@ -33,8 +35,44 @@ function stageFix(stage, root, { boardId, planArg } = {}) {
   if (stage === 'build') return `iterx build${boardId ? ` --board ${boardId}` : ''} --local --json`;
   if (stage === 'sim') return `iterx sim run${planArg ? ` --plan "${planArg}"` : ''}${boardId ? ` --board ${boardId}` : ''} --local --json`;
   if (stage === 'board') return `iterx board generate "${root}" --mode plan --json`;
-  if (stage === 'assembly') return `iterx assembly inspect "${root}" --json`;
+  if (stage === 'assembly') return `iterx verify assembly --project "${root}" --json`;
+  if (stage.startsWith('verify:')) return `iterx verify ${stage.slice('verify:'.length)} --project "${root}" --json`;
+  if (stage === 'deliver:check') return `iterx deliver check --project "${root}" --json`;
   return `iterx dev-verify "${root}" --json`;
+}
+
+function extractAssemblyInterference(data) {
+  return (
+    data?.interference ??
+    data?.inspection?.interference ??
+    data?.report?.interference ??
+    data?.verification?.interference ??
+    null
+  );
+}
+
+function inspectAssemblyGateFailure(data, root) {
+  if (!data || typeof data !== 'object') return null;
+  const interference = extractAssemblyInterference(data);
+  if (interference && (interference.status === 'failed' || interference.status === 'blocked')) {
+    return {
+      code: 'ASSEMBLY_INTERFERENCE_FAILED',
+      message: `3D assembly interference check ${interference.status}`,
+      fix: `iterx verify assembly --project "${root}" --json`,
+      details: { interference },
+    };
+  }
+  const verdict = data.verdict ?? data.report?.verdict ?? data.verification?.verdict;
+  const readiness = data.installationReadiness?.status ?? data.report?.installationReadiness?.status;
+  if (verdict === 'failed' || verdict === 'blocked' || readiness === 'blocked') {
+    return {
+      code: 'ASSEMBLY_VERIFICATION_FAILED',
+      message: `3D assembly check not passed (verdict=${verdict ?? 'unknown'}, installationReadiness=${readiness ?? 'unknown'})`,
+      fix: `iterx verify assembly --project "${root}" --json`,
+      details: { verdict, installationReadiness: readiness },
+    };
+  }
+  return null;
 }
 
 function summarizeStageData(stage, data) {
@@ -74,18 +112,37 @@ function summarizeStageData(stage, data) {
     };
   }
   if (stage === 'assembly') {
+    const interference = extractAssemblyInterference(data);
     return {
       ...(data.host ? { host: data.host } : {}),
       ...(data.version !== undefined ? { version: data.version } : {}),
+      ...(interference?.status ? { interferenceStatus: interference.status } : {}),
+    };
+  }
+  if (stage.startsWith('verify:')) {
+    const verdict = data.verdict ?? data.report?.verdict;
+    return {
+      ...(verdict ? { verdict } : {}),
+      ...(data.via ? { via: data.via } : {}),
+    };
+  }
+  if (stage === 'deliver:check') {
+    return {
+      ...(data.via ? { via: data.via } : {}),
+      ...(data.mode ? { mode: data.mode } : {}),
+      ...(data.ready !== undefined ? { ready: data.ready } : {}),
+      ...(data.verdict ? { verdict: data.verdict } : {}),
     };
   }
   return {};
 }
 
 function formatText(data) {
-  const lines = [`dev-verify: ${data.summary.passed}/${data.summary.total} stage(s) passed (${data.summary.durationMs}ms) [${data.root}]`];
+  const modeTag = data.strict ? ' [strict]' : data.judged === false ? ' [UNJUDGED free-run]' : '';
+  const lines = [`dev-verify${modeTag}: ${data.summary.passed}/${data.summary.total} stage(s) passed (${data.summary.durationMs}ms) [${data.root}]`];
   for (const s of data.stages) {
-    lines.push(`  ${s.ok ? 'PASS' : s.skipped ? 'SKIP' : 'FAIL'}  ${s.stage.padEnd(9)} ${s.durationMs}ms${s.verdict ? `  (${s.verdict})` : ''}${s.reason ? `  — ${s.reason}` : ''}`);
+    const judgedTag = s.judged === false ? ' [unjudged]' : '';
+    lines.push(`  ${s.ok ? 'PASS' : s.skipped ? 'SKIP' : 'FAIL'}  ${s.stage.padEnd(22)} ${s.durationMs}ms${s.verdict ? `  (${s.verdict})` : ''}${judgedTag}${s.reason ? `  — ${s.reason}` : ''}`);
   }
   if (data.next?.length) lines.push(`next: ${data.next[0]}`);
   return lines.join('\n');
@@ -98,6 +155,7 @@ export async function run(ctx) {
     'skip-sim': { type: 'boolean' },
     'with-board': { type: 'boolean' },
     'with-assembly': { type: 'boolean' },
+    strict: { type: 'boolean' },
     local: { type: 'boolean' },
   }, command);
   if (a.error) return a.error;
@@ -109,6 +167,12 @@ export async function run(ctx) {
   if (values['skip-sim'] && values.plan) {
     return fail('USAGE', '--skip-sim and --plan are mutually exclusive', {
       fix: 'iterx dev-verify [path] [--plan <file>] [--json]  # omit --skip-sim or --plan',
+      exit: EXIT.USAGE,
+    });
+  }
+  if (values.strict && values['skip-sim']) {
+    return fail('USAGE', '--strict requires full formal verification and cannot be combined with --skip-sim', {
+      fix: 'iterx dev-verify [path] --strict [--json]',
       exit: EXIT.USAGE,
     });
   }
@@ -147,11 +211,11 @@ export async function run(ctx) {
   const warnings = [];
   const next = [];
 
-  const runStage = async (stage, argv) => {
+  const runStage = async (stage, argv, { runnerKey = stage, postCheck = null, enrich = null } = {}) => {
     const t0 = Date.now();
     let res;
     try {
-      res = await runners[stage]({
+      res = await runners[runnerKey]({
         ...ctx,
         cwd: root,
         argv,
@@ -167,6 +231,10 @@ export async function run(ctx) {
     const durationMs = Date.now() - t0;
     for (const w of res?.warnings ?? []) {
       warnings.push(typeof w === 'object' && w ? { stage, ...w } : { stage, message: String(w) });
+    }
+    if (res?.ok && typeof postCheck === 'function') {
+      const gateErr = postCheck(res);
+      if (gateErr) res = gateErr;
     }
     if (!res?.ok) {
       const err = res?.error ?? { code: 'INTERNAL', message: `${stage} failed` };
@@ -194,21 +262,83 @@ export async function run(ctx) {
           stages,
           summary,
         },
-        data: { root, failedStage: stage, stages, summary },
+        data: { root, ...(values.strict ? { strict: true } : {}), failedStage: stage, stages, summary },
         exit: res?.exitCode ?? EXIT.ERROR,
       });
       out.warnings = warnings;
       return out;
     }
-    stages.push({
+    const baseStage = {
       stage,
       ok: true,
       status: res.status ?? 'ok',
       durationMs,
       ...summarizeStageData(stage, res.data),
-    });
+    };
+    stages.push(typeof enrich === 'function' ? enrich(baseStage, res) : baseStage);
     return null;
   };
+
+  // --strict 全量正式验收串联：project → firmware → pin-consistency → simulation → board → assembly → deliver check
+  if (values.strict) {
+    const hasAssembly = existsSync(join(root, 'design', 'structure', 'assembly.json')) || Boolean(values['with-assembly']);
+    const verifyTargets = ['project', 'firmware', 'pin-consistency', 'simulation', 'board'];
+    const requirePassedVerdict = (target) => (res) => {
+      const verdict = res.data?.verdict ?? res.data?.report?.verdict;
+      if (verdict && verdict !== 'passed') {
+        return fail('VERIFY_NOT_PASSED', `${target} verification verdict is "${verdict}" (must be "passed")`, {
+          fix: `iterx verify ${target} --project "${root}" --json`,
+          details: { target, verdict },
+          exit: EXIT.CHECK,
+        });
+      }
+      return null;
+    };
+    for (const target of verifyTargets) {
+      const err = await runStage(`verify:${target}`, [target, '--project', root, '--json'], {
+        runnerKey: 'verify',
+        postCheck: requirePassedVerdict(target),
+      });
+      if (err) return err;
+    }
+    if (hasAssembly) {
+      const err = await runStage('verify:assembly', ['assembly', '--project', root, '--json'], {
+        runnerKey: 'verify',
+        postCheck: (res) => requirePassedVerdict('assembly')(res) ?? (() => {
+          const asmFail = inspectAssemblyGateFailure(res.data, root);
+          return asmFail ? fail(asmFail.code, asmFail.message, { fix: asmFail.fix, details: asmFail.details, exit: EXIT.CHECK }) : null;
+        })(),
+      });
+      if (err) return err;
+    } else {
+      stages.push({ stage: 'verify:assembly', ok: true, skipped: true, status: 'skipped', durationMs: 0, reason: 'no design/structure/assembly.json' });
+    }
+    const deliverErr = await runStage('deliver:check', ['check', '--project', root, '--json'], {
+      runnerKey: 'deliver',
+      postCheck: (res) => {
+        if (res.data?.ready !== true || res.data?.offlineOnly === true || res.data?.finalDeliveryAuthorized === false) {
+          return fail('DELIVERY_GATE_BLOCKED', 'strict verification requires online authoritative `iterx deliver check` ready=true', {
+            fix: `iterx deliver check --project "${root}" --json`,
+            details: { ready: Boolean(res.data?.ready), offlineOnly: Boolean(res.data?.offlineOnly) },
+            exit: EXIT.CHECK,
+          });
+        }
+        return null;
+      },
+    });
+    if (deliverErr) return deliverErr;
+
+    const summary = {
+      total: stages.length,
+      passed: stages.filter((s) => s.ok && !s.skipped).length,
+      failed: 0,
+      skipped: stages.filter((s) => s.skipped).length,
+      durationMs: Date.now() - startedAll,
+    };
+    const data = { root, strict: true, judged: true, ...(board ? { boardId: board.id } : {}), stages, summary, next };
+    if (!ctx.json) data.text = formatText(data);
+    return ok(data, warnings);
+  }
 
   // 1. check
   const checkErr = await runStage('check', ['--project', root, '--json']);
@@ -224,11 +354,13 @@ export async function run(ctx) {
   if (buildErr) return buildErr;
 
   // 3. sim
+  let unjudgedFreeRun = false;
   if (values['skip-sim']) {
     stages.push({ stage: 'sim', ok: true, skipped: true, status: 'skipped', durationMs: 0, reason: '--skip-sim' });
   } else {
     const defaultPlan = existsSync(join(root, 'sim', 'smoke.plan.json')) ? 'sim/smoke.plan.json' : null;
     const planArg = values.plan || defaultPlan;
+    unjudgedFreeRun = !planArg;
     const simArgv = [
       'run',
       ...(planArg ? ['--plan', planArg] : ['--duration', '2s']),
@@ -236,7 +368,18 @@ export async function run(ctx) {
       ...(values.local ? ['--local'] : []),
       '--json',
     ];
-    const simErr = await runStage('sim', simArgv);
+    const simErr = await runStage('sim', simArgv, {
+      enrich: (entry) => {
+        if (!unjudgedFreeRun) return entry;
+        warnings.push({
+          stage: 'sim',
+          code: 'SIM_FREE_RUN_UNJUDGED',
+          message: 'simulation ran as a 2s free run without a scenario plan (judged: false); this does NOT prove functional acceptance',
+          fix: `iterx verify simulation --project "${root}" --json  # or pass --plan <file>`,
+        });
+        return { ...entry, judged: false, verdict: 'unjudged', status: 'warn' };
+      },
+    });
     if (simErr) return simErr;
   }
 
@@ -246,9 +389,14 @@ export async function run(ctx) {
     if (boardErr) return boardErr;
   }
 
-  // 5. optional assembly summary check (read-only inspect)
+  // 5. optional assembly summary check (must check interference & readiness, not just exit code)
   if (values['with-assembly']) {
-    const asmErr = await runStage('assembly', ['inspect', root, '--json']);
+    const asmErr = await runStage('assembly', ['inspect', root, '--json'], {
+      postCheck: (res) => {
+        const asmFail = inspectAssemblyGateFailure(res.data, root);
+        return asmFail ? fail(asmFail.code, asmFail.message, { fix: asmFail.fix, details: asmFail.details, exit: EXIT.CHECK }) : null;
+      },
+    });
     if (asmErr) return asmErr;
   }
 
@@ -262,7 +410,14 @@ export async function run(ctx) {
     skipped: stages.filter((s) => s.skipped).length,
     durationMs: Date.now() - startedAll,
   };
-  const data = { root, ...(board ? { boardId: board.id } : {}), stages, summary, next };
+  const data = {
+    root,
+    ...(board ? { boardId: board.id } : {}),
+    ...(unjudgedFreeRun ? { judged: false } : {}),
+    stages,
+    summary,
+    next,
+  };
   if (!ctx.json) data.text = formatText(data);
   return ok(data, warnings);
 }

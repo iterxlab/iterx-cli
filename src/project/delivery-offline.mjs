@@ -9,7 +9,9 @@ import { readFileSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { readProjectComponentSnapshots } from './catalog-snapshots.mjs';
+import { validateBoardDimensionsOffline } from './board-dimensions-offline.mjs';
 import {
+  detectSupersededPadIndicators,
   inspectBoardConfirmationsOffline as inspectBoardConfirmationsImpl,
   resetBoardConfirmationOffline as resetBoardConfirmationImpl,
   submitBoardAiVerificationOffline as submitBoardAiVerificationImpl,
@@ -75,9 +77,44 @@ async function fileExists(root, rel) {
   }
 }
 
-/** 扫描项目 选型/ 目录下所有采用快照（skus/*.json 优先于 part.json），用于离线检出弯针/未焊/预焊等物理线索。 */
-async function readCatalogSnapshotsLocal(root) {
+const CATALOG_JSON_FIELDS = [
+  'power',
+  'footprint',
+  'pin_groups',
+  'part_model',
+  'part_pins',
+  'simulation_pin_map',
+  'blocks',
+  'driver',
+  'compatibility',
+  'tags',
+  'purchase_urls',
+  'taobao_image_urls',
+  'specs',
+  'meta_ext',
+];
+
+/** 与桌面 shared toCatalogPart() 等价：把目录 Raw 形态的 JSON 字符串字段安全解析为对象/数组，保证离线与在线口径一致。 */
+export function normalizeCatalogSnapshotPart(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const out = { ...raw };
+  for (const field of CATALOG_JSON_FIELDS) {
+    const value = raw[field];
+    if (typeof value === 'string') {
+      try {
+        out[field] = JSON.parse(value);
+      } catch {
+        out[field] = null;
+      }
+    }
+  }
+  return out;
+}
+
+/** 扫描项目 选型/ 目录下所有采用快照（skus/*.json 优先于 part.json），统一做 toCatalogPart 规范化，损坏快照计入 corruptFiles（fail-closed）。 */
+async function readCatalogSnapshotsLocal(root, corruptFiles = []) {
   const records = [];
+  const corruptSnapshots = [];
   const base = join(root, '选型');
   async function walk(dir) {
     let entries;
@@ -91,11 +128,22 @@ async function readCatalogSnapshotsLocal(root) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) return walk(full);
       if (!entry.isFile() || !entry.name.endsWith('.json')) return [];
+      const rel = normalizeProjectRelPath(relative(root, full));
       try {
         const parsed = JSON.parse((await readFile(full, 'utf8')).replace(/^\uFEFF/u, ''));
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return [parsed];
-      } catch {
-        // 单个坏 JSON 不中断全盘扫描
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return [normalizeCatalogSnapshotPart(parsed)];
+        }
+        const entryErr = { path: rel, reason: 'catalog snapshot must be a JSON object' };
+        corruptSnapshots.push(entryErr);
+        corruptFiles.push(entryErr);
+      } catch (error) {
+        const entryErr = {
+          path: rel,
+          reason: error instanceof Error ? error.message : 'invalid JSON in catalog snapshot',
+        };
+        corruptSnapshots.push(entryErr);
+        corruptFiles.push(entryErr);
       }
       return [];
     }));
@@ -118,7 +166,7 @@ async function readCatalogSnapshotsLocal(root) {
       }
     }
   }
-  return map;
+  return { map, corruptSnapshots };
 }
 
 function normalizeProjectRelPath(rawPath) {
@@ -135,7 +183,7 @@ function resolveContainedPath(root, relPath) {
 }
 
 /** 与桌面 project-truth-project-catalog.projectCatalogDigest 同源计算 选型/ 采用快照 SHA-256。 */
-async function computeProjectCatalogDigestLocal(root) {
+export async function computeProjectCatalogDigestLocal(root) {
   try {
     const snapshots = await readProjectComponentSnapshots(root);
     const sorted = [...snapshots].sort((a, b) => a.path.localeCompare(b.path, 'en-US'));
@@ -171,7 +219,7 @@ function extractRecordedProjectCatalogDigests(report) {
  * - 缺少 input_digest、target 不匹配、缺少文件哈希证据或漏覆盖目标文件集合中磁盘存在的文件 → freshnessUnverified=true（fail-closed）；
  * - 报告 JSON 损坏 → verdict='blocked', freshnessUnverified=true。
  */
-async function readLocalVerificationSummary(root, target, localCatalogDigest) {
+export async function readLocalVerificationSummary(root, target, localCatalogDigest) {
   const tracked = await readJsonTracked(root, `.iterx/verification/${target}.json`);
   if (tracked.status === 'missing') return { present: false };
   if (tracked.status === 'corrupt' || !tracked.data || typeof tracked.data !== 'object' || Array.isArray(tracked.data)) {
@@ -305,7 +353,7 @@ export async function evaluateDeliveryChecklistOffline(root) {
   const localCatalogDigest = await computeProjectCatalogDigestLocal(root);
   const [
     selectionRead,
-    catalogSnapshots,
+    catalogRead,
     netlistRead,
     boardRead,
     constraintsRead,
@@ -322,7 +370,7 @@ export async function evaluateDeliveryChecklistOffline(root) {
     simulationVerification,
   ] = await Promise.all([
     readJsonTracked(root, 'docs/01-selection.json'),
-    readCatalogSnapshotsLocal(root),
+    readCatalogSnapshotsLocal(root, corruptFiles),
     readJsonTracked(root, 'board/netlist.json'),
     readJsonTracked(root, 'board/board.json'),
     readTextTracked(root, DESIGN_CONSTRAINTS_PATH),
@@ -338,6 +386,9 @@ export async function evaluateDeliveryChecklistOffline(root) {
     readLocalVerificationSummary(root, 'firmware', localCatalogDigest),
     readLocalVerificationSummary(root, 'simulation', localCatalogDigest),
   ]);
+
+  const catalogSnapshots = catalogRead.map;
+  const corruptCatalogSnapshots = catalogRead.corruptSnapshots;
 
   if (selectionRead.status === 'corrupt') {
     corruptFiles.push({ path: 'docs/01-selection.json', reason: selectionRead.reason });
@@ -479,6 +530,7 @@ export async function evaluateDeliveryChecklistOffline(root) {
     const parsedWebGeo = rawWebGeo ? WebGeometryConfirmationRecordSchema.safeParse(rawWebGeo) : null;
     const webState = webGeometryConfirmationState(board, parsedWebGeo?.success ? parsedWebGeo.data : null);
     const unverifiedPads = inspectNominalAndEstimatedPadGeometry(board).filter((item) => item.padIds.length > 0);
+    const supersededRefs = detectSupersededPadIndicators(boardRead.data, board);
     const parsedPadAccept = rawUnverifiedPadAcceptance
       ? UnverifiedPadAcceptanceRecordSchema.safeParse(rawUnverifiedPadAcceptance)
       : null;
@@ -487,7 +539,14 @@ export async function evaluateDeliveryChecklistOffline(root) {
       unverifiedPads,
       parsedPadAccept?.success ? parsedPadAccept.data : null,
     );
-    const blockingUnverifiedPads = padAcceptance.accepted ? [] : unverifiedPads;
+    const blockingUnverifiedRefs = new Set(
+      (padAcceptance.accepted ? [] : unverifiedPads).map((item) => item.ref),
+    );
+    // superseded 封装绝不可通过人工或 AI 确认绕过，始终计入阻断未核实焊盘清单
+    for (const ref of supersededRefs) blockingUnverifiedRefs.add(ref);
+    const dimensionErrors = validateBoardDimensionsOffline(board).filter(
+      (item) => item.severity === 'error',
+    ).length;
     const contractPreflight = computeDeliveryBoardContractPreflight({
       selection: rawSelection,
       netlist: validNetlist,
@@ -498,10 +557,11 @@ export async function evaluateDeliveryChecklistOffline(root) {
       drcWarnings: issues.filter((i) => boardIssueCategory(i) === 'drc' && i.severity === 'warn').length,
       ercErrors: issues.filter((i) => boardIssueCategory(i) === 'erc' && i.severity === 'error').length,
       reviewErrors: issues.filter((i) => boardIssueCategory(i) === 'constraint' && i.severity === 'error').length,
+      dimensionErrors,
       unresolvedTraces: (board.traces ?? []).filter((t) => Boolean(t.unresolved)).length,
       networkDesignStale: contractPreflight.networkDesignStale,
       manufacturingContractErrors: contractPreflight.manufacturingContractErrors,
-      unverifiedPadRefs: blockingUnverifiedPads.map((item) => item.ref),
+      unverifiedPadRefs: [...blockingUnverifiedRefs],
       webGeometryUnconfirmedRefs: webState.required && !webState.confirmed ? webState.items.map((item) => item.ref) : [],
       ...(jlcReady !== undefined ? { jlcReady } : {}),
       ...(jlcBlockers.length ? { jlcBlockers } : {}),
@@ -518,7 +578,7 @@ export async function evaluateDeliveryChecklistOffline(root) {
       }
     : { present: false };
 
-  return evaluateDeliveryChecklist({
+  const report = evaluateDeliveryChecklist({
     selection: rawSelection && typeof rawSelection === 'object' ? rawSelection : null,
     catalogSnapshots,
     netlist,
@@ -537,6 +597,43 @@ export async function evaluateDeliveryChecklistOffline(root) {
     corruptFiles,
     existingRecord,
   });
+
+  // 选型/ 下存在损坏 JSON 快照时严格 fail-closed：硬阻断 pin-orientation 并刷新总状态
+  if (corruptCatalogSnapshots.length > 0) {
+    const corruptFindings = corruptCatalogSnapshots.map((entry) => ({
+      severity: 'error',
+      code: 'CATALOG_SNAPSHOT_CORRUPT',
+      ref: entry.path,
+      message: `元件快照 ${entry.path} 损坏无法解析：${entry.reason}`,
+    }));
+    const items = report.items.map((item) => {
+      if (item.id !== 'pin-orientation') return item;
+      return {
+        ...item,
+        status: 'failed',
+        canConfirm: false,
+        summary: `选型/ 存在 ${corruptCatalogSnapshots.length} 份损坏元件快照，禁止放行`,
+        findings: [...corruptFindings, ...item.findings],
+        requiredAction: '修复或重新采用损坏的 选型/ 元件快照后重跑校验',
+      };
+    });
+    const summary = {
+      total: items.length,
+      passed: items.filter((i) => i.status === 'passed').length,
+      failed: items.filter((i) => i.status === 'failed').length,
+      blocked: items.filter((i) => i.status === 'blocked').length,
+      needsConfirmation: items.filter((i) => i.status === 'needs_confirmation').length,
+    };
+    return {
+      ...report,
+      ready: false,
+      verdict: 'failed',
+      items,
+      summary,
+    };
+  }
+
+  return report;
 }
 
 const ioHelpers = { readJsonTracked, readOptionalJson };

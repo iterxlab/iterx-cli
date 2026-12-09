@@ -4,6 +4,9 @@
  * [POS]: project 的交付命令纯参数解析与双轨摘要格式化叶子，保持 commands/deliver.mjs 简洁聚焦于在线/离线编排且 ≤800 行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import { createHash } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import { isAbsolute, relative, resolve } from 'node:path';
 import {
   AiVerificationEvidenceItemSchema,
   ConfirmedModulePinOrientationSchema,
@@ -14,6 +17,205 @@ import {
 } from '../generated/cli-core.generated.js';
 
 export const TARGET_LIST_HINT = `checklist:<${DELIVERY_CHECKLIST_ITEM_IDS.join('|')}> | web-geometry | unverified-pads | network-design-risk`;
+
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/iu;
+const HTTP_URL_RE = /^https?:\/\//iu;
+
+export const VISUAL_REQUIRED_TARGET_KEYS = Object.freeze([
+  'checklist:pin-orientation',
+  'checklist:model-structure',
+  'checklist:assembleability',
+  'checklist:structural-integrity',
+  'web-geometry',
+  'unverified-pads',
+]);
+const VISUAL_REQUIRED_SET = new Set(VISUAL_REQUIRED_TARGET_KEYS);
+
+const FORBIDDEN_CIRCULAR_PATHS = Object.freeze([
+  'docs/01-selection.json',
+  'board/board.json',
+  '选型/**/*.json',
+]);
+
+export function evidencePolicyForTarget(targetKey) {
+  const requireImageEvidence = VISUAL_REQUIRED_SET.has(targetKey);
+  return {
+    targetKey,
+    requireImageEvidence,
+    forbidCircularDerivedJson: true,
+    forbiddenCircularPaths: [...FORBIDDEN_CIRCULAR_PATHS],
+    requirePinPhotoCrossCheck: targetKey === 'checklist:pin-orientation',
+    note: requireImageEvidence
+      ? 'Visual-required target: verdict=passed MUST attach at least 1 real non-empty image evidence (kind="image") with verified SHA-256 and MUST NOT self-attest using only derived JSON (docs/01-selection.json, board/board.json, 选型/*.json).'
+      : 'Non-visual target: all local file evidences must exist on disk with valid SHA-256 and MUST NOT rely solely on circular derived JSON (docs/01-selection.json, board/board.json, 选型/*.json).',
+  };
+}
+
+export function allEvidencePolicies(targetKeys) {
+  const out = {};
+  for (const key of targetKeys) out[key] = evidencePolicyForTarget(key);
+  return out;
+}
+
+export function isCircularDerivedJsonPath(rawRef) {
+  const norm = String(rawRef ?? '').replaceAll('\\', '/').replace(/^\.\//u, '').trim();
+  const lower = norm.toLowerCase();
+  if (lower === 'docs/01-selection.json' || lower === 'board/board.json') return true;
+  if ((norm.startsWith('选型/') || norm.startsWith('选型\\')) && lower.endsWith('.json')) return true;
+  return false;
+}
+
+function resolveContainedFile(root, rawRef) {
+  const norm = String(rawRef ?? '').replaceAll('\\', '/').trim();
+  if (!norm || HTTP_URL_RE.test(norm)) return null;
+  const full = resolve(root, norm);
+  const rel = relative(root, full);
+  if (!rel || isAbsolute(rel) || rel.startsWith('..')) return null;
+  return { full, rel: rel.replaceAll('\\', '/') };
+}
+
+async function verifyLocalFileEvidence(root, rawRef, expectedSha256) {
+  const located = resolveContainedFile(root, rawRef);
+  if (!located) {
+    return {
+      ok: false,
+      code: 'AI_EVIDENCE_FILE_NOT_FOUND',
+      message: `evidence file "${rawRef}" is outside project root or invalid`,
+      details: { ref: rawRef },
+    };
+  }
+  let st;
+  try {
+    st = await stat(located.full);
+  } catch {
+    return {
+      ok: false,
+      code: 'AI_EVIDENCE_FILE_NOT_FOUND',
+      message: `evidence file "${rawRef}" does not exist in project root`,
+      details: { ref: rawRef },
+    };
+  }
+  if (!st.isFile() || st.size <= 0) {
+    return {
+      ok: false,
+      code: 'AI_EVIDENCE_FILE_NOT_FOUND',
+      message: `evidence file "${rawRef}" must be a non-empty regular file`,
+      details: { ref: rawRef },
+    };
+  }
+  const bytes = await readFile(located.full);
+  const actualSha256 = createHash('sha256').update(bytes).digest('hex');
+  if (expectedSha256 !== undefined && expectedSha256 !== null && String(expectedSha256).trim() !== '') {
+    const normalizedExpected = String(expectedSha256).trim().toLowerCase();
+    if (!SHA256_HEX_RE.test(normalizedExpected) || normalizedExpected !== actualSha256) {
+      return {
+        ok: false,
+        code: 'AI_EVIDENCE_HASH_MISMATCH',
+        message: `evidence file "${rawRef}" SHA-256 mismatch (expected ${normalizedExpected}, actual ${actualSha256})`,
+        details: { ref: rawRef, expected: normalizedExpected, actual: actualSha256 },
+      };
+    }
+  }
+  return { ok: true, sha256: actualSha256, sizeBytes: bytes.byteLength, rel: located.rel };
+}
+
+const PIN_SCHEMA_SUPPORTS_EXTENDED = ConfirmedModulePinOrientationSchema.safeParse({
+  ref: 'U1',
+  actualPinStyle: 'straight-down',
+  observedSilkscreenOrder: ['GND'],
+  photoRef: 'a.png',
+  photoSha256: '0'.repeat(64),
+  matchesCatalog: true,
+}).success;
+
+/** 若当前 cli-core.generated.js 的 Zod Schema 仍为旧 strict 版本，落盘前剔除扩展键以保持兼容；升级同步后自动透传完整字段。 */
+export function adaptPinsForCoreSchema(pins) {
+  if (!Array.isArray(pins) || PIN_SCHEMA_SUPPORTS_EXTENDED) return pins;
+  return pins.map(({ ref, actualPinStyle, skuId, note }) => ({
+    ref,
+    actualPinStyle,
+    ...(skuId !== undefined ? { skuId } : {}),
+    ...(note !== undefined ? { note } : {}),
+  }));
+}
+
+/**
+ * 在提交 AI 验证前（在线前检 + 离线兜底）强校验：
+ * 1) 每条本地文件证据真实存在、位于项目内且非空（AI_EVIDENCE_FILE_NOT_FOUND）；
+ * 2) SHA-256 精确匹配并自动回填实算摘要（AI_EVIDENCE_HASH_MISMATCH）；
+ * 3) verdict=passed 禁止仅用 docs/01-selection.json、board/board.json、选型/*.json 循环自证（AI_CIRCULAR_EVIDENCE_FORBIDDEN）；
+ * 4) 视觉必核目标 verdict=passed 强制包含至少 1 条 kind='image' 证据（AI_VISUAL_EVIDENCE_REQUIRED）；
+ * 5) pin-orientation 扩展字段 photoRef/photoSha256 实查与 matchesCatalog===false 拒收 passed（AI_PIN_CATALOG_MISMATCH）。
+ */
+export async function validateAiVerificationEvidence(root, { targetKey, verdict, evidences, moduleOrientations }) {
+  const policy = evidencePolicyForTarget(targetKey);
+  const verifiedEvidences = [];
+
+  for (const ev of evidences ?? []) {
+    const refStr = String(ev.ref ?? '').trim();
+    const isRemote = HTTP_URL_RE.test(refStr);
+    if (!isRemote && ev.kind !== 'web') {
+      const check = await verifyLocalFileEvidence(root, refStr, ev.sha256);
+      if (!check.ok) return check;
+      verifiedEvidences.push({ ...ev, sha256: check.sha256 });
+    } else {
+      if (ev.sha256 !== undefined && ev.sha256 !== null && String(ev.sha256).trim() !== '') {
+        const normalized = String(ev.sha256).trim().toLowerCase();
+        if (!SHA256_HEX_RE.test(normalized)) {
+          return {
+            ok: false,
+            code: 'AI_EVIDENCE_HASH_MISMATCH',
+            message: `evidence "${refStr}" has invalid sha256 format`,
+            details: { ref: refStr, expected: normalized },
+          };
+        }
+        verifiedEvidences.push({ ...ev, sha256: normalized });
+      } else {
+        verifiedEvidences.push(ev);
+      }
+    }
+  }
+
+  // 校验 pin-orientation 扩展实物图交叉核验字段
+  for (const pin of moduleOrientations ?? []) {
+    if (pin.photoRef && !HTTP_URL_RE.test(pin.photoRef)) {
+      const check = await verifyLocalFileEvidence(root, pin.photoRef, pin.photoSha256);
+      if (!check.ok) return check;
+    }
+    if (verdict === 'passed' && pin.matchesCatalog === false) {
+      return {
+        ok: false,
+        code: 'AI_PIN_CATALOG_MISMATCH',
+        message: `module "${pin.ref}" physical photo/silkscreen does not match catalog data (matchesCatalog=false); cannot submit verdict=passed — fix catalog/board first or submit --verdict failed`,
+        details: { ref: pin.ref, observedSilkscreenOrder: pin.observedSilkscreenOrder ?? null },
+      };
+    }
+  }
+
+  if (verdict === 'passed') {
+    const allCircular =
+      verifiedEvidences.length > 0 &&
+      verifiedEvidences.every((ev) => ev.kind !== 'image' && isCircularDerivedJsonPath(ev.ref));
+    if (policy.forbidCircularDerivedJson && allCircular) {
+      return {
+        ok: false,
+        code: 'AI_CIRCULAR_EVIDENCE_FORBIDDEN',
+        message: `cannot self-attest "${targetKey}" using only derived project JSON (${verifiedEvidences.map((e) => e.ref).join(', ')}); inspect real primary photos/renders/receipts instead`,
+        details: { targetKey, forbiddenCircularPaths: policy.forbiddenCircularPaths },
+      };
+    }
+    if (policy.requireImageEvidence && !verifiedEvidences.some((ev) => ev.kind === 'image')) {
+      return {
+        ok: false,
+        code: 'AI_VISUAL_EVIDENCE_REQUIRED',
+        message: `visual-required target "${targetKey}" requires at least 1 real image evidence (kind="image") for verdict=passed`,
+        details: { targetKey, policy },
+      };
+    }
+  }
+
+  return { ok: true, evidences: verifiedEvidences };
+}
 
 export function parseVerificationTarget(raw) {
   const value = String(raw ?? '').trim();
@@ -42,6 +244,39 @@ export function parseTrackFlag(raw) {
   return { ok: true, value: parsed.data };
 }
 
+function parsePinExtendedFields(entry) {
+  const extra = {};
+  if (entry.observedSilkscreenOrder !== undefined) {
+    if (
+      !Array.isArray(entry.observedSilkscreenOrder) ||
+      entry.observedSilkscreenOrder.length > 64 ||
+      entry.observedSilkscreenOrder.some((s) => typeof s !== 'string' || !s.trim())
+    ) {
+      return { ok: false, message: 'observedSilkscreenOrder must be an array of non-empty pin label strings (max 64)' };
+    }
+    extra.observedSilkscreenOrder = entry.observedSilkscreenOrder.map((s) => s.trim());
+  }
+  if (entry.photoRef !== undefined) {
+    if (typeof entry.photoRef !== 'string' || !entry.photoRef.trim() || entry.photoRef.trim().length > 500) {
+      return { ok: false, message: 'photoRef must be a non-empty string (<=500 chars)' };
+    }
+    extra.photoRef = entry.photoRef.trim();
+  }
+  if (entry.photoSha256 !== undefined) {
+    if (typeof entry.photoSha256 !== 'string' || !SHA256_HEX_RE.test(entry.photoSha256.trim())) {
+      return { ok: false, message: 'photoSha256 must be a 64-character lowercase hex SHA-256 digest' };
+    }
+    extra.photoSha256 = entry.photoSha256.trim().toLowerCase();
+  }
+  if (entry.matchesCatalog !== undefined) {
+    if (typeof entry.matchesCatalog !== 'boolean') {
+      return { ok: false, message: 'matchesCatalog must be a boolean' };
+    }
+    extra.matchesCatalog = entry.matchesCatalog;
+  }
+  return { ok: true, extra };
+}
+
 export function parsePinFlags(rawPins, pinsJson) {
   const list = [];
   const seen = new Set();
@@ -53,18 +288,24 @@ export function parsePinFlags(rawPins, pinsJson) {
       return { ok: false, message: `invalid --pins-json: ${error instanceof Error ? error.message : 'invalid JSON'}` };
     }
     if (!Array.isArray(parsedJson)) {
-      return { ok: false, message: '--pins-json must be a JSON array of {ref, actualPinStyle, skuId?, note?}' };
+      return { ok: false, message: '--pins-json must be a JSON array of {ref, actualPinStyle, skuId?, note?, observedSilkscreenOrder?, photoRef?, photoSha256?, matchesCatalog?}' };
     }
     for (const entry of parsedJson) {
-      const checked = ConfirmedModulePinOrientationSchema.safeParse(entry);
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        return { ok: false, message: 'invalid --pins-json entry: must be an object' };
+      }
+      const { observedSilkscreenOrder, photoRef, photoSha256, matchesCatalog, ...coreEntry } = entry;
+      const checked = ConfirmedModulePinOrientationSchema.safeParse(coreEntry);
       if (!checked.success) {
         return { ok: false, message: `invalid --pins-json entry: ${checked.error.issues[0]?.message ?? 'invalid schema'}` };
       }
+      const ext = parsePinExtendedFields({ observedSilkscreenOrder, photoRef, photoSha256, matchesCatalog });
+      if (!ext.ok) return { ok: false, message: `invalid --pins-json entry for ${checked.data.ref}: ${ext.message}` };
       if (seen.has(checked.data.ref)) {
         return { ok: false, message: `duplicate pin orientation for module "${checked.data.ref}"` };
       }
       seen.add(checked.data.ref);
-      list.push(checked.data);
+      list.push({ ...checked.data, ...ext.extra });
     }
   }
   for (const raw of rawPins ?? []) {
@@ -237,7 +478,8 @@ function formatTrackBadge(humanOk, humanStale, aiTrack, verifiedByTrack) {
 
 export function formatCheckText(report, via, boardConfirmations) {
   const mode = modeForVia(via);
-  const header = `delivery gate (${mode} / ${via}): ${report.verdict} — ${report.summary.passed}/${report.summary.total} passed (fingerprint ${report.deliveryFingerprint})`;
+  const offlineBanner = mode === 'offline' ? ' [OFFLINE-ONLY: diagnostic, NOT authoritative for final delivery]' : '';
+  const header = `delivery gate (${mode} / ${via})${offlineBanner}: ${report.verdict} — ${report.summary.passed}/${report.summary.total} passed (fingerprint ${report.deliveryFingerprint})`;
   const itemLines = report.items.map((item) => {
     const tag = item.status === 'passed' ? 'PASS' : item.status === 'failed' ? 'FAIL' : item.status === 'needs_confirmation' ? 'CONFIRM' : 'BLOCKED';
     const aiTrack = {

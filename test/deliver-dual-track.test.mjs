@@ -60,8 +60,23 @@ function sampleOnlineReport(ready, { aiVerification } = {}) {
   };
 }
 
+const SAMPLE_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+
+function seedTestPhotos(root) {
+  for (const rel of [
+    '选型/btn/photo.jpg',
+    'docs/renders/model-iso.png',
+    'docs/renders/web-drawing.png',
+    'docs/renders/assembly-iso.png',
+  ]) {
+    mkdirSync(join(root, rel, '..'), { recursive: true });
+    writeFileSync(join(root, rel), SAMPLE_PNG);
+  }
+}
+
 test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards, human priority, and reset --track', async () => {
   const root = createProject();
+  seedTestPhotos(root);
   const initial = await deliver(root, ['check']);
   assert.equal(initial.ok, false);
   assert.equal(initial.exitCode, 4);
@@ -181,8 +196,8 @@ test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards,
       '--verdict', 'passed',
       '--model', 'claude-sonnet-4-6',
       '--fingerprint', initial.data.deliveryFingerprint,
-      '--summary', `已查验 ${item.id} 全部相关项目资料与板图输出`,
-      '--evidence', `document:docs/01-selection.json:核对 ${item.id} 选型与安装方式一致`,
+      '--summary', `已查验 ${item.id} 全部相关项目资料与渲染实图`,
+      '--evidence', `image:docs/renders/model-iso.png:核对 ${item.id} 实物与渲染视觉一致`,
     ]);
     assert.equal(res.ok, true, `${item.id}: ${JSON.stringify(res.error)}`);
   }
@@ -198,7 +213,7 @@ test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards,
     '--model', 'claude-sonnet-4-6',
     '--fingerprint', 'fnv1a64:0000000000000000',
     '--summary', '使用过期指纹提交 AI 验证',
-    '--evidence', 'document:design/mounting.json:检查装配步骤',
+    '--evidence', 'image:docs/renders/assembly-iso.png:检查装配步骤渲染图',
   ]);
   assert.equal(badFp.ok, false);
   assert.equal(badFp.exitCode, 4);
@@ -215,13 +230,14 @@ test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards,
 
   // 10. 硬失败项绝对禁止 AI 验证绕过
   const hardRoot = createProject({ drcError: true, emptyMounting: true });
+  seedTestPhotos(hardRoot);
   const hardBoard = await deliver(hardRoot, [
     'ai-verify',
     '--target', 'checklist:board-manufacturing',
     '--verdict', 'passed',
     '--model', 'claude-sonnet-4-6',
     '--summary', '试图用 AI 验证绕过 DRC 硬失败错误',
-    '--evidence', 'document:board/board.json:读取了板图文件',
+    '--evidence', 'image:docs/renders/model-iso.png:核对板图渲染',
   ]);
   assert.equal(hardBoard.ok, false);
   assert.equal(hardBoard.exitCode, 4);
@@ -229,6 +245,7 @@ test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards,
 
   // 11. MCP delivery_ai_verify 端到端写入 cli-ai 轨
   const mcpRoot = createProject();
+  seedTestPhotos(mcpRoot);
   const mcpRes = await callTool('delivery_ai_verify', {
     projectPath: mcpRoot,
     target: 'checklist:pin-orientation',
@@ -253,6 +270,7 @@ test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards,
 test('Group B (web-geometry, unverified-pads + superseded guard, network-design-risk) dual-track ai-verify and reset --track', async () => {
   // B1: web-geometry
   const webRoot = createProject();
+  seedTestPhotos(webRoot);
   const webBoard = JSON.parse(readFileSync(join(webRoot, 'board/board.json'), 'utf8'));
   webBoard.components[0].manufacturing.webGeometry = {
     padIds: ['1'],
@@ -287,7 +305,7 @@ test('Group B (web-geometry, unverified-pads + superseded guard, network-design-
     '--model', 'claude-sonnet-4-6',
     '--fingerprint', webFp,
     '--summary', '对照网络尺寸图复核全部焊盘坐标、孔径与丝印方向一致',
-    '--evidence', 'web:https://example.com/hw-483-drawing.png:逐孔核对坐标与尺寸完全一致',
+    '--evidence', 'image:docs/renders/web-drawing.png:逐孔核对尺寸图与板图封装完全一致',
   ]);
   assert.equal(webPass.ok, true, JSON.stringify(webPass.error));
   assert.equal(webPass.data.boardConfirmations['web-geometry'].confirmed, true);
@@ -301,6 +319,7 @@ test('Group B (web-geometry, unverified-pads + superseded guard, network-design-
 
   // B2: unverified-pads + superseded 禁止绕过
   const padRoot = createProject();
+  seedTestPhotos(padRoot);
   const padBoard = JSON.parse(readFileSync(join(padRoot, 'board/board.json'), 'utf8'));
   delete padBoard.components[0].geometry;
   delete padBoard.components[0].manufacturing;
@@ -338,7 +357,7 @@ test('Group B (web-geometry, unverified-pads + superseded guard, network-design-
     '--verdict', 'passed',
     '--model', 'claude-sonnet-4-6',
     '--summary', '试图用 AI 验证绕过 superseded 旧版内置封装',
-    '--evidence', 'document:board/board.json:读取板图焊盘',
+    '--evidence', 'image:选型/btn/photo.jpg:实拍模块照片核对焊盘',
   ]);
   assert.equal(supersededTry.ok, false);
   assert.equal(supersededTry.exitCode, 4);
@@ -395,6 +414,7 @@ test('online deliver check / confirm / ai-verify / reset roundtrip via workspace
   const rt = await makeFakeRuntime({ version: '9.9.9' });
   const home = mkdtempSync(join(tmpdir(), 'iterx-deliver-online-home-'));
   const project = realpathSync(createProject());
+  seedTestPhotos(project);
   const env = { ITERX_HOME: home, ITERX_RUNTIME_DIR: rt.dir, ITERX_NO_BRIDGE: '1' };
 
   async function runCli(argv) {
@@ -474,7 +494,7 @@ test('online deliver check / confirm / ai-verify / reset roundtrip via workspace
       '--verdict', 'passed',
       '--model', 'claude-sonnet-4-6',
       '--summary', 'verified assembly sequence via host workspace IPC',
-      '--evidence', 'document:design/mounting.json:checked mounting steps',
+      '--evidence', 'image:docs/renders/assembly-iso.png:checked assembly render',
       '--json',
     ]);
     assert.equal(aiRes.code, 0, JSON.stringify(aiRes.json));

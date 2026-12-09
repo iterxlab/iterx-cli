@@ -135,13 +135,33 @@ function computeBoardNetworkStaleness(board, validNetlist) {
   };
 }
 
-function detectSupersededPadIndicators(rawBoard, board) {
+const BUILTIN_PROFILE_CURRENT_VERSIONS = Object.freeze({
+  'arduino-nano-v3-module-2x15-p2.54': '1.3.0',
+  'wokwi-pushbutton-4pin-contact-pairs': '1.1.0',
+  'seeed-xiao-esp32s3-2x7-p2.54': '1.0.0',
+  'seeed-xiao-esp32c3-2x7-p2.54': '1.0.0',
+  'doit-esp32-devkit-v1-30pin-2x15-p2.54': '1.0.0',
+  'arduino-uno-r3-shield-headers': '1.0.0',
+  'raspberry-pi-pico-2x20-p2.54': '1.0.0',
+});
+
+export function detectSupersededPadIndicators(rawBoard, board) {
   const refs = new Set();
-  if (rawBoard && Array.isArray(rawBoard.components)) {
-    for (const comp of rawBoard.components) {
-      if (comp?.manufacturing?.state === 'superseded' || comp?.manufacturing?.superseded === true) {
-        if (typeof comp.ref === 'string' && comp.ref.trim()) refs.add(comp.ref.trim());
-      }
+  const components = [
+    ...(Array.isArray(rawBoard?.components) ? rawBoard.components : []),
+    ...(Array.isArray(board?.components) ? board.components : []),
+  ];
+  for (const comp of components) {
+    const mfg = comp?.manufacturing;
+    if (!mfg || typeof mfg !== 'object') continue;
+    const isExplicit = mfg.state === 'superseded' || mfg.superseded === true;
+    const currentVersion =
+      mfg.source === 'builtin-profile' && typeof mfg.profileId === 'string'
+        ? BUILTIN_PROFILE_CURRENT_VERSIONS[mfg.profileId]
+        : undefined;
+    const isOutdatedBuiltin = Boolean(currentVersion && mfg.profileVersion !== currentVersion);
+    if ((isExplicit || isOutdatedBuiltin) && typeof comp.ref === 'string' && comp.ref.trim()) {
+      refs.add(comp.ref.trim());
     }
   }
   for (const issue of board?.drcResult?.issues ?? []) {
@@ -241,12 +261,12 @@ export async function inspectBoardConfirmationsOffline(root, { readJsonTracked, 
         },
     'unverified-pads': pads
       ? {
-          required: pads.required,
-          accepted: pads.accepted,
+          required: pads.required || ctx.supersededRefs.length > 0,
+          accepted: ctx.supersededRefs.length > 0 ? false : pads.accepted,
           fingerprint: pads.fingerprint,
-          verifiedByTrack: pads.verifiedByTrack,
+          verifiedByTrack: ctx.supersededRefs.length > 0 ? 'none' : pads.verifiedByTrack,
           human: {
-            accepted: pads.humanAccepted,
+            accepted: ctx.supersededRefs.length > 0 ? false : pads.humanAccepted,
             stale: Boolean(pads.stale && !pads.humanAccepted),
             ...(pads.acceptedAt ? { acceptedAt: pads.acceptedAt } : {}),
           },

@@ -62,9 +62,40 @@ export function __setLockTestHook(fn) { testHook = fn ?? null; }
 const req = createRequire(import.meta.url);
 let protocol = null;
 
+function createLockFsAdapter() {
+  if (process.platform !== 'win32') return lockFs;
+  return {
+    ...lockFs,
+    linkSync(from, to) {
+      try {
+        return lockFs.linkSync(from, to);
+      } catch (error) {
+        if (error?.code === 'EPERM') {
+          // Windows 沙盒或受限策略禁止 CreateHardLink 且目标文件不存在（非删除过渡态）时，
+          // 映射为 ENOTSUP 让锁协议回退到原子 O_CREAT|O_EXCL (wx) 创建，避免误判锁冲突自旋超时。
+          let missing = false;
+          try {
+            const fd = lockFs.openSync(to, 'r');
+            lockFs.closeSync(fd);
+          } catch (probeError) {
+            if (probeError?.code === 'ENOENT') missing = true;
+          }
+          if (missing) {
+            const mapped = new Error(error.message);
+            mapped.code = 'ENOTSUP';
+            mapped.cause = error;
+            throw mapped;
+          }
+        }
+        throw error;
+      }
+    },
+  };
+}
+
 function buildProtocol(createFileLockProtocol) {
   return createFileLockProtocol({
-    fs: lockFs,
+    fs: createLockFsAdapter(),
     pid: process.pid,
     platform: process.platform,
     randomToken: () => randomBytes(12).toString('hex'),

@@ -25,6 +25,7 @@ import {
   prepareDeliveryVerificationOffline,
 } from './delivery-prepare-offline.mjs';
 import {
+  adaptPinsForCoreSchema,
   buildChecklistTracks,
   formatCheckText,
   modeForVia,
@@ -33,6 +34,7 @@ import {
   parsePinFlags,
   parseTrackFlag,
   parseVerificationTarget,
+  validateAiVerificationEvidence,
 } from './delivery-cli-helpers.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { withLock, writeAtomic } from '../core/fsx.mjs';
@@ -87,25 +89,31 @@ function isUnsupportedChannelError(error) {
   return msg.includes('unknown ipc channel') || msg.includes('no handler registered') || msg.includes('not implemented');
 }
 
-/** 复用单次工作区会话执行在线宿主 IPC；宿主不可用或不支持该通道时返回 unavailable，宿主执行错误则如实上抛。 */
-async function withWorkspaceSession(ctx, root, offline, fn) {
-  if (offline || ctx.env?.ITERX_DELIVER_OFFLINE === '1') return { available: false };
+/** 复用单次工作区会话执行在线宿主 IPC；未显式传 --offline 时宿主连接失败严禁静默降级离线，返回 connectError 由调用方报 EXIT.ENV (3) RUNTIME_UNAVAILABLE。 */
+async function withWorkspaceSession(ctx, root, offline, fn, { allowUnsupportedFallback = false } = {}) {
+  if (offline || ctx.env?.ITERX_DELIVER_OFFLINE === '1') {
+    return { available: false, explicitOffline: true };
+  }
   let ws;
   try {
     const { openWorkspaceProject } = await import('../bridge/workspace.mjs');
     ws = await openWorkspaceProject(ctx, root, { report: () => {} });
-  } catch {
-    return { available: false };
+  } catch (error) {
+    return { available: false, explicitOffline: false, connectError: error };
   }
   try {
     const value = await fn(ws);
     return { available: true, via: ws.host, warnings: ws.warnings ?? [], value };
   } catch (error) {
     if (isUnsupportedChannelError(error)) {
-      return {
-        available: false,
-        warning: `host "${ws.host}" does not support delivery checklist IPC yet; fell back to local-offline evaluation`,
-      };
+      if (allowUnsupportedFallback) {
+        return {
+          available: false,
+          explicitOffline: true,
+          warning: `host "${ws.host}" does not support delivery checklist IPC yet; fell back to local-offline evaluation`,
+        };
+      }
+      return { available: false, explicitOffline: false, connectError: error };
     }
     return { available: true, via: ws.host, warnings: ws.warnings ?? [], error };
   } finally {
@@ -113,13 +121,37 @@ async function withWorkspaceSession(ctx, root, offline, fn) {
   }
 }
 
+function runtimeUnavailableError(sub, connectError) {
+  const reason = connectError instanceof Error ? connectError.message : String(connectError ?? 'desktop app and headless runtime are not reachable');
+  return fail(
+    'RUNTIME_UNAVAILABLE',
+    `IterxAI desktop/runtime host is unavailable (${reason}); refusing silent offline fallback for \`iterx deliver ${sub}\``,
+    {
+      fix: 'run `iterx runtime status --json` or start the IterxAI desktop app and retry; pass `--offline` explicitly only for local read-only diagnosis (offline results cannot authorize final delivery)',
+      details: { mode: 'online', subcommand: sub, hostError: reason },
+      exit: EXIT.ENV,
+    },
+  );
+}
+
+const OFFLINE_NON_AUTHORITATIVE_WARNING = Object.freeze({
+  code: 'OFFLINE_DELIVERY_NON_AUTHORITATIVE',
+  message: 'offline delivery evaluation is diagnostic-only (offlineOnly: true) and cannot authorize final delivery or community publish',
+  fix: 'run `iterx deliver check --json` online with the IterxAI desktop app or headless runtime to authorize final delivery',
+});
+
 function checkOutcome(report, via, boardConfirmations, warnings = []) {
   const mode = modeForVia(via);
+  const offlineOnly = mode === 'offline';
+  const finalDeliveryAuthorized = !offlineOnly && Boolean(report.ready);
+  const mergedWarnings = offlineOnly ? [...warnings, OFFLINE_NON_AUTHORITATIVE_WARNING] : warnings;
   const checklistTracks = buildChecklistTracks(report);
   const text = formatCheckText(report, via, boardConfirmations);
   const data = {
     mode,
     via,
+    offlineOnly,
+    finalDeliveryAuthorized,
     ready: report.ready,
     verdict: report.verdict,
     deliveryFingerprint: report.deliveryFingerprint,
@@ -128,7 +160,7 @@ function checkOutcome(report, via, boardConfirmations, warnings = []) {
     boardConfirmations,
     text,
   };
-  if (report.ready) return ok(data, warnings);
+  if (report.ready) return ok(data, mergedWarnings);
 
   const failedIds = report.items.filter((i) => i.status === 'failed').map((i) => i.id);
   const confirmableIds = report.items.filter((i) => i.status !== 'passed' && i.canConfirm).map((i) => i.id);
@@ -148,6 +180,8 @@ function checkOutcome(report, via, boardConfirmations, warnings = []) {
     details: {
       mode,
       via,
+      offlineOnly,
+      finalDeliveryAuthorized,
       verdict: report.verdict,
       deliveryFingerprint: report.deliveryFingerprint,
       failedIds,
@@ -157,7 +191,7 @@ function checkOutcome(report, via, boardConfirmations, warnings = []) {
     data,
     exit: EXIT.CHECK,
   });
-  out.warnings = warnings;
+  out.warnings = mergedWarnings;
   return out;
 }
 
@@ -169,30 +203,27 @@ async function handleCheck(ctx, root, offline) {
     ]);
     return checkOutcome(report, 'local-offline', boardConfirmations, []);
   }
-  const [remote, boardConfirmations] = await Promise.all([
-    withWorkspaceSession(ctx, root, false, (ws) => ws.invoke(INSPECT_CHANNEL, { projectPath: root })),
-    inspectBoardConfirmationsOffline(root),
-  ]);
-  if (remote.available) {
-    if (remote.error) {
-      return fail('DELIVERY_HOST_FAILED', remote.error instanceof Error ? remote.error.message : String(remote.error), {
-        fix: 'retry `iterx deliver check`, or pass --offline for local-only evaluation',
-        details: { mode: 'online', via: remote.via },
-        exit: EXIT.CHECK,
-      });
-    }
-    const parsed = DeliveryChecklistReportSchema.safeParse(remote.value);
-    if (!parsed.success) {
-      return fail('DELIVERY_HOST_INVALID_RESPONSE', parsed.error.issues[0]?.message ?? 'host returned invalid delivery checklist report', {
-        fix: 'upgrade IterxAI desktop/runtime or pass --offline for local-only evaluation',
-        details: { mode: 'online', via: remote.via },
-        exit: EXIT.CHECK,
-      });
-    }
-    return checkOutcome(parsed.data, remote.via, boardConfirmations, remote.warnings);
+  const remote = await withWorkspaceSession(ctx, root, false, (ws) => ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
+  if (!remote.available) {
+    return runtimeUnavailableError('check', remote.connectError);
   }
-  const report = await evaluateDeliveryChecklistOffline(root);
-  return checkOutcome(report, 'local-offline', boardConfirmations, remote.warning ? [remote.warning] : []);
+  const boardConfirmations = await inspectBoardConfirmationsOffline(root);
+  if (remote.error) {
+    return fail('DELIVERY_HOST_FAILED', remote.error instanceof Error ? remote.error.message : String(remote.error), {
+      fix: 'retry `iterx deliver check`, or pass --offline explicitly for local read-only diagnosis',
+      details: { mode: 'online', via: remote.via },
+      exit: EXIT.CHECK,
+    });
+  }
+  const parsed = DeliveryChecklistReportSchema.safeParse(remote.value);
+  if (!parsed.success) {
+    return fail('DELIVERY_HOST_INVALID_RESPONSE', parsed.error.issues[0]?.message ?? 'host returned invalid delivery checklist report', {
+      fix: 'upgrade IterxAI desktop/runtime or pass --offline explicitly for local read-only diagnosis',
+      details: { mode: 'online', via: remote.via },
+      exit: EXIT.CHECK,
+    });
+  }
+  return checkOutcome(parsed.data, remote.via, boardConfirmations, remote.warnings);
 }
 
 async function handleAiPrepare(ctx, root, offline, values) {
@@ -211,9 +242,17 @@ async function handleAiPrepare(ctx, root, offline, values) {
   }
 
   const targets = wantAll ? ALL_VERIFICATION_TARGETS : [parsedTarget.target];
-  const remote = await withWorkspaceSession(ctx, root, offline, (ws) =>
-    Promise.all(targets.map((target) => ws.invoke(PREPARE_AI_CHANNEL, { projectPath: root, target }))),
+  const remote = await withWorkspaceSession(
+    ctx,
+    root,
+    offline,
+    (ws) => Promise.all(targets.map((target) => ws.invoke(PREPARE_AI_CHANNEL, { projectPath: root, target }))),
+    { allowUnsupportedFallback: true },
   );
+
+  if (!remote.available && !remote.explicitOffline) {
+    return runtimeUnavailableError('ai-prepare', remote.connectError);
+  }
 
   if (remote.available) {
     if (remote.error) {
@@ -237,18 +276,18 @@ async function handleAiPrepare(ctx, root, offline, values) {
     }
     const localExtraAssets = await collectDeliveryEvidenceAssets(root);
     const data = wantAll
-      ? buildPrepareAllData({ root, via: remote.via, preparedList: parsedList, localExtraAssets })
-      : buildPrepareSingleData({ root, via: remote.via, prepared: parsedList[0], localExtraAssets });
+      ? await buildPrepareAllData({ root, via: remote.via, preparedList: parsedList, localExtraAssets })
+      : await buildPrepareSingleData({ root, via: remote.via, prepared: parsedList[0], localExtraAssets });
     return ok(data, remote.warnings);
   }
 
   const warnings = remote.warning ? [remote.warning] : [];
   if (wantAll) {
     const preparedList = await prepareAllDeliveryVerificationsOffline(root);
-    return ok(buildPrepareAllData({ root, via: 'local-offline', preparedList }), warnings);
+    return ok(await buildPrepareAllData({ root, via: 'local-offline', preparedList }), warnings);
   }
   const prepared = await prepareDeliveryVerificationOffline(root, parsedTarget.target);
-  return ok(buildPrepareSingleData({ root, via: 'local-offline', prepared }), warnings);
+  return ok(await buildPrepareSingleData({ root, via: 'local-offline', prepared }), warnings);
 }
 
 async function handleConfirm(ctx, root, offline, values) {
@@ -323,6 +362,10 @@ async function handleConfirm(ctx, root, offline, values) {
     );
   }
 
+  if (!remote.available && !remote.explicitOffline) {
+    return runtimeUnavailableError('confirm', remote.connectError);
+  }
+
   // 离线受锁写盘
   const res = await withProjectLock(root, async () => {
     const report = await evaluateDeliveryChecklistOffline(root);
@@ -357,6 +400,7 @@ async function handleConfirm(ctx, root, offline, values) {
     {
       mode: 'offline',
       via: 'local-offline',
+      offlineOnly: true,
       confirmedItem: parsedItem.data,
       ready: res.report.ready,
       verdict: res.report.verdict,
@@ -416,6 +460,22 @@ async function handleAiVerify(ctx, root, offline, values) {
   const { target, key: targetKey } = parsedTarget;
   const verdict = parsedVerdict.data;
 
+  // 在线前检 + 离线兜底统一强验真：校验本地文件真实存在/非空/防越界/SHA-256、视觉必核带图、禁止循环 JSON 自证、pin matchesCatalog===false 拒收 passed
+  const evidenceCheck = await validateAiVerificationEvidence(root, {
+    targetKey,
+    verdict,
+    evidences: evidences.value,
+    moduleOrientations: pins.value,
+  });
+  if (!evidenceCheck.ok) {
+    return fail(evidenceCheck.code, evidenceCheck.message, {
+      fix: `run \`iterx deliver ai-prepare --target ${targetKey} --json\` to inspect localFiles (with sha256) and evidencePolicy, then submit real verified evidence`,
+      details: { target: targetKey, ...(evidenceCheck.details ?? {}) },
+      exit: EXIT.CHECK,
+    });
+  }
+  const verifiedEvidences = evidenceCheck.evidences;
+
   // 在线优先走宿主 project:submit-delivery-ai-verification（固定 verifiedBy: 'cli-ai'），宿主报错绝不静默离线落盘。
   const remote = await withWorkspaceSession(ctx, root, offline, async (ws) => {
     let fingerprint = values.fingerprint;
@@ -442,7 +502,7 @@ async function handleAiVerify(ctx, root, offline, values) {
       verifiedBy: 'cli-ai',
       modelId,
       summary,
-      evidences: evidences.value,
+      evidences: verifiedEvidences,
       ...(pins.value ? { moduleOrientations: pins.value } : {}),
       ...(concerns.value ? { concerns: concerns.value } : {}),
     });
@@ -499,7 +559,12 @@ async function handleAiVerify(ctx, root, offline, values) {
     );
   }
 
+  if (!remote.available && !remote.explicitOffline) {
+    return runtimeUnavailableError('ai-verify', remote.connectError);
+  }
+
   // 离线受锁校验并落盘（严格复核指纹、证据、硬失败、superseded 与 pin-orientation 逐模块覆盖，固定 verifiedBy: 'cli-ai'）。
+  const corePins = adaptPinsForCoreSchema(pins.value);
   const res = await withProjectLock(root, async () => {
     if (target.group === 'checklist') {
       const report = await evaluateDeliveryChecklistOffline(root);
@@ -511,8 +576,8 @@ async function handleAiVerify(ctx, root, offline, values) {
         verifiedBy: 'cli-ai',
         modelId,
         summary,
-        evidences: evidences.value,
-        ...(pins.value ? { moduleOrientations: pins.value } : {}),
+        evidences: verifiedEvidences,
+        ...(corePins ? { moduleOrientations: corePins } : {}),
         ...(concerns.value ? { concerns: concerns.value } : {}),
       });
       if (!validation.ok) return { ok: false, code: validation.code, message: validation.message, report };
@@ -535,7 +600,7 @@ async function handleAiVerify(ctx, root, offline, values) {
       verdict,
       modelId,
       summary,
-      evidences: evidences.value,
+      evidences: verifiedEvidences,
       ...(concerns.value ? { concerns: concerns.value } : {}),
     });
     if (!boardRes.ok) {
@@ -562,6 +627,7 @@ async function handleAiVerify(ctx, root, offline, values) {
     {
       mode: 'offline',
       via: 'local-offline',
+      offlineOnly: true,
       target,
       targetKey,
       verifiedBy: res.record.verifiedBy,
@@ -659,6 +725,10 @@ async function handleReset(ctx, root, offline, values) {
     );
   }
 
+  if (!remoteReset.available && !remoteReset.explicitOffline) {
+    return runtimeUnavailableError('reset', remoteReset.connectError);
+  }
+
   const { report: updated, boardConfirmations } = await withProjectLock(root, async () => {
     if (isGroupB) {
       await resetBoardConfirmationOffline(root, target.group, track);
@@ -685,6 +755,7 @@ async function handleReset(ctx, root, offline, values) {
     {
       mode: 'offline',
       via: 'local-offline',
+      offlineOnly: true,
       resetItem,
       resetTarget,
       track,

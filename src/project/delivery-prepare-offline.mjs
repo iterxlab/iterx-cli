@@ -4,11 +4,18 @@
  * [POS]: project 的最终交付 AI 审查准备叶子，供 commands/deliver.mjs 的 `iterx deliver ai-prepare` 在在线与离线/批量 `--all` 模式下消费，确保 CLI 侧 AI 能先看图、读文档、查来源后再调用 `iterx deliver ai-verify`。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { readdir, stat } from 'node:fs/promises';
-import { basename, extname, join, relative } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { readProjectComponentSnapshots } from './catalog-snapshots.mjs';
 import { loadBoardDualTrackContext } from './delivery-board-offline.mjs';
-import { evaluateDeliveryChecklistOffline, readJsonTracked, readOptionalJson } from './delivery-offline.mjs';
+import { allEvidencePolicies, evidencePolicyForTarget } from './delivery-cli-helpers.mjs';
+import {
+  evaluateDeliveryChecklistOffline,
+  normalizeCatalogSnapshotPart,
+  readJsonTracked,
+  readOptionalJson,
+} from './delivery-offline.mjs';
 import {
   DELIVERY_CHECKLIST_ITEM_IDS,
   ProjectPrepareDeliveryVerificationResSchema,
@@ -16,8 +23,8 @@ import {
 } from '../generated/cli-core.generated.js';
 
 const EMPTY_FINGERPRINT = 'fnv1a64:0000000000000000';
-const MAX_SCANNED_FILES = 96;
-const MAX_AVAILABLE_ASSETS = 128;
+const MAX_SCANNED_FILES = 256;
+const MAX_AVAILABLE_ASSETS = 256;
 const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_DOC_FILE_BYTES = 512 * 1024;
 
@@ -105,6 +112,12 @@ function extractUrlStrings(record) {
       else if (item && typeof item === 'object') pushUrl(imageUrls, item.url ?? item.src);
     }
   }
+  if (Array.isArray(record.taobao_image_urls)) {
+    for (const item of record.taobao_image_urls) {
+      if (typeof item === 'string') pushUrl(imageUrls, item);
+      else if (item && typeof item === 'object') pushUrl(imageUrls, item.url ?? item.src);
+    }
+  }
   if (Array.isArray(record.purchase_urls)) {
     for (const item of record.purchase_urls) {
       if (typeof item === 'string') pushUrl(webUrls, item);
@@ -175,7 +188,7 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     });
   };
 
-  // 并行预取核心文档/回执 stat、选型快照与 6 个素材目录扫描，再按原顺序写入保证输出完全确定
+  // 并行预取核心文档/回执 stat、选型快照与 7 个素材目录扫描（含 .iterx/verification），图片优先避免被 JSON 截断
   const scannedFiles = [];
   const [, snapshots] = await Promise.all([
     prefetchStats([...CORE_PROJECT_DOC_PATHS, ...VERIFICATION_RECEIPT_PATHS]),
@@ -186,9 +199,32 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     scanDirectoryFiles(root, 'docs', 2, scannedFiles),
     scanDirectoryFiles(root, 'sim', 2, scannedFiles),
     scanDirectoryFiles(root, 'exports', 2, scannedFiles),
+    scanDirectoryFiles(root, '.iterx/verification', 2, scannedFiles),
   ]);
 
-  // 1. 核心工程设计文档与验证回执
+  // 1. 先扫描并优先纳入本地图片（实物图/板图/3D 渲染/仿真帧截图），避免配额被 JSON 占满
+  const snapshotRelPaths = snapshots.map((snap) => toPosixRelative(root, snap.path));
+  const candidateScanned = scannedFiles
+    .filter((relPath) => {
+      const ext = extname(relPath).toLowerCase();
+      const isMedia = IMAGE_EXTS.has(ext) || ext === '.svg';
+      const isPartDoc = relPath.includes('/资料/') && DOC_EXTS.has(ext);
+      const isSimPlan = relPath.startsWith('sim/') && (ext === '.json' || ext === '.yaml' || ext === '.yml');
+      return isMedia || isPartDoc || isSimPlan;
+    })
+    .sort((a, b) => {
+      const aImg = IMAGE_EXTS.has(extname(a).toLowerCase()) ? 0 : 1;
+      const bImg = IMAGE_EXTS.has(extname(b).toLowerCase()) ? 0 : 1;
+      return aImg !== bImg ? aImg - bImg : a.localeCompare(b, 'en-US');
+    });
+  await prefetchStats([...snapshotRelPaths, ...candidateScanned]);
+
+  for (const relPath of candidateScanned) {
+    if (!IMAGE_EXTS.has(extname(relPath).toLowerCase())) continue;
+    await addLocalFile(relPath);
+  }
+
+  // 2. 核心工程设计文档与验证回执
   for (const relPath of CORE_PROJECT_DOC_PATHS) {
     await addLocalFile(relPath);
   }
@@ -196,23 +232,13 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     await addLocalFile(relPath, 'tool');
   }
 
-  // 2. 选型/ 元件快照及其 SKU 实物图 / 购买与规格书 URL
-  const snapshotRelPaths = snapshots.map((snap) => toPosixRelative(root, snap.path));
-  const candidateScanned = scannedFiles.filter((relPath) => {
-    const ext = extname(relPath).toLowerCase();
-    const isMedia = IMAGE_EXTS.has(ext) || ext === '.svg';
-    const isPartDoc = relPath.includes('/资料/') && DOC_EXTS.has(ext);
-    const isSimPlan = relPath.startsWith('sim/') && (ext === '.json' || ext === '.yaml' || ext === '.yml');
-    return isMedia || isPartDoc || isSimPlan;
-  });
-  await prefetchStats([...snapshotRelPaths, ...candidateScanned]);
-
+  // 3. 选型/ 元件快照及其 SKU 实物图 / 购买与规格书 URL（先规范化 JSON 字符串字段）
   for (let i = 0; i < snapshots.length; i++) {
     const snap = snapshots[i];
     const relPath = snapshotRelPaths[i];
     await addLocalFile(relPath);
     if (!snap.value || typeof snap.value !== 'object' || Array.isArray(snap.value)) continue;
-    const obj = snap.value;
+    const obj = normalizeCatalogSnapshotPart(snap.value);
     const displayName =
       typeof obj.display_name === 'string' && obj.display_name.trim()
         ? obj.display_name.trim()
@@ -240,7 +266,7 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     }
   }
 
-  // 3. 扫描 选型/、board/、design/、docs/、sim/、exports/ 中的本地图片（实物图/板图/3D 渲染/仿真截图）与资料文档
+  // 4. 其余扫描到的非图片素材文档（资料/仿真计划/SVG）
   for (const relPath of candidateScanned) {
     if (seenRefs.has(relPath)) continue;
     await addLocalFile(relPath);
@@ -259,23 +285,37 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
   return assets;
 }
 
-/** 把 availableAssets 中位于本机项目目录下的真实文件投影成带绝对路径的清单，方便 CLI AI 直接用 read_file 审图读档。 */
-export function buildLocalFilesIndex(root, availableAssets) {
-  const out = [];
+/** 把 availableAssets 中位于本机项目目录下的真实文件投影成带绝对路径、精确 SHA-256 与字节大小的清单，方便 CLI AI 审图并在 ai-verify 提交防篡改哈希。 */
+export async function buildLocalFilesIndex(root, availableAssets) {
+  const candidates = [];
   const seen = new Set();
   for (const asset of availableAssets ?? []) {
     if (!asset?.sourcePath || asset.url) continue;
     if (seen.has(asset.sourcePath)) continue;
     seen.add(asset.sourcePath);
-    out.push({
-      kind: asset.kind,
-      ref: asset.ref,
-      ...(asset.title ? { title: asset.title } : {}),
-      sourcePath: asset.sourcePath,
-      absolutePath: join(root, asset.sourcePath),
-    });
+    candidates.push(asset);
   }
-  return out;
+  const entries = await Promise.all(candidates.map(async (asset) => {
+    const full = resolve(root, asset.sourcePath);
+    const rel = relative(root, full);
+    if (!rel || isAbsolute(rel) || rel.startsWith('..')) return null;
+    try {
+      const bytes = await readFile(full);
+      if (bytes.byteLength <= 0) return null;
+      return {
+        kind: asset.kind,
+        ref: asset.ref,
+        ...(asset.title ? { title: asset.title } : {}),
+        sourcePath: asset.sourcePath,
+        absolutePath: join(root, asset.sourcePath),
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        sizeBytes: bytes.byteLength,
+      };
+    } catch {
+      return null;
+    }
+  }));
+  return entries.filter(Boolean);
 }
 
 function mergeExtraWebAssets(baseAssets, extraWebUrls) {
@@ -528,41 +568,47 @@ export function mergeAvailableAssets(primary = [], secondary = []) {
   return merged;
 }
 
-export function buildPrepareSingleData({ root, via, prepared, localExtraAssets = [] }) {
+export async function buildPrepareSingleData({ root, via, prepared, localExtraAssets = [] }) {
   const mode = via === 'local-offline' ? 'offline' : 'online';
   const targetKey = deliveryVerificationTargetKey(prepared.target);
   const availableAssets = mergeAvailableAssets(prepared.availableAssets, localExtraAssets);
   const enriched = { ...prepared, availableAssets };
-  const localFiles = buildLocalFilesIndex(root, availableAssets);
+  const localFiles = await buildLocalFilesIndex(root, availableAssets);
+  const evidencePolicy = evidencePolicyForTarget(targetKey);
   return {
     mode,
     via,
+    offlineOnly: mode === 'offline',
     projectRoot: root,
     targetKey,
     ...enriched,
+    evidencePolicy,
     localFiles,
     next: buildPrepareNextStep(enriched),
     text: formatPrepareText(enriched, via),
   };
 }
 
-export function buildPrepareAllData({ root, via, preparedList, localExtraAssets = [] }) {
+export async function buildPrepareAllData({ root, via, preparedList, localExtraAssets = [] }) {
   const mode = via === 'local-offline' ? 'offline' : 'online';
   let sharedAssets = [];
   for (const item of preparedList) {
     sharedAssets = mergeAvailableAssets(sharedAssets, item.availableAssets);
   }
   sharedAssets = mergeAvailableAssets(sharedAssets, localExtraAssets);
-  const localFiles = buildLocalFilesIndex(root, sharedAssets);
+  const localFiles = await buildLocalFilesIndex(root, sharedAssets);
   const items = preparedList.map((prepared) => {
     const { availableAssets, ...rest } = prepared;
+    const targetKey = deliveryVerificationTargetKey(prepared.target);
     return {
-      targetKey: deliveryVerificationTargetKey(prepared.target),
+      targetKey,
       ...rest,
+      evidencePolicy: evidencePolicyForTarget(targetKey),
       assetCount: availableAssets.length,
       next: buildPrepareNextStep(prepared),
     };
   });
+  const evidencePolicies = allEvidencePolicies(items.map((item) => item.targetKey));
   const pendingTargets = items
     .filter((item) => item.canVerify && !item.existingHumanConfirmed && item.existingAiVerification?.verdict !== 'passed')
     .map((item) => item.targetKey);
@@ -572,9 +618,11 @@ export function buildPrepareAllData({ root, via, preparedList, localExtraAssets 
   return {
     mode,
     via,
+    offlineOnly: mode === 'offline',
     projectRoot: root,
     all: true,
     items,
+    evidencePolicies,
     pendingTargets,
     blockedTargets,
     availableAssets: sharedAssets,

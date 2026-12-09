@@ -17,11 +17,44 @@ import { run as runWork } from '../src/commands/work.mjs';
 import { readProjectSnapshot } from '../src/community/snapshot.mjs';
 import { createClient } from '../src/community/client.mjs';
 import { sourceSha256, writeReceipt, collectArtifacts } from '../src/toolchain/project.mjs';
+import { PROJECT_TRUTH_PATHS_BY_TARGET } from '../src/generated/cli-core.generated.js';
 import { loggedIn, TEST_TOKEN } from './helpers/auth.mjs';
 
 const ID = '11111111-2222-4333-8444-555555555555';
 
-async function project() {
+function writeFreshVerificationReceipts(dir, targets = ['firmware', 'simulation', 'board', 'assembly']) {
+  mkdirSync(join(dir, '.iterx/verification'), { recursive: true });
+  for (const target of targets) {
+    const candidates = PROJECT_TRUTH_PATHS_BY_TARGET[target] ?? ['src/main.ino', 'iterx.json'];
+    const files = candidates.map((rel) => {
+      try {
+        const bytes = readFileSync(join(dir, rel));
+        return { path: rel, present: true, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+      } catch {
+        return { path: rel, present: false };
+      }
+    });
+    writeFileSync(join(dir, `.iterx/verification/${target}.json`), JSON.stringify({
+      schema_version: 2,
+      target,
+      verdict: 'passed',
+      verdict_message: `${target} passed`,
+      input_digest: `sha256:test-${target}`,
+      checks: [{ check: 'consistency', status: 'passed', evidence: { files } }],
+      unverifiable: [],
+    }));
+  }
+}
+
+const okDeliverCheck = async () => ({
+  ok: true,
+  status: 'ok',
+  data: { mode: 'online', via: 'runtime', offlineOnly: false, finalDeliveryAuthorized: true, ready: true, verdict: 'ready', report: { ready: true, items: [], summary: { passed: 7, total: 7 } } },
+  error: null,
+  warnings: [],
+});
+
+async function project({ withPreview = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'iterx-pub-'));
   const files = {
     'iterx.json': JSON.stringify({ id: ID, name: 'evan-lamp', version: '1.0.0', description: '摸头灯', firmware: { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno' } }),
@@ -29,6 +62,7 @@ async function project() {
     'board/netlist.json': '{"components":[]}', 'board/gerber/top.gbr': 'G04', 'src/main.ino': 'void setup(){}\nvoid loop(){}\n',
     'sim/smoke.yaml': 'name: smoke\n', '.iterx/project.lock': '', 'build/main.ino.hex': ':00000001FF\n',
     'design/structure/assembly.json': '{}', 'design/structure/cad/case.mjs': 'export const main = () => null;\n', 'design/structure-previous/assembly.json': '{}', 'design/structure-previous/cad/case.mjs': 'export const old = 1;\n',
+    ...(withPreview ? { 'design/community-preview.json': JSON.stringify({ format: 'iterx-model-v1', meshes: [] }) } : {}),
   };
   for (const [rel, body] of Object.entries(files)) {
     mkdirSync(join(dir, rel, '..'), { recursive: true });
@@ -36,6 +70,7 @@ async function project() {
   }
   const src = await sourceSha256(dir);
   await writeReceipt(dir, { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno', sourceSha256: src.sha256, sourceDigest: src.sourceDigest, firmwareDigest: src.firmwareDigest, artifacts: await collectArtifacts(dir) });
+  writeFreshVerificationReceipts(dir);
   return dir;
 }
 
@@ -101,10 +136,10 @@ async function fakeCommunity({ failProjectUpload = false, review = false, valida
   return { calls, works, url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => server.close(r)) };
 }
 
-const publish = (cwd, argv, community) => run({ cwd, argv: [...argv, '--json'], env: loggedIn({ ITERX_COMMUNITY_API_BASE: community, ITERX_COMMUNITY_WEB_BASE: 'https://community.test' }) });
+const publish = (cwd, argv, community, extra = {}) => run({ cwd, argv: [...argv, '--json'], env: loggedIn({ ITERX_COMMUNITY_API_BASE: community, ITERX_COMMUNITY_WEB_BASE: 'https://community.test' }), deliverCheck: okDeliverCheck, ...extra });
 
 test('snapshot keeps public text only (incl. enclosure CAD source .mjs): no hidden dirs, build output, manufacturing files, 3D undo backup or images', async () => {
-  const snap = await readProjectSnapshot(await project());
+  const snap = await readProjectSnapshot(await project({ withPreview: false }));
   assert.deepEqual(snap.files, ['board/netlist.json', 'design/structure/assembly.json', 'design/structure/cad/case.mjs', 'docs/00-requirement.md', 'docs/01-selection.json', 'iterx.json', 'README.md', 'sim/smoke.yaml', 'src/main.ino']);
   assert.equal(JSON.parse(snap.content).format, 'iterx-project-v1');
 });
@@ -529,13 +564,14 @@ test('CLI-065-1: publish without --notes detects starter template placeholder in
   } finally { await c.close(); }
 });
 
-test('publish emits COMMUNITY_PREVIEW_MISSING warning when assembly.json exists without design/community-preview.json', async () => {
-  const dir = await project();
+test('publish hard-blocks COMMUNITY_PREVIEW_MISSING (exit 4) when assembly.json exists without design/community-preview.json', async () => {
+  const dir = await project({ withPreview: false });
   const c = await fakeCommunity();
   try {
     const dryMissing = await publish(dir, ['--category', '工具', '--dry-run'], c.url);
-    assert.equal(dryMissing.ok, true, JSON.stringify(dryMissing.error));
-    assert.ok(dryMissing.warnings.some((w) => w.code === 'COMMUNITY_PREVIEW_MISSING'), `expected COMMUNITY_PREVIEW_MISSING warning, got ${JSON.stringify(dryMissing.warnings)}`);
+    assert.equal(dryMissing.ok, false);
+    assert.equal(dryMissing.exitCode, 4);
+    assert.equal(dryMissing.error.code, 'COMMUNITY_PREVIEW_MISSING');
 
     writeFileSync(join(dir, 'design/community-preview.json'), JSON.stringify({ format: 'iterx-model-v1', meshes: [] }));
     const dryPresent = await publish(dir, ['--category', '工具', '--dry-run'], c.url);
@@ -643,6 +679,7 @@ test('community client retries transient 502/503/504 with fresh multipart FormDa
       argv: ['--category', '工具', '--cover', 'docs/cover.png', '--attach', 'jlc.zip', '--label', '1.0.0'],
       env: fastEnv,
       json: true,
+      deliverCheck: okDeliverCheck,
     });
     assert.equal(first.ok, true, JSON.stringify(first.error));
     assert.equal(first.data.workId, 'work-resilient-1');
@@ -661,6 +698,7 @@ test('community client retries transient 502/503/504 with fresh multipart FormDa
       argv: ['--category', '工具', '--label', '2.0.0'],
       env: fastEnv,
       json: true,
+      deliverCheck: okDeliverCheck,
     });
     assert.equal(interrupted.ok, false);
     assert.equal(interrupted.error.details.step, 'submit');
@@ -675,6 +713,7 @@ test('community client retries transient 502/503/504 with fresh multipart FormDa
       argv: ['--category', '工具', '--label', '2.0.0'],
       env: fastEnv,
       json: true,
+      deliverCheck: okDeliverCheck,
     });
     assert.equal(changed.error?.code, 'VERSION_DRAFT_CHANGED');
     assert.equal(works.get('work-resilient-1').state, 'draft');
@@ -684,6 +723,7 @@ test('community client retries transient 502/503/504 with fresh multipart FormDa
       argv: ['--category', '工具', '--label', '2.0.0'],
       env: fastEnv,
       json: true,
+      deliverCheck: okDeliverCheck,
     });
     assert.equal(resumed.ok, true, JSON.stringify(resumed.error));
     assert.equal(resumed.data.workId, 'work-resilient-1');
@@ -698,6 +738,7 @@ test('community client retries transient 502/503/504 with fresh multipart FormDa
       argv: ['--category', '工具', '--label', '3.0.0'],
       env: fastEnv,
       json: true,
+      deliverCheck: okDeliverCheck,
     });
     assert.equal(recreated.ok, true, JSON.stringify(recreated.error));
     assert.equal(recreated.data.created, true);
