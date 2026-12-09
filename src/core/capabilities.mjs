@@ -119,7 +119,15 @@ export async function fetchMe(token, env = process.env, timeoutMs = 8000) {
 
 // ── 校验缓存 ────────────────────────────────────────────────────────────────
 
-export const tokenHash = (token) => createHash('sha256').update(String(token)).digest('hex');
+let lastHashToken = null;
+let lastHashDigest = '';
+export const tokenHash = (token) => {
+  const s = String(token);
+  if (s === lastHashToken) return lastHashDigest;
+  lastHashToken = s;
+  lastHashDigest = createHash('sha256').update(s).digest('hex');
+  return lastHashDigest;
+};
 
 const USER_FIELDS = ['id', 'username', 'email', 'nickname', 'displayName', 'name'];
 

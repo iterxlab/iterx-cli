@@ -16,13 +16,16 @@ import { DELIVERY_CHECKLIST_ITEM_IDS as MCP_DELIVERY_IDS } from '../src/mcp/deli
 import { CATALOG_V5_PROJECTION_REV as META_PROJECTION_REV } from '../src/parts/cache-meta.mjs';
 import { PROJECT_LOAD_CONSTANTS } from '../src/project/load.mjs';
 import { BOARD_META } from '../src/core/boards-meta.mjs';
-import { FIRMWARE_BOARDS } from '../src/core/boards.mjs';
+import { BOARDS, FIRMWARE_BOARDS } from '../src/core/boards.mjs';
+import { CODEX_FALLBACK_RULES_FAST } from '../src/commands/harness.mjs';
 import { ITERB_REQUIRED_FEATURES_FAST } from '../src/toolchain/iterb-meta.mjs';
 import { trySelectionConnectionSourceDigestFast } from '../src/project/selection-digest-fast.mjs';
 import {
   DELIVERY_CHECKLIST_ITEM_IDS as CORE_DELIVERY_IDS,
   CATALOG_V5_PROJECTION_REV as CORE_PROJECTION_REV,
   ITERB_REQUIRED_FEATURES as CORE_ITERB_REQUIRED_FEATURES,
+  CODEX_SHELL_FALLBACK_RULES,
+  CODEX_SHELL_FALLBACK_RULES_FILE,
   selectionConnectionSourceDigest,
   DESIGN_CONSTRAINTS_PATH,
   PROJECT_FILE_LOCK_PATH,
@@ -105,6 +108,16 @@ test('COMMAND_META matches every registered command module export and MCP delive
     BOARD_META.map((b) => ({ id: b.id, displayName: b.displayName, fqbn: b.fqbn ?? null, aliases: [...b.aliases], partIds: [...b.partIds] })),
     FIRMWARE_BOARDS.map((b) => ({ id: b.id, displayName: b.displayName, fqbn: b.fqbn ?? null, aliases: [...b.aliases], partIds: [...b.partIds] })),
     'core/boards-meta BOARD_META drifted from core/boards FIRMWARE_BOARDS',
+  );
+  assert.deepEqual(
+    BOARD_META.map((b) => ({ id: b.id, core: b.core, coreVersion: b.coreVersion, cliFqbn: b.cliFqbn, cliAliases: [...b.cliAliases] })),
+    BOARDS.map((b) => ({ id: b.id, core: b.core, coreVersion: b.coreVersion, cliFqbn: b.fqbn, cliAliases: [...b.aliases] })),
+    'core/boards-meta CLI board fields drifted from core/boards BOARDS',
+  );
+  assert.deepEqual(
+    CODEX_FALLBACK_RULES_FAST,
+    { file: CODEX_SHELL_FALLBACK_RULES_FILE, content: CODEX_SHELL_FALLBACK_RULES },
+    'commands/harness CODEX_FALLBACK_RULES_FAST drifted from cli-core',
   );
   for (const sample of [
     {

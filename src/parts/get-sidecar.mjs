@@ -80,11 +80,30 @@ export function normalizeApiPart(row, sku = null) {
   return { part, pins, procurement };
 }
 
+const SKU_INDEX_BY_MAP = new WeakMap();
+
+function skusForPart(skuEntries, partId) {
+  let cached = SKU_INDEX_BY_MAP.get(skuEntries);
+  if (!cached || cached.size !== skuEntries.size) {
+    const byPartId = new Map();
+    for (const sku of skuEntries.values()) {
+      const pid = sku?.partId;
+      if (!pid) continue;
+      let list = byPartId.get(pid);
+      if (!list) { list = []; byPartId.set(pid, list); }
+      list.push(sku);
+    }
+    cached = { size: skuEntries.size, byPartId };
+    SKU_INDEX_BY_MAP.set(skuEntries, cached);
+  }
+  return cached.byPartId.get(partId) ?? null;
+}
+
 /** 型号列出所有商品候选，链接携带 SKU 身份；商品详情不混入其他变体。 */
 export function resolveProcurement(entry, skuEntries) {
   if (entry.catalogId || !skuEntries) return entry;
-  const variants = [...skuEntries.values()].filter((sku) => sku.partId === (entry.identity || entry.part.id));
-  if (!variants.length) return entry;
+  const variants = skusForPart(skuEntries, entry.identity || entry.part.id);
+  if (!variants || !variants.length) return entry;
   const skus = variants.map((sku) => ({ ...sku.procurement, name: sku.name, part_id: sku.partId }));
   const purchase_urls = skus.flatMap((sku) => (sku.purchase_urls || []).map((offer) => (
     typeof offer === 'string' ? { url: offer, sku_id: sku.sku_id } : { ...offer, sku_id: sku.sku_id }
@@ -108,8 +127,10 @@ function buildOffsetLookup(sidecar, cacheFile, cacheStat, source = 'api') {
     if (key && !rowLocByKey.has(key)) rowLocByKey.set(key, loc);
   };
 
-  const partRecords = [];
-  for (const t of sidecar.parts) {
+  const lookupRecords = new Array(sidecar.parts.length + sidecar.skus.length);
+  let recIdx = 0;
+  for (let i = 0; i < sidecar.parts.length; i += 1) {
+    const t = sidecar.parts[i];
     const [id, name, chip, aliases, identity, offset, length, defaultSkuKey, extraKeys] = t;
     const loc = [offset, length];
     partMetaById.set(id, { offset, length, identity: identity || id, defaultSkuKey: defaultSkuKey || '' });
@@ -118,17 +139,17 @@ function buildOffsetLookup(sidecar, cacheFile, cacheStat, source = 'api') {
     registerRowKey(id, loc);
     if (identity) registerRowKey(identity, loc);
     if (Array.isArray(extraKeys)) for (const k of extraKeys) registerRowKey(k, loc);
-    partRecords.push({
+    lookupRecords[recIdx++] = {
       id,
       name,
       chip,
       aliases: Array.isArray(aliases) ? aliases : [],
       identity: identity || id,
-    });
+    };
   }
 
-  const skuLookupRecords = [];
-  for (const t of sidecar.skus) {
+  for (let i = 0; i < sidecar.skus.length; i += 1) {
+    const t = sidecar.skus[i];
     const [skuId, partId, name, offset, length, slug, chipField, aliasesField, rowId] = t;
     const loc = [offset, length];
     const meta = { skuId, partId: partId || null, name, offset, length };
@@ -146,15 +167,14 @@ function buildOffsetLookup(sidecar, cacheFile, cacheStat, source = 'api') {
     const parent = partId ? partInfoByIdentity.get(partId) : null;
     const chip = chipField === 0 ? (parent?.chip ?? '') : (chipField || '');
     const aliases = aliasesField === 0 ? (parent?.aliases ?? []) : (Array.isArray(aliasesField) ? aliasesField : []);
-    skuLookupRecords.push({
+    lookupRecords[recIdx++] = {
       id: skuId,
       part_id: partId || null,
       name,
       chip,
       aliases,
-    });
+    };
   }
-  const lookupRecords = [...partRecords, ...skuLookupRecords];
 
   let activeFd = null;
   let fallbackLookup = null;
@@ -299,8 +319,8 @@ function getV8Path(getIndexFile) {
 function readValidGetPayload(s, cacheStat, expectedMeta) {
   if (!s || s.version !== GET_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV) return false;
   if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return false;
-  for (const [k, v] of Object.entries(expectedMeta)) {
-    if (v !== undefined && s[k] !== v) return false;
+  for (const k in expectedMeta) {
+    if (expectedMeta[k] !== undefined && s[k] !== expectedMeta[k]) return false;
   }
   return Array.isArray(s.parts) && Array.isArray(s.skus);
 }

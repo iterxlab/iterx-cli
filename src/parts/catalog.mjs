@@ -1,12 +1,13 @@
 /**
  * [INPUT]: 依赖 core/fsx 的 writeAtomic（索引缓存原子落盘），./maturity 的成熟度推导。
- * [OUTPUT]: 对外提供 ITERX_HOME/缓存目录（iterxHome/cacheDir）、离线 canonical Part v2.5 目录（findPartsDir/listLocalPartDirs/loadLocalPart/loadLocalIndex，索引记录带 localRow 生成的目录行）
+ * [OUTPUT]: 对外提供 ITERX_HOME/缓存目录（iterxHome/cacheDir）、离线 canonical Part v2.5 目录（findPartsDir/listLocalPartDirs/loadLocalPart/loadLocalIndex/loadLocalIndexAsync，索引记录带 localRow 生成的目录行）
  *           与两种数据源共用的紧凑记录归一 toRecord（含排序字段：大类、子类名、在售商品数、默认 SKU、排针间距 pitchMm、能否接线/烧录/仿真、商品货号；SKU 查询记录保留独立 ID 与 part_id）。
  * [POS]: parts 的离线数据源与记录形状；云端 v5 元件库在 ./cloud.mjs，两者都把条目归一为 { part, pins, procurement } 再经 toRecord 进索引。
  *        离线目录只从显式设置的 ITERX_PARTS_DIR 读取，索引缓存按目录签名重建。被 service.mjs、cloud.mjs 消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -155,20 +156,125 @@ export function toRecord(entry, source) {
 }
 
 // ── 离线索引 ──────────────────────────────────────────────────────────────
+const LOCAL_MEM_CACHE = new Map();
+const MAX_LOCAL_MEM_CACHE = 4;
+
+function localMemGet(key) {
+  const hit = LOCAL_MEM_CACHE.get(key);
+  if (!hit) return undefined;
+  LOCAL_MEM_CACHE.delete(key);
+  LOCAL_MEM_CACHE.set(key, hit);
+  return hit;
+}
+
+function localMemSet(key, val) {
+  if (LOCAL_MEM_CACHE.has(key)) LOCAL_MEM_CACHE.delete(key);
+  LOCAL_MEM_CACHE.set(key, val);
+  while (LOCAL_MEM_CACHE.size > MAX_LOCAL_MEM_CACHE) {
+    LOCAL_MEM_CACHE.delete(LOCAL_MEM_CACHE.keys().next().value);
+  }
+}
+
+function readLocalCacheFast(cacheFile, dir, sig) {
+  let st;
+  try { st = statSync(cacheFile); } catch { return null; }
+  const memKey = `${cacheFile}\0${sig}\0${st.mtimeMs}:${st.size}`;
+  const memHit = localMemGet(memKey);
+  if (memHit) return memHit;
+  try {
+    const c = readJson(cacheFile);
+    if (c.version === INDEX_VERSION && c.recordVersion === RECORD_VERSION && c.signature === sig && c.dir === dir) {
+      localMemSet(memKey, c.records);
+      return c.records;
+    }
+  } catch { /* 缓存损坏 → 重建 */ }
+  return null;
+}
+
+function writeLocalCache(cacheFile, dir, sig, records) {
+  try {
+    writeAtomic(cacheFile, JSON.stringify({ version: INDEX_VERSION, recordVersion: RECORD_VERSION, dir, signature: sig, builtAt: new Date().toISOString(), records }));
+    const st = statSync(cacheFile);
+    localMemSet(`${cacheFile}\0${sig}\0${st.mtimeMs}:${st.size}`, records);
+  } catch { /* 缓存不可写不影响结果 */ }
+}
+
 /** @returns {{records:any[], dir:string, cached:boolean, cacheFile:string}} */
 export function loadLocalIndex(env, dir, { refresh = false } = {}) {
   const { entries, signature: sig } = scanLocalPartDirs(dir);
   const cacheFile = join(cacheDir(env), `parts-index-local-${hash(dir)}.json`);
-  if (!refresh && existsSync(cacheFile)) {
-    try {
-      const c = readJson(cacheFile);
-      if (c.version === INDEX_VERSION && c.recordVersion === RECORD_VERSION && c.signature === sig && c.dir === dir) return { records: c.records, dir, cached: true, cacheFile };
-    } catch { /* 缓存损坏 → 重建 */ }
+  if (!refresh) {
+    const hit = readLocalCacheFast(cacheFile, dir, sig);
+    if (hit) return { records: hit, dir, cached: true, cacheFile };
   }
   const records = [];
   for (const { name: n, hasPins } of entries) {
     try { const e = readLocalPartFiles(dir, n, hasPins); if (e?.part?.id) records.push({ ...toRecord(e, 'local'), dirName: n, row: localRow(e.part, e.pins) }); } catch { /* 跳过坏文件 */ }
   }
-  try { writeAtomic(cacheFile, JSON.stringify({ version: INDEX_VERSION, recordVersion: RECORD_VERSION, dir, signature: sig, builtAt: new Date().toISOString(), records })); } catch { /* 缓存不可写不影响结果 */ }
+  writeLocalCache(cacheFile, dir, sig, records);
+  return { records, dir, cached: false, cacheFile };
+}
+
+async function mapBatched(items, concurrency, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    for (;;) {
+      const i = next++;
+      if (i >= items.length) return;
+      out[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return out;
+}
+
+async function scanLocalPartDirsAsync(dir) {
+  const dirents = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory());
+  let maxM = 0;
+  const scanned = await mapBatched(dirents, 32, async (e) => {
+    const name = e.name;
+    let m;
+    try { m = (await stat(join(dir, name, 'part.json'))).mtimeMs; } catch { return null; }
+    if (m > maxM) maxM = m;
+    let hasPins = false;
+    try {
+      const m2 = (await stat(join(dir, name, 'pins.json'))).mtimeMs;
+      hasPins = true;
+      if (m2 > maxM) maxM = m2;
+    } catch { /* 缺 pins.json 合法 */ }
+    return { name, hasPins };
+  });
+  const entries = scanned.filter(Boolean).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { entries, signature: `${entries.length}:${Math.floor(maxM)}` };
+}
+
+/** 异步并发离线目录索引（openCatalog 专用，冷重建并发读 part.json/pins.json 并复用进程内缓存）。 */
+export async function loadLocalIndexAsync(env, dir, { refresh = false } = {}) {
+  const { entries, signature: sig } = await scanLocalPartDirsAsync(dir);
+  const cacheFile = join(cacheDir(env), `parts-index-local-${hash(dir)}.json`);
+  if (!refresh) {
+    const hit = readLocalCacheFast(cacheFile, dir, sig);
+    if (hit) return { records: hit, dir, cached: true, cacheFile };
+  }
+  const built = await mapBatched(entries, 32, async ({ name: n, hasPins }) => {
+    try {
+      const pdir = join(dir, n);
+      const [partRaw, pinsRaw] = await Promise.all([
+        readFile(join(pdir, 'part.json'), 'utf8'),
+        hasPins ? readFile(join(pdir, 'pins.json'), 'utf8').catch(() => null) : Promise.resolve(null),
+      ]);
+      const part = JSON.parse(partRaw);
+      if (!part?.id) return null;
+      let pins = [];
+      if (pinsRaw) {
+        try { const j = JSON.parse(pinsRaw); pins = Array.isArray(j) ? j : j.pins || []; } catch { pins = []; }
+      }
+      const e = { part, pins, procurement: null, dir: pdir };
+      return { ...toRecord(e, 'local'), dirName: n, row: localRow(part, pins) };
+    } catch { return null; }
+  });
+  const records = built.filter(Boolean);
+  writeLocalCache(cacheFile, dir, sig, records);
   return { records, dir, cached: false, cacheFile };
 }

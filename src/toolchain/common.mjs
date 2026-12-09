@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 node:util、node:fs、core/output、core/usage、core/boards 与 toolchain/project，以及按需动态加载的 bridge/client。
+ * [INPUT]: 依赖 node:util、node:fs、core/output、core/usage、core/boards-meta（metaOnly 零 cli-core 路径）与按需懒加载的 core/boards、toolchain/project，以及按需动态加载的 bridge/client。
  * [OUTPUT]: 对外提供 parseCmdArgs、resolveProjectBoard、tryBridge、pickPort 与 parseDuration。
  * [POS]: toolchain 命令共用逻辑层：参数解析、项目板卡解析、受保护的桌面端桥接委托（ITERX_NO_BRIDGE=1 或桥接禁用/离线回落本地）与 auto 端口选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { existsSync } from 'node:fs';
 import { fail, EXIT } from '../core/output.mjs';
 import { usageFor, subOf as firstSub } from '../core/usage.mjs';
+import { resolveBoardMeta, boardMetaIds } from '../core/boards-meta.mjs';
 import { readManifest, boardIdOf, resolveProjectRoot, realPathOf } from './project.mjs';
 
 /** 解析命令自身参数（全局 flag 被容忍）。command 给了就把用法写进 fix；没给时的 fix 也是真命令（分发器随后校正为被调用的子命令）。 */
@@ -22,10 +23,10 @@ export function parseCmdArgs(argv, options, command) {
 
 /**
  * 确定项目根与板卡：从 cwd 向上找 iterx.json（realpath 归一），--board 优先，否则 iterx.json firmware.boardId。
- * allowMissingBoard=true 时无板卡不加载 core/boards.mjs（避免 doctor 在非项目目录提前解析 cli-core）。
+ * allowMissingBoard=true 时无板卡不加载 core/boards.mjs；metaOnly=true 时直接用 boards-meta.mjs 轻量摘要（供 doctor 在项目目录内也零 cli-core 启动）。
  * @returns {Promise<{ board:any, boardId:string|null, manifest:any, root:string, inProject:boolean } | { error:any }>}
  */
-export async function resolveProjectBoard(cwd, boardFlag, { requireManifest = false, allowMissingBoard = false } = {}) {
+export async function resolveProjectBoard(cwd, boardFlag, { requireManifest = false, allowMissingBoard = false, metaOnly = false } = {}) {
   const found = await resolveProjectRoot(cwd);
   const root = found ?? (await realPathOf(cwd));
   const { manifest, error } = await readManifest(root);
@@ -35,8 +36,12 @@ export async function resolveProjectBoard(cwd, boardFlag, { requireManifest = fa
   const key = boardFlag ?? boardIdOf(manifest);
   if (!key) {
     if (allowMissingBoard) return { board: null, boardId: null, manifest, root, inProject: Boolean(found) };
-    const { boardIds } = await import('../core/boards.mjs');
-    return { error: fail('BOARD_UNKNOWN', 'no board specified and iterx.json has no firmware.boardId', { fix: `pass --board <id> (one of: ${boardIds().join(', ')}) or set firmware.boardId in iterx.json`, exit: EXIT.USAGE }) };
+    return { error: fail('BOARD_UNKNOWN', 'no board specified and iterx.json has no firmware.boardId', { fix: `pass --board <id> (one of: ${boardMetaIds().join(', ')}) or set firmware.boardId in iterx.json`, exit: EXIT.USAGE }) };
+  }
+  if (metaOnly) {
+    const meta = resolveBoardMeta(key);
+    if (!meta) return { error: fail('BOARD_UNSUPPORTED', `board "${key}" is not in the iterx board map`, { fix: `use one of: ${boardMetaIds().join(', ')}`, exit: EXIT.USAGE }) };
+    return { board: meta, boardId: meta.id, manifest, root, inProject: Boolean(found) };
   }
   const { resolveBoard, boardIds } = await import('../core/boards.mjs');
   const board = resolveBoard(key);

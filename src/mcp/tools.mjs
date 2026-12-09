@@ -621,27 +621,50 @@ export function toResult(env, { text } = {}) {
   return { content, structuredContent: pub, isError: !pub.ok };
 }
 
+let toolsByName = null;
+const PUBLIC_MCP_SET = new Set(PUBLIC_MCP_TOOLS);
+const OFF_AUTO_FEEDBACK_RE = /^(0|false|off|no)$/i;
+let autoModPromise = null;
+let cachedListedTools = null;
+
+function toolByName(name) {
+  if (!toolsByName) toolsByName = new Map(TOOLS.map((t) => [t.name, t]));
+  return toolsByName.get(name) ?? null;
+}
+
 /**
  * 执行一个工具。
  * @param {string} name @param {any} args
  * @param {{cwd?:string, env?:object, load?:(n:string)=>Promise<any>}} [opts]
  */
 export async function callTool(name, args, opts = {}) {
-  const tool = TOOLS.find((t) => t.name === name);
+  const tool = toolByName(name);
   if (!tool) return errorResult('UNKNOWN_TOOL', `unknown tool: ${name}`, `call tools/list; available: ${TOOLS.map((t) => t.name).join(', ')}`);
   const bad = validateArgs(tool.inputSchema, args);
   if (bad) return errorResult('INVALID_ARGUMENTS', `${name}: ${bad}`, `check the inputSchema of ${name} via tools/list${tool.example ? `; example arguments: ${JSON.stringify(tool.example)}` : ''}`);
-  if (!PUBLIC_MCP_TOOLS.includes(name)) {
+  let gateToken = null;
+  if (!PUBLIC_MCP_SET.has(name)) {
     const gate = await requireLogin(opts.env || process.env, { mcp: true, agent: true, verify: opts.verifyLogin });
     if (!gate.ok) return toResult(gate.error);
     opts = { ...opts, loginWarnings: gate.warnings };
+    gateToken = gate.token ?? null;
   }
   args = args || {};
   const load = opts.load || defaultLoad;
-  // 已知信号上的自动留言（不靠模型自觉加载 report_issue）：异步发送，回执里加一句“已自动记录”，不改变结果。
-  const { observeOutcome } = await import('../feedback/auto.mjs');
-  const observe = (e) => observeOutcome({ tool: name, command: tool.command, env: opts.env, surface: 'mcp', version: PKG_VERSION, fetch: opts.fetch }, e);
-  if (tool.handler) return toResult(withWarnings(observe(await tool.handler(args, { ...opts, load })), opts.loginWarnings));
+  // 已知信号上的自动留言（不靠模型自觉加载 report_issue）：常规关闭/离线或无信号且未加载时短路跳过；命中时复用登录令牌避免重读凭据。
+  const observe = async (e) => {
+    const env = opts.env || process.env;
+    if (!autoModPromise) {
+      if (!e || typeof e !== 'object' || name === 'report_issue' || tool.command === 'feedback' || env.ITERX_OFFLINE === '1') return e;
+      const flag = env.ITERX_AUTO_FEEDBACK;
+      if (flag !== undefined && flag !== '' && OFF_AUTO_FEEDBACK_RE.test(String(flag).trim())) return e;
+      if (e.ok && !(tool.command === 'parts' && e.data && typeof e.data === 'object' && ('total' in e.data || 'count' in e.data) && (e.data.partial === true || e.data.count === 0))) return e;
+      autoModPromise = import('../feedback/auto.mjs');
+    }
+    const { observeOutcome } = await autoModPromise;
+    return observeOutcome({ tool: name, command: tool.command, env: opts.env, surface: 'mcp', version: PKG_VERSION, fetch: opts.fetch, token: gateToken }, e);
+  };
+  if (tool.handler) return toResult(withWarnings(await observe(await tool.handler(args, { ...opts, load })), opts.loginWarnings));
   let mod;
   try { mod = await load(tool.command); } catch (e) {
     return errorResult('COMMAND_UNAVAILABLE', `command module "${tool.command}" failed to load: ${e?.message ?? e}`, `ensure src/commands/${tool.command}.mjs exists in this iterx install (npm i -g github:iterxlab/iterx-cli), then retry`);
@@ -660,7 +683,7 @@ export async function callTool(name, args, opts = {}) {
   const tctx = { cwd, outFile: null };
   try {
     if (tool.post) { tmp = await mkdtemp(join(tmpdir(), 'iterx-mcp-')); tctx.outFile = join(tmp, 'wiring.svg'); }
-    const env = observe(await runCommand(mod, tool.command, tool.toArgv(args, tctx), cwd, opts));
+    const env = await observe(await runCommand(mod, tool.command, tool.toArgv(args, tctx), cwd, opts));
     if (session && env?.ok) {
       const made = (tool.name === 'create_project' || tool.name === 'pull_community_project') ? (env.data?.dir ?? env.data?.root ?? null) : null;
       if (made) session.activeProject = made;
@@ -735,9 +758,12 @@ async function runBridgeTool(a, opts) {
  * @param {{env?:Record<string,string|undefined>}} [_opts]
  */
 export function listTools(_opts = {}) {
-  return TOOLS.map(({ name, description, inputSchema }) => ({
-    name, description, inputSchema, _meta: { 'iterx/tier': PUBLIC_MCP_TOOLS.includes(name) ? TIER.PUBLIC : TIER.ACCOUNT },
-  }));
+  if (!cachedListedTools) {
+    cachedListedTools = Object.freeze(TOOLS.map(({ name, description, inputSchema }) => Object.freeze({
+      name, description, inputSchema, _meta: Object.freeze({ 'iterx/tier': PUBLIC_MCP_SET.has(name) ? TIER.PUBLIC : TIER.ACCOUNT }),
+    })));
+  }
+  return cachedListedTools;
 }
 
 /** 把登录关卡的警告（如 LOGIN_OFFLINE_GRACE）并入信封。 */

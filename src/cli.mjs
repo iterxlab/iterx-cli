@@ -12,6 +12,25 @@ import path from 'node:path';
 import { ok, fail, render, exitCodeOf, EXIT } from './core/output.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const OFF_AUTO_FEEDBACK_RE = /^(0|false|off|no)$/i;
+const NOT_TOOL_FAILURE_FAST = new Set(['USAGE', 'INVALID_ARGUMENTS', 'LOGIN_REQUIRED', 'UNKNOWN_COMMAND', 'UNKNOWN_TOOL', 'BUILD_FAILED', 'PROJECT_NOT_FOUND', 'PROJECT_EXISTS', 'SCENARIO_INVALID', 'SCENARIO_OUTSIDE_PROJECT']);
+let autoFeedbackLoaded = false;
+
+/** 仅当自动留言模块尚未加载时快速判断本次结局是否可能触发信号或连败计数，避免常规成功命令每轮加载 feedback/auto + report 与读盘。 */
+function mayTriggerAutoFeedback(name, result, env) {
+  if (autoFeedbackLoaded) return true;
+  if (!result || typeof result !== 'object' || name === 'feedback') return false;
+  if (env.ITERX_OFFLINE === '1') return false;
+  const flag = env.ITERX_AUTO_FEEDBACK;
+  if (flag !== undefined && flag !== '' && OFF_AUTO_FEEDBACK_RE.test(String(flag).trim())) return false;
+  if (result.ok) {
+    return name === 'parts' && Boolean(result.data && typeof result.data === 'object' && ('total' in result.data || 'count' in result.data) && (result.data.partial === true || result.data.count === 0));
+  }
+  if (name === 'create' || name === 'sim') return true;
+  const code = typeof result.error?.code === 'string' ? result.error.code.trim() : '';
+  if (!code || NOT_TOOL_FAILURE_FAST.has(code)) return false;
+  return result.exitCode !== EXIT.USAGE && result.exitCode !== EXIT.CHECK;
+}
 
 let jsonGuardDepth = 0;
 let savedConsole = null;
@@ -157,12 +176,14 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   }
   // 登录关卡：使用 iterx 需要 IterxAI 账号（help/--version 已在上面处理；login/logout/whoami/doctor/mcp 豁免）。
   let gateWarnings = [];
+  let gateToken = null;
   const { requireLogin, requiresLogin } = await import('./core/capabilities.mjs');
   if (requiresLogin(name)) {
     const agent = !(io.stdout?.isTTY) || json;
     const gate = await withJsonStdoutGuard(guardJson, io, () => requireLogin(env, { agent, verify: deps.verifyLogin }));
     if (!gate.ok) { render(gate.error, { json, io }); return exitCodeOf(gate.error); }
     gateWarnings = gate.warnings;
+    gateToken = gate.token ?? null;
   }
   const cmdArgv = argv.slice(cmdIndex + 1);
   // --cwd 没给值（`iterx check --cwd`）时 parseArgs 宽松模式得到 true：不能把它交给 path.resolve（会抛 TypeError 崩出分发器）。
@@ -194,10 +215,15 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   if (gateWarnings.length && result && typeof result === 'object') {
     result = { ...result, warnings: [...gateWarnings, ...(result.warnings || [])], status: result.ok ? 'warn' : result.status };
   }
-  // 已知信号上的自动留言（搜不到元件、板型无模板、引擎能力限制）：异步发送，回执里加一句“已自动记录”，退出前最多等 1.5 s。
-  const { observeOutcome, drainAutoReports } = await import('./feedback/auto.mjs');
-  result = await withJsonStdoutGuard(guardJson, io, () => observeOutcome({ tool: name, env, surface: 'cli', version: pkg.version }, result));
+  // 已知信号上的自动留言（搜不到元件、板型无模板、引擎能力限制）：未命中任何信号且尚无连败状态时直接短路，免加载 feedback 模块与重读配置/凭据。
+  let drainFn = null;
+  if (mayTriggerAutoFeedback(name, result, env)) {
+    const { observeOutcome, drainAutoReports } = await import('./feedback/auto.mjs');
+    autoFeedbackLoaded = true;
+    drainFn = drainAutoReports;
+    result = await withJsonStdoutGuard(guardJson, io, () => observeOutcome({ tool: name, env, surface: 'cli', version: pkg.version, token: gateToken }, result));
+  }
   render(result, { json, io });
-  await withJsonStdoutGuard(guardJson, io, () => drainAutoReports());
+  if (drainFn) await withJsonStdoutGuard(guardJson, io, () => drainFn());
   return exitCodeOf(result);
 }

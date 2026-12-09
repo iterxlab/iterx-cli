@@ -1,19 +1,17 @@
 /**
- * [INPUT]: 零 cli-core 顶层依赖；依赖 node:fs/path/url/util/module 与 templates/_harness、skills/iterx-hardware；仅在生成 codex harness 时按需加载 cli-core 的 CODEX_SHELL_FALLBACK_RULES。
- * [OUTPUT]: 对外提供 HARNESSES、whichOnPath、mcpServer、mcpConfigProblems、MCP_SERVER、parseScaffoldArgs、parseHarnesses、harnessFiles、readManifest、writePlan、skippedWarnings、summaryText。
- * [POS]: commands 的 harness 与 MCP 配置轻量叶子；供 setup.mjs、doctor.mjs（MCP 配置巡检）与 create.mjs 复用，避免为写/检 harness 文件而加载 core/boards 与 2.2 MB cli-core。
+ * [INPUT]: 零 cli-core 依赖；依赖 node:fs/path/url/util 与 templates/_harness、skills/iterx-hardware；内联镜像 CODEX_FALLBACK_RULES_FAST（由 test/usage-hints.test.mjs 守卫与 cli-core 逐字节一致）。
+ * [OUTPUT]: 对外提供 HARNESSES、whichOnPath、mcpServer、mcpConfigProblems、MCP_SERVER、CODEX_FALLBACK_RULES_FAST、parseScaffoldArgs、parseHarnesses、harnessFiles、readManifest、writePlan、skippedWarnings、summaryText。
+ * [POS]: commands 的 harness 与 MCP 配置轻量叶子；供 setup.mjs、doctor.mjs（MCP 配置巡检）与 create.mjs 复用，避免为写/检 harness 文件而急切扫 PATH、重读 Skill 或加载 2.2 MB cli-core。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { parseArgs } from 'node:util';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, statSync, realpathSync } from 'node:fs';
 import { join, resolve, dirname, delimiter, isAbsolute } from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = new URL('../../', import.meta.url);
 const TEMPLATES = new URL('templates/', ROOT);
 const BIN = fileURLToPath(new URL('../../bin/iterx.mjs', import.meta.url));
-const req = createRequire(import.meta.url);
 
 export const HARNESSES = ['codex', 'claude', 'trae', 'workbuddy'];
 
@@ -37,8 +35,14 @@ export function whichOnPath(name, env = process.env) {
     const lower = name.toLowerCase();
     names = [...(exts.some((e) => lower.endsWith(e.toLowerCase())) ? [name] : []), ...exts.map((e) => name + e)];
   }
-  for (const dir of String(env.PATH || env.Path || '').split(delimiter)) {
+  const seenDirs = new Set();
+  const isWin = process.platform === 'win32';
+  for (const rawDir of String(env.PATH || env.Path || '').split(delimiter)) {
+    const dir = rawDir.trim();
     if (!dir) continue;
+    const key = isWin ? dir.toLowerCase().replace(/[\\/]+$/, '') : dir;
+    if (seenDirs.has(key)) continue;
+    seenDirs.add(key);
     for (const n of names) { const p = join(dir, n); try { if (statSync(p).isFile()) return p; } catch { /* 下一个 */ } }
   }
   return null;
@@ -78,9 +82,16 @@ export function mcpServer(env = process.env) {
  */
 export function mcpConfigProblems(dir, env = process.env) {
   const out = [];
+  const cmdCache = new Map();
   const checkCmd = (file, command, args) => {
     if (typeof command !== 'string' || !command) return;
-    const resolved = isAbsolute(command) ? (existsSync(command) ? command : null) : whichOnPath(command, env);
+    let resolved;
+    if (cmdCache.has(command)) {
+      resolved = cmdCache.get(command);
+    } else {
+      resolved = isAbsolute(command) ? (existsSync(command) ? command : null) : whichOnPath(command, env);
+      cmdCache.set(command, resolved);
+    }
     if (!resolved) out.push({ file, command, problem: `command not found: ${command}` });
     for (const a of Array.isArray(args) ? args : []) if (typeof a === 'string' && isAbsolute(a) && /\.m?js$/.test(a) && !existsSync(a)) out.push({ file, command, problem: `script not found: ${a}` });
   };
@@ -97,7 +108,16 @@ export function mcpConfigProblems(dir, env = process.env) {
   return out;
 }
 
-export const MCP_SERVER = mcpServer();
+let cachedDefaultMcpServer = null;
+function defaultMcpServer() {
+  return (cachedDefaultMcpServer ??= mcpServer());
+}
+
+/** 惰性求值的默认 MCP 启动配置：模块导入零 statSync，首次读取属性或展开时解析一次并缓存。 */
+export const MCP_SERVER = Object.defineProperties({}, {
+  command: { enumerable: true, get() { return defaultMcpServer().command; } },
+  args: { enumerable: true, get() { return defaultMcpServer().args; } },
+});
 
 /** Parse scaffold flags from ctx.argv (global flags tolerated). */
 export function parseScaffoldArgs(argv) {
@@ -123,46 +143,57 @@ export function parseHarnesses(list) {
 /** 随 Skill 复制的参考：CLI 手写的命令/配方/错误码/器件模型细节，加桌面端生成的规则（references/generated/，禁止手改）。 */
 const SKILL_REFS = ['commands', 'recipes', 'troubleshooting', 'device-models', 'generated/rules', 'generated/hardware-design', 'generated/firmware-simulation', 'generated/project-delivery', 'generated/board-delivery'];
 
-function skillText() {
-  const src = new URL('skills/iterx-hardware/SKILL.md', ROOT);
-  if (existsSync(src)) return readText(src);
-  return '---\nname: iterx-hardware\ndescription: IterxAI hardware workflow via the iterx CLI\n---\n\nFollow AGENTS.md.\n';
-}
-
-function skillFiles(prefix) {
-  const out = { [`${prefix}/SKILL.md`]: skillText() };
+let cachedPackagedSkills = null;
+function packagedSkillEntries() {
+  if (cachedPackagedSkills) return cachedPackagedSkills;
+  let skillMd;
+  try { skillMd = readText(new URL('skills/iterx-hardware/SKILL.md', ROOT)); } catch {
+    skillMd = '---\nname: iterx-hardware\ndescription: IterxAI hardware workflow via the iterx CLI\n---\n\nFollow AGENTS.md.\n';
+  }
+  const entries = [['SKILL.md', skillMd]];
   for (const r of SKILL_REFS) {
-    const src = new URL(`skills/iterx-hardware/references/${r}.md`, ROOT);
-    if (existsSync(src)) out[`${prefix}/references/${r}.md`] = readText(src);
+    try { entries.push([`references/${r}.md`, readText(new URL(`skills/iterx-hardware/references/${r}.md`, ROOT))]); } catch { /* optional */ }
   }
-  return out;
+  cachedPackagedSkills = entries;
+  return entries;
 }
 
-let cachedCodexRules = null;
-function getCodexFallbackRules() {
-  if (!cachedCodexRules) {
-    const { CODEX_SHELL_FALLBACK_RULES, CODEX_SHELL_FALLBACK_RULES_FILE } = req('../generated/cli-core.generated.js');
-    cachedCodexRules = { file: CODEX_SHELL_FALLBACK_RULES_FILE, content: CODEX_SHELL_FALLBACK_RULES };
-  }
-  return cachedCodexRules;
+function addSkillFiles(target, prefix) {
+  for (const [rel, content] of packagedSkillEntries()) target[`${prefix}/${rel}`] = content;
 }
+
+const HARNESS_TEMPLATE_CACHE = new Map();
+function readHarnessTemplate(name) {
+  let raw = HARNESS_TEMPLATE_CACHE.get(name);
+  if (raw === undefined) {
+    raw = readText(new URL(`_harness/${name}`, TEMPLATES));
+    HARNESS_TEMPLATE_CACHE.set(name, raw);
+  }
+  return raw;
+}
+
+/** 静态镜像 cli-core CODEX_SHELL_FALLBACK_RULES（由 test/usage-hints.test.mjs 守卫逐字节一致），避免 setup codex 加载 2.2 MB cli-core。 */
+export const CODEX_FALLBACK_RULES_FAST = Object.freeze({
+  file: 'iterx-shell-fallback.rules',
+  content: '# 由 IterxAI 生成，每次启动覆盖；手改无效。见 packages/shared/src/codex-exec-policy.ts。\nprefix_rule(\n    pattern = ["cmd.exe"],\n    decision = "forbidden",\n    justification = "exec_command 的 shell 参数指向本机不存在的程序（如 bash、sh、zsh 或空值），Codex 会改用 cmd.exe 执行，所以本次调用已拒绝、命令没有运行。本机默认 Shell 是 PowerShell：去掉 shell 参数，用 PowerShell 语法重新调用。",\n    match = [["cmd.exe", "/c", "Get-Content -Raw x.txt"]],\n    not_match = [["C:\\\\Windows\\\\System32\\\\cmd.exe", "/c", "dir"], ["cmd", "/c", "dir"], ["powershell.exe", "-Command", "dir"]],\n)\n',
+});
 
 /** Harness files for the given harnesses. AGENTS.md is shared by all. */
 export function harnessFiles(harnesses, vars) {
-  const T = (f) => fillVars(readText(new URL(`_harness/${f}`, TEMPLATES)), vars);
-  const mcpJson = j({ mcpServers: { iterx: { ...MCP_SERVER } } });
-  const stdioMcpJson = j({ mcpServers: { iterx: { type: 'stdio', ...MCP_SERVER } } });
+  const T = (f) => fillVars(readHarnessTemplate(f), vars);
+  const srv = defaultMcpServer();
+  const mcpJson = j({ mcpServers: { iterx: { command: srv.command, args: srv.args } } });
+  const stdioMcpJson = j({ mcpServers: { iterx: { type: 'stdio', command: srv.command, args: srv.args } } });
   const files = { 'AGENTS.md': T('AGENTS.md') };
   for (const h of harnesses) {
     if (h === 'codex') {
-      Object.assign(files, skillFiles('.agents/skills/iterx-hardware'));
-      files['.codex/config.toml'] = `# Codex project config: iterx MCP server\n[mcp_servers.iterx]\ncommand = ${JSON.stringify(MCP_SERVER.command)}\nargs = [${MCP_SERVER.args.map((a) => JSON.stringify(a)).join(', ')}]\nstartup_timeout_sec = 30\n`;
-      const codexRules = getCodexFallbackRules();
-      files[`.codex/rules/${codexRules.file}`] = codexRules.content;
+      addSkillFiles(files, '.agents/skills/iterx-hardware');
+      files['.codex/config.toml'] = `# Codex project config: iterx MCP server\n[mcp_servers.iterx]\ncommand = ${JSON.stringify(srv.command)}\nargs = [${srv.args.map((a) => JSON.stringify(a)).join(', ')}]\nstartup_timeout_sec = 30\n`;
+      files[`.codex/rules/${CODEX_FALLBACK_RULES_FAST.file}`] = CODEX_FALLBACK_RULES_FAST.content;
     } else if (h === 'claude') {
       files['CLAUDE.md'] = T('CLAUDE.md');
       files['.mcp.json'] = stdioMcpJson;
-      Object.assign(files, skillFiles('.claude/skills/iterx-hardware'));
+      addSkillFiles(files, '.claude/skills/iterx-hardware');
     } else if (h === 'trae') {
       files['.trae/rules/iterx.md'] = T('trae-rule.md');
       files['.trae/mcp.json'] = mcpJson;
@@ -170,8 +201,8 @@ export function harnessFiles(harnesses, vars) {
       files['.mcp.json'] = stdioMcpJson;
       files['.workbuddy/mcp.json'] = mcpJson;
       files['.codebuddy/rules/iterx.md'] = T('workbuddy-rule.md');
-      Object.assign(files, skillFiles('.codebuddy/skills/iterx-hardware'));
-      Object.assign(files, skillFiles('.workbuddy/skills/iterx-hardware'));
+      addSkillFiles(files, '.codebuddy/skills/iterx-hardware');
+      addSkillFiles(files, '.workbuddy/skills/iterx-hardware');
     }
   }
   return files;

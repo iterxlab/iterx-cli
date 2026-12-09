@@ -8,7 +8,7 @@
  *        auto 回退没有离线目录时保留云端根因及恢复建议。compactHit 与 projectPart 均附带 default_sku 与 pitch_mm（已知时），每行带 pool（分级元件池，软偏好）并在有命中时附 pool_rule。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { findPartsDir, loadLocalIndex, loadLocalPart, toRecord } from './catalog.mjs';
+import { findPartsDir, loadLocalIndexAsync, loadLocalPart, toRecord } from './catalog.mjs';
 import { resolveProcurement, tryOpenFastApiGet } from './get-sidecar.mjs';
 import { computeMaturity } from './maturity.mjs';
 
@@ -106,7 +106,7 @@ export async function openCatalog({ env, cwd, source, refresh = false, fetchImpl
       fix: 'iterx parts sync --json  # or set ITERX_PARTS_DIR=<path to offline parts dir>', exit: 3,
     });
   }
-  const r = loadLocalIndex(env, dir, { refresh });
+  const r = await loadLocalIndexAsync(env, dir, { refresh });
   return { kind: 'local', rows: r.records.map((rec) => rec.row), records: r.records, dir, cached: r.cached, warnings };
 }
 
@@ -231,12 +231,14 @@ export async function batchSearchParts({ env, cwd, queries, board, kind, limit =
 }
 
 const EXACT_ID_INDEX = new WeakMap();
+const ALIAS_INDEX = new WeakMap();
 
 function exactIdMap(records) {
   let map = EXACT_ID_INDEX.get(records);
   if (!map) {
     map = new Map();
-    for (const r of records) {
+    for (let i = 0; i < records.length; i += 1) {
+      const r = records[i];
       const k = r.id.toLowerCase();
       if (!map.has(k)) map.set(k, r);
     }
@@ -245,19 +247,61 @@ function exactIdMap(records) {
   return map;
 }
 
-/** 在记录中解析 id：精确 id（O(1) 哈希索引）→ 精确别名/芯片（唯一）→ 唯一前缀。 */
+function aliasMapOf(records) {
+  let map = ALIAS_INDEX.get(records);
+  if (!map) {
+    map = new Map();
+    const add = (key, rec, seen) => {
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      let list = map.get(key);
+      if (!list) { list = []; map.set(key, list); }
+      list.push(rec);
+    };
+    for (let i = 0; i < records.length; i += 1) {
+      const x = records[i];
+      const seen = new Set();
+      const al = x.aliases;
+      if (al && al.length) {
+        for (let j = 0; j < al.length; j += 1) add(al[j].toLowerCase(), x, seen);
+      }
+      if (x.chip) add(x.chip.toLowerCase(), x, seen);
+      if (x.name) add(x.name.toLowerCase(), x, seen);
+    }
+    ALIAS_INDEX.set(records, map);
+  }
+  return map;
+}
+
+/** 在记录中解析 id：精确 id（O(1)）→ 精确别名/芯片/名称（O(1) 哈希索引，型号优先）→ 唯一前缀。 */
 export function resolveId(records, id) {
   const l = id.toLowerCase();
   const r = exactIdMap(records).get(l);
   if (r) return { rec: r };
-  const aliases = records.filter((x) => x.aliases.some((a) => a.toLowerCase() === l) || x.chip.toLowerCase() === l || x.name.toLowerCase() === l);
-  // 商品沿用型号别名；型号简称仍解析到型号，具体变体用其独立 SKU ID 或唯一名称读取。
-  const models = aliases.filter((x) => x.part_id === undefined);
-  const byAlias = models.length ? models : aliases;
-  if (byAlias.length === 1) return { rec: byAlias[0] };
-  const byPrefix = records.filter((x) => x.id.toLowerCase().startsWith(l));
+  const aliases = aliasMapOf(records).get(l);
+  let byAlias = null;
+  if (aliases && aliases.length) {
+    // 商品沿用型号别名；型号简称仍解析到型号，具体变体用其独立 SKU ID 或唯一名称读取。
+    let models = null;
+    for (let i = 0; i < aliases.length; i += 1) {
+      if (aliases[i].part_id === undefined) {
+        if (!models) models = [];
+        models.push(aliases[i]);
+      }
+    }
+    byAlias = models || aliases;
+    if (byAlias.length === 1) return { rec: byAlias[0] };
+  }
+  const byPrefix = [];
+  for (let i = 0; i < records.length; i += 1) {
+    const x = records[i];
+    if (x.id.toLowerCase().startsWith(l)) {
+      byPrefix.push(x);
+      if (byPrefix.length >= 9) break;
+    }
+  }
   if (byPrefix.length === 1) return { rec: byPrefix[0] };
-  const cands = byAlias.length ? byAlias : byPrefix;
+  const cands = byAlias && byAlias.length ? byAlias : byPrefix;
   return { rec: null, candidates: cands.slice(0, 8).map((x) => x.id) };
 }
 

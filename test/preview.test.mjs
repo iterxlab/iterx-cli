@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadModel } from '../src/preview/model.mjs';
@@ -175,7 +176,7 @@ test('CLI-068: ITERX_NO_BRIDGE=1 makes preview skip a running old desktop (missi
     await stopRuntime(env);
     rt.cleanup();
     await fb.close();
-    rmSync(dir, { recursive: true, force: true });
-    rmSync(home, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
+    await rm(home, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
   }
 });

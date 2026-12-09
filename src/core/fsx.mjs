@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 按需懒加载 cli-core 的 shared createFileLockProtocol 并注入 Node 文件/加密端口；另依赖 node:timers/promises 等待。
- * [OUTPUT]: 对外提供 writeAtomic（临时文件 + rename，可选 mode）、renameRetry（Windows 占用退避）、withLock / withLockSync（跨进程独占锁，异步与同步两种等待）、
+ * [OUTPUT]: 对外提供 writeAtomic（临时文件 + rename，可选 mode）、renameRetry / readRetry（Windows 占用退避）、withLock / withLockSync（跨进程独占锁，异步与同步两种等待）、
  *           lockHolder（只读查询持锁者）、__setLockTestHook（测试接缝：在锁协议步骤之间插入别的进程的动作）。
  * [POS]: core 的文件原语；凭据、回执、下载、安装、目录同步等一切"写了一半就坏"的落盘都走这里，不再各写一份。
  *        锁协议延迟至首次调用 lockHolder / withLockSync / withLock 时加载，避免 --version/--help/mcp 启动等无锁路径提前解析 2 MB cli-core。
@@ -18,13 +18,24 @@ import { setTimeout as sleep } from 'node:timers/promises';
  * ------------------------------------------------------------------ */
 
 const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
+const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
 
 /** rename；Windows 上杀毒/索引短暂占用目标时退避重试（约 1.5 s 内）。 */
 export function renameRetry(from, to) {
   for (let i = 0; ; i++) {
     try { return renameSync(from, to); } catch (e) {
       if (process.platform !== 'win32' || !BUSY.has(e.code) || i >= 10) throw e;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15 * (i + 1));
+      Atomics.wait(SLEEP_BUF, 0, 0, 15 * (i + 1));
+    }
+  }
+}
+
+/** 读重试：Windows 上与 writeAtomic rename 短暂撞车（EPERM/EBUSY/EACCES）时退避重试，避免只读路径加载 2 MB cli-core 锁协议。 */
+export function readRetry(fn) {
+  for (let i = 0; ; i++) {
+    try { return fn(); } catch (e) {
+      if (process.platform !== 'win32' || !BUSY.has(e?.code) || i >= 8) throw e;
+      Atomics.wait(SLEEP_BUF, 0, 0, 5 * (i + 1));
     }
   }
 }
@@ -107,7 +118,7 @@ export function withLockSync(lockPath, fn, { waitMs = 10_000, staleMs = 60_000 }
   let mine;
   while (!(mine = proto.tryAcquire(lockPath, staleMs))) {
     if (Date.now() > deadline) throw lockTimeout(lockPath);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    Atomics.wait(SLEEP_BUF, 0, 0, 10);
   }
   try { return fn(); } finally { proto.release(lockPath, mine, staleMs); }
 }

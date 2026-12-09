@@ -135,11 +135,25 @@ function send(signal, { env, surface, version, fetch: fetchImpl }) {
  */
 export function observeOutcome(o, envl) {
   try {
-    const env = o.env ?? process.env;
-    if (!envl || typeof envl !== 'object' || !autoFeedbackEnabled(env)) return envl;
+    if (!envl || typeof envl !== 'object') return envl;
     if (o.tool === 'report_issue' || o.command === 'feedback') return envl;
-    if (env.ITERX_OFFLINE === '1' || !resolveToken(env)?.token) return envl;
-    const signal = detectSignal(o.command ?? o.tool, envl) ?? streakSignal(o.tool, envl);
+    const env = o.env ?? process.env;
+    if (env.ITERX_OFFLINE === '1') return envl;
+    const envFlag = env.ITERX_AUTO_FEEDBACK;
+    if (envFlag !== undefined && envFlag !== '' && OFF.test(String(envFlag).trim())) return envl;
+    // 先做纯内存信号判定：常规成功/用法错/校验错且无进行中连败时直接短路，免同步读 config.json 与 credentials.json。
+    const direct = detectSignal(o.command ?? o.tool, envl);
+    if (!direct) {
+      if (envl.ok) {
+        if (!streaks.has(o.tool)) return envl;
+      } else if (!countsAsToolFailure(envl)) {
+        return envl;
+      }
+    }
+    if (!autoFeedbackEnabled(env)) return envl;
+    const token = o.token || resolveToken(env)?.token;
+    if (!token) return envl;
+    const signal = direct ?? streakSignal(o.tool, envl);
     if (!signal) return envl;
     send(signal, { env, surface: o.surface ?? 'cli', version: o.version, fetch: o.fetch });
     return { ...envl, warnings: [...(envl.warnings ?? []), { code: 'AUTO_FEEDBACK', message: signal.hint ? `${AUTO_FEEDBACK_NOTE}${signal.hint}` : AUTO_FEEDBACK_NOTE }] };

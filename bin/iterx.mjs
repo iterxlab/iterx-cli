@@ -121,11 +121,12 @@ function isPureLocalInvocation(argv, env) {
 }
 
 function wantsProxyReexec(env, argv = []) {
-  if (isPureLocalInvocation(argv, env)) return false;
+  if (env.NODE_USE_ENV_PROXY !== undefined || env.ITERX_NO_PROXY_REEXEC === '1') return false;
   const proxy = env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy;
+  if (!proxy || !/^https?:\/\//i.test(proxy)) return false;
   const [maj, min] = process.versions.node.split('.').map(Number);
-  const supported = maj >= 24 || (maj === 22 && min >= 21);
-  return Boolean(proxy && /^https?:\/\//i.test(proxy) && supported && env.NODE_USE_ENV_PROXY === undefined && env.ITERX_NO_PROXY_REEXEC !== '1');
+  if (!(maj >= 24 || (maj === 22 && min >= 21))) return false;
+  return !isPureLocalInvocation(argv, env);
 }
 
 /* ------------------------------------------------------------------ *

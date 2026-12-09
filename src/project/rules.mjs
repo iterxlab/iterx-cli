@@ -35,8 +35,14 @@ export const RUNTIME_OWNED_FIELDS = Object.freeze({
   assembly: ['design/structure/assembly.json', 'design/structure/parts/*.json', 'design/mechanical-relations.json', 'codePackage.factsDigest', 'codePackage.files[].sha256'],
 });
 
+const RULE_CACHE = new Map();
+
 /** @param {string} topic */
 export async function readRule(topic) {
+  let cached = RULE_CACHE.get(topic);
+  if (cached !== undefined) return cached;
   const parts = await Promise.all(SOURCES[topic].map(([kind, file]) => readFile(new URL(file, kind === 'generated' ? GENERATED : FORMATS), 'utf8')));
-  return parts.join('\n\n');
+  cached = parts.join('\n\n');
+  RULE_CACHE.set(topic, cached);
+  return cached;
 }

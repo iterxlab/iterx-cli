@@ -328,9 +328,33 @@ function compactModelForSearch(m) {
   return cm;
 }
 
+function sameValueShallow(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) if (!sameValueShallow(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (let i = 0; i < ka.length; i += 1) {
+    const k = ka[i];
+    if (!Object.prototype.hasOwnProperty.call(b, k) || !sameValueShallow(a[k], b[k])) return false;
+  }
+  return true;
+}
+
 function sameCompactModel(a, b) {
+  if (a === b) return true;
   if (!a || !b) return false;
-  return JSON.stringify(a) === JSON.stringify(b);
+  for (let i = 0; i < COMPACT_MODEL_KEYS.length; i += 1) {
+    const k = COMPACT_MODEL_KEYS[i];
+    if (!sameValueShallow(a[k], b[k])) return false;
+  }
+  return sameValueShallow(a.interfaces, b.interfaces);
 }
 
 function compactRecordsForSearch(records) {
@@ -456,8 +480,8 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   if (!s || s.version !== SEARCH_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV || s.v8Version !== process.versions.v8) return null;
   if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return null;
   if (s.popularityMtimeMs !== popStat.mtimeMs || s.popularitySize !== popStat.size) return null;
-  for (const [k, v] of Object.entries(expectedMeta)) {
-    if (v !== undefined && s[k] !== v) return null;
+  for (const k in expectedMeta) {
+    if (expectedMeta[k] !== undefined && s[k] !== expectedMeta[k]) return null;
   }
   if (!Array.isArray(s.docs) || !(s.rawOffs instanceof Uint32Array) || !Array.isArray(s.partIndexKeys) || !(s.partIndexOffs instanceof Uint32Array) || !Array.isArray(s.recKeys) || !(s.recOffs instanceof Uint32Array)) return null;
 
@@ -638,7 +662,20 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const hdr = Buffer.allocUnsafe(8);
     SEARCH_V8_MAGIC.copy(hdr, 0);
     hdr.writeUInt32LE(lightBuf.byteLength, 4);
-    writeAtomic(v8File, Buffer.concat([hdr, lightBuf, ...chunks], 8 + lightBuf.byteLength + tailOff));
+    mkdirSync(dirname(v8File), { recursive: true });
+    const tmp = `${v8File}.${process.pid}.${Date.now().toString(36)}.tmp`;
+    let fd = -1;
+    try {
+      fd = openSync(tmp, 'w');
+      writeAllBuffers(fd, [hdr, lightBuf, ...chunks]);
+      closeSync(fd);
+      fd = -1;
+      renameRetry(tmp, v8File);
+    } catch (e) {
+      if (fd >= 0) { try { closeSync(fd); } catch { /* ignore */ } }
+      try { rmSync(tmp, { force: true }); } catch { /* ignore */ }
+      throw e;
+    }
   } catch { /* V8 预建索引写入失败不影响 JSON sidecar 回退 */ }
 }
 
@@ -653,8 +690,8 @@ export function readSearchSidecar(sidecarFile, cacheFile, popularityFile, expect
   try { s = JSON.parse(readFileSync(sidecarFile, 'utf8')); } catch { return null; }
   if (!s || s.version !== SEARCH_INDEX_VERSION || s.projectionRev !== CATALOG_V5_PROJECTION_REV) return null;
   if (s.cacheMtimeMs !== cacheStat.mtimeMs || s.cacheSize !== cacheStat.size) return null;
-  for (const [k, v] of Object.entries(expectedMeta)) {
-    if (v !== undefined && s[k] !== v) return null;
+  for (const k in expectedMeta) {
+    if (expectedMeta[k] !== undefined && s[k] !== expectedMeta[k]) return null;
   }
   if (!Array.isArray(s.rows) || !Array.isArray(s.records)) return null;
   const models = s.models || {};
@@ -759,7 +796,8 @@ export function writeCacheWithRowOffsets(file, headerObj, rows) {
 }
 
 function skipWs(buf, i) {
-  while (i < buf.length) {
+  const len = buf.length;
+  while (i < len) {
     const b = buf[i];
     if (b === 0x20 || b === 0x0A || b === 0x0D || b === 0x09) i += 1;
     else break;
@@ -768,24 +806,26 @@ function skipWs(buf, i) {
 }
 
 function skipJsonString(buf, i) {
+  const len = buf.length;
   i += 1;
-  while (i < buf.length) {
+  while (i < len) {
     const b = buf[i];
-    if (b === 0x5C) { i += 2; continue; }
     if (b === 0x22) return i + 1;
+    if (b === 0x5C) { i += 2; continue; }
     i += 1;
   }
   return -1;
 }
 
 function skipJsonValue(buf, i) {
+  const len = buf.length;
   i = skipWs(buf, i);
-  if (i >= buf.length) return -1;
+  if (i >= len) return -1;
   const b = buf[i];
   if (b === 0x22) return skipJsonString(buf, i);
   if (b === 0x7B || b === 0x5B) {
     let depth = 0;
-    while (i < buf.length) {
+    while (i < len) {
       const c = buf[i];
       if (c === 0x22) {
         i = skipJsonString(buf, i);
@@ -801,7 +841,7 @@ function skipJsonValue(buf, i) {
     }
     return -1;
   }
-  while (i < buf.length) {
+  while (i < len) {
     const c = buf[i];
     if (c === 0x2C || c === 0x7D || c === 0x5D || c === 0x20 || c === 0x0A || c === 0x0D || c === 0x09) return i;
     i += 1;

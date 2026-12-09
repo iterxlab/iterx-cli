@@ -13,7 +13,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { readFileSync, mkdirSync, chmodSync, rmSync, existsSync } from 'node:fs';
-import { writeAtomic, withLockSync } from './fsx.mjs';
+import { writeAtomic, withLockSync, readRetry } from './fsx.mjs';
 
 export const DEFAULT_API_BASE = 'https://api.iterx.ai';
 
@@ -98,16 +98,25 @@ export function clearCredentials(env = process.env) {
 const lockOf = (p) => `${p}.lock`;
 /** 建锁临时文件时的「目录不可写」错误。 */
 const READ_ONLY = new Set(['EACCES', 'EPERM', 'EROFS']);
+const WIN_READ_BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
-/** 锁内读 p：Windows 下防读者阻塞写者 rename 覆写（EPERM）而加读锁；POSIX 上 writeAtomic(rename) 天然原子，直读避免触发 cli-core 锁协议加载。 */
+/**
+ * 原子文件只读快路径：writeAtomic(renameRetry) 保证读者永远只见完整旧版或新版。
+ * POSIX 直读；Windows 优先经 readRetry 无锁直读（避免每条命令触发 2 MB cli-core 锁协议与 .lock 磁盘开销），
+ * 仅在持续占用且确实存在 .lock 文件时回退 withLockSync 排队读。
+ */
 function readLocked(p, read) {
-  if (!existsSync(p)) return null;
   if (process.platform !== 'win32') return read();
   try {
-    return withLockSync(lockOf(p), read);
+    return readRetry(read);
   } catch (e) {
-    if (READ_ONLY.has(e.code) && e.syscall === 'open' && typeof e.path === 'string' && e.path.startsWith(lockOf(p))) return read();
-    throw e;
+    if (!WIN_READ_BUSY.has(e?.code) || !existsSync(lockOf(p))) throw e;
+    try {
+      return withLockSync(lockOf(p), read);
+    } catch (lockErr) {
+      if (READ_ONLY.has(lockErr?.code) && lockErr.syscall === 'open' && typeof lockErr.path === 'string' && lockErr.path.startsWith(lockOf(p))) return read();
+      throw lockErr;
+    }
   }
 }
 

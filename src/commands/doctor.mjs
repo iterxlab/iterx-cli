@@ -103,8 +103,8 @@ export async function run(ctx) {
     ? Promise.resolve({ skipped: true })
     : import('../bridge/client.mjs').then(({ discover }) => discover({ env })).then((v) => ({ ok: true, value: v }), (e) => ({ ok: false, error: e }));
 
-  // ---- board（--board 或当前项目）
-  const pb = await resolveProjectBoard(ctx.cwd, a.values.board, { allowMissingBoard: !a.values.board });
+  // ---- board（--board 或当前项目；先用零 cli-core 轻量摘要，仅在需仿真探针时才加载完整 core/boards）
+  const pb = await resolveProjectBoard(ctx.cwd, a.values.board, { allowMissingBoard: !a.values.board, metaOnly: true });
   const board = pb.error ? null : pb.board;
   if (a.values.board && pb.error) checks.push(check('board', 'fail', pb.error.error.message, pb.error.error.fix));
 
@@ -155,9 +155,10 @@ export async function run(ctx) {
     const installed = (toolchainInfo.platforms ?? []).some((p) => p.startsWith(`${board.core}@`));
     if (!installed) checks.push(check('sim', 'skip', `${board.id}: board platform not installed; simulation capabilities need it`, `iterx toolchain ensure --board ${board.id}`));
     else {
-      const { simCapabilities, iterbEnvelope } = await loadIterb();
+      const [{ simCapabilities, iterbEnvelope }, { resolveBoard }] = await Promise.all([loadIterb(), import('../core/boards.mjs')]);
+      const fullBoard = resolveBoard(board.id) ?? board;
       try {
-        const caps = await simCapabilities(env, board);
+        const caps = await simCapabilities(env, fullBoard);
         if (!caps.engine) checks.push(check('sim', 'warn', `${board.id}: no iterb simulator (${caps.reason ?? 'unsupported chip'}); build and flash still work`, null, { capabilities: caps }));
         else checks.push(check('sim', 'ok', `${board.id}: iterb ${caps.engine}, clock ${caps.clock?.controlled ? 'controlled' : 'wall-clock'}, circuit ${caps.circuit?.supported ? 'supported' : 'unsupported'}, ${caps.deviceTypes?.length ?? 0} device types`, null, { capabilities: { engine: caps.engine, clock: caps.clock, circuit: caps.circuit } }));
       } catch (e) {
