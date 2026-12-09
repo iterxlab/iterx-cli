@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 dc44c90fd07f04d4acf66459d271592fdb0cff3e77c0ffbf69c9f706d3b4a47a.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 a94c67f70f4d1da518c75c2bcaa8157ba31da6c777bcc4f4bcc9b645b1f780a4.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -27226,6 +27226,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }>, "many">>;
             component_ref: z.ZodOptional<z.ZodString>;
             control_id: z.ZodOptional<z.ZodString>;
+            window_from_step: z.ZodOptional<z.ZodNumber>;
             until_serial: z.ZodOptional<z.ZodString>;
             bytes: z.ZodOptional<z.ZodArray<z.ZodNumber, "many">>;
             request: z.ZodOptional<z.ZodObject<{
@@ -28275,6 +28276,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }, {
             action: "set" | "channel" | "repeat" | "serial" | "wait" | "press" | "release" | "http-request" | "power-off" | "power-on";
@@ -28430,6 +28432,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }>, "many">;
         long_run: z.ZodOptional<z.ZodLiteral<true>>;
@@ -28770,6 +28773,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -28964,6 +28968,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -29158,6 +29163,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -29352,6 +29358,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -29549,6 +29556,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -29746,6 +29754,7 @@ export const IterxCliBridgeSimScenarioArgsSchema: z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -41849,6 +41858,7 @@ export const SimScenarioStepSchema: z.ZodObject<{
     }>, "many">>;
     component_ref: z.ZodOptional<z.ZodString>;
     control_id: z.ZodOptional<z.ZodString>;
+    window_from_step: z.ZodOptional<z.ZodNumber>;
     until_serial: z.ZodOptional<z.ZodString>;
     bytes: z.ZodOptional<z.ZodArray<z.ZodNumber, "many">>;
     request: z.ZodOptional<z.ZodObject<{
@@ -42898,6 +42908,7 @@ export const SimScenarioStepSchema: z.ZodObject<{
     }[] | undefined;
     control_id?: string | undefined;
     times?: number | undefined;
+    window_from_step?: number | undefined;
     until_serial?: string | undefined;
 }, {
     action: "set" | "channel" | "repeat" | "serial" | "wait" | "press" | "release" | "http-request" | "power-off" | "power-on";
@@ -43053,6 +43064,7 @@ export const SimScenarioStepSchema: z.ZodObject<{
     }[] | undefined;
     control_id?: string | undefined;
     times?: number | undefined;
+    window_from_step?: number | undefined;
     until_serial?: string | undefined;
 }>;
 /** EEPROM 预置的一段：从 address 起写入 hex 字节（两位十六进制一组）。整体最多 16 段。 */
@@ -43187,6 +43199,7 @@ export const SimScenarioExecutionPlanSchema: z.ZodEffects<z.ZodObject<{
         }>, "many">>;
         component_ref: z.ZodOptional<z.ZodString>;
         control_id: z.ZodOptional<z.ZodString>;
+        window_from_step: z.ZodOptional<z.ZodNumber>;
         until_serial: z.ZodOptional<z.ZodString>;
         bytes: z.ZodOptional<z.ZodArray<z.ZodNumber, "many">>;
         request: z.ZodOptional<z.ZodObject<{
@@ -44236,6 +44249,7 @@ export const SimScenarioExecutionPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }, {
         action: "set" | "channel" | "repeat" | "serial" | "wait" | "press" | "release" | "http-request" | "power-off" | "power-on";
@@ -44391,6 +44405,7 @@ export const SimScenarioExecutionPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }>, "many">;
     long_run: z.ZodOptional<z.ZodLiteral<true>>;
@@ -44731,6 +44746,7 @@ export const SimScenarioExecutionPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -44925,6 +44941,7 @@ export const SimScenarioExecutionPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -45119,6 +45136,7 @@ export const SimScenarioExecutionPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -45313,6 +45331,7 @@ export const SimScenarioExecutionPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -45472,6 +45491,7 @@ export const SimScenarioPlanSchema: z.ZodEffects<z.ZodObject<{
         }>, "many">>;
         component_ref: z.ZodOptional<z.ZodString>;
         control_id: z.ZodOptional<z.ZodString>;
+        window_from_step: z.ZodOptional<z.ZodNumber>;
         until_serial: z.ZodOptional<z.ZodString>;
         bytes: z.ZodOptional<z.ZodArray<z.ZodNumber, "many">>;
         request: z.ZodOptional<z.ZodObject<{
@@ -46521,6 +46541,7 @@ export const SimScenarioPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }, {
         action: "set" | "channel" | "repeat" | "serial" | "wait" | "press" | "release" | "http-request" | "power-off" | "power-on";
@@ -46676,6 +46697,7 @@ export const SimScenarioPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }>, "many">;
     long_run: z.ZodOptional<z.ZodLiteral<true>>;
@@ -47016,6 +47038,7 @@ export const SimScenarioPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -47210,6 +47233,7 @@ export const SimScenarioPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -47404,6 +47428,7 @@ export const SimScenarioPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -47598,6 +47623,7 @@ export const SimScenarioPlanSchema: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         control_id?: string | undefined;
         times?: number | undefined;
+        window_from_step?: number | undefined;
         until_serial?: string | undefined;
     }[];
     eeprom?: {
@@ -47778,6 +47804,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }>, "many">>;
             component_ref: z.ZodOptional<z.ZodString>;
             control_id: z.ZodOptional<z.ZodString>;
+            window_from_step: z.ZodOptional<z.ZodNumber>;
             until_serial: z.ZodOptional<z.ZodString>;
             bytes: z.ZodOptional<z.ZodArray<z.ZodNumber, "many">>;
             request: z.ZodOptional<z.ZodObject<{
@@ -48827,6 +48854,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }, {
             action: "set" | "channel" | "repeat" | "serial" | "wait" | "press" | "release" | "http-request" | "power-off" | "power-on";
@@ -48982,6 +49010,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }>, "many">;
         long_run: z.ZodOptional<z.ZodLiteral<true>>;
@@ -49322,6 +49351,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -49516,6 +49546,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -49710,6 +49741,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -49904,6 +49936,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -50103,6 +50136,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -50310,6 +50344,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -50517,6 +50552,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -50724,6 +50760,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -50931,6 +50968,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -51138,6 +51176,7 @@ export const SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
             }[] | undefined;
             control_id?: string | undefined;
             times?: number | undefined;
+            window_from_step?: number | undefined;
             until_serial?: string | undefined;
         }[];
         eeprom?: {
@@ -314491,7 +314530,7 @@ export function createResourceCapability(partial: {
 declare module 'cli-core:shared/product-assembly/schema' {
 /**
  * [INPUT]: zod 和项目实例、目录资产的稳定身份。
- * [OUTPUT]: 毫米装配、模型/无模型模块共用触点合同 ProductContactSchema（含可选逐触点插拔方向 matingDir）、模块尺寸逐轴来源与资料子包络（含不依赖板厚的模块级异形板框 outlineMm）、模型交互配置、显式主控内部服务件、参数化外壳与项目 IPC 合同；prepare 响应可选携带 CAD 运行时状态 cadRuntime；prepare/read 响应可选携带 PCBA 投影、有效资料视图与资料缺口；prepare 另可选携带载板现状事实 carrierBoard（ProductCarrierBoardFactsSchema，只作上下文）；read 响应可选携带 structureError（ProductStructureErrorSchema：已保存结构读不出的错误码与可读原因）。
+ * [OUTPUT]: 毫米装配、模型/无模型模块共用触点合同 ProductContactSchema（含可选逐触点插拔方向 matingDir）、模块尺寸逐轴来源与资料子包络（含不依赖板厚的模块级异形板框 outlineMm）、模型交互配置、显式主控内部服务件、参数化外壳与项目 IPC 合同；prepare 响应可选携带 CAD 运行时状态 cadRuntime；prepare/read 响应可选携带 PCBA 投影、有效资料视图与资料缺口；prepare 另可选携带载板现状事实 carrierBoard（ProductCarrierBoardFactsSchema，只作上下文）；read 响应可选携带 structureError（ProductStructureErrorSchema：已保存结构读不出的错误码与可读原因）及社区只读三维预览 communityPreview / communityPreviewError。
  * [POS]: 成品体验唯一装配合同；不拥有 BOM、电气网络或运行行为。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -441940,6 +441979,158 @@ export const ProductStructureErrorSchema: z.ZodObject<{
     message: string;
 }>;
 export type ProductStructureError = z.infer<typeof ProductStructureErrorSchema>;
+/** 社区预览三维网格（与 design/community-preview.json / iterx-model-v1 同构）。 */
+export const CommunityModelMeshSchema: z.ZodEffects<z.ZodObject<{
+    positions: z.ZodType<number[], z.ZodTypeDef, number[]>;
+    normals: z.ZodType<number[], z.ZodTypeDef, number[]>;
+    indices: z.ZodType<number[], z.ZodTypeDef, number[]>;
+    matrix: z.ZodType<number[], z.ZodTypeDef, number[]>;
+    color: z.ZodString;
+    roughness: z.ZodNumber;
+    metalness: z.ZodNumber;
+    opacity: z.ZodNumber;
+}, "strict", z.ZodTypeAny, {
+    color: string;
+    matrix: number[];
+    positions: number[];
+    opacity: number;
+    indices: number[];
+    normals: number[];
+    roughness: number;
+    metalness: number;
+}, {
+    color: string;
+    matrix: number[];
+    positions: number[];
+    opacity: number;
+    indices: number[];
+    normals: number[];
+    roughness: number;
+    metalness: number;
+}>, {
+    color: string;
+    matrix: number[];
+    positions: number[];
+    opacity: number;
+    indices: number[];
+    normals: number[];
+    roughness: number;
+    metalness: number;
+}, {
+    color: string;
+    matrix: number[];
+    positions: number[];
+    opacity: number;
+    indices: number[];
+    normals: number[];
+    roughness: number;
+    metalness: number;
+}>;
+export type CommunityModelMesh = z.infer<typeof CommunityModelMeshSchema>;
+/** 社区上传时保存的三维预览文档（iterx-model-v1，毫米单位，Three.js Y-up 世界系）。 */
+export const CommunityModelPreviewSchema: z.ZodEffects<z.ZodObject<{
+    format: z.ZodLiteral<"iterx-model-v1">;
+    units: z.ZodLiteral<"mm">;
+    meshes: z.ZodArray<z.ZodEffects<z.ZodObject<{
+        positions: z.ZodType<number[], z.ZodTypeDef, number[]>;
+        normals: z.ZodType<number[], z.ZodTypeDef, number[]>;
+        indices: z.ZodType<number[], z.ZodTypeDef, number[]>;
+        matrix: z.ZodType<number[], z.ZodTypeDef, number[]>;
+        color: z.ZodString;
+        roughness: z.ZodNumber;
+        metalness: z.ZodNumber;
+        opacity: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }, {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }>, {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }, {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }>, "many">;
+}, "strict", z.ZodTypeAny, {
+    units: "mm";
+    format: "iterx-model-v1";
+    meshes: {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }[];
+}, {
+    units: "mm";
+    format: "iterx-model-v1";
+    meshes: {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }[];
+}>, {
+    units: "mm";
+    format: "iterx-model-v1";
+    meshes: {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }[];
+}, {
+    units: "mm";
+    format: "iterx-model-v1";
+    meshes: {
+        color: string;
+        matrix: number[];
+        positions: number[];
+        opacity: number;
+        indices: number[];
+        normals: number[];
+        roughness: number;
+        metalness: number;
+    }[];
+}>;
+export type CommunityModelPreview = z.infer<typeof CommunityModelPreviewSchema>;
 export const ProductAssemblyReadResSchema: z.ZodType<ProductAssemblyReadResult, z.ZodTypeDef, unknown>;
 /** E2b 候选预览：按 candidateId 编译候选 design 供离屏渲染，不写盘、不推进正式 version。 */
 export const ProductAssemblyCandidatePreviewRequestSchema: z.ZodObject<{
@@ -502841,6 +503032,8 @@ export type ProductAssemblyReadResult = {
         code: 'PRODUCT_INTERFERENCE_FAILED';
         failed: number;
     };
+    communityPreview?: CommunityModelPreview;
+    communityPreviewError?: string;
 };
 export type ProductAssemblyCandidatePreviewRequest = z.infer<typeof ProductAssemblyCandidatePreviewRequestSchema>;
 export type ProductAssemblyCandidatePreview = z.infer<typeof ProductAssemblyCandidatePreviewSchema>;
@@ -517918,8 +518111,16 @@ export type IterbScenarioTimeline = {
 export const BOARD_PIN_PATH: RegExp;
 /** 时长探针和布尔电平分别存在步末快照的 pinTimings、pins 字典。 */
 export function iterbScenarioOutputPath(path: string): string;
-/** 主控在本步区间 [开始, 结束) 内从 Serial 打印的文字（引擎 serialTimeline 按固件时刻切片），只支持 contains。 */
+/** 主控在断言判定窗口 [开始, 结束) 内从 Serial 打印的文字（引擎 serialTimeline 按固件时刻切片），只支持 contains；窗口见 scenarioWindowStartStep。 */
 export const BOARD_SERIAL_TEXT_PATH = "serial.text";
+/**
+ * 一步断言的判定窗口从哪一步的起点开始：缺省是本步（窗口 = 本步区间）；写了 window_from_step 时从那一步的起点算到本步结束。
+ * 窗口量（serial.text、ever/stable 时间窗、runs/changes 节奏、事件窗、变化计数与初值）都按这个起点取，
+ * 步末取值（equals/near/between 等）不受影响。时间表构建（scenario.ts）与结果判定（scenario-result.ts）共用这一个判据。
+ */
+export function scenarioWindowStartStep(step: {
+    window_from_step?: number;
+}, index: number): number;
 /**
  * 主控 ref 上对端记录的断言路径语法（虚拟局域网 network.*、虚拟 BLE 外设 peripheral.*）：路径语法（下面三条正则）与可断言清单
  * （observable-facts）都从这一张表生成，清单不会漏列引擎能读的叶子，也不会列出语法不收的路径。
