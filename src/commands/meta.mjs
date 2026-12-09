@@ -147,8 +147,8 @@ export const COMMAND_META = Object.freeze({
   },
   "render": {
     "name": "render",
-    "summary": "Render deterministic verification visuals (wiring/PCB SVGs, lossless simulation frame PNGs, and host 3D renders) with SHA-256 visual-manifest.json",
-    "usage": "iterx render --out wiring.svg [--view wiring] [--json]\niterx render --view <wiring|pcb-top|pcb-bottom|pcb-drill|pcb-pinmap|sim-frames|assembly-pack|community-preview|all-verify> [--out-dir exports/verify] [--project <dir>] [--json]"
+    "summary": "Render deterministic verification visuals (wiring/PCB SVG or raster PNG, lossless simulation frame PNGs, and host 3D renders) with SHA-256 visual-manifest.json",
+    "usage": "iterx render --out wiring.svg|wiring.png [--view wiring] [--format svg|png] [--json]\niterx render --view <wiring|pcb-top|pcb-bottom|pcb-drill|pcb-pinmap|sim-frames|assembly-pack|community-preview|all-verify> [--format svg|png|both] [--out-dir exports/verify] [--project <dir>] [--json]"
   },
   "board": {
     "name": "board",
@@ -191,7 +191,7 @@ export const COMMAND_META = Object.freeze({
   "publish": {
     "name": "publish",
     "summary": "Publish the verified project to the IterxAI community (first run creates the work, later runs add a version)",
-    "usage": "iterx publish --category <name> [--title <t>] [--body README.md] [--tags a,b] [--cover cover.png] [--images a.png,b.jpg] [--attach <file>]... [--label <ver>] [--notes <text>] [--license CC-BY-4.0] [--dry-run] [--json]"
+    "usage": "iterx publish --category <name> [--title <t>] [--body README.md] [--tags a,b] [--theme editorial|blueprint|gallery|studio] [--cover cover.png] [--images a.png,b.jpg] [--attach <file>]... [--label <ver>] [--notes <text>] [--license CC-BY-4.0] [--dry-run] [--json]"
   },
   "pull": {
     "name": "pull",

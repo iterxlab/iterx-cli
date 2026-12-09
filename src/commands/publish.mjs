@@ -19,17 +19,18 @@ import { readProjectFile } from '../project/load.mjs';
 import { readProjectSnapshot, SNAPSHOT_FILENAME } from '../community/snapshot.mjs';
 import { communityBase, communityWebUrl, createClient, CommunityError, step, enrichInvalidCategory, communityFailure } from '../community/client.mjs';
 import { readRecord, recordedWorkId, rememberWork, MAX_GALLERY_IMAGES, readImage, scanMarkdownInlineImages, createImageUploader, readAttachments } from '../community/local.mjs';
+import { projectVerificationSummary, projectWorkHighlights, stableJsonEqual, validateShowcaseTheme } from '../community/manifest-projection.mjs';
 
 export const command = {
   name: 'publish',
   summary: 'Publish the verified project to the IterxAI community (first run creates the work, later runs add a version)',
-  usage: 'iterx publish --category <name> [--title <t>] [--body README.md] [--tags a,b] [--cover cover.png] [--images a.png,b.jpg] [--attach <file>]... [--label <ver>] [--notes <text>] [--license CC-BY-4.0] [--dry-run] [--json]',
+  usage: 'iterx publish --category <name> [--title <t>] [--body README.md] [--tags a,b] [--theme editorial|blueprint|gallery|studio] [--cover cover.png] [--images a.png,b.jpg] [--attach <file>]... [--label <ver>] [--notes <text>] [--license CC-BY-4.0] [--dry-run] [--json]',
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPTIONS = {
   title: { type: 'string' }, body: { type: 'string', default: 'README.md' }, category: { type: 'string' }, tags: { type: 'string' },
-  cover: { type: 'string' }, images: { type: 'string' }, label: { type: 'string' }, notes: { type: 'string' }, license: { type: 'string', default: 'CC-BY-4.0' },
+  theme: { type: 'string' }, cover: { type: 'string' }, images: { type: 'string' }, label: { type: 'string' }, notes: { type: 'string' }, license: { type: 'string', default: 'CC-BY-4.0' },
   attach: { type: 'string', multiple: true }, 'dry-run': { type: 'boolean' },
 };
 const ATTACHMENT_TYPE = 'application/octet-stream';
@@ -50,6 +51,7 @@ export async function run(ctx) {
   if (!base) return fail('COMMUNITY_UNKNOWN', 'no community API is known for this ITERX_API_BASE', { fix: 'set ITERX_COMMUNITY_API_BASE=<community api origin>', exit: EXIT.USAGE });
   const summary = {
     root: plan.root, community: base.api, title: plan.work.title, category: plan.work.category, tags: plan.work.tags, label: plan.label,
+    theme: plan.version.manifest.showcaseTheme ?? null, manifest: plan.version.manifest,
     files: plan.snapshot.files.length, bytes: plan.snapshot.bytes, sourceVersionId: plan.snapshot.sourceVersionId,
     attachments: plan.attachments, images: (plan.images ?? []).map(imageEntry), inlineImages: plan.inline.inlineImages.map(imageEntry),
   };
@@ -153,28 +155,30 @@ async function checkDeliveryGateForPublish(ctx, root) {
       },
     );
   }
-  return null;
+  return { ok: true, result: deliveryRes };
 }
 
 /** 本地前置：项目、回执新鲜、正文、内嵌图、封面、图库、快照、3D 社区预览、阶段验收回执与在线 deliver check 全部就绪才联网，失败不留下半个社区草稿。 */
 async function planPublish(ctx, v) {
   const cwd = ctx.cwd;
-  const usage = (m, fix) => ({ error: fail('USAGE', m, { fix, exit: EXIT.USAGE }) });
+  const usage = (m, fix, code = 'USAGE') => ({ error: fail(code, m, { fix, exit: EXIT.USAGE }) });
   const root = await resolveProjectRoot(cwd);
   if (!root) return usage(`no iterx.json in ${cwd} or its parents`, 'cd into an IterxAI project or pass --cwd <dir>');
   const { manifest } = await readManifest(root);
   if (!UUID.test(String(manifest?.id))) return usage('iterx.json id must be a UUID (it is the community projectId lineage)', 'iterx sync --json');
   if (!v.category) return usage('--category is required (a work category on the community, e.g. 工具)', 'run iterx work categories --json, then iterx publish --category <name>');
+  const themeCheck = validateShowcaseTheme(v.theme);
+  if (!themeCheck.ok) return usage(themeCheck.error, 'pass --theme editorial|blueprint|gallery|studio (or omit --theme)');
   const receipt = await receiptSourceState(root);
   if (receipt.state !== 'fresh') return { error: fail('RECEIPT_STALE', `only verified projects are published; build receipt is ${receipt.state}`, { fix: 'iterx build --json (and iterx sim run --json), then retry', exit: EXIT.CHECK }) };
   const body = await readProjectFile(root, v.body, { json: false });
   if (!body.exists || !String(body.data ?? '').trim()) return usage(`${v.body} is missing or empty (it becomes the work description)`, 'write README.md or pass --body <file>');
   const inline = await scanMarkdownInlineImages(String(body.data), { rootDir: root, bodyPath: resolve(root, v.body) });
-  if (inline.error) return usage(inline.error, 'use existing .png/.jpg/.webp files inside the project root, or external https:// links');
+  if (inline.error) return usage(inline.error, inline.fix ?? 'use existing .png/.jpg/.webp files inside the project root, or external https:// links', inline.code ?? 'USAGE');
   const previewBody = inline.rewrite(() => '/api/v1/assets/00000000-0000-4000-8000-000000000000');
   if (previewBody.length > 30000) return usage('--body must be at most 30000 characters', 'shorten README.md or split detailed docs into project files');
   const cover = v.cover ? await readImage(root, v.cover) : null;
-  if (cover?.error) return usage(cover.error, 'pass a .png/.jpg/.webp inside the project');
+  if (cover?.error) return usage(cover.error, cover.fix ?? 'pass a .png/.jpg/.webp inside the project', cover.code ?? 'USAGE');
   let images = null;
   if (v.images !== undefined) {
     const rels = [...new Set(String(v.images).split(/[,，]/).map((s) => s.trim()).filter(Boolean))];
@@ -183,7 +187,7 @@ async function planPublish(ctx, v) {
     images = [];
     for (const rel of rels) {
       const img = await readImage(root, rel);
-      if (img.error) return usage(img.error, 'pass .png/.jpg/.webp files inside the project');
+      if (img.error) return usage(img.error, img.fix ?? 'pass .png/.jpg/.webp files inside the project', img.code ?? 'USAGE');
       images.push(img);
     }
   }
@@ -209,26 +213,35 @@ async function planPublish(ctx, v) {
   }
   const receiptErr = await checkStageVerificationReceipts(root, hasAssembly);
   if (receiptErr) return { error: receiptErr };
-  const deliveryErr = await checkDeliveryGateForPublish(ctx, root);
-  if (deliveryErr) return { error: deliveryErr };
+  const deliveryGate = await checkDeliveryGateForPublish(ctx, root);
+  if (!deliveryGate?.ok) return { error: deliveryGate };
+  const { starterProjectSummary, starterTemplateRequirements } = await import('../project/scaffold.mjs');
+  const starterDescriptions = starterTemplateRequirements();
   const explicitNotes = typeof v.notes === 'string' && v.notes.trim() ? v.notes : '';
   const manifestDesc = typeof manifest.description === 'string' ? manifest.description.trim() : '';
   let notes = explicitNotes || manifestDesc;
-  if (!explicitNotes && manifestDesc) {
-    const { starterProjectSummary, starterTemplateRequirements } = await import('../project/scaffold.mjs');
-    if (starterTemplateRequirements().includes(manifestDesc)) {
-      notes = starterProjectSummary(manifest.name, manifest.firmware?.boardId);
-      warnings.push({
-        code: 'STARTER_DESCRIPTION_FALLBACK',
-        message: `iterx.json description still contains a starter template placeholder; publishing version notes as ${JSON.stringify(notes)} instead`,
-        fix: 'pass --notes "<summary>" or update iterx.json description to describe this project',
-      });
-    }
+  if (!explicitNotes && manifestDesc && starterDescriptions.includes(manifestDesc)) {
+    notes = starterProjectSummary(manifest.name, manifest.firmware?.boardId);
+    warnings.push({
+      code: 'STARTER_DESCRIPTION_FALLBACK',
+      message: `iterx.json description still contains a starter template placeholder; publishing version notes as ${JSON.stringify(notes)} instead`,
+      fix: 'pass --notes "<summary>" or update iterx.json description to describe this project',
+    });
   }
+  const verificationSummary = projectVerificationSummary(root, deliveryGate.result);
+  const highlights = projectWorkHighlights(root, { manifest, snapshotFiles: snapshot.files, starterDescriptions });
+  const versionManifest = {
+    projectId: manifest.id,
+    license: v.license,
+    ...(manifest.firmware?.boardId ? { board: manifest.firmware.boardId } : {}),
+    ...(themeCheck.value ? { showcaseTheme: themeCheck.value } : {}),
+    ...(verificationSummary ? { verificationSummary } : {}),
+    ...(highlights ? { highlights } : {}),
+  };
   return {
     root, snapshot, cover, images, inline, attachments: attach.attachments, warnings, label: v.label || manifest.version || '1.0.0',
     work: { title: v.title || manifest.name, body: String(body.data), category: v.category, tags },
-    version: { notes, manifest: { projectId: manifest.id, license: v.license, ...(manifest.firmware?.boardId ? { board: manifest.firmware.boardId } : {}) } },
+    version: { notes, manifest: versionManifest },
   };
 }
 
@@ -248,7 +261,7 @@ async function publish(client, plan, workId, remember) {
     const digests = [snapshotSha, ...plan.attachments.map(({ sha256 }) => sha256)];
     const sameFiles = Array.isArray(existingVersion.files) && existingVersion.files.length === digests.length
       && existingVersion.files.every((file, index) => file.sha256 === digests[index]);
-    const sameManifest = Object.entries(plan.version.manifest).every(([key, value]) => existingVersion.manifest?.[key] === value);
+    const sameManifest = Object.entries(plan.version.manifest).every(([key, value]) => stableJsonEqual(existingVersion.manifest?.[key], value));
     if (!sameFiles || !sameManifest || existingVersion.notes !== plan.version.notes) {
       const error = new CommunityError('VERSION_DRAFT_CHANGED', `draft version ${plan.label} already contains different files or metadata`);
       error.fix = 'restore the exact draft inputs to resume it, or use a new --label for changed content';

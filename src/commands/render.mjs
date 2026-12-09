@@ -13,6 +13,7 @@ import { findProjectRoot, loadModel } from '../preview/model.mjs';
 import { layoutModel, renderSvg } from '../preview/layout.mjs';
 import { findAssetsDir, loadAssetIndex } from '../preview/assets.mjs';
 import { renderPcbViewSvg } from '../preview/pcb-svg.mjs';
+import { renderPcbViewPng, renderWiringPng } from '../preview/pcb-png.mjs';
 import { encodePngRgba, extractSimFramesFromProject } from '../preview/png-encoder.mjs';
 
 export const RENDER_VIEWS = Object.freeze([
@@ -27,14 +28,16 @@ export const RENDER_VIEWS = Object.freeze([
   'all-verify',
 ]);
 
+export const RENDER_FORMATS = Object.freeze(['svg', 'png', 'both']);
+
 const PCB_VIEWS = new Set(['pcb-top', 'pcb-bottom', 'pcb-drill', 'pcb-pinmap']);
 const HOST_3D_VIEWS = new Set(['assembly-pack', 'community-preview']);
 const RENDER_VISUALS_CHANNEL = 'project:render-verification-visuals';
 
 export const command = {
   name: 'render',
-  summary: 'Render deterministic verification visuals (wiring/PCB SVGs, lossless simulation frame PNGs, and host 3D renders) with SHA-256 visual-manifest.json',
-  usage: 'iterx render --out wiring.svg [--view wiring] [--json]\niterx render --view <wiring|pcb-top|pcb-bottom|pcb-drill|pcb-pinmap|sim-frames|assembly-pack|community-preview|all-verify> [--out-dir exports/verify] [--project <dir>] [--json]',
+  summary: 'Render deterministic verification visuals (wiring/PCB SVG or raster PNG, lossless simulation frame PNGs, and host 3D renders) with SHA-256 visual-manifest.json',
+  usage: 'iterx render --out wiring.svg|wiring.png [--view wiring] [--format svg|png] [--json]\niterx render --view <wiring|pcb-top|pcb-bottom|pcb-drill|pcb-pinmap|sim-frames|assembly-pack|community-preview|all-verify> [--format svg|png|both] [--out-dir exports/verify] [--project <dir>] [--json]',
 };
 
 function toPosixRel(root, absPath) {
@@ -147,6 +150,7 @@ export async function run(ctx) {
       options: {
         out: { type: 'string', short: 'o' },
         view: { type: 'string' },
+        format: { type: 'string' },
         'out-dir': { type: 'string' },
         project: { type: 'string' },
         json: { type: 'boolean' },
@@ -158,6 +162,21 @@ export async function run(ctx) {
     return fail('USAGE', e.message, { fix: command.usage, exit: EXIT.USAGE });
   }
 
+  const explicitFormat = values.format ? String(values.format).trim().toLowerCase() : null;
+  if (explicitFormat && !RENDER_FORMATS.includes(explicitFormat)) {
+    return fail('USAGE', `unknown --format "${values.format}" (expected: ${RENDER_FORMATS.join(', ')})`, {
+      fix: command.usage,
+      exit: EXIT.USAGE,
+    });
+  }
+  const format = explicitFormat ?? (values.out && /\.png$/i.test(values.out) ? 'png' : 'svg');
+  if (values.out && format === 'both') {
+    return fail('USAGE', '--format both requires --out-dir (cannot write both SVG and PNG to a single --out file)', {
+      fix: 'iterx render --view wiring,pcb-top --format both --out-dir exports/verify --json',
+      exit: EXIT.USAGE,
+    });
+  }
+
   const explicitView = values.view;
   const effectiveView = explicitView ?? 'wiring';
   const expanded = expandViews(effectiveView);
@@ -167,8 +186,8 @@ export async function run(ctx) {
 
   // Legacy single-file mode: `--out <file>` (with omitted --view or single wiring/pcb view and no --out-dir)
   if (!values.out && !values['out-dir'] && explicitView === undefined) {
-    return fail('USAGE', '--out <file.svg> or --view <name> is required', {
-      fix: 'iterx render --out wiring.svg  # or: iterx render --view all-verify --json',
+    return fail('USAGE', '--out <file.svg|file.png> or --view <name> is required', {
+      fix: 'iterx render --out wiring.svg  # or: iterx render --view all-verify --format png --json',
       exit: EXIT.USAGE,
     });
   }
@@ -176,7 +195,7 @@ export async function run(ctx) {
     return fail('USAGE', 'cannot combine --out and --out-dir', { fix: command.usage, exit: EXIT.USAGE });
   }
   if (values.out && (expanded.views.length > 1 || expanded.views[0] === 'sim-frames' || HOST_3D_VIEWS.has(expanded.views[0]))) {
-    return fail('USAGE', `--out only supports a single static SVG view; use --out-dir for "${effectiveView}"`, {
+    return fail('USAGE', `--out only supports a single static wiring/PCB view; use --out-dir for "${effectiveView}"`, {
       fix: `iterx render --view ${effectiveView} --out-dir exports/verify --json`,
       exit: EXIT.USAGE,
     });
@@ -190,14 +209,33 @@ export async function run(ctx) {
     });
   }
 
-  // Legacy single-file wiring.svg path (100% backward compatible response shape)
+  // Single-file wiring path (SVG legacy 100% backward compatible; PNG supported via --out *.png or --format png)
   if (values.out && expanded.views[0] === 'wiring') {
     const model = loadModel(root);
-    const svg = renderSvg(layoutModel(model, { assets: loadAssetIndex(findAssetsDir({ env: ctx.env })) }));
+    const layout = layoutModel(model, { assets: loadAssetIndex(findAssetsDir({ env: ctx.env })) });
     const out = resolve(ctx.cwd, values.out);
+    const warnings = model.issues.filter((i) => i.severity !== 'info').map((i) => ({ code: i.code, message: i.message, fix: 'iterx check' }));
+    if (format === 'png') {
+      const { png, width, height } = renderWiringPng(layout);
+      const fileEntry = writeVisualFile(root, out, png, { view: 'wiring', kind: 'image', width, height });
+      return ok({
+        out,
+        view: 'wiring',
+        format: 'png',
+        bytes: fileEntry.sizeBytes,
+        sha256: fileEntry.sha256,
+        width,
+        height,
+        components: model.components.length,
+        nets: model.nets.length,
+        issues: model.issues.length,
+        files: [fileEntry],
+        text: `wrote ${out} (wiring PNG ${width}x${height}, ${model.components.length} components, ${model.nets.length} nets)`,
+      }, warnings);
+    }
+    const svg = renderSvg(layout);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, svg);
-    const warnings = model.issues.filter((i) => i.severity !== 'info').map((i) => ({ code: i.code, message: i.message, fix: 'iterx check' }));
     return ok({
       out,
       view: 'wiring',
@@ -210,7 +248,7 @@ export async function run(ctx) {
     }, warnings);
   }
 
-  // Single PCB SVG to explicit --out
+  // Single PCB view to explicit --out (SVG or PNG)
   if (values.out && PCB_VIEWS.has(expanded.views[0])) {
     const board = readOptionalJsonSync(root, 'board/board.json');
     if (!board) {
@@ -221,8 +259,23 @@ export async function run(ctx) {
     }
     const selection = readOptionalJsonSync(root, 'docs/01-selection.json');
     const netlist = readOptionalJsonSync(root, 'board/netlist.json');
-    const { svg, width, height } = renderPcbViewSvg(board, expanded.views[0], { selection, netlist });
     const out = resolve(ctx.cwd, values.out);
+    if (format === 'png') {
+      const { png, width, height } = renderPcbViewPng(board, expanded.views[0], { selection, netlist });
+      const fileEntry = writeVisualFile(root, out, png, { view: expanded.views[0], kind: 'image', width, height });
+      return ok({
+        out,
+        view: expanded.views[0],
+        format: 'png',
+        bytes: fileEntry.sizeBytes,
+        sha256: fileEntry.sha256,
+        width,
+        height,
+        files: [fileEntry],
+        text: `wrote ${out} (${expanded.views[0]} PNG, ${width}x${height})`,
+      });
+    }
+    const { svg, width, height } = renderPcbViewSvg(board, expanded.views[0], { selection, netlist });
     const fileEntry = writeVisualFile(root, out, svg, { view: expanded.views[0], kind: 'svg', width, height });
     return ok({
       out,
@@ -245,19 +298,38 @@ export async function run(ctx) {
   const skipped = [];
   const warnings = [];
   const generatedAt = new Date().toISOString();
+  const emitSvg = format === 'svg' || format === 'both';
+  const emitPng = format === 'png' || format === 'both';
 
-  // 1. wiring SVG
+  // 1. wiring SVG and/or PNG
   if (expanded.views.includes('wiring')) {
     try {
       const model = loadModel(root);
-      const svg = renderSvg(layoutModel(model, { assets: loadAssetIndex(findAssetsDir({ env: ctx.env })) }));
-      files.push(
-        writeVisualFile(root, join(outDirAbs, 'wiring.svg'), svg, {
-          view: 'wiring',
-          kind: 'svg',
-          description: `Project wiring diagram (${model.components.length} components, ${model.nets.length} nets)`,
-        }),
-      );
+      const layout = layoutModel(model, { assets: loadAssetIndex(findAssetsDir({ env: ctx.env })) });
+      if (emitSvg) {
+        const svg = renderSvg(layout);
+        files.push(
+          writeVisualFile(root, join(outDirAbs, 'wiring.svg'), svg, {
+            view: 'wiring',
+            kind: 'svg',
+            width: layout.width,
+            height: layout.height,
+            description: `Project wiring diagram SVG (${model.components.length} components, ${model.nets.length} nets)`,
+          }),
+        );
+      }
+      if (emitPng) {
+        const { png, width, height } = renderWiringPng(layout);
+        files.push(
+          writeVisualFile(root, join(outDirAbs, 'wiring.png'), png, {
+            view: 'wiring',
+            kind: 'image',
+            width,
+            height,
+            description: `Project wiring diagram PNG (${model.components.length} components, ${model.nets.length} nets)`,
+          }),
+        );
+      }
       for (const issue of model.issues.filter((i) => i.severity !== 'info')) {
         warnings.push({ code: issue.code, message: issue.message, fix: 'iterx check' });
       }
@@ -278,16 +350,30 @@ export async function run(ctx) {
       const selection = readOptionalJsonSync(root, 'docs/01-selection.json');
       const netlist = readOptionalJsonSync(root, 'board/netlist.json');
       for (const v of requestedPcbViews) {
-        const { svg, width, height } = renderPcbViewSvg(board, v, { selection, netlist });
-        files.push(
-          writeVisualFile(root, join(outDirAbs, `${v}.svg`), svg, {
-            view: v,
-            kind: 'svg',
-            width,
-            height,
-            description: `Deterministic ${v} engineering visual check`,
-          }),
-        );
+        if (emitSvg) {
+          const { svg, width, height } = renderPcbViewSvg(board, v, { selection, netlist });
+          files.push(
+            writeVisualFile(root, join(outDirAbs, `${v}.svg`), svg, {
+              view: v,
+              kind: 'svg',
+              width,
+              height,
+              description: `Deterministic ${v} engineering visual check (SVG)`,
+            }),
+          );
+        }
+        if (emitPng) {
+          const { png, width, height } = renderPcbViewPng(board, v, { selection, netlist });
+          files.push(
+            writeVisualFile(root, join(outDirAbs, `${v}.png`), png, {
+              view: v,
+              kind: 'image',
+              width,
+              height,
+              description: `Deterministic ${v} engineering visual check (PNG, community-embeddable)`,
+            }),
+          );
+        }
       }
     }
   }

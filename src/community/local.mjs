@@ -50,12 +50,22 @@ export async function forgetWork(root, api, workId) {
   return true;
 }
 
+const SVG_UNSUPPORTED_FIX = 'community images must be .png, .jpg or .webp (SVG is blocked for XSS safety); run `iterx render --view pcb-top,pcb-bottom,wiring --format png --json` to export PNG images and reference the .png files instead';
+
 /**
  * 读一张图片：相对 dir 解析，扩展名决定 MIME，校验非空与 10 MB 上限并预计算 SHA-256。
- * @returns {Promise<{path:string,absPath:string,filename:string,type:string,bytes:Buffer,sha256:string}|{error:string}>}
+ * @returns {Promise<{path:string,absPath:string,filename:string,type:string,bytes:Buffer,sha256:string}|{error:string,code?:string,fix?:string}>}
  */
 export async function readImage(dir, rel) {
-  const type = IMAGE_TYPES[extname(rel).toLowerCase()];
+  const ext = extname(rel).toLowerCase();
+  if (ext === '.svg') {
+    return {
+      code: 'SVG_IMAGE_UNSUPPORTED',
+      error: `${rel}: SVG images cannot be uploaded to the community; export a PNG instead`,
+      fix: SVG_UNSUPPORTED_FIX,
+    };
+  }
+  const type = IMAGE_TYPES[ext];
   if (!type) return { error: `${rel}: images must be .png, .jpg or .webp` };
   const absPath = resolve(dir, rel);
   let bytes;
@@ -89,7 +99,15 @@ export async function scanMarkdownInlineImages(markdown, { rootDir, bodyPath }) 
     const title = m[6] ?? null;
     if (!rawTarget || NON_RELATIVE_TARGET.test(rawTarget)) continue;
     const cleanRel = rawTarget.split(/[?#]/)[0];
-    if (!IMAGE_TYPES[extname(cleanRel).toLowerCase()]) continue;
+    const ext = extname(cleanRel).toLowerCase();
+    if (ext === '.svg') {
+      return {
+        code: 'SVG_IMAGE_UNSUPPORTED',
+        error: `inline markdown image ${rawTarget}: SVG images cannot be uploaded to the community`,
+        fix: SVG_UNSUPPORTED_FIX,
+      };
+    }
+    if (!IMAGE_TYPES[ext]) continue;
     let absPath = resolve(bodyDir, cleanRel);
     let relToRoot = relative(root, absPath);
     if (!insideRoot(relToRoot))

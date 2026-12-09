@@ -178,6 +178,7 @@
 | `NOT_A_PROJECT_VERSION`、`VERSION_NOT_FOUND`、`DOWNLOAD_CORRUPT`、`SNAPSHOT_INVALID` | `iterx pull`：该版本不是 IterxAI 工程（历史 zip 或仅附件）或标签不存在，用 `iterx work show --work <id>` 看版本后换 `--version`；`DOWNLOAD_CORRUPT` 摘要不符，重试一次；`SNAPSHOT_INVALID` 是社区上的工程不合规（不安全路径、缺核心文件），告诉用户并联系原作者，不要手改后冒充导入 |
 | `SOURCE_UNAVAILABLE` | 告警：工程是从社区导入的（`docs/community-source.json`），但来源版本已被删除、下架或无权查看，这次作为没有“源于”标注的新作品发布。如实告诉用户；不要删改该文件来消告警 |
 | `TOO_MANY_IMAGES`、`WORK_HIDDEN` | `iterx work edit`：图库最多 6 张，先 `iterx work show` 看现有附件 id，用 `--images` 只留要的；作品被管理员下架时不能改，请用户联系社区管理员 |
+| `SVG_IMAGE_UNSUPPORTED` | `iterx publish` / `iterx work edit`：社区封面、图库与正文内嵌图出于 XSS 安全限制仅接受 `.png`/`.jpg`/`.webp`；请先运行 `iterx render --view wiring,pcb-top,pcb-bottom --format png --json` 导出高对比度栅格 PNG 并改用 `.png` 路径 |
 | `WORK_RESUBMITTED` | 告警：作品原本在待审核，社区不允许给待审核作品改内容或加版本；CLI 已撤回成草稿、更新封面/正文并加版本后重新提审。无需处理，等审核 |
 
 ## 账号（使用 iterx 必需）

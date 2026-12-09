@@ -39,7 +39,7 @@ const LIMITS = [
   [(f) => f.tags && (f.tags.length > 10 || f.tags.some((t) => t.length > 30)), '--tags takes up to 10 tags of at most 30 characters'],
 ];
 const list = (s) => [...new Set(String(s).split(/[,，]/).map((t) => t.trim()).filter(Boolean))];
-const usage = (m, fix) => fail('USAGE', m, { fix, exit: EXIT.USAGE });
+const usage = (m, fix, code = 'USAGE') => fail(code, m, { fix, exit: EXIT.USAGE });
 const imageEntry = ({ path, filename, bytes, sha256 }) => ({ path, filename, bytes: bytes.byteLength, sha256 });
 
 export async function run(ctx) {
@@ -148,7 +148,7 @@ async function planEdit(cwd, v) {
   if (body) {
     const rootDir = (await resolveProjectRoot(cwd)) ?? cwd;
     inline = await scanMarkdownInlineImages(body.text, { rootDir, bodyPath: resolve(cwd, v.body) });
-    if (inline.error) return { error: usage(inline.error, 'use existing .png/.jpg/.webp files inside the project root, or external https:// links') };
+    if (inline.error) return { error: usage(inline.error, inline.fix ?? 'use existing .png/.jpg/.webp files inside the project root, or external https:// links', inline.code ?? 'USAGE') };
   }
   const previewBody = inline ? inline.rewrite(() => '/api/v1/assets/00000000-0000-4000-8000-000000000000') : body?.text;
   const fields = { title: v.title, body: body?.text, category: v.category, tags: v.tags === undefined ? undefined : list(v.tags) };
@@ -158,7 +158,7 @@ async function planEdit(cwd, v) {
   const images = v.images === undefined ? undefined : await readRefs(cwd, v.images === 'none' ? [] : list(v.images));
   const add = await readRefs(cwd, list(v['add-images'] ?? ''));
   const broken = [cover, ...(images ?? []), ...add].find((ref) => ref?.error);
-  if (broken) return { error: usage(broken.error, 'pass .png/.jpg/.webp files or existing image asset ids (iterx work show)') };
+  if (broken) return { error: usage(broken.error, broken.fix ?? 'pass .png/.jpg/.webp files or existing image asset ids (iterx work show)', broken.code ?? 'USAGE') };
   return { fields, inline, cover, images, add };
 }
 
