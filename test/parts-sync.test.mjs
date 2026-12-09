@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS, readSearchSidecar, readGetSidecar } from '../src/parts/cloud.mjs';
+import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS, readSearchSidecar, readGetSidecar, memCacheSet } from '../src/parts/cloud.mjs';
+import { createSearcher } from '../src/parts/search.mjs';
 import { searchParts, getPart } from '../src/parts/service.mjs';
 import { run } from '../src/commands/parts.mjs';
 import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku } from './helpers/catalog-v5.mjs';
@@ -203,4 +204,63 @@ test('cloud get-index sidecar is written by sync, rebuilt from existing cacheFil
   writeFileSync(paths.cacheFile, JSON.stringify(raw));
   assert.equal(readGetSidecar(paths.getIndexFile, paths.cacheFile, { base: paths.base, lane: paths.lane }, 'api'), null);
   await assert.rejects(getPart({ env: e, id: 'oled-ssd1306', fetchImpl: cloud.fetch }), (err) => err.code === 'PART_NOT_FOUND');
+});
+
+test('IXS5 lazy V8 sidecar + TTL popularity refresh preserves search-index.json/.v8 and updates popularity cleanly', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG, { popularity: [{ ref: 'oled-ssd1306', users: 5 }] });
+  await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const paths = apiCachePaths(e);
+
+  // Warm IXS5 .v8 file from JSON sidecar, then evict in-process MEM_CACHE (4 dummy keys) so loadApiIndex hits lazy IXS5 .v8 from disk
+  readSearchSidecar(paths.searchIndexFile, paths.cacheFile, paths.popularityFile, { base: paths.base, lane: paths.lane });
+  assert.ok(existsSync(paths.searchV8File), 'IXS5 v8 sidecar created');
+  for (let i = 0; i < 4; i++) memCacheSet(`evict:pop-test:${i}`, { dummy: i });
+
+  const before = await loadApiIndex(e, { fetchImpl: cloud.fetch, searchOnly: true });
+  assert.equal(before.prebuiltIndex?._lazyV8, true, 'cold searchOnly hits lazy IXS5 v8 sidecar');
+  const sBefore = createSearcher(before)('SSD1306', { limit: 5 });
+  assert.equal(sBefore.hits.length, 1);
+  assert.equal(sBefore.hits[0].rec.id, 'oled-ssd1306');
+  assert.equal(sBefore.hits[0].pool.facts.popularity, 5);
+
+  // Advance past TTL and update backend popularity -> must NOT overwrite search-index.json with empty rows!
+  cloud.popularity = [{ ref: 'oled-ssd1306', users: 42 }, { ref: 'relay-1ch', users: 17 }];
+  const tLater = Date.now() + API_TTL_MS + 5000;
+  const refreshed = await loadApiIndex(e, { fetchImpl: cloud.fetch, searchOnly: true, now: tLater });
+  assert.equal(Boolean(refreshed.prebuiltIndex?._lazyV8), false, 'TTL refresh reloaded full search rows from JSON sidecar');
+  const diskJson = JSON.parse(readFileSync(paths.searchIndexFile, 'utf8'));
+  assert.ok(diskJson.rows.length >= 2 && diskJson.records.length >= 2, 'disk search-index.json must keep all rows/records after TTL popularity refresh');
+  const sRefreshed = createSearcher(refreshed)('SSD1306', { limit: 5 });
+  assert.equal(sRefreshed.hits.length, 1);
+  assert.equal(sRefreshed.hits[0].rec.id, 'oled-ssd1306');
+  assert.equal(sRefreshed.hits[0].pool.facts.popularity, 42, 'refreshed index carries updated popularity immediately');
+
+  // Second TTL refresh while non-lazy search base (with prebuiltIndex) is still in MEM_CACHE must rebuild prebuiltIndex + .v8
+  cloud.popularity = [{ ref: 'oled-ssd1306', users: 999 }];
+  const refreshed2 = await loadApiIndex(e, { fetchImpl: cloud.fetch, searchOnly: true, now: Date.now() + API_TTL_MS + 5000 });
+  const sRefreshed2 = createSearcher(refreshed2)('SSD1306', { limit: 5 });
+  assert.equal(sRefreshed2.hits.length, 1);
+  assert.equal(sRefreshed2.hits[0].pool.facts.popularity, 999, 'non-lazy base rebuilds prebuiltIndex with new popularity');
+
+  // Next cold search within TTL (evict MEM_CACHE) must hit the updated IXS5 .v8 sidecar with all parts and popularity=999
+  for (let i = 0; i < 4; i++) memCacheSet(`evict:pop-test2:${i}`, { dummy: i });
+  const afterCold = await loadApiIndex(e, { fetchImpl: cloud.fetch, searchOnly: true });
+  assert.equal(afterCold.prebuiltIndex?._lazyV8, true, 'subsequent cold search hits freshly rebuilt IXS5 v8 sidecar');
+  const sAfterCold = createSearcher(afterCold)('SSD1306', { limit: 5 });
+  assert.equal(sAfterCold.hits.length, 1);
+  assert.equal(sAfterCold.hits[0].rec.id, 'oled-ssd1306');
+  assert.equal(sAfterCold.hits[0].pool.facts.popularity, 999);
+
+  // If search-index.json is missing while lazy .v8 is in memory, TTL popularity refresh cleanly falls back to cacheFile
+  rmSync(paths.searchIndexFile);
+  for (let i = 0; i < 4; i++) memCacheSet(`evict:pop-test3:${i}`, { dummy: i });
+  const v8Only = await loadApiIndex(e, { fetchImpl: cloud.fetch, searchOnly: true });
+  assert.equal(v8Only.prebuiltIndex?._lazyV8, true);
+  cloud.popularity = [{ ref: 'oled-ssd1306', users: 12345 }];
+  const recovered = await loadApiIndex(e, { fetchImpl: cloud.fetch, searchOnly: true, now: Date.now() + API_TTL_MS + 10000 });
+  assert.ok(existsSync(paths.searchIndexFile), 'fallback to cacheFile restores search-index.json');
+  const sRecovered = createSearcher(recovered)('SSD1306', { limit: 5 });
+  assert.equal(sRecovered.hits.length, 1);
+  assert.equal(sRecovered.hits[0].pool.facts.popularity, 12345);
 });

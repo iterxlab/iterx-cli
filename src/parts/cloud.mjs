@@ -1356,7 +1356,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
           lane: p.lane,
           projectionRev: CATALOG_V5_PROJECTION_REV,
         };
-        if (!sidecar.popularityApplied) {
+        if (!sidecar.popularityApplied && !sidecar.prebuiltIndex?._lazyV8 && base.rows.length > 0 && base.records.length > 0) {
           writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
         }
         memCacheSet(`api:search:${p.cacheFile}:${cacheSig}:${popSig}`, base);
@@ -1407,18 +1407,70 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
         const release = await fetchRelease(env, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, budgetMs) });
         await refreshPopularity(env, p, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, budgetMs) });
         const newPopSig = fileStatSig(p.popularityFile).sig;
-        if (newPopSig !== popSig && base.rows) {
-          // 常用度刚刷新：只对当前行重挂 usage，免重解析主缓存
-          const pop = readPopularity(p);
-          const rows = withUsage(base.rows, pop);
-          base = base.entries
-            ? indexOf({ ...base, rows }, { fetchedAt: base.fetchedAt, lane: base.lane, projectionRev: base.projectionRev }, pop)
-            : { ...base, rows, ...(base.lookup ? { lookup: buildRowLookup(rows, 'api') } : {}) };
-          if (cacheSig !== '0:0') {
-            const tag = base.entries ? 'full' : (base.lookup ? 'lazy' : 'search');
-            memCacheSet(`api:${tag}:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
-            if (base.records && !base.lookup) {
-              writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+        if (newPopSig !== popSig) {
+          if (base.prebuiltIndex?._lazyV8) {
+            // 懒加载 IXS5 索引只持空占位 rows/records，严禁写回空 sidecar：从 JSON sidecar 重载并重挂新常用度与重建 .v8，缺失时回落主缓存。
+            const reloaded = readSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, { base: p.base, lane: p.lane });
+            if (reloaded) {
+              base = {
+                rows: reloaded.rows,
+                records: reloaded.records,
+                prebuiltIndex: reloaded.prebuiltIndex,
+                manifestSha256: reloaded.manifestSha256,
+                counts: reloaded.counts,
+                fetchedAt: reloaded.fetchedAt,
+                lane: p.lane,
+                projectionRev: CATALOG_V5_PROJECTION_REV,
+              };
+              if (cacheSig !== '0:0') {
+                if (!reloaded.popularityApplied && !reloaded.prebuiltIndex?._lazyV8 && base.rows.length > 0 && base.records.length > 0) {
+                  writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                }
+                memCacheSet(`api:search:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
+              }
+            } else {
+              const raw = readCacheRaw(p);
+              if (raw?.cache) {
+                const pop = readPopularity(p);
+                const full = indexOf(raw.cache, { fetchedAt: raw.cache.fetchedAt, lane: raw.cache.lane, projectionRev: raw.cache.projectionRev }, pop);
+                base = full;
+                if (cacheSig !== '0:0') {
+                  memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${newPopSig}`, full);
+                  if (full.rows.length > 0 && full.records.length > 0) {
+                    writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
+                  }
+                }
+              }
+            }
+          } else if (Array.isArray(base.rows) && base.rows.length > 0) {
+            // 常用度刚刷新：只对当前行重挂 usage，免重解析主缓存；同步重建过期的 prebuiltIndex 与 .v8。
+            const pop = readPopularity(p);
+            const rows = withUsage(base.rows, pop);
+            if (base.entries) {
+              base = indexOf({ ...base, rows }, { fetchedAt: base.fetchedAt, lane: base.lane, projectionRev: base.projectionRev }, pop);
+            } else {
+              const { prebuiltIndex: prevPrebuilt, ...restBase } = base;
+              let nextPrebuilt;
+              if (prevPrebuilt) {
+                const { buildCatalogSelectionIndex } = getCliCoreSync();
+                nextPrebuilt = buildCatalogSelectionIndex(rows);
+                if (cacheSig !== '0:0' && Array.isArray(base.records) && base.records.length > 0) {
+                  writeSearchV8Sidecar(v8SidecarPath(p.searchIndexFile), fileStatSig(p.cacheFile), fileStatSig(p.popularityFile), nextPrebuilt, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                }
+              }
+              base = {
+                ...restBase,
+                rows,
+                ...(nextPrebuilt ? { prebuiltIndex: nextPrebuilt } : {}),
+                ...(base.lookup ? { lookup: buildRowLookup(rows, 'api') } : {}),
+              };
+            }
+            if (cacheSig !== '0:0') {
+              const tag = base.entries ? 'full' : (base.lookup ? 'lazy' : 'search');
+              memCacheSet(`api:${tag}:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
+              if (base.records?.length > 0 && !base.lookup) {
+                writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+              }
             }
           }
         }

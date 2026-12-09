@@ -100,7 +100,7 @@ export function loadBundleIndex(env, dir, { refresh = false, searchOnly = false,
       const sidecar = readSearchSidecar(sidecarPath, file, apiPaths.popularityFile, { dir, etag, manifestSha256 });
       if (sidecar) {
         const res = { rows: sidecar.rows, records: sidecar.records, prebuiltIndex: sidecar.prebuiltIndex, manifestSha256: sidecar.manifestSha256, counts: sidecar.counts, fetchedAt: sidecar.fetchedAt };
-        if (!sidecar.popularityApplied) {
+        if (!sidecar.popularityApplied && !sidecar.prebuiltIndex?._lazyV8 && res.rows.length > 0 && res.records.length > 0) {
           writeSearchSidecar(sidecarPath, file, apiPaths.popularityFile, res.rows, res.records, { dir, etag, manifestSha256, counts: res.counts, fetchedAt: res.fetchedAt });
         }
         memCacheSet(`bundle:search:${file}:${cacheSig}:${popSig}:${etag}`, res);
