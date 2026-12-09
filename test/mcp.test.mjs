@@ -519,10 +519,37 @@ test('delivery_ai_prepare MCP tool projects onto `iterx deliver ai-prepare` for 
   assert.equal((await callTool('delivery_ai_prepare', { target: 'bogus' }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
 });
 
-test('TOOLS registry has unique names and exact expected count (51)', () => {
+test('render_verification_visuals & verify_project(target="all") project onto CLI flags correctly', async () => {
+  const seenRender = [];
+  const seenVerify = [];
+  const load = fakeLoad({
+    render: { run: async (ctx) => { seenRender.push(ctx.argv); return { ok: true, status: 'ok', data: { files: [] }, error: null, warnings: [] }; } },
+    verify: { run: async (ctx) => { seenVerify.push(ctx.argv); return { ok: true, status: 'ok', data: { target: 'all', passed: true, stages: [], blockers: [] }, error: null, warnings: [] }; } },
+  });
+
+  const r1 = await callTool('render_verification_visuals', {
+    projectPath: '/tmp/p',
+    views: ['pcb-top', 'pcb-drill'],
+    outDir: 'exports/verify',
+  }, { env: AUTH, load });
+  assert.equal(r1.isError, false, JSON.stringify(r1.structuredContent));
+  assert.deepEqual(seenRender.at(-1), ['--view=pcb-top,pcb-drill', '--out-dir=exports/verify', '--json']);
+
+  const r2 = await callTool('verify_project', {
+    projectPath: '/tmp/p',
+    target: 'all',
+    renderVisuals: false,
+    timeout: '5m',
+  }, { env: AUTH, load });
+  assert.equal(r2.isError, false, JSON.stringify(r2.structuredContent));
+  assert.deepEqual(seenVerify.at(-1), ['--render-visuals=false', '--timeout=5m', '--json', '--', 'all']);
+});
+
+test('TOOLS registry has unique names and exact expected count (52)', () => {
   const names = TOOLS.map((t) => t.name);
   assert.equal(new Set(names).size, names.length, 'duplicate MCP tool names');
-  assert.equal(TOOLS.length, 51);
+  assert.equal(TOOLS.length, 52);
+  assert.ok(names.includes('render_verification_visuals'), 'render_verification_visuals MCP tool must be registered');
   assert.ok(names.includes('delivery_check'), 'delivery_check MCP tool must be registered');
   assert.ok(names.includes('delivery_ai_prepare'), 'delivery_ai_prepare MCP tool must be registered');
   assert.ok(names.includes('delivery_ai_verify'), 'delivery_ai_verify MCP tool must be registered');

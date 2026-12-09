@@ -219,14 +219,16 @@ export const COMMAND_HELP = {
   },
   verify: {
     options: [
-      ['<target>', 'firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)'],
+      ['<target>', 'all (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)'],
       ['--require-simulation-change <bool>', 'simulation: omitted/true = behaviour verification; false = run-only (at most partial)'],
       ['--trial', 'simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; writes no official receipt and does not touch .iterx/verification-repeat-failures.json'],
       ['--test-ids <id,...>', 'simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)'],
+      ['--render-visuals <bool>', 'all only: true (default) runs `iterx render --view all-verify` before `deliver check`; false skips visual rendering'],
       ['--project <dir>', 'project directory (default: the project containing the cwd)'],
       ['--timeout <d>', 'wait limit (default 21m: the host allows verification 20 minutes); when it runs out the host cancels the verification'],
     ],
     examples: [
+      ['iterx verify all --json', 'full formal acceptance chain (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) with unified stages/visualManifest/blockers summary'],
       ['iterx verify firmware --json', 'consistency + real compile, the stage receipt for firmware'],
       ['iterx verify simulation --json', 'compile + interactive simulation against the requirement (behaviour evidence)'],
       ['iterx verify simulation --trial --test-ids increment-count --json', 'non-receipt trial run for selected simulationTests IDs (no repeat-failure penalty)'],
@@ -234,12 +236,12 @@ export const COMMAND_HELP = {
       ['iterx verify project --json', 'whole-project consistency check (same as iterx check)'],
     ],
     notes: [
-      'Exit 0 = passed (or trial completed); 4 = failed / blocked / partial / unverifiable (error.code PROJECT_VERIFICATION_*; data.report is the full desktop receipt). unverifiable is not a pass and not a failure: tell the user which checks cannot be verified and why.',
+      'Exit 0 = passed (or trial completed); 4 = failed / blocked / partial / unverifiable (error.code PROJECT_VERIFICATION_* or VERIFY_ALL_BLOCKED; data.report / data.blockers carries the full receipt). unverifiable is not a pass and not a failure: tell the user which checks cannot be verified and why.',
       'Runs headless in the desktop engine (same implementation and receipts as the desktop AI verify_iterx_project, including assembly): desktop app open with bridge feature project.verify-report → the desktop; desktop closed → the IterxAI runtime (IPC project:verify, installed/started on demand; per-check progress on stderr).',
       '--trial routes through desktop/runtime workspace IPC (project:trial-simulation), writes no receipt, and never mutates the repeat-failure ledger; cannot be combined with --require-simulation-change.',
       '--timeout cancels the verification on the host (VERIFY_TIMEOUT, exit 3).',
     ],
-    related: ['sim', 'check', 'board', 'assembly'],
+    related: ['sim', 'check', 'board', 'assembly', 'render', 'deliver'],
   },
   'dev-verify': {
     options: [
@@ -327,11 +329,22 @@ export const COMMAND_HELP = {
   },
   render: {
     options: [
-      ['--out, -o <file>', 'SVG output path'],
-      ['--view <name>', 'wiring (default)'],
+      ['--out, -o <file>', 'single static SVG output path (wiring or single PCB view)'],
+      ['--view <name[,...]>', 'wiring | pcb-top | pcb-bottom | pcb-drill | pcb-pinmap | sim-frames | assembly-pack | community-preview | all-verify'],
+      ['--out-dir <dir>', 'output directory for multi-view visual pack and visual-manifest.json (default: exports/verify)'],
+      ['--project <dir>', 'project directory (default: the project containing the cwd)'],
     ],
-    examples: [['iterx render --out wiring.svg', 'deterministic wiring diagram to attach or compare']],
-    related: ['preview'],
+    examples: [
+      ['iterx render --out wiring.svg', 'deterministic wiring diagram to attach or compare'],
+      ['iterx render --view all-verify --json', 'generate full verification visuals + exports/verify/visual-manifest.json with SHA-256 hashes'],
+      ['iterx render --view pcb-top,pcb-bottom,pcb-drill,pcb-pinmap --out-dir exports/verify --json', 'render high-contrast PCB inspection SVGs with Pin1 markers and drill callouts'],
+    ],
+    notes: [
+      'All generated visuals carry exact SHA-256 hashes in exports/verify/visual-manifest.json for multimodal visual verification and tamper-proof `iterx deliver ai-verify` evidence.',
+      'sim-frames encodes lossless PNGs strictly from real recorded display pixel frames (never fabricates frames when none exist).',
+      'assembly-pack and community-preview invoke desktop/runtime IPC `project:render-verification-visuals` and fail honestly with HOST_RENDER_UNAVAILABLE (exit 3) when explicitly requested without an available host.',
+    ],
+    related: ['preview', 'verify', 'deliver'],
   },
   board: {
     options: [

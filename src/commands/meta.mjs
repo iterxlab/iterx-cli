@@ -122,8 +122,8 @@ export const COMMAND_META = Object.freeze({
   },
   "verify": {
     "name": "verify",
-    "summary": "Formal stage verification by the IterxAI desktop engine (verify_iterx_project): consistency, compile, simulation, DRC, cost — receipts and evidence come from the desktop app or the headless IterxAI runtime",
-    "usage": "iterx verify <target> [--require-simulation-change true|false] [--trial] [--test-ids <id,...>] [--project <dir>] [--timeout 20m] [--json]\n  target   firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)\n  --require-simulation-change  simulation: omitted/true = behaviour verification; false = run-only check (result at most partial)\n  --trial        simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; does not overwrite official receipt or trigger repeat-failure lockouts\n  --test-ids     simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)\nexit codes: 0 passed / trial completed, 2 bad target or arguments, 3 desktop/runtime not available, 4 not passed (failed / blocked / partial / unverifiable)\nrouting: formal verify → desktop app online (bridge project.verify-report) or IterxAI runtime (IPC project:verify), writing .iterx/verification/<target>.json; --trial → desktop/runtime workspace IPC (project:trial-simulation), writing no receipt"
+    "summary": "Formal stage verification (or full-chain `verify all` + visual pack + delivery gate) by the IterxAI desktop engine (verify_iterx_project): consistency, compile, simulation, DRC, assembly, visuals, delivery",
+    "usage": "iterx verify <target> [--require-simulation-change true|false] [--trial] [--test-ids <id,...>] [--render-visuals true|false] [--project <dir>] [--timeout 20m] [--json]\n  target   all (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)\n  --require-simulation-change  simulation: omitted/true = behaviour verification; false = run-only check (result at most partial)\n  --trial           simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; does not overwrite official receipt or trigger repeat-failure lockouts\n  --test-ids        simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)\n  --render-visuals  all only: true (default) runs `iterx render --view all-verify` before `deliver check`; false skips visual rendering\nexit codes: 0 passed / trial completed, 2 bad target or arguments, 3 desktop/runtime not available, 4 not passed (failed / blocked / partial / unverifiable)\nrouting: formal verify → desktop app online (bridge project.verify-report) or IterxAI runtime (IPC project:verify), writing .iterx/verification/<target>.json; --trial → desktop/runtime workspace IPC (project:trial-simulation), writing no receipt"
   },
   "dev-verify": {
     "name": "dev-verify",
@@ -147,8 +147,8 @@ export const COMMAND_META = Object.freeze({
   },
   "render": {
     "name": "render",
-    "summary": "Render the project wiring to a deterministic static SVG",
-    "usage": "iterx render --out wiring.svg [--view wiring] [--json]"
+    "summary": "Render deterministic verification visuals (wiring/PCB SVGs, lossless simulation frame PNGs, and host 3D renders) with SHA-256 visual-manifest.json",
+    "usage": "iterx render --out wiring.svg [--view wiring] [--json]\niterx render --view <wiring|pcb-top|pcb-bottom|pcb-drill|pcb-pinmap|sim-frames|assembly-pack|community-preview|all-verify> [--out-dir exports/verify] [--project <dir>] [--json]"
   },
   "board": {
     "name": "board",
