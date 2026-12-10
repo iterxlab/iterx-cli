@@ -7,7 +7,7 @@
 import { parseArgs } from 'node:util';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { createHash } from 'node:crypto';
+import { hash as cryptoHash } from 'node:crypto';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { findProjectRoot, loadModel } from '../preview/model.mjs';
 import { layoutModel, renderSvg } from '../preview/layout.mjs';
@@ -45,7 +45,7 @@ function toPosixRel(root, absPath) {
 }
 
 function sha256Buffer(buf) {
-  return createHash('sha256').update(buf).digest('hex');
+  return cryptoHash('sha256', buf, 'hex');
 }
 
 function readOptionalJsonSync(root, rel) {
@@ -211,7 +211,7 @@ export async function run(ctx) {
 
   // Single-file wiring path (SVG legacy 100% backward compatible; PNG supported via --out *.png or --format png)
   if (values.out && expanded.views[0] === 'wiring') {
-    const model = loadModel(root);
+    const model = loadModel(root, { includeSim: false });
     const layout = layoutModel(model, { assets: loadAssetIndex(findAssetsDir({ env: ctx.env })) });
     const out = resolve(ctx.cwd, values.out);
     const warnings = model.issues.filter((i) => i.severity !== 'info').map((i) => ({ code: i.code, message: i.message, fix: 'iterx check' }));
@@ -304,7 +304,7 @@ export async function run(ctx) {
   // 1. wiring SVG and/or PNG
   if (expanded.views.includes('wiring')) {
     try {
-      const model = loadModel(root);
+      const model = loadModel(root, { includeSim: false });
       const layout = layoutModel(model, { assets: loadAssetIndex(findAssetsDir({ env: ctx.env })) });
       if (emitSvg) {
         const svg = renderSvg(layout);

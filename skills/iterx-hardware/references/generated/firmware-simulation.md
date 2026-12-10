@@ -21,6 +21,8 @@ description: 在 IterxAI 中写固件、选固件目标、编译、做软件仿�
 
 新写显示驱动需要选库时，优先用主流库（单色 OLED 用 U8g2 或 Adafruit SSD1306，ST7735/ST7789 用 Adafruit 库）。按内存选用法：Uno/Nano 只有 2KB RAM，U8g2 用页模式或 U8x8，不用全缓冲；ESP32 系可用全缓冲。页模式必须发送每一页，只调用一次 `clearBuffer()`/`sendBuffer()` 不代表全屏已发送；分页绘制期间继续采样按键和服务时钟。验收检查文字区域与实际画面，不能只凭整帧摘要变化宣称完整显示。
 
+带屏查 `exports/verify/sim-frames/` 真帧 PNG 防黑屏/镜像/截断；ESP32 仅输入脚（34/35/36/39）禁输出/上下拉，Wi-Fi/BLE 时禁读 ADC2。
+
 ESP32 族与 RP2040 上经 Adafruit GFX 或 U8g2 画的字有库级文字记录，像素覆盖后的可见性仍读实际区域；U8x8、`GFXcanvas`、手写字模、RP2040 的 TFT_eSPI 没有（`TEXT_UNOBSERVABLE`），AVR 不提供库文字探针。HD44780 是否提供 `display_text` 以本次运行合同为准，不按主控族一概判不可观测。
 
 联网项目的配网方式见 `project-delivery.md` 第 4 步；交付说明写出怎么重新配网。仿真按已配网处理；固件开的热点由虚拟手机连上，网页用 http-request 验证。

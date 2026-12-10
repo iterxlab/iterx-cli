@@ -10,7 +10,7 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { hash as cryptoHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { enableCompileCache } from 'node:module';
 import { constants, homedir } from 'node:os';
@@ -51,7 +51,7 @@ function hasFreshAuthCache(env) {
     const raw = JSON.parse(readFileSync(join(home, 'auth-check.json'), 'utf8'));
     const entry = raw?.checks?.[here] ?? (raw?.apiBase === here ? raw : null);
     if (!entry || entry.revoked) return false;
-    const hash = createHash('sha256').update(String(token)).digest('hex');
+    const hash = cryptoHash('sha256', String(token), 'hex');
     if (entry.tokenHash !== hash) return false;
     const t = entry.validatedAt ? Date.parse(entry.validatedAt) : NaN;
     return Number.isFinite(t) && t <= now + 5 * 60_000 && now - t < REVALIDATE_MS;
@@ -69,7 +69,7 @@ function hasFreshCatalogCache(env, sourceFlag) {
     const home = env.ITERX_HOME || join(env.HOME || homedir(), '.iterx');
     const b = (env.ITERX_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, '');
     const base = /\/api$/.test(b) ? b : `${b}/api`;
-    const h = createHash('sha256').update(base).digest('hex').slice(0, 12);
+    const h = cryptoHash('sha256', base, 'hex').slice(0, 12);
     const dir = join(home, 'cache');
     if (!existsSync(join(dir, `parts-v5-${h}.json`))) return false;
     const checkedAt = Date.parse(readFileSync(join(dir, `parts-v5-${h}.checked`), 'utf8').trim());

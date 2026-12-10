@@ -88,4 +88,6 @@ description: 用户要做一个完整项目（含“做一个X”一句话请求
 
 ## 最终交付前强阻断确认层
 
+- **验收 SOP（S0–S6）**：交付/发布须过 S0 边界、S1 实物图反核排针与 JST 极性、S2 电气核算、S3 仿真真帧 PNG、S4 PCB 视图与孔环、S5 3D 剖面/零干涉、S6 七项全过与 `community-preview.json`。
+
 - 仅在准备进入最终交付（下单打板、采购元件或导出整机交付包 ZIP）前生效，不阻塞前置设计迭代。准备最终交付前必须先运行 `iterx deliver check --json` 核对 7 项清单与板级三项风险的双轨状态（`human` 与 `ai` 独立记录），任一项硬失败或未确认都会阻断交付。AI 禁止直接改写 `design/delivery-checklist.json` 或伪造用户执行 `iterx deliver confirm`；硬失败项必须先修设计，人工确认须由用户本人执行 `iterx deliver confirm` 或在桌面交付页完成，AI 查证后只能经 `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）向独立 `cli-ai` 轨提交带证据与指纹的 `passed`/`failed` 判定。

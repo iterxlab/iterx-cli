@@ -12,7 +12,7 @@
  * 坏掉的 credentials.json 报 credentials_corrupt。localLoginStatus()（doctor / whoami --offline）与关卡用同一套判定。
  * 失败统一 LOGIN_REQUIRED（退出码 3，fix `iterx login`）。
  */
-import { createHash } from 'node:crypto';
+import { hash as cryptoHash } from 'node:crypto';
 import { resolveToken, apiBase, apiUrl, readAuthCheck, updateAuthCheck, authCheckPath, iterxHome } from './config.mjs';
 import { ok, fail, EXIT } from './output.mjs';
 
@@ -125,7 +125,7 @@ export const tokenHash = (token) => {
   const s = String(token);
   if (s === lastHashToken) return lastHashDigest;
   lastHashToken = s;
-  lastHashDigest = createHash('sha256').update(s).digest('hex');
+  lastHashDigest = cryptoHash('sha256', s, 'hex');
   return lastHashDigest;
 };
 

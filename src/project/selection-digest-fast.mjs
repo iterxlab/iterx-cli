@@ -16,10 +16,13 @@ function canonicalJson(v) {
   return JSON.stringify(v) ?? 'null';
 }
 
+const UTF8_ENC = new TextEncoder();
+
 function fnv1a64(value) {
   let hash = 0xcbf29ce484222325n;
-  for (const byte of new TextEncoder().encode(value)) {
-    hash ^= BigInt(byte);
+  const bytes = UTF8_ENC.encode(value);
+  for (let i = 0; i < bytes.length; i += 1) {
+    hash ^= BigInt(bytes[i]);
     hash = BigInt.asUintN(64, hash * 0x100000001b3n);
   }
   return hash.toString(16).padStart(16, '0');
@@ -122,11 +125,9 @@ export function trySelectionConnectionSourceDigestFast(doc) {
     }
   }
 
-  const cmpItem = (a, b) => canonicalJson(a).localeCompare(canonicalJson(b), 'en-US');
+  const keyedItems = projected.map((item) => ({ item, key: canonicalJson(item) }));
+  keyedItems.sort((a, b) => a.key.localeCompare(b.key, 'en-US'));
   const cmpLib = (a, b) => `${a.name}\0${a.version ?? ''}`.localeCompare(`${b.name}\0${b.version ?? ''}`, 'en-US');
-  const canonical = canonicalJson({
-    items: [...projected].sort(cmpItem),
-    libraries: [...libraries].sort(cmpLib),
-  });
+  const canonical = `{"items":[${keyedItems.map((x) => x.key).join(',')}],"libraries":${canonicalJson([...libraries].sort(cmpLib))}}`;
   return `fnv1a64:${fnv1a64(canonical)}`;
 }

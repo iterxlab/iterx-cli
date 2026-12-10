@@ -22,7 +22,8 @@
 6. **外部动作要当场授权**：上传、购买、付款、真实加工、烧录和机器动作需要当前用户明确授权并经执行工具确认；本地文件、编译、软件仿真和端点探测不等于外部授权。（工具审批卡与确认卡，烧录单独审批）
 7. **联网**：环境不能联网时不假装查过，如实记为资料缺口。（环境自身的联网权限）
 8. **只动当前项目**：canonical 项目文件只经 `iterx project write`（新建或整份写入，一次提交多个文件即一个原子事务）、`iterx project patch`（小范围修改，含 JSON 精确编辑）或 `iterx project delete` 的项目事务采用，不得用 Shell 或直接改文件绕过事务；只在当前项目目录内读取定点证据，不遍历父目录、同级项目或 IterxAI 应用源码来猜字段、找样例或复制历史产物。（项目事务与路径策略 `DERIVED_PATH_READONLY`）
-9. **电气安全**：每条供电路径的最高实际电压、负载额定、驱动模块输入输出范围与持续/堵转电流都要闭合，锂电池不经充电/保护直接带负载是错误；核对方法见 `hardware-design.md`“电气闭环”。（成板电气检查 `ERC_VOLTAGE`、`ERC_LITHIUM_BATTERY_UNPROTECTED`）
+9. **电气安全**：每条供电路径的最高实际电压、负载额定、驱动模块输入输出范围、LDO 压差热耗与持续/堵转电流都要闭合，锂电池不经充电/保护直接带负载、5V 输出直连非 5V 容忍 3.3V 引脚、ESP32 占用 Flash/PSRAM 专用脚或仅输入脚做输出/上拉均为硬错误；核对方法见 `hardware-design.md`“电气闭环”。（成板电气检查 `ERC_VOLTAGE`、`ERC_LITHIUM_BATTERY_UNPROTECTED`、`ERC_LOGIC_LEVEL_OVER_VOLTAGE`、`ERC_LDO_THERMAL_OVERLOAD`、`ERC_CHIP_FLASH_PSRAM_PIN_CONFLICT`）
+10. **第一性原理零信任元件库与原始视觉核验**：不默认信任元件库针序、排针朝向、封装或电池极性，交付与发布前必须按 `project-delivery.md` 的硬件验收 SOP（S0–S6）核查真实原始图片（实物照片、仿真真帧 PNG、PCB 工程图、3D 多视角/爆炸/XYZ 剖面图与社区 3D 预览）并提交带磁盘 SHA-256 的证据，严禁拿衍生 JSON 循环自证；实物图与元件库不符须先修设计，且最终交付清单全部通过、含 3D 装配时 `design/community-preview.json` 有效且未过期才允许导出或发布社区。（`AI_VISUAL_EVIDENCE_REQUIRED`、`AI_CIRCULAR_EVIDENCE_FORBIDDEN`、`AI_PIN_CATALOG_MISMATCH`、`COMMUNITY_PREVIEW_MISSING`、`COMMUNITY_PREVIEW_STALE`）
 
 ## 工作方式
 

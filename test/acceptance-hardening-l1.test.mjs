@@ -177,3 +177,23 @@ test('PR-L1: offline evaluation hard-blocks superseded footprints even when unve
     cleanDir(root);
   }
 });
+
+test('PR-L1+C1: missing simulation receipt hard-blocks physical-simulation and cannot be bypassed via human confirm', async () => {
+  const root = createProject({ withSimulationVerified: false });
+  try {
+    const initial = await deliver(root, ['check']);
+    const simItem = initial.data.report.items.find((i) => i.id === 'physical-simulation');
+    assert.equal(simItem.canConfirm, false);
+    const attempt = await deliver(root, [
+      'confirm',
+      '--item', 'physical-simulation',
+      '--fingerprint', initial.data.deliveryFingerprint,
+      '--note', 'attempt to bypass missing simulation receipt',
+    ]);
+    assert.equal(attempt.ok, false);
+    assert.equal(attempt.exitCode, 4);
+    assert.equal(attempt.error.code, 'DELIVERY_ITEM_NOT_CONFIRMABLE');
+  } finally {
+    cleanDir(root);
+  }
+});

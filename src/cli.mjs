@@ -14,6 +14,7 @@ import { ok, fail, render, exitCodeOf, EXIT } from './core/output.mjs';
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const OFF_AUTO_FEEDBACK_RE = /^(0|false|off|no)$/i;
 const NOT_TOOL_FAILURE_FAST = new Set(['USAGE', 'INVALID_ARGUMENTS', 'LOGIN_REQUIRED', 'UNKNOWN_COMMAND', 'UNKNOWN_TOOL', 'BUILD_FAILED', 'PROJECT_NOT_FOUND', 'PROJECT_EXISTS', 'SCENARIO_INVALID', 'SCENARIO_OUTSIDE_PROJECT']);
+const TOOL_FAILURE_CODE_RE = /INTERNAL|UNAVAILABLE|TIMEOUT|TIMED_OUT|CRASH|WRITE_FAILED|LOAD_FAILED|FAILED$/;
 let autoFeedbackLoaded = false;
 
 /** 仅当自动留言模块尚未加载时快速判断本次结局是否可能触发信号或连败计数，避免常规成功命令每轮加载 feedback/auto + report 与读盘。 */
@@ -24,12 +25,14 @@ function mayTriggerAutoFeedback(name, result, env) {
   const flag = env.ITERX_AUTO_FEEDBACK;
   if (flag !== undefined && flag !== '' && OFF_AUTO_FEEDBACK_RE.test(String(flag).trim())) return false;
   if (result.ok) {
-    return name === 'parts' && Boolean(result.data && typeof result.data === 'object' && ('total' in result.data || 'count' in result.data) && (result.data.partial === true || result.data.count === 0));
+    return name === 'parts' && Boolean(result.data && typeof result.data === 'object' && 'query' in result.data && ('total' in result.data || 'count' in result.data) && (result.data.partial === true || result.data.count === 0));
   }
+  if (!result.error) return false;
   if (name === 'create' || name === 'sim') return true;
-  const code = typeof result.error?.code === 'string' ? result.error.code.trim() : '';
-  if (!code || NOT_TOOL_FAILURE_FAST.has(code)) return false;
-  return result.exitCode !== EXIT.USAGE && result.exitCode !== EXIT.CHECK;
+  const code = typeof result.error.code === 'string' ? result.error.code.trim() : '';
+  if (NOT_TOOL_FAILURE_FAST.has(code)) return false;
+  if (result.exitCode === EXIT.USAGE || result.exitCode === EXIT.CHECK) return false;
+  return result.exitCode === EXIT.ENV || TOOL_FAILURE_CODE_RE.test(code);
 }
 
 let jsonGuardDepth = 0;
@@ -166,6 +169,8 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     const { evanFace } = await import('./core/evan.mjs');
     io.stdout.write(evanFace('hello', io.stdout) + renderCommandHelp(data)); return 0;
   }
+  const capPromise = import('./core/capabilities.mjs');
+  capPromise.catch(() => {});
   let mod;
   try { mod = await withJsonStdoutGuard(guardJson, io, () => loadCommand(name)); } catch (e) {
     const envl = fail('COMMAND_LOAD_FAILED', `${name}: ${e.message}`, {
@@ -177,7 +182,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   // 登录关卡：使用 iterx 需要 IterxAI 账号（help/--version 已在上面处理；login/logout/whoami/doctor/mcp 豁免）。
   let gateWarnings = [];
   let gateToken = null;
-  const { requireLogin, requiresLogin } = await import('./core/capabilities.mjs');
+  const { requireLogin, requiresLogin } = await capPromise;
   if (requiresLogin(name)) {
     const agent = !(io.stdout?.isTTY) || json;
     const gate = await withJsonStdoutGuard(guardJson, io, () => requireLogin(env, { agent, verify: deps.verifyLogin }));

@@ -68,12 +68,6 @@ export function createSearcher({ rows, records, prebuiltIndex }) {
   const recordOf = lazy
     ? (raw) => index.resolveRecord(raw.part_id || raw.slug)
     : (raw) => byIdentity.get(raw.part_id || raw.slug);
-  const tieBreak = (raw) => {
-    const base = catalogSelectionTieBreak(raw);
-    const poolTier = catalogRowPoolTier(raw)?.tier ?? 4;
-    // base 以 0.5 为最小步长（×100 为 50 的整数倍）；(4 - poolTier) * 5 守住更好池级，pitchPreferenceRank（-1..2）仅在同分同池级内优排 2.54mm。
-    return Math.round(base * 100) + (4 - poolTier) * 5 + pitchPreferenceRank(recordOf(raw)?.pitchMm);
-  };
   /**
    * @param {string} q @param {{board?:string, limit?:number, kind?:string}} [opts]
    * @returns {{total:number, hits:Array<{rec:any, score:number, match:number, compat:string}>, partial:boolean, missing:string[]}}
@@ -93,8 +87,22 @@ export function createSearcher({ rows, records, prebuiltIndex }) {
     // 第二段复核窗口与桌面 AI 选型同一规则（shared nextCatalogRescoreBatch）：--board 过滤即桌面的可用性过滤，
     // 不可用的候选也占复核名额；行已在内存（或分节 V8 按偏移即时取回），取回总是完整。
     const reviewed = [];
+    const recByRaw = new Map();
+    const poolByRaw = new Map();
+    const tieBreak = (raw) => {
+      const base = catalogSelectionTieBreak(raw);
+      let pool = poolByRaw.get(raw);
+      if (pool === undefined) {
+        pool = catalogRowPoolTier(raw);
+        poolByRaw.set(raw, pool);
+      }
+      const poolTier = pool?.tier ?? 4;
+      const rec = recByRaw.get(raw) ?? recordOf(raw);
+      // base 以 0.5 为最小步长（×100 为 50 的整数倍）；(4 - poolTier) * 5 守住更好池级，pitchPreferenceRank（-1..2）仅在同分同池级内优排 2.54mm。
+      return Math.round(base * 100) + (4 - poolTier) * 5 + pitchPreferenceRank(rec?.pitchMm);
+    };
     let accepted = 0;
-    let hits;
+    const hits = [];
     if (lazy) index.openSession();
     try {
       for (
@@ -102,29 +110,40 @@ export function createSearcher({ rows, records, prebuiltIndex }) {
         batch.length > 0;
         batch = nextCatalogRescoreBatch(selection.ordered, limit, { fetched: reviewed.length, accepted })
       ) {
-        for (const c of batch) {
+        for (let bi = 0; bi < batch.length; bi++) {
+          const c = batch[bi];
           const raw = lazy ? index.resolveRaw(c.doc) : c.doc.raw;
           const rec = lazy ? index.resolveRecord(c.doc._rk ?? c.doc.identity) : recordOf(raw);
           const compat = usable(rec);
           const ok = Boolean(compat);
           if (ok) accepted += 1;
-          reviewed.push({ raw: matchCatalogRow(index, raw, selection), rec, compat, ok });
+          const matched = matchCatalogRow(index, raw, selection);
+          recByRaw.set(matched, rec);
+          reviewed.push({ raw: matched, rec, compat, ok });
         }
       }
-      const ordered = orderCatalogSelection(reviewed, selection.plan, tieBreak).filter((entry) => entry.ok);
-      hits = ordered.slice(0, limit).map(({ raw, rec, compat }) => (
-        { rec, score: raw.ai_match.score, match: raw.ai_match.similarity, compat, recommendation: catalogRowRecommendation(raw), pool: catalogRowPoolTier(raw) }
-      ));
+      const ordered = orderCatalogSelection(reviewed, selection.plan, tieBreak);
+      for (let oi = 0; oi < ordered.length && hits.length < limit; oi++) {
+        const entry = ordered[oi];
+        if (!entry.ok) continue;
+        const { raw, rec, compat } = entry;
+        const pool = poolByRaw.get(raw) ?? catalogRowPoolTier(raw);
+        hits.push({ rec, score: raw.ai_match.score, match: raw.ai_match.similarity, compat, recommendation: catalogRowRecommendation(raw), pool });
+      }
     } finally {
       if (lazy) index.closeSession();
     }
     let total = 0;
     if (lazy) {
-      for (let i = 0; i < selection.ordered.length; i++) {
-        const doc = selection.ordered[i].doc;
-        const key = doc._rk ?? doc.identity;
-        if (!index.hasRecord(key)) continue;
-        if (!boardLower || boardCompatFqbns(index.fqbnsOf(key), boardLower, boardHasColon) !== 'no') total += 1;
+      if (!boardLower && index.allDocsHaveRecord) {
+        total = selection.ordered.length;
+      } else {
+        for (let i = 0; i < selection.ordered.length; i++) {
+          const doc = selection.ordered[i].doc;
+          const key = doc._rk ?? doc.identity;
+          if (!index.hasRecord(key)) continue;
+          if (!boardLower || boardCompatFqbns(index.fqbnsOf(key), boardLower, boardHasColon) !== 'no') total += 1;
+        }
       }
     } else {
       for (let i = 0; i < selection.ordered.length; i++) {

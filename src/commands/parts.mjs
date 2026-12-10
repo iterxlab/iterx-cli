@@ -65,8 +65,14 @@ async function runSync(ctx, values, report) {
   }
   const started = Date.now();
   // 与桌面端元件库同步同一来源规则：给了本地制作验证包就核验并缓存它，不连云端；关闭云端时不下载
-  const { catalogBundleSource, loadBundleIndex } = await import('../parts/bundle.mjs');
-  const bundle = catalogBundleSource(env, ctx.cwd);
+  const rawBundle = env.ITERX_CATALOG_V5_BUNDLE?.trim();
+  let bundle = { kind: 'remote' };
+  let loadBundleIndex = null;
+  if (rawBundle && !/^remote$/iu.test(rawBundle)) {
+    const bmod = await import('../parts/bundle.mjs');
+    bundle = bmod.catalogBundleSource(env, ctx.cwd);
+    loadBundleIndex = bmod.loadBundleIndex;
+  }
   if (bundle.kind === 'local') {
     let r;
     try { r = loadBundleIndex(env, bundle.dir, { refresh: Boolean(values.refresh) }); } catch (e) {

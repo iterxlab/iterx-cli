@@ -148,3 +148,19 @@ test('CLI: iterx create with a board that has no scaffold reports capability_gap
     assert.equal(b.seen[0].client.surface, 'cli');
   } finally { await b.close(); }
 });
+
+test('MCP/auto-feedback fast-path handles empty error.code with exitCode === EXIT.ENV symmetrically', async () => {
+  const b = await backend();
+  try {
+    const env = on(b.base);
+    const blankEnvErr = { ok: false, status: 'error', data: null, error: { code: '', message: 'env failure' }, warnings: [], exitCode: EXIT.ENV };
+    const call = () => callTool('check_project', {}, { env, load: stub(blankEnvErr) });
+    assert.equal(codes(await call()).includes('AUTO_FEEDBACK'), false);
+    assert.equal(codes(await call()).includes('AUTO_FEEDBACK'), false);
+    assert.equal(codes(await call()).includes('AUTO_FEEDBACK'), true);
+    await drainAutoReports();
+    assert.equal(b.seen.length, 1);
+    assert.equal(b.seen[0].category, 'tool_failure');
+    assert.equal(b.seen[0].subject_ref, 'check_project');
+  } finally { await b.close(); }
+});

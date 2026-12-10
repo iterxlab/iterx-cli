@@ -7,10 +7,10 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { open, readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import { createHash } from 'node:crypto';
+import { hash as cryptoHash } from 'node:crypto';
 import { computeMaturity } from './maturity.mjs';
 import { writeAtomic } from '../core/fsx.mjs';
 
@@ -32,8 +32,18 @@ export function findPartsDir(env) {
   return null;
 }
 
+const STAT_OPT = { throwIfNoEntry: false };
+const DIR_HASH_CACHE = new Map();
 function readJson(p) { return JSON.parse(readFileSync(p, 'utf8')); }
-function hash(s) { return createHash('sha256').update(s).digest('hex').slice(0, 12); }
+function hash(s) {
+  let h = DIR_HASH_CACHE.get(s);
+  if (h === undefined) {
+    h = cryptoHash('sha256', s, 'hex').slice(0, 12);
+    if (DIR_HASH_CACHE.size >= 64) DIR_HASH_CACHE.clear();
+    DIR_HASH_CACHE.set(s, h);
+  }
+  return h;
+}
 
 /** 列出离线 part 目录（含 part.json 的子目录）。 */
 export function listLocalPartDirs(dir) {
@@ -76,29 +86,42 @@ function readLocalPartFiles(dir, name, hasPins) {
 /** 读一个离线 part。 @returns {{part:any,pins:any[],procurement:null,dir:string}|null} */
 export function loadLocalPart(dir, name) {
   const pdir = join(dir, name);
-  const pj = join(pdir, 'part.json');
-  if (!existsSync(pj)) return null;
-  return readLocalPartFiles(dir, name, existsSync(join(pdir, 'pins.json')));
+  let partRaw;
+  try { partRaw = readFileSync(join(pdir, 'part.json'), 'utf8'); } catch (e) {
+    if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') return null;
+    throw e;
+  }
+  const part = JSON.parse(partRaw);
+  let pins = [];
+  try {
+    const j = JSON.parse(readFileSync(join(pdir, 'pins.json'), 'utf8'));
+    pins = Array.isArray(j) ? j : j.pins || [];
+  } catch { pins = []; }
+  return { part, pins, procurement: null, dir: pdir };
 }
 
-function scanLocalPartDirs(dir) {
+function scanLocalPartDirs(dir, { sort = true } = {}) {
   const entries = [];
   let maxM = 0;
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (!e.isDirectory()) continue;
     const name = e.name;
-    let m;
-    try { m = statSync(join(dir, name, 'part.json')).mtimeMs; } catch { continue; }
-    if (m > maxM) maxM = m;
+    const pdir = join(dir, name);
+    let s1;
+    try { s1 = statSync(join(pdir, 'part.json'), STAT_OPT); } catch { continue; }
+    if (!s1) continue;
+    if (s1.mtimeMs > maxM) maxM = s1.mtimeMs;
     let hasPins = false;
     try {
-      const m2 = statSync(join(dir, name, 'pins.json')).mtimeMs;
-      hasPins = true;
-      if (m2 > maxM) maxM = m2;
+      const s2 = statSync(join(pdir, 'pins.json'), STAT_OPT);
+      if (s2) {
+        hasPins = true;
+        if (s2.mtimeMs > maxM) maxM = s2.mtimeMs;
+      }
     } catch { /* 缺 pins.json 合法 */ }
     entries.push({ name, hasPins });
   }
-  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  if (sort) entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return { entries, signature: `${entries.length}:${Math.floor(maxM)}` };
 }
 
@@ -177,7 +200,8 @@ function localMemSet(key, val) {
 
 function readLocalCacheFast(cacheFile, dir, sig) {
   let st;
-  try { st = statSync(cacheFile); } catch { return null; }
+  try { st = statSync(cacheFile, STAT_OPT); } catch { return null; }
+  if (!st) return null;
   const memKey = `${cacheFile}\0${sig}\0${st.mtimeMs}:${st.size}`;
   const memHit = localMemGet(memKey);
   if (memHit) return memHit;
@@ -194,18 +218,19 @@ function readLocalCacheFast(cacheFile, dir, sig) {
 function writeLocalCache(cacheFile, dir, sig, records) {
   try {
     writeAtomic(cacheFile, JSON.stringify({ version: INDEX_VERSION, recordVersion: RECORD_VERSION, dir, signature: sig, builtAt: new Date().toISOString(), records }));
-    const st = statSync(cacheFile);
-    localMemSet(`${cacheFile}\0${sig}\0${st.mtimeMs}:${st.size}`, records);
+    const st = statSync(cacheFile, STAT_OPT);
+    if (st) localMemSet(`${cacheFile}\0${sig}\0${st.mtimeMs}:${st.size}`, records);
   } catch { /* 缓存不可写不影响结果 */ }
 }
 
 /** @returns {{records:any[], dir:string, cached:boolean, cacheFile:string}} */
 export function loadLocalIndex(env, dir, { refresh = false } = {}) {
-  const { entries, signature: sig } = scanLocalPartDirs(dir);
+  const { entries, signature: sig } = scanLocalPartDirs(dir, { sort: refresh });
   const cacheFile = join(cacheDir(env), `parts-index-local-${hash(dir)}.json`);
   if (!refresh) {
     const hit = readLocalCacheFast(cacheFile, dir, sig);
     if (hit) return { records: hit, dir, cached: true, cacheFile };
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   }
   const records = [];
   for (const { name: n, hasPins } of entries) {
@@ -229,35 +254,57 @@ async function mapBatched(items, concurrency, fn) {
   return out;
 }
 
-async function scanLocalPartDirsAsync(dir) {
-  const dirents = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory());
-  let maxM = 0;
-  const scanned = await mapBatched(dirents, 32, async (e) => {
-    const name = e.name;
-    let m;
-    try { m = (await stat(join(dir, name, 'part.json'))).mtimeMs; } catch { return null; }
-    if (m > maxM) maxM = m;
-    let hasPins = false;
-    try {
-      const m2 = (await stat(join(dir, name, 'pins.json'))).mtimeMs;
-      hasPins = true;
-      if (m2 > maxM) maxM = m2;
-    } catch { /* 缺 pins.json 合法 */ }
-    return { name, hasPins };
-  });
-  const entries = scanned.filter(Boolean).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return { entries, signature: `${entries.length}:${Math.floor(maxM)}` };
+async function readFileAndMtimeAsync(filePath) {
+  const fh = await open(filePath, 'r');
+  try {
+    const [st, text] = await Promise.all([fh.stat(), fh.readFile('utf8')]);
+    return { text, mtimeMs: st.mtimeMs };
+  } finally {
+    await fh.close();
+  }
 }
 
-/** 异步并发离线目录索引（openCatalog 专用，冷重建并发读 part.json/pins.json 并复用进程内缓存）。 */
+/** 异步并发离线目录索引（openCatalog 专用：refresh 走单遍 open+fstat+read 并发重建，缓存命中走零异常无排序快速签名复验）。 */
 export async function loadLocalIndexAsync(env, dir, { refresh = false } = {}) {
-  const { entries, signature: sig } = await scanLocalPartDirsAsync(dir);
   const cacheFile = join(cacheDir(env), `parts-index-local-${hash(dir)}.json`);
-  if (!refresh) {
-    const hit = readLocalCacheFast(cacheFile, dir, sig);
-    if (hit) return { records: hit, dir, cached: true, cacheFile };
+  if (refresh) {
+    const dirents = await readdir(dir, { withFileTypes: true });
+    const names = [];
+    for (let i = 0; i < dirents.length; i++) if (dirents[i].isDirectory()) names.push(dirents[i].name);
+    names.sort();
+    let partFileCount = 0;
+    let maxM = 0;
+    const built = await mapBatched(names, 64, async (n) => {
+      const pdir = join(dir, n);
+      const [partRes, pinsRes] = await Promise.all([
+        readFileAndMtimeAsync(join(pdir, 'part.json')).catch(() => null),
+        readFileAndMtimeAsync(join(pdir, 'pins.json')).catch(() => null),
+      ]);
+      if (!partRes) return null;
+      partFileCount += 1;
+      if (partRes.mtimeMs > maxM) maxM = partRes.mtimeMs;
+      if (pinsRes && pinsRes.mtimeMs > maxM) maxM = pinsRes.mtimeMs;
+      try {
+        const part = JSON.parse(partRes.text);
+        if (!part?.id) return null;
+        let pins = [];
+        if (pinsRes) {
+          try { const j = JSON.parse(pinsRes.text); pins = Array.isArray(j) ? j : j.pins || []; } catch { pins = []; }
+        }
+        const e = { part, pins, procurement: null, dir: pdir };
+        return { ...toRecord(e, 'local'), dirName: n, row: localRow(part, pins) };
+      } catch { return null; }
+    });
+    const sig = `${partFileCount}:${Math.floor(maxM)}`;
+    const records = built.filter(Boolean);
+    writeLocalCache(cacheFile, dir, sig, records);
+    return { records, dir, cached: false, cacheFile };
   }
-  const built = await mapBatched(entries, 32, async ({ name: n, hasPins }) => {
+  const { entries, signature: sig } = scanLocalPartDirs(dir, { sort: false });
+  const hit = readLocalCacheFast(cacheFile, dir, sig);
+  if (hit) return { records: hit, dir, cached: true, cacheFile };
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const built = await mapBatched(entries, 64, async ({ name: n, hasPins }) => {
     try {
       const pdir = join(dir, n);
       const [partRaw, pinsRaw] = await Promise.all([

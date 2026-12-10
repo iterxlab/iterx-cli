@@ -4,7 +4,7 @@
  * [POS]: mcp 的工具投影层：把 CLI 命令投影为 stdio MCP tools，参数统一将用户值置于 `--` 之后或 `--opt=value` 防止注入，自身不调用任何 LLM。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { stripText } from '../core/output.mjs';
+import { stripText, EXIT } from '../core/output.mjs';
 import { requireLogin, TIER, PUBLIC_MCP_TOOLS } from '../core/capabilities.mjs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -668,8 +668,25 @@ export function toResult(env, { text } = {}) {
 let toolsByName = null;
 const PUBLIC_MCP_SET = new Set(PUBLIC_MCP_TOOLS);
 const OFF_AUTO_FEEDBACK_RE = /^(0|false|off|no)$/i;
+const NOT_TOOL_FAILURE_FAST = new Set(['USAGE', 'INVALID_ARGUMENTS', 'LOGIN_REQUIRED', 'UNKNOWN_COMMAND', 'UNKNOWN_TOOL', 'BUILD_FAILED', 'PROJECT_NOT_FOUND', 'PROJECT_EXISTS', 'SCENARIO_INVALID', 'SCENARIO_OUTSIDE_PROJECT']);
+const TOOL_FAILURE_CODE_RE = /INTERNAL|UNAVAILABLE|TIMEOUT|TIMED_OUT|CRASH|WRITE_FAILED|LOAD_FAILED|FAILED$/;
 let autoModPromise = null;
 let cachedListedTools = null;
+
+function mayTriggerMcpAutoFeedback(name, command, e, env) {
+  if (!e || typeof e !== 'object' || name === 'report_issue' || command === 'feedback' || env.ITERX_OFFLINE === '1') return false;
+  const flag = env.ITERX_AUTO_FEEDBACK;
+  if (flag !== undefined && flag !== '' && OFF_AUTO_FEEDBACK_RE.test(String(flag).trim())) return false;
+  if (e.ok) {
+    return command === 'parts' && Boolean(e.data && typeof e.data === 'object' && 'query' in e.data && ('total' in e.data || 'count' in e.data) && (e.data.partial === true || e.data.count === 0));
+  }
+  if (!e.error) return false;
+  if (command === 'create' || command === 'sim') return true;
+  const code = typeof e.error.code === 'string' ? e.error.code.trim() : '';
+  if (NOT_TOOL_FAILURE_FAST.has(code)) return false;
+  if (e.exitCode === EXIT.USAGE || e.exitCode === EXIT.CHECK) return false;
+  return e.exitCode === EXIT.ENV || TOOL_FAILURE_CODE_RE.test(code);
+}
 
 function toolByName(name) {
   if (!toolsByName) toolsByName = new Map(TOOLS.map((t) => [t.name, t]));
@@ -699,10 +716,7 @@ export async function callTool(name, args, opts = {}) {
   const observe = async (e) => {
     const env = opts.env || process.env;
     if (!autoModPromise) {
-      if (!e || typeof e !== 'object' || name === 'report_issue' || tool.command === 'feedback' || env.ITERX_OFFLINE === '1') return e;
-      const flag = env.ITERX_AUTO_FEEDBACK;
-      if (flag !== undefined && flag !== '' && OFF_AUTO_FEEDBACK_RE.test(String(flag).trim())) return e;
-      if (e.ok && !(tool.command === 'parts' && e.data && typeof e.data === 'object' && ('total' in e.data || 'count' in e.data) && (e.data.partial === true || e.data.count === 0))) return e;
+      if (!mayTriggerMcpAutoFeedback(name, tool.command, e, env)) return e;
       autoModPromise = import('../feedback/auto.mjs');
     }
     const { observeOutcome } = await autoModPromise;

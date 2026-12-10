@@ -5,10 +5,11 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../../src/commands/deliver.mjs';
+import { PROJECT_TRUTH_PATHS_BY_TARGET } from '../../src/generated/cli-core.generated.js';
 import { loggedIn } from './auth.mjs';
 
 export const AUTH = loggedIn({ ...process.env, ITERX_HOME: '' });
@@ -65,6 +66,38 @@ export function writeFirmwareVerificationEvidence(
   });
 }
 
+export function writeSimulationVerificationEvidence(
+  root,
+  { includeEvidenceFiles = true, inputDigest = 'sha256:test-simulation-digest', verdict = 'passed' } = {},
+) {
+  const candidates = PROJECT_TRUTH_PATHS_BY_TARGET?.simulation ?? ['docs/01-selection.json', 'board/netlist.json', 'src/main.ino', 'iterx.json'];
+  const trackedPaths = candidates.filter((rel) => existsSync(join(root, rel)));
+  writeJson(root, '.iterx/verification/simulation.json', {
+    schema_version: 2,
+    target: 'simulation',
+    verdict,
+    verdict_message: 'simulation passed cleanly',
+    input_digest: inputDigest,
+    checks: includeEvidenceFiles
+      ? [
+          {
+            check: 'consistency',
+            status: verdict === 'passed' ? 'passed' : 'failed',
+            evidence: {
+              files: trackedPaths.map((path) => ({
+                path,
+                present: true,
+                bytes: readFileSync(join(root, path)).length,
+                sha256: sha256File(root, path),
+              })),
+            },
+          },
+        ]
+      : [],
+    unverifiable: [],
+  });
+}
+
 function resolvedComponent(ref, model, kind, x, partId, skuId, partPinId) {
   return {
     ref,
@@ -91,7 +124,7 @@ function resolvedComponent(ref, model, kind, x, partId, skuId, partPinId) {
   };
 }
 
-export function createProject({ drcError = false, emptyMounting = false, withFirmwareVerified = true } = {}) {
+export function createProject({ drcError = false, emptyMounting = false, withFirmwareVerified = true, withSimulationVerified = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'iterx-deliver-'));
   writeJson(root, 'iterx.json', {
     id: '11111111-2222-4333-8444-555555555555',
@@ -201,6 +234,9 @@ export function createProject({ drcError = false, emptyMounting = false, withFir
   writeFileSync(join(root, 'src/main.ino'), 'void setup(){}\nvoid loop(){}\n');
   if (withFirmwareVerified) {
     writeFirmwareVerificationEvidence(root);
+  }
+  if (withSimulationVerified) {
+    writeSimulationVerificationEvidence(root);
   }
   return root;
 }

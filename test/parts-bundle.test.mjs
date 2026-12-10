@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncApiCatalog, scanJsonRowsOffsets, readGetSidecar } from '../src/parts/cloud.mjs';
+import { syncApiCatalog, scanJsonRowsOffsets, writeCacheWithRowOffsets, writeSearchSidecar, readSearchSidecar, readGetSidecar } from '../src/parts/cloud.mjs';
 import { catalogBundleSource, loadBundleIndex } from '../src/parts/bundle.mjs';
 import { searchParts, getPart, batchGetParts, openCatalog } from '../src/parts/service.mjs';
 import { openAdoptionCatalog } from '../src/parts/adopt.mjs';
@@ -206,4 +206,100 @@ test('bundle get-index byte-offset sidecar matches full load across get/batch-ge
   // Deleting main cacheFile invalidates get-index sidecar immediately
   rmSync(cacheFile);
   assert.equal(readGetSidecar(getIndexFile, cacheFile, { dir: bundle.dir, etag: full.etag, manifestSha256: full.manifestSha256 }, 'bundle'), null);
+});
+
+test('writeCacheWithRowOffsets newline framing + scanJsonRowsOffsets fast path, fallback & IXS5 columnar sidecar roundtrip', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'iterx-r2-cache-'));
+  try {
+    // 1) Framed fast path: empty rows, minimal {}, escaped newlines & ", \n" inside strings, UTF-8
+    const emptyFile = join(dir, 'empty.json');
+    const emptyOffs = writeCacheWithRowOffsets(emptyFile, { version: 4 }, []);
+    assert.deepEqual(emptyOffs, []);
+    const emptyBuf = readFileSync(emptyFile);
+    assert.deepEqual(JSON.parse(emptyBuf.toString('utf8')), { version: 4, rows: [] });
+    assert.deepEqual(scanJsonRowsOffsets(emptyBuf), []);
+
+    const rows = [
+      {},
+      { id: 'r1', text: 'embedded\nnewline, \n "quotes" \\\\ 中文🚀', nested: [{ a: 1 }, { b: ' \n]}' }] },
+      { id: 'r2', arr: [1, 2, 3] },
+    ];
+    const framedFile = join(dir, 'framed.json');
+    const writtenOffs = writeCacheWithRowOffsets(framedFile, { version: 4, base: 'https://api.iterx.ai/api' }, rows);
+    const framedBuf = readFileSync(framedFile);
+    assert.deepEqual(JSON.parse(framedBuf.toString('utf8')).rows, rows);
+    const scannedOffs = scanJsonRowsOffsets(framedBuf, rows.length);
+    assert.deepEqual(scannedOffs, writtenOffs);
+    for (let i = 0; i < rows.length; i++) {
+      const [off, len] = scannedOffs[i];
+      assert.deepEqual(JSON.parse(framedBuf.subarray(off, off + len).toString('utf8')), rows[i]);
+    }
+
+    // 2) Adversarial crafted JSON with raw newline inside nested array must fall back safely to RFC 8259 scanner
+    const crafted = Buffer.from('{"rows":[\n{"a":[{"x":1},\n{"y":2}]}\n]}', 'utf8');
+    const craftedOffs = scanJsonRowsOffsets(crafted);
+    assert.equal(craftedOffs.length, 1);
+    assert.deepEqual(JSON.parse(crafted.subarray(craftedOffs[0][0], craftedOffs[0][0] + craftedOffs[0][1]).toString('utf8')), { a: [{ x: 1 }, { y: 2 }] });
+
+    // 3) IXS5 columnar V8 search sidecar roundtrip (including canWire=true/false/null, board filter, and NUL char lossless fallback)
+    for (const withNul of [false, true]) {
+      const tag = withNul ? 'nul' : 'blob';
+      const cFile = join(dir, `cat-${tag}.json`);
+      const scFile = join(dir, `cat-${tag}.search-index.json`);
+      const v8File = join(dir, `cat-${tag}.search-index.v8`);
+      const popFile = join(dir, `cat-${tag}.pop.json`);
+      const sampleRows = [
+        {
+          id: 'p-wire-true', slug: 'p-wire-true', part_id: 'p-wire-true', sku_id: null,
+          display_name: withNul ? 'Temp\0Sensor A' : 'Temp Sensor A', kind: 'SENSOR', subcategory: 'temperature',
+          model_number: 'DHT22', keywords: 'sensor temp humidity', summary: 'wireable sensor',
+          part_model: { id: 'p-wire-true', display_name: 'Temp Sensor A', chip: 'DHT22', aliases: ['dht22'], category_id: 'sensor' },
+          part_pins: { pins: [{ id: 'VCC', name: 'VCC', type: 'power' }] },
+          meta_ext: { catalog_v5: { part_id: 'p-wire-true', index: { part_id: 'p-wire-true', category: 'sensor', subcategory: 'temperature', name: 'Temp Sensor A', aliases: ['dht22'], chip: 'DHT22', search_text: 'temp sensor', can_wire: true, can_flash: false, can_simulate: true, has_3d: true, can_board: true, sku_count: 1 } } },
+        },
+        {
+          id: 'p-wire-false', slug: 'p-wire-false', part_id: 'p-wire-false', sku_id: null,
+          display_name: 'Temp Sensor B', kind: 'SENSOR', subcategory: 'temperature',
+          model_number: 'DHT11', keywords: 'sensor temp', summary: 'not wireable',
+          part_model: { id: 'p-wire-false', display_name: 'Temp Sensor B', chip: 'DHT11', aliases: [], category_id: 'sensor' },
+          meta_ext: { catalog_v5: { part_id: 'p-wire-false', index: { part_id: 'p-wire-false', category: 'sensor', subcategory: 'temperature', name: 'Temp Sensor B', aliases: [], chip: 'DHT11', search_text: 'temp sensor', can_wire: false, can_flash: false, can_simulate: false, has_3d: false, can_board: false, sku_count: 1 } } },
+        },
+        {
+          id: 'p-wire-null', slug: 'p-wire-null', part_id: 'p-wire-null', sku_id: null,
+          display_name: 'Temp Sensor C', kind: 'SENSOR', subcategory: 'temperature',
+          model_number: 'SHT40', keywords: 'sensor temp', summary: 'unknown wireable',
+          part_model: { id: 'p-wire-null', display_name: 'Temp Sensor C', chip: 'SHT40', aliases: [], category_id: 'sensor' },
+        },
+      ];
+      const sampleRecs = [
+        { id: 'p-wire-true', identity: 'p-wire-true', name: 'Temp Sensor A', chip: 'DHT22', kind: 'sensor', aliases: ['dht22'], tags: [], interfaces: ['i2c'], fqbns: ['any'], libs: [], missing: [], codes: [], platforms: [], maturity: 'L3', voltage: '3.3V', sim: null, status: null, defaultSku: null, pitchMm: 2.54, category: 'sensor', subcategory: '', subcategoryEn: '', skuCount: 1, canWire: true, canFlash: false, canSimulate: true, form: '', summary: '' },
+        { id: 'p-wire-false', identity: 'p-wire-false', name: 'Temp Sensor B', chip: 'DHT11', kind: 'sensor', aliases: [], tags: [], interfaces: [], fqbns: ['esp32:esp32:esp32'], libs: [], missing: [], codes: [], platforms: [], maturity: 'L2', voltage: '5V', sim: null, status: null, defaultSku: null, pitchMm: null, category: 'sensor', subcategory: '', subcategoryEn: '', skuCount: 1, canWire: false, canFlash: false, canSimulate: false, form: '', summary: '' },
+        { id: 'p-wire-null', identity: 'p-wire-null', name: 'Temp Sensor C', chip: 'SHT40', kind: 'sensor', aliases: [], tags: [], interfaces: ['i2c'], fqbns: ['arduino:avr:uno'], libs: [], missing: [], codes: [], platforms: [], maturity: 'L2', voltage: '3.3V', sim: null, status: null, defaultSku: null, pitchMm: 1.27, category: 'sensor', subcategory: '', subcategoryEn: '', skuCount: 0, canWire: false, canFlash: false, canSimulate: false, form: '', summary: '' },
+      ];
+      const meta = { base: 'https://api.iterx.ai/api', lane: 'product', manifestSha256: 'a'.repeat(64), counts: { parts: 3, skus: 0 }, fetchedAt: new Date().toISOString() };
+      writeCacheWithRowOffsets(cFile, { version: 4, ...meta }, sampleRows);
+      writeSearchSidecar(scFile, cFile, popFile, sampleRows, sampleRecs, meta);
+      const fromJson = readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane });
+      assert.ok(existsSync(v8File), `IXS5 v8 file written (${tag})`);
+      assert.equal(readFileSync(v8File).subarray(0, 4).toString('ascii'), 'IXS5');
+      const fromV8 = readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane });
+      assert.equal(fromV8.prebuiltIndex._lazyV8, true);
+      assert.equal(fromV8.prebuiltIndex.allDocsHaveRecord, true);
+      assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.canWire), [true, false, null]);
+      if (withNul) assert.equal(fromV8.prebuiltIndex.docs[0].name, 'Temp\0Sensor A');
+
+      const sJson = createSearcher(fromJson);
+      const sV8 = createSearcher(fromV8);
+      const rJson = sJson('sensor', { limit: 10 });
+      const rV8 = sV8('sensor', { limit: 10 });
+      assert.equal(rV8.total, rJson.total);
+      assert.deepEqual(rV8.hits.map((h) => [h.rec.id, h.score, h.pool.tier]), rJson.hits.map((h) => [h.rec.id, h.score, h.pool.tier]));
+      const rbJson = sJson('sensor', { board: 'uno', limit: 10 });
+      const rbV8 = sV8('sensor', { board: 'uno', limit: 10 });
+      assert.equal(rbV8.total, rbJson.total);
+      assert.deepEqual(rbV8.hits.map((h) => h.rec.id), rbJson.hits.map((h) => h.rec.id));
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

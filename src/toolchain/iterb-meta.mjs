@@ -6,8 +6,8 @@
  *        在不加载 230ms @iterx/builder 与 100ms cli-core 的前提下完成包版本对齐、并行指纹校验的 runtimeInfo 磁盘缓存命中与已装平台目录扫描。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { hash as cryptoHash } from 'node:crypto';
+import { readFileSync, statSync } from 'node:fs';
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,9 +110,28 @@ export function iterbPackageVersionStatus({ pkgPath, lockPath, loadedVersion } =
 }
 
 /* ------------------------------------------------------------------ *
- *  runtimeInfo 磁盘缓存：按 package.json / bin / src 并行 lstat 指纹校验（同 runtime-info.mjs 拒绝符号链接），
- *  命中时 3–5ms 返回已验证的 iterb.runtime/1，免去加载 230ms @iterx/builder 与顺序哈希 328 个文件。
+ *  runtimeInfo 磁盘缓存：按 package.json / bin / src 并行 withFileTypes + lstat 指纹校验（同 runtime-info.mjs 拒绝符号链接），
+ *  命中时快速返回已验证的 iterb.runtime/1，免去加载 230ms @iterx/builder 与顺序哈希 328 个文件。
  * ------------------------------------------------------------------ */
+const STAT_OPT = { throwIfNoEntry: false };
+
+async function walkRuntimeDir(pkgRoot, relative, entries) {
+  const dirAbs = path.join(pkgRoot, relative);
+  const dirents = await readdir(dirAbs, { withFileTypes: true });
+  const results = await Promise.all(dirents.map(async (d) => {
+    if (RUNTIME_EXCLUDED.has(d.name)) return true;
+    if (d.isSymbolicLink()) return false;
+    const nextRel = `${relative}/${d.name}`;
+    if (d.isDirectory()) return walkRuntimeDir(pkgRoot, nextRel, entries);
+    if (!d.isFile()) return false;
+    const st = await lstat(path.join(dirAbs, d.name));
+    if (st.isSymbolicLink() || !st.isFile()) return false;
+    entries.push(`${nextRel}\0${st.size}\0${st.mtimeMs}`);
+    return true;
+  }));
+  return results.every(Boolean);
+}
+
 async function collectRuntimeFingerprints(pkgRoot, relative, entries) {
   const entry = path.join(pkgRoot, relative);
   const st = await lstat(entry);
@@ -121,11 +140,7 @@ async function collectRuntimeFingerprints(pkgRoot, relative, entries) {
     entries.push(`${relative}\0${st.size}\0${st.mtimeMs}`);
     return true;
   }
-  const names = await readdir(entry);
-  const results = await Promise.all(
-    names.filter((n) => !RUNTIME_EXCLUDED.has(n)).map((n) => collectRuntimeFingerprints(pkgRoot, `${relative}/${n}`, entries)),
-  );
-  return results.every(Boolean);
+  return walkRuntimeDir(pkgRoot, relative, entries);
 }
 
 async function computeIterbPackageFingerprint(pkgRoot) {
@@ -136,9 +151,7 @@ async function computeIterbPackageFingerprint(pkgRoot) {
     );
     if (!results.every(Boolean)) return null;
     entries.sort();
-    const hash = createHash('sha256');
-    for (const line of entries) hash.update(line).update('\n');
-    return hash.digest('hex');
+    return cryptoHash('sha256', entries.length ? `${entries.join('\n')}\n` : '', 'hex');
   } catch {
     return null;
   }
@@ -152,9 +165,17 @@ export async function readCachedIterbRuntime(env) {
   const { root: pkgRoot, version: pkgVersion } = resolveIterbPackageMeta();
   if (!pkgRoot || !pkgVersion) return null;
   const cacheFile = runtimeCachePath(env);
+  let cacheStat;
+  try { cacheStat = statSync(cacheFile, STAT_OPT); } catch { return null; }
+  if (!cacheStat) return null;
+  const [raw, fingerprint] = await Promise.all([
+    readFile(cacheFile, 'utf8').catch(() => null),
+    computeIterbPackageFingerprint(pkgRoot),
+  ]);
+  if (!raw || !fingerprint) return null;
   let cached;
   try {
-    cached = JSON.parse(await readFile(cacheFile, 'utf8'));
+    cached = JSON.parse(raw);
   } catch {
     return null;
   }
@@ -166,8 +187,7 @@ export async function readCachedIterbRuntime(env) {
   const info = cached.info;
   if (!info || info.schema !== 'iterb.runtime/1' || info.package?.version !== pkgVersion || typeof info.implementation?.digest !== 'string') return null;
   if (!Array.isArray(info.features) || ITERB_REQUIRED_FEATURES_FAST.some((f) => !info.features.includes(f))) return null;
-  const fingerprint = await computeIterbPackageFingerprint(pkgRoot);
-  if (!fingerprint || fingerprint !== cached.fingerprint) return null;
+  if (fingerprint !== cached.fingerprint) return null;
   return { ok: true, info };
 }
 

@@ -20,9 +20,15 @@ export function findProjectRoot(dir) {
 /** 预览关心并会监听的项目相对路径 */
 export const WATCHED = ['iterx.json', 'docs', 'board', 'sim', 'build', '.iterx'];
 
+const STAT_OPT = { throwIfNoEntry: false };
+
 function readJson(path) {
-  if (!existsSync(path)) return { missing: true };
-  try { return { value: JSON.parse(readFileSync(path, 'utf8')) }; } catch (e) { return { error: e.message }; }
+  let raw;
+  try { raw = readFileSync(path, 'utf8'); } catch (e) {
+    if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') return { missing: true };
+    return { error: e.message };
+  }
+  try { return { value: JSON.parse(raw) }; } catch (e) { return { error: e.message }; }
 }
 
 /** 统一端点：v2 endpoints.binding 或 v1 "REF.PIN" 字符串 */
@@ -46,22 +52,26 @@ function netEndpoints(net) {
 
 /** 找最新仿真结果（sim 模块写入位置尚在演进，按候选路径与 mtime 选最新）。 */
 function findLatestSim(root) {
-  const cands = [];
-  const fixed = ['sim/result.json', 'sim/latest.json', 'sim/results/latest.json', 'build/sim-result.json', '.iterx/sim/latest.json'];
-  for (const f of fixed) if (existsSync(join(root, f))) cands.push(f);
+  let best = null;
+  const seen = new Set();
+  const consider = (f) => {
+    if (seen.has(f)) return;
+    seen.add(f);
+    let st;
+    try { st = statSync(join(root, f), STAT_OPT); } catch { return; }
+    if (!st) return;
+    const m = st.mtimeMs;
+    if (!best || m > best.m || (m === best.m && f < best.f)) best = { f, m };
+  };
+  for (const f of ['sim/result.json', 'sim/latest.json', 'sim/results/latest.json', 'build/sim-result.json', '.iterx/sim/latest.json']) consider(f);
   for (const d of ['sim/results', 'build/sim', '.iterx/sim']) {
-    const abs = join(root, d);
-    if (!existsSync(abs)) continue;
-    try { for (const n of readdirSync(abs)) if (n.endsWith('.json')) cands.push(`${d}/${n}`); } catch { /* ignore */ }
+    try {
+      for (const n of readdirSync(join(root, d))) if (n.endsWith('.json')) consider(`${d}/${n}`);
+    } catch { /* ignore */ }
   }
   try {
-    for (const n of readdirSync(join(root, 'sim'))) if (/result/i.test(n) && n.endsWith('.json')) cands.push(`sim/${n}`);
+    for (const n of readdirSync(join(root, 'sim'))) if (/result/i.test(n) && n.endsWith('.json')) consider(`sim/${n}`);
   } catch { /* no sim dir */ }
-  let best = null;
-  for (const f of [...new Set(cands)]) {
-    let m = 0; try { m = statSync(join(root, f)).mtimeMs; } catch { continue; }
-    if (!best || m > best.m || (m === best.m && f < best.f)) best = { f, m };
-  }
   if (!best) return null;
   const r = readJson(join(root, best.f));
   if (!r.value) return { path: best.f, error: r.error ?? 'unreadable' };
@@ -83,9 +93,10 @@ function summarizeSim(d) {
 /**
  * 读取项目为视图模型。
  * @param {string} root 项目根
+ * @param {{includeSim?:boolean}} [opts] `includeSim: false` 供仅需接线拓扑的 `iterx render` 跳过仿真结果扫描。
  * @returns {{root:string,name:string,boardId:string|null,components:any[],nets:any[],selection:any[],issues:any[],sim:any}}
  */
-export function loadModel(root) {
+export function loadModel(root, { includeSim = true } = {}) {
   const issues = [];
   const manifest = readJson(join(root, 'iterx.json'));
   if (manifest.error) issues.push({ severity: 'error', code: 'MANIFEST_INVALID', message: `iterx.json: ${manifest.error}` });
@@ -143,7 +154,7 @@ export function loadModel(root) {
   });
   for (const c of components) if (!c.pins.length) issues.push({ severity: 'info', code: 'COMPONENT_UNCONNECTED', message: `${c.ref} (${c.model}) has no connected pins` });
 
-  return { root, name, boardId, components, nets, selection, issues, sim: findLatestSim(root) };
+  return { root, name, boardId, components, nets, selection, issues, sim: includeSim ? findLatestSim(root) : null };
 }
 
 function guessKind(name = '') {
