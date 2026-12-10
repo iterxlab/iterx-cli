@@ -77,8 +77,22 @@ export async function run(ctx) {
   }
 }
 
-/** 校验发布所需的阶段验收回执（.iterx/verification/{firmware,simulation,board[,assembly]}.json）均存在、通过且新鲜。 */
-async function checkStageVerificationReceipts(root, hasAssembly) {
+const ASSEMBLY_DELIVERY_CHECKLIST_IDS = ['model-structure', 'assembleability', 'structural-integrity'];
+
+function deliveryChecklistAuthorizesBlockedAssembly(deliveryRes) {
+  if (!deliveryRes?.ok) return false;
+  const d = deliveryRes.data;
+  if (d?.ready !== true || d?.finalDeliveryAuthorized !== true || d?.offlineOnly === true) return false;
+  const items = d?.report?.items;
+  if (!Array.isArray(items)) return false;
+  return ASSEMBLY_DELIVERY_CHECKLIST_IDS.every((id) => {
+    const item = items.find((entry) => entry?.id === id);
+    return item?.status === 'passed';
+  });
+}
+
+/** 校验发布所需的阶段验收回执（.iterx/verification/{firmware,simulation,board[,assembly]}.json）均存在、新鲜且通过；仅 assembly=blocked 在权威在线 deliver check 已三项全绿放行时允许。 */
+async function checkStageVerificationReceipts(root, hasAssembly, { deliveryResult = null, deferBlockedAssembly = false } = {}) {
   const { computeProjectCatalogDigestLocal, readLocalVerificationSummary } = await import('../project/delivery-offline.mjs');
   const targets = ['firmware', 'simulation', 'board', ...(hasAssembly ? ['assembly'] : [])];
   const catalogDigest = await computeProjectCatalogDigestLocal(root);
@@ -89,12 +103,18 @@ async function checkStageVerificationReceipts(root, hasAssembly) {
   for (const { target, summary } of summaries) {
     if (!summary.present) {
       blockers.push({ target, reason: 'missing', message: `.iterx/verification/${target}.json is missing` });
-    } else if (summary.verdict !== 'passed') {
-      blockers.push({ target, reason: `verdict:${summary.verdict}`, message: `${target} verification verdict is ${summary.verdict} (must be passed)` });
     } else if (summary.stale) {
       blockers.push({ target, reason: 'stale', message: `${target} verification receipt is stale after project edits` });
     } else if (summary.freshnessUnverified) {
       blockers.push({ target, reason: 'freshness_unverified', message: `${target} verification receipt freshness cannot be proven` });
+    } else if (summary.verdict !== 'passed') {
+      const canDeferOrAuthorizeAssemblyBlocked =
+        target === 'assembly' &&
+        summary.verdict === 'blocked' &&
+        (deferBlockedAssembly || deliveryChecklistAuthorizesBlockedAssembly(deliveryResult));
+      if (!canDeferOrAuthorizeAssemblyBlocked) {
+        blockers.push({ target, reason: `verdict:${summary.verdict}`, message: `${target} verification verdict is ${summary.verdict} (must be passed)` });
+      }
     }
   }
   if (!blockers.length) return null;
@@ -139,7 +159,7 @@ async function checkDeliveryGateForPublish(ctx, root) {
   if (
     deliveryRes.data?.ready !== true ||
     deliveryRes.data?.offlineOnly === true ||
-    deliveryRes.data?.finalDeliveryAuthorized === false
+    deliveryRes.data?.finalDeliveryAuthorized !== true
   ) {
     return fail(
       'DELIVERY_GATE_BLOCKED',
@@ -211,10 +231,14 @@ async function planPublish(ctx, v) {
       ),
     };
   }
-  const receiptErr = await checkStageVerificationReceipts(root, hasAssembly);
-  if (receiptErr) return { error: receiptErr };
+  const preReceiptErr = await checkStageVerificationReceipts(root, hasAssembly, { deferBlockedAssembly: true });
+  if (preReceiptErr) return { error: preReceiptErr };
   const deliveryGate = await checkDeliveryGateForPublish(ctx, root);
   if (!deliveryGate?.ok) return { error: deliveryGate };
+  if (hasAssembly) {
+    const finalReceiptErr = await checkStageVerificationReceipts(root, hasAssembly, { deliveryResult: deliveryGate.result });
+    if (finalReceiptErr) return { error: finalReceiptErr };
+  }
   const { starterProjectSummary, starterTemplateRequirements } = await import('../project/scaffold.mjs');
   const starterDescriptions = starterTemplateRequirements();
   const explicitNotes = typeof v.notes === 'string' && v.notes.trim() ? v.notes : '';

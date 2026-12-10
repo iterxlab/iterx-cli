@@ -787,3 +787,114 @@ test('does not replay a create request after the community loses its response', 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('CLI-149: publish authorizes fresh blocked assembly ONLY when online deliver check passes all 3 structural items, and hard-blocks all adversarial cases', async () => {
+  const dir = await project({ withPreview: true });
+  const asmReceiptPath = join(dir, '.iterx/verification/assembly.json');
+  const simReceiptPath = join(dir, '.iterx/verification/simulation.json');
+  const origAsm = JSON.parse(readFileSync(asmReceiptPath, 'utf8'));
+  const origSim = JSON.parse(readFileSync(simReceiptPath, 'utf8'));
+
+  const setReceipt = (filePath, orig, patch) => {
+    const next = JSON.parse(JSON.stringify(orig));
+    if (next.report) Object.assign(next.report, patch);
+    else Object.assign(next, patch);
+    writeFileSync(filePath, JSON.stringify(next, null, 2));
+  };
+
+  const fullOnlineDeliverCheck = (itemOverrides = {}, dataOverrides = {}) => async () => ({
+    ok: true,
+    status: 'ok',
+    data: {
+      mode: 'online',
+      via: 'runtime',
+      offlineOnly: false,
+      finalDeliveryAuthorized: true,
+      ready: true,
+      verdict: 'ready',
+      report: {
+        ready: true,
+        items: [
+          { id: 'pin-orientation', status: 'passed' },
+          { id: 'pin-connections', status: 'passed' },
+          { id: 'board-manufacturing', status: 'passed' },
+          { id: 'model-structure', status: itemOverrides['model-structure'] ?? 'passed' },
+          { id: 'physical-simulation', status: 'passed' },
+          { id: 'assembleability', status: itemOverrides['assembleability'] ?? 'passed' },
+          { id: 'structural-integrity', status: itemOverrides['structural-integrity'] ?? 'passed' },
+        ],
+        summary: { passed: 7, total: 7 },
+      },
+      ...dataOverrides,
+    },
+    error: null,
+    warnings: [],
+  });
+
+  // 1. Positive: fresh assembly verdict=blocked + online authoritative deliver check ready=true & 3 structural items passed -> PASS
+  setReceipt(asmReceiptPath, origAsm, { verdict: 'blocked' });
+  const passDry = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(passDry.ok, true, JSON.stringify(passDry.error));
+  assert.equal(passDry.data.dryRun, true);
+
+  // 2. Adversarial: assembly verdict=blocked, deliver check missing one of the 3 structural items or status !== 'passed' -> BLOCKED
+  const missingItem = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck({ 'model-structure': 'needs_confirmation' }),
+  });
+  assert.equal(missingItem.ok, false);
+  assert.equal(missingItem.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+
+  const emptyItems = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: okDeliverCheck,
+  });
+  assert.equal(emptyItems.ok, false);
+  assert.equal(emptyItems.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+
+  // 3. Adversarial: assembly verdict=blocked + offlineOnly=true or finalDeliveryAuthorized=false -> BLOCKED
+  const offlineBlocked = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck({}, { offlineOnly: true }),
+  });
+  assert.equal(offlineBlocked.ok, false);
+  assert.equal(offlineBlocked.error.code, 'DELIVERY_GATE_BLOCKED');
+
+  const unauthBlocked = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck({}, { finalDeliveryAuthorized: false }),
+  });
+  assert.equal(unauthBlocked.ok, false);
+  assert.equal(unauthBlocked.error.code, 'DELIVERY_GATE_BLOCKED');
+
+  // 4. Adversarial: assembly verdict=failed or partial -> hard-blocked even with full online deliver check
+  for (const badVerdict of ['failed', 'partial']) {
+    setReceipt(asmReceiptPath, origAsm, { verdict: badVerdict });
+    const res = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+      deliverCheck: fullOnlineDeliverCheck(),
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  }
+
+  // 5. Adversarial: assembly stale (modified assembly.json after receipt) -> hard-blocked even with verdict=blocked + full deliver check
+  setReceipt(asmReceiptPath, origAsm, { verdict: 'blocked' });
+  const asmJsonPath = join(dir, 'design/structure/assembly.json');
+  const origAsmJson = readFileSync(asmJsonPath, 'utf8');
+  writeFileSync(asmJsonPath, origAsmJson + '\n');
+  const staleRes = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  writeFileSync(asmJsonPath, origAsmJson);
+  assert.equal(staleRes.ok, false);
+  assert.equal(staleRes.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(staleRes.error.message, /assembly \(stale\)/);
+
+  // 6. Adversarial: simulation verdict=blocked -> MUST stay hard-blocked (only assembly allowed)
+  setReceipt(asmReceiptPath, origAsm, { verdict: 'passed' });
+  setReceipt(simReceiptPath, origSim, { verdict: 'blocked' });
+  const simBlocked = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(simBlocked.ok, false);
+  assert.equal(simBlocked.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(simBlocked.error.message, /simulation \(verdict:blocked\)/);
+});
