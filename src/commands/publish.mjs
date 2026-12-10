@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 community/snapshot 的项目快照、community/client 的社区 API 与失败信封、community/local 的作品记录、图片读取、Markdown 内嵌图扫描去重与附件清单、
  *   project/scaffold 的起步模板占位文案表与项目摘要（防 CLI-065-1 点灯文案泄露）、toolchain/project 的回执新鲜度、core/config 的令牌、node:crypto 的 SHA-256 与 node:fs 的 openAsBlob（附件边读边传）。
- * [OUTPUT]: 对外提供 publish 命令：把已验证的项目发布为社区作品（首发建作品并支持 --cover/--images 与正文相对路径图片自动上传重写，之后每次追加一个不可变版本：工程快照 + 至多 9 个 --attach 附件；参数误传 --version 时明确引导 --label；未传 --notes 且 manifest.description 命中已知起步模板占位文案时告警并改用项目名称摘要；存在三维装配但缺失 `design/community-preview.json` 时发 `COMMUNITY_PREVIEW_MISSING` 提醒以防丢失社区 3D 展览预览；未提审草稿仅在快照、附件与版本信息一致时续提；失败信封仅在已记录 workId 时提示保留作品编号）。
+ * [OUTPUT]: 对外提供 publish 命令：把已验证的项目发布为社区作品（首发建作品并支持 --cover/--images 与正文相对路径图片自动上传重写，之后每次追加一个不可变版本：工程快照 + 至多 9 个 --attach 附件；参数误传 --version 时明确引导 --label；未传 --notes 且 manifest.description 命中已知起步模板占位文案时告警并改用项目名称摘要；存在三维装配但缺失 `design/community-preview.json` 时发 `COMMUNITY_PREVIEW_MISSING` 提醒以防丢失社区 3D 展览预览；未提审草稿仅在快照、附件与版本信息一致时续提；若旧版社区服务端在 create version 以 HTTP 400 拒收 `body/manifest` 扩展字段则自动降级为基础 4 字段重试并发出 `COMMUNITY_MANIFEST_LEGACY_FALLBACK` 告警；失败信封仅在已记录 workId 时提示保留作品编号）。
  * [POS]: commands 的社区出口；作品 id 记在 <root>/.iterx/community.json（隐藏目录，不进快照），projectId 谱系即 iterx.json id；
  *   新作品按 docs/community-source.json 标注复刻来源 sourceVersionId（与桌面端同规则，来源不可访问则告警不标注）；
  *   已提交作品的标题/正文/标签/封面/图库由兄弟命令 work edit 修改，本命令只追加版本；
@@ -64,7 +64,8 @@ export async function run(ctx) {
     const out = await publish(client, plan, recordedWorkId(record, base.api), remember);
     const url = communityWebUrl(base, out.work.id);
     const from = out.source ? `, forked from ${out.source.title} ${out.source.label}` : '';
-    return ok({ ...summary, workId: out.work.id, versionId: out.version.id, state: out.work.state, created: out.created, source: out.source, url, text: `${out.created ? 'published' : 'added version'} ${plan.label} → ${url} (${out.work.state}${from})` }, [...plan.warnings, ...out.warnings]);
+    const effectiveManifest = out.effectiveManifest ?? summary.manifest;
+    return ok({ ...summary, manifest: effectiveManifest, theme: effectiveManifest?.showcaseTheme ?? null, workId: out.work.id, versionId: out.version.id, state: out.work.state, created: out.created, source: out.source, url, text: `${out.created ? 'published' : 'added version'} ${plan.label} → ${url} (${out.work.state}${from})` }, [...plan.warnings, ...out.warnings]);
   } catch (e) {
     if (!(e instanceof CommunityError)) throw e;
     await enrichInvalidCategory(client, e, plan.work.category, 'work');
@@ -269,6 +270,42 @@ async function planPublish(ctx, v) {
   };
 }
 
+const LEGACY_MANIFEST_KEYS = ['projectId', 'projectVersion', 'board', 'license'];
+const EXTENDED_MANIFEST_KEYS = ['showcaseTheme', 'verificationSummary', 'highlights'];
+const LEGACY_MANIFEST_ADDITIONAL_PROPS_RE = /body\/manifest\b.*additional\s+propert/i;
+
+function hasExtendedManifestKeys(manifest) {
+  return Boolean(manifest && EXTENDED_MANIFEST_KEYS.some((key) => manifest[key] !== undefined));
+}
+
+function stripExtendedVersionManifest(manifest) {
+  const out = {};
+  for (const key of LEGACY_MANIFEST_KEYS) {
+    if (manifest[key] !== undefined) out[key] = manifest[key];
+  }
+  return out;
+}
+
+function isLegacyManifestRejection(err) {
+  return (
+    err instanceof CommunityError &&
+    err.status === 400 &&
+    (err.code === 'VALIDATION_FAILED' || err.code === 'BAD_REQUEST') &&
+    LEGACY_MANIFEST_ADDITIONAL_PROPS_RE.test(String(err.message ?? ''))
+  );
+}
+
+/** 比对草稿版本 manifest 一致性；若草稿来自旧服务端仅保留基础 4 字段的降级版本，则严格校验全部基础字段，允许省略扩展字段。 */
+function sameDraftManifest(existingManifest, plannedManifest) {
+  if (!existingManifest || typeof existingManifest !== 'object') return false;
+  if (hasExtendedManifestKeys(existingManifest)) {
+    return Object.entries(plannedManifest).every(([key, value]) => stableJsonEqual(existingManifest[key], value));
+  }
+  return Object.entries(plannedManifest)
+    .filter(([key]) => !EXTENDED_MANIFEST_KEYS.includes(key))
+    .every(([key, value]) => stableJsonEqual(existingManifest[key], value));
+}
+
 /**
  * 已记录且仍存在的作品 → 追加版本；否则新建作品。草稿作品同步最新元数据，已公开作品只追加版本。
  * 待审核作品服务端既不能改也不能加版本：先撤回成草稿，按草稿更新后重新提审（审核看到的就是最新一版）。
@@ -285,7 +322,7 @@ async function publish(client, plan, workId, remember) {
     const digests = [snapshotSha, ...plan.attachments.map(({ sha256 }) => sha256)];
     const sameFiles = Array.isArray(existingVersion.files) && existingVersion.files.length === digests.length
       && existingVersion.files.every((file, index) => file.sha256 === digests[index]);
-    const sameManifest = Object.entries(plan.version.manifest).every(([key, value]) => stableJsonEqual(existingVersion.manifest?.[key], value));
+    const sameManifest = sameDraftManifest(existingVersion.manifest, plan.version.manifest);
     if (!sameFiles || !sameManifest || existingVersion.notes !== plan.version.notes) {
       const error = new CommunityError('VERSION_DRAFT_CHANGED', `draft version ${plan.label} already contains different files or metadata`);
       error.fix = 'restore the exact draft inputs to resume it, or use a new --label for changed content';
@@ -324,18 +361,41 @@ async function publish(client, plan, workId, remember) {
   else if (editable) work = await step('update draft', client.request(`/works/${work.id}`, 'PUT', meta));
   else warnings.push({ code: 'WORK_METADATA_KEPT', message: `work is ${work.state}: publish only adds a version, title/body/tags/cover/gallery are kept`, fix: 'iterx work edit [--title] [--body] [--tags] [--cover] [--images|--add-images] (withdraws, updates and resubmits the work)' });
   let version = existingVersion;
+  let effectiveManifest = existingVersion && !hasExtendedManifestKeys(existingVersion.manifest)
+    ? stripExtendedVersionManifest(plan.version.manifest)
+    : plan.version.manifest;
   if (!version) {
     const files = [(await step('upload project', client.upload(SNAPSHOT_FILENAME, Buffer.from(plan.snapshot.content), 'application/json'))).id];
     for (const file of plan.attachments) files.push(await uploadAttachment(client, file));
-    version = await step('create version', client.request(`/works/${work.id}/versions`, 'POST', {
-      label: plan.label, notes: plan.version.notes, files,
+    const fullManifest = { ...plan.version.manifest, projectVersion: plan.label };
+    const versionPayload = {
+      label: plan.label,
+      notes: plan.version.notes,
+      files,
       ...(source ? { sourceVersionId: source.id } : {}),
-      manifest: { ...plan.version.manifest, projectVersion: plan.label },
-    }));
+      manifest: fullManifest,
+    };
+    try {
+      version = await step('create version', client.request(`/works/${work.id}/versions`, 'POST', versionPayload));
+    } catch (e) {
+      if (!hasExtendedManifestKeys(fullManifest) || !isLegacyManifestRejection(e)) throw e;
+      const droppedKeys = EXTENDED_MANIFEST_KEYS.filter((key) => fullManifest[key] !== undefined);
+      const legacyManifest = stripExtendedVersionManifest(fullManifest);
+      version = await step('create version', client.request(`/works/${work.id}/versions`, 'POST', {
+        ...versionPayload,
+        manifest: legacyManifest,
+      }));
+      effectiveManifest = stripExtendedVersionManifest(plan.version.manifest);
+      warnings.push({
+        code: 'COMMUNITY_MANIFEST_LEGACY_FALLBACK',
+        message: `community server rejected extended version manifest fields (${droppedKeys.join(', ')}); retried with legacy core manifest fields (${Object.keys(legacyManifest).join(', ')})`,
+        fix: 'upgrade the community backend to support structured work manifest fields (showcaseTheme, verificationSummary, highlights)',
+      });
+    }
   }
   work = await step('submit', client.request(`/works/${work.id}/submit`, 'POST', undefined, { retryAmbiguous: true }));
   if (work.state === 'pending') warnings.push({ code: 'WORK_PENDING_REVIEW', message: 'submitted for community review; it becomes public once approved', fix: 'wait for review; iterx publish again only for a new version' });
-  return { work, version, source, created: !existing, warnings };
+  return { work, version, source, created: !existing, warnings, effectiveManifest };
 }
 
 /** 导入来源仍可访问才标注；不可访问（被删、下架、无权查看）明说不标注，不阻断发布。 */
