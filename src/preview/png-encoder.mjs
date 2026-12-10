@@ -218,6 +218,28 @@ function decodeSsd1680EpaperToRgba(frame) {
   return { width, height, rgba: out };
 }
 
+const MAX7219_CODE_B = [0x7e, 0x30, 0x6d, 0x79, 0x33, 0x5b, 0x5f, 0x70, 0x7f, 0x7b, 0x01, 0x4f, 0x37, 0x0e, 0x67, 0x00];
+
+/** 解析 MAX7219 单片 8 行段码：优先使用权威 segments；回退 digits 时按芯片真硬件应用 test/shutdown/scanLimit/Code B。 */
+function resolveMax7219ModuleRows(mod) {
+  if (Array.isArray(mod.segments)) return mod.segments;
+  if (mod.test === true) return [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
+  if (mod.shutdown === true || mod.on === false) return [0, 0, 0, 0, 0, 0, 0, 0];
+  const digits = mod.digits;
+  const limit = Number.isInteger(mod.scanLimit) ? mod.scanLimit : 7;
+  const dec = Number(mod.decode ?? 0) & 0xff;
+  const out = new Array(8);
+  for (let row = 0; row < 8; row += 1) {
+    if (row > limit) {
+      out[row] = 0;
+      continue;
+    }
+    const v = Number(digits[row] ?? 0) & 0xff;
+    out[row] = ((dec >> row) & 1) !== 0 ? (MAX7219_CODE_B[v & 0x0f] | (v & 0x80)) : v;
+  }
+  return out;
+}
+
 /** 渲染 MAX7219 8×8 或级联 LED 点阵为高对比度发光圆点矩阵 RGBA（支持 segments/digits 与 intensity 亮度）。 */
 function decodeMax7219MatrixToRgba(frame) {
   const modules = Array.isArray(frame?.modules) ? frame.modules : null;
@@ -251,10 +273,11 @@ function decodeMax7219MatrixToRgba(frame) {
 
   for (let mIdx = 0; mIdx < cols; mIdx += 1) {
     const mod = modules[mIdx];
-    const modOn = !panelOff && (mod.on !== undefined ? Boolean(mod.on) : (Boolean(mod.test) || !mod.shutdown));
+    // MAX7219 Display Test 越过关断；当存在显式 on=false 且非 test 时熄灭
+    const modOn = !panelOff && (mod.test === true || (mod.on !== undefined ? Boolean(mod.on) : !mod.shutdown));
     const intensity = Math.max(0, Math.min(15, Number.isFinite(Number(mod.intensity)) ? Number(mod.intensity) : 15));
     const brightness = 0.42 + (intensity / 15) * 0.58;
-    const rows = Array.isArray(mod.segments) ? mod.segments : mod.digits;
+    const rows = resolveMax7219ModuleRows(mod);
     const xModBase = mIdx * (8 * cellPx + gapPx);
 
     for (let row = 0; row < 8; row += 1) {
@@ -346,6 +369,29 @@ export function decodeDisplayFrameToRgba(frame) {
     }
   }
 
+  // 1b. Uint16Array 16-bit RGB565 pixel buffer (strict length >= totalPixels, fail-closed on truncation)
+  const isUint16Typed = pixelSource instanceof Uint16Array;
+  if (isUint16Typed) {
+    if (format && format !== 'rgb565' && format !== 'rgb565be' && format !== 'rgb565le') return null;
+    if (pixelSource.length < totalPixels) return null;
+    for (let i = 0; i < totalPixels; i += 1) {
+      const v = pixelSource[i] & 0xffff;
+      const cHi = (v >> 11) & 0x1f;
+      const cMid = (v >> 5) & 0x3f;
+      const cLo = v & 0x1f;
+      const hi8 = (cHi << 3) | (cHi >> 2);
+      const mid8 = (cMid << 2) | (cMid >> 4);
+      const lo8 = (cLo << 3) | (cLo >> 2);
+      out[i * 4] = bgr ? lo8 : hi8;
+      out[i * 4 + 1] = mid8;
+      out[i * 4 + 2] = bgr ? hi8 : lo8;
+      out[i * 4 + 3] = 255;
+    }
+    applyPanelPostEffects(out, totalPixels, { bgr: false, invert, allOn, panelOff, isMono: false });
+    return { width, height, rgba: out };
+  }
+
+  const isByteSource = pixelSource instanceof Uint8Array || Buffer.isBuffer(pixelSource) || typeof pixelSource === 'string';
   const raw = toByteArray(pixelSource);
   if (!raw || raw.length === 0) return null;
 
@@ -368,36 +414,36 @@ export function decodeDisplayFrameToRgba(frame) {
     return { width, height, rgba: out };
   }
 
-  // 4. RGB565 (rgb565be big-endian / rgb565le little-endian / rgb565 default big-endian or uint16 array)
+  // 4. RGB565 (rgb565be / rgb565le: strict 2 bytes/pixel, fail-closed on truncated streams; rgb565 Array also accepts 16-bit pixel values)
   if (format === 'rgb565be' || format === 'rgb565le' || format === 'rgb565') {
+    const strictBytes = isByteSource || format === 'rgb565be' || format === 'rgb565le';
     const isBytePairs = raw.length >= totalPixels * 2;
-    const isUint16 = !isBytePairs && raw.length >= totalPixels;
+    const isPlainUint16Array = !strictBytes && Array.isArray(pixelSource) && raw.length === totalPixels;
+    if (!isBytePairs && !isPlainUint16Array) return null;
     const littleEndian = format === 'rgb565le';
-    if (isBytePairs || isUint16) {
-      for (let i = 0; i < totalPixels; i += 1) {
-        let v;
-        if (isBytePairs) {
-          const b0 = Number(raw[i * 2]) & 0xff;
-          const b1 = Number(raw[i * 2 + 1]) & 0xff;
-          v = littleEndian ? ((b1 << 8) | b0) : ((b0 << 8) | b1);
-        } else {
-          v = Number(raw[i]) & 0xffff;
-        }
-        const cHi = (v >> 11) & 0x1f;
-        const cMid = (v >> 5) & 0x3f;
-        const cLo = v & 0x1f;
-        // 精确 5/6-bit 位复制扩展到 8-bit（与 iter-builder / client decodeRgb565Frame 一致）
-        const hi8 = (cHi << 3) | (cHi >> 2);
-        const mid8 = (cMid << 2) | (cMid >> 4);
-        const lo8 = (cLo << 3) | (cLo >> 2);
-        out[i * 4] = bgr ? lo8 : hi8;
-        out[i * 4 + 1] = mid8;
-        out[i * 4 + 2] = bgr ? hi8 : lo8;
-        out[i * 4 + 3] = 255;
+    for (let i = 0; i < totalPixels; i += 1) {
+      let v;
+      if (isBytePairs) {
+        const b0 = Number(raw[i * 2]) & 0xff;
+        const b1 = Number(raw[i * 2 + 1]) & 0xff;
+        v = littleEndian ? ((b1 << 8) | b0) : ((b0 << 8) | b1);
+      } else {
+        v = Number(raw[i]) & 0xffff;
       }
-      applyPanelPostEffects(out, totalPixels, { bgr: false, invert, allOn, panelOff, isMono: false });
-      return { width, height, rgba: out };
+      const cHi = (v >> 11) & 0x1f;
+      const cMid = (v >> 5) & 0x3f;
+      const cLo = v & 0x1f;
+      // 精确 5/6-bit 位复制扩展到 8-bit（与 iter-builder / client decodeRgb565Frame 一致）
+      const hi8 = (cHi << 3) | (cHi >> 2);
+      const mid8 = (cMid << 2) | (cMid >> 4);
+      const lo8 = (cLo << 3) | (cLo >> 2);
+      out[i * 4] = bgr ? lo8 : hi8;
+      out[i * 4 + 1] = mid8;
+      out[i * 4 + 2] = bgr ? hi8 : lo8;
+      out[i * 4 + 3] = 255;
     }
+    applyPanelPostEffects(out, totalPixels, { bgr: false, invert, allOn, panelOff, isMono: false });
+    return { width, height, rgba: out };
   }
 
   // 5. Gray8 (1 byte per pixel 0..255)

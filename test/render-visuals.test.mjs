@@ -366,6 +366,59 @@ test('sim-frames decoder: mono1-msb-rows (including non-multiple-of-8 stride), m
   assert.deepEqual(pxAt(gray, 1, 0), [0xe0, 0xe0, 0xe0, 255]);
   const rgb888Bgr = decodeDisplayFrameToRgba({ format: 'rgb888', width: 1, height: 1, bgr: true, data: Buffer.from([0xaa, 0x55, 0x11]).toString('base64') });
   assert.deepEqual(pxAt(rgb888Bgr, 0, 0), [0x11, 0x55, 0xaa, 255]);
+
+  // 4. Truncated RGB565 byte streams must fail closed (return null, never synthesize corrupted image) & Uint16Array must decode cleanly
+  const trunc4 = Buffer.from([0xf8, 0x00, 0x07, 0xe0]);
+  assert.equal(decodeDisplayFrameToRgba({ format: 'rgb565be', width: 2, height: 2, data: trunc4.toString('base64') }), null, 'truncated rgb565be base64 must fail closed');
+  assert.equal(decodeDisplayFrameToRgba({ format: 'rgb565le', width: 2, height: 2, data: trunc4 }), null, 'truncated rgb565le Buffer must fail closed');
+  assert.equal(decodeDisplayFrameToRgba({ format: 'rgb565', width: 2, height: 2, data: trunc4 }), null, 'truncated rgb565 Buffer must fail closed');
+  assert.equal(decodeDisplayFrameToRgba({ format: 'rgb565be', width: 2, height: 2, data: [0xf8, 0x00, 0x07, 0xe0] }), null, 'truncated rgb565be array must fail closed');
+  assert.equal(decodeDisplayFrameToRgba({ format: 'rgb565', width: 2, height: 2, data: new Uint16Array([0xf800, 0x001f]) }), null, 'truncated Uint16Array must fail closed');
+
+  const u16Normal = decodeDisplayFrameToRgba({ format: 'rgb565', width: 2, height: 1, data: new Uint16Array([0xf800, 0x001f]) });
+  assert.ok(u16Normal, 'valid Uint16Array must decode');
+  assert.deepEqual(pxAt(u16Normal, 0, 0), [255, 0, 0, 255]);
+  assert.deepEqual(pxAt(u16Normal, 1, 0), [0, 0, 255, 255]);
+
+  const u16Bgr = decodeDisplayFrameToRgba({ format: 'rgb565be', width: 2, height: 1, bgr: true, data: new Uint16Array([0xf800, 0x001f]) });
+  assert.ok(u16Bgr, 'valid Uint16Array with rgb565be+bgr must decode');
+  assert.deepEqual(pxAt(u16Bgr, 0, 0), [0, 0, 255, 255]);
+  assert.deepEqual(pxAt(u16Bgr, 1, 0), [255, 0, 0, 255]);
+
+  const plain16 = decodeDisplayFrameToRgba({ format: 'rgb565', width: 2, height: 1, pixels: [0xf800, 0x07e0] });
+  assert.ok(plain16, 'valid plain 16-bit Array with format=rgb565 must decode');
+  assert.deepEqual(pxAt(plain16, 0, 0), [255, 0, 0, 255]);
+  assert.deepEqual(pxAt(plain16, 1, 0), [0, 255, 0, 255]);
+});
+
+test('sim-frames decoder: max7219 digits-only fallback honors test=true (overrides shutdown), scanLimit, and Code B decode', () => {
+  const pxAt = (img, x, y) => Array.from(img.rgba.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 4));
+
+  // Display Test = true overrides shutdown = true and lights all 64 LEDs even when digits are 0
+  const testMode = decodeDisplayFrameToRgba({
+    modules: [{ digits: [0, 0, 0, 0, 0, 0, 0, 0], test: true, shutdown: true, intensity: 15 }],
+  });
+  assert.ok(testMode);
+  for (const [col, row] of [[0, 0], [7, 0], [3, 4], [7, 7]]) {
+    const px = pxAt(testMode, col * 12 + 6, row * 12 + 6);
+    assert.ok(px[0] >= 230 && px[1] < 120 && px[2] < 100, `test=true must light (${col},${row}), got ${JSON.stringify(px)}`);
+  }
+
+  // scanLimit = 1: rows 0 and 1 lit, row 2..7 dark regardless of digits = 0xff
+  const limited = decodeDisplayFrameToRgba({
+    modules: [{ digits: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], shutdown: false, scanLimit: 1, intensity: 15 }],
+  });
+  assert.ok(limited);
+  assert.ok(pxAt(limited, 6, 0 * 12 + 6)[0] >= 230, 'row 0 within scanLimit must be lit');
+  assert.ok(pxAt(limited, 6, 1 * 12 + 6)[0] >= 230, 'row 1 within scanLimit must be lit');
+  assert.deepEqual(pxAt(limited, 6, 2 * 12 + 6), [0x26, 0x14, 0x16, 255], 'row 2 beyond scanLimit=1 must be unlit');
+  assert.deepEqual(pxAt(limited, 6, 7 * 12 + 6), [0x26, 0x14, 0x16, 255], 'row 7 beyond scanLimit=1 must be unlit');
+
+  // shutdown = true (without test) forces all LEDs off
+  const offMode = decodeDisplayFrameToRgba({
+    modules: [{ digits: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], shutdown: true, scanLimit: 7, intensity: 15 }],
+  });
+  assert.deepEqual(pxAt(offMode, 6, 6), [0x26, 0x14, 0x16, 255], 'shutdown=true must keep LEDs dark');
 });
 
 test('sim-frames decoder: max7219 8x8 & cascaded modules and ssd1680 B/W + BWR e-paper frames', () => {
