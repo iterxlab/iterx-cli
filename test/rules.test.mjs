@@ -45,8 +45,12 @@ test('iterx rules acceptance --json returns the bundled first-principles hardwar
   assert.match(rawSop, /MCU_LOGIC_VOLTAGE_MISMATCH/);
   assert.match(rawSop, /REQUIREMENT_PLACEHOLDER_ONLY/);
   assert.match(rawSop, /REQUIREMENT_SELF_CONTRADICTION/);
+  assert.match(rawSop, /SELECTION_CATALOG_PART_UNRESOLVED/);
+  assert.doesNotMatch(rawSop, /\bSELECTION_CATALOG_UNRESOLVED\b/);
   assert.match(rawSop, /SELECTION_NO_CONTROLLER/);
   assert.match(rawSop, /COST_SKU_UNRESOLVED/);
+  assert.match(rawSop, /iterx verify selection --json/);
+  assert.match(rawSop, /iterx verify procurement --json/);
   assert.match(rawSop, /esp_camera\.h/);
   assert.match(rawSop, /joinStructureFiles/);
   assert.match(rawSop, /STRUCTURAL_NO_ENCLOSURE_JOINTS/);
