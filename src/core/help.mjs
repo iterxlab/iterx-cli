@@ -177,16 +177,17 @@ export const COMMAND_HELP = {
     related: ['parts', 'check'],
   },
   rules: {
-    options: [['[topic]', 'overview (default; shared rules + file owners) | hardware-design | firmware-simulation | project-delivery | board-delivery (shared with the desktop app) | selection | netlist | firmware | design | assembly (file & V3 CAD format contracts)']],
+    options: [['[topic]', 'overview (default; shared rules + file owners) | hardware-design | firmware-simulation | project-delivery | board-delivery (shared with the desktop app) | acceptance (first-principles zero-trust hardware acceptance SOP: S0–S6, FMEA & visual verification pipeline) | selection | netlist | firmware | design | assembly (file & V3 CAD format contracts)']],
     examples: [
       ['iterx rules', 'project layout and which file holds what'],
+      ['iterx rules acceptance', 'first-principles zero-trust hardware acceptance SOP (S0–S6, FMEA & visual audit pipeline)'],
       ['iterx rules selection', 'docs/01-selection.json contract'],
       ['iterx rules netlist', 'board/netlist.json contract (REF.PIN endpoints)'],
       ['iterx rules design', 'design/constraints.json contract (pinAssignment, digitalInputs/Outputs, simulationTests, productForm, boardOutline)'],
       ['iterx rules assembly', 'V3 Replicad cad/**/*.mjs, mounting, mechanical-relations and iterx assembly contract'],
       ['iterx rules firmware', 'supported boards, ids, aliases and FQBNs'],
     ],
-    related: ['parts', 'check', 'assembly'],
+    related: ['parts', 'check', 'assembly', 'deliver'],
   },
   status: {
     examples: [

@@ -22,7 +22,7 @@ export const COMMAND_META = Object.freeze({
   "rules": {
     "name": "rules",
     "summary": "Print the IterxAI rules (shared with the desktop app) and project file contracts for agents",
-    "usage": "iterx rules [overview|selection|netlist|firmware|design|assembly|hardware-design|firmware-simulation|project-delivery|board-delivery] [--json]"
+    "usage": "iterx rules [overview|selection|netlist|firmware|design|assembly|hardware-design|firmware-simulation|project-delivery|board-delivery|acceptance] [--json]"
   },
   "init": {
     "name": "init",

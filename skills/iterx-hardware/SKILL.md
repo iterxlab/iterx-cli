@@ -27,7 +27,7 @@ iterx 是给你（外部 AI agent）调用的工具：你是大脑，iterx 只�
 - `error.fix` 是下一步的具体命令或修改，优先照做；同一失败没有新证据不重复调用。
 - 退出码：`0` ok/warn，`1` 业务错误，`2` 用法错误，`3` 环境缺失（工具链/桌面端/网络/未登录 `LOGIN_REQUIRED`），`4` 校验未通过（check/sim 断言、monitor 未匹配）。
 - `warnings` 表示已执行且已保存，记录风险后继续。
-- 命令全部非交互；要用户决定的事在对话里问。不知道有什么能力先 `iterx help --json`（MCP `get_help`），参数不确定先 `iterx help <cmd> --json`（含 options、examples、notes）；规则、合同、枚举、板卡与受信库用 `iterx rules [overview|hardware-design|firmware-simulation|project-delivery|board-delivery|selection|netlist|firmware|design|assembly]`，不凭记忆猜。
+- 命令全部非交互；要用户决定的事在对话里问。不知道有什么能力先 `iterx help --json`（MCP `get_help`），参数不确定先 `iterx help <cmd> --json`（含 options、examples、notes）；规则、合同、验收 SOP、枚举、板卡与受信库用 `iterx rules [overview|hardware-design|firmware-simulation|project-delivery|board-delivery|acceptance|selection|netlist|firmware|design|assembly]`，不凭记忆猜。
 - 若已配置 `iterx` MCP server，可用其 49 个工具（`get_help`、`create_project`、`add_part`、`remove_part`、`connect_pins`、`disconnect_pins`、`list_pins`、`pull_community_project`、`project_status`、`search_parts`、`get_part`、`sync_parts_catalog`、`report_issue`、`get_rules`、`write_project_files`、`patch_project_files`、`delete_project_files`、`check_project`、`sync_project`、`build_project`、`sim_run`、`sim_devices`、`sim_capabilities`、`sim_preview_tests`、`sim_facts`、`verify_project`、`ensure_toolchain`、`doctor`、`list_devices`、`render_wiring`、`generate_board`、`assembly_prepare`、`assembly_read`、`assembly_inspect`、`assembly_simulate`、`assembly_generate`、`assembly_undo`、`assembly_candidates`、`assembly_preview_candidate`、`assembly_installation_choices`、`assembly_inspect_installation`、`search_standard_parts`、`delivery_check`、`record_window_start`、`record_window_stop`、`record_window_status`、`tool_list`、`tool_run`、`whoami`）；烧录、串口、社区发布、交付确认（`deliver confirm`）与长驻预览只走 CLI，并受下方授权规则约束。
 
 ## 规则来源
@@ -90,6 +90,7 @@ iterx 是给你（外部 AI agent）调用的工具：你是大脑，iterx 只�
 - `references/recipes.md` — 能力总览（CLI ↔ MCP）与常见任务配方（新建、加外设、换主控、编译/仿真失败、烧录、环境问题）
 - `references/troubleshooting.md` — 按 `error.code` 分类的处理办法（全部错误与告警码）
 - `references/device-models.md` — 仿真器件模型、文字探针、Wi-Fi/BLE 交互与各主控固件写法细节
+- `references/hardware-acceptance-sop.md` — 第一性原理硬件验收 SOP（零信任公理、S0–S6 七阶段必过清单、高频翻车 FMEA 与无头审图命令流水线；`iterx rules acceptance`）
 - `references/generated/rules.md` — 核心规则、工作方式与参考路由（与桌面端同一份）
 - `references/generated/hardware-design.md` — 选型、电气闭环、身份与连接
 - `references/generated/firmware-simulation.md` — 固件目标与源码、仿真验收计划、回执与无法验证

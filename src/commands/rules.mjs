@@ -1,8 +1,8 @@
 /**
  * [INPUT]: 依赖 project/rules 的 RULE_TOPICS/RUNTIME_OWNED_FIELDS/readRule、bridge/args、core/output；仅在 topic=firmware 时按需懒加载 project/firmware-boards 与 cli-core。
  * [OUTPUT]: 对外提供 command、run(ctx)：`iterx rules [topic]`。
- * [POS]: commands 的规则与文件格式合同入口：输出桌面端生成的共享规则（overview/hardware-design/firmware-simulation/project-delivery/board-delivery）
- *        与 CLI 创作合同（selection/netlist/firmware/design/assembly），firmware 另附 registry 板卡、受信库、排除名单与无库直接驱动。
+ * [POS]: commands 的规则与文件格式合同入口：输出桌面端生成的共享规则（overview/hardware-design/firmware-simulation/project-delivery/board-delivery）、
+ *        随包第一性原理硬件验收手册（acceptance）与 CLI 创作合同（selection/netlist/firmware/design/assembly），firmware 另附 registry 板卡、受信库、排除名单与无库直接驱动。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { ok, fail, EXIT } from '../core/output.mjs';

@@ -13,7 +13,7 @@
 | 元件事实 | `iterx parts get <型号ID或商品SKU-ID> [--facts pins,power,lib,interfaces,sim,specs,evidence,procurement\|all] [--full]`；采购使用 `--facts procurement`，型号返回关联 `skus` 与标明 SKU 的链接，商品查询返回其 `part_id`，不自动选择变体 |
 | 元件目录缓存 | `iterx parts sync [--refresh] [--status]`（下载云端官方签名元件库，约 10 MB，与桌面端同一份数据，需登录；`search`/`get` 首次使用也会在 30 s 预算内下载，未完成转后台并报 `PARTS_CATALOG_SYNCING`） |
 | 元件来源 | parts 通用：`--source auto\|api\|local`（默认在线 Catalog，断网回退离线库）、`--refresh` |
-| 规则/合同/枚举 | `iterx rules [overview\|hardware-design\|firmware-simulation\|project-delivery\|board-delivery\|selection\|netlist\|firmware\|design\|assembly]`（前五个与桌面端同一份规则，由桌面端生成；`design`/`assembly` 给出完整约束与 V3 Replicad 创作合同；`firmware --json` 另给 registry 板卡、受信库精确版本、排除名单与无库直接驱动） |
+| 规则/合同/枚举 | `iterx rules [overview\|hardware-design\|firmware-simulation\|project-delivery\|board-delivery\|acceptance\|selection\|netlist\|firmware\|design\|assembly]`（前五个与桌面端同一份规则，由桌面端生成；`acceptance` 输出第一性原理硬件验收 SOP；`design`/`assembly` 给出完整约束与 V3 Replicad 创作合同；`firmware --json` 另给 registry 板卡、受信库精确版本、排除名单与无库直接驱动） |
 | 新建项目 | `iterx create <dir> [--board uno\|nano\|mega\|esp32-devkit\|esp32-s3\|esp32-c3\|esp8266\|rp2040-pico] [--recipe blink\|dht-oled] [--harness ...] [--dry-run]` |
 | 现有目录变项目 | `iterx init [dir] [--board <id>] [--harness codex,claude,trae,workbuddy] [--force] [--dry-run]` |
 | 只写 agent 配置与 Skill | `iterx setup <codex\|claude\|trae\|workbuddy\|all>[,...] [--force] [--dry-run]` |

@@ -141,7 +141,7 @@ export function parseHarnesses(list) {
 }
 
 /** 随 Skill 复制的参考：CLI 手写的命令/配方/错误码/器件模型细节，加桌面端生成的规则（references/generated/，禁止手改）。 */
-const SKILL_REFS = ['commands', 'recipes', 'troubleshooting', 'device-models', 'generated/rules', 'generated/hardware-design', 'generated/firmware-simulation', 'generated/project-delivery', 'generated/board-delivery'];
+const SKILL_REFS = ['commands', 'recipes', 'troubleshooting', 'device-models', 'hardware-acceptance-sop', 'generated/rules', 'generated/hardware-design', 'generated/firmware-simulation', 'generated/project-delivery', 'generated/board-delivery'];
 
 let cachedPackagedSkills = null;
 function packagedSkillEntries() {

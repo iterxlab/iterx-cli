@@ -243,7 +243,7 @@ export const TOOLS = [
     description: 'Get IterxAI project authoring rules (file layout, wiring, firmware conventions). Read before editing a project.',
     inputSchema: {
       type: 'object',
-      properties: { topic: { type: 'string', enum: ['overview', 'selection', 'netlist', 'firmware', 'design', 'assembly', 'hardware-design', 'firmware-simulation', 'project-delivery', 'board-delivery'], description: 'Optional rules topic: shared IterxAI rules (overview, hardware-design, firmware-simulation, project-delivery, board-delivery) or a file format contract (selection, netlist, firmware, design, assembly).' }, projectPath },
+      properties: { topic: { type: 'string', enum: ['overview', 'selection', 'netlist', 'firmware', 'design', 'assembly', 'hardware-design', 'firmware-simulation', 'project-delivery', 'board-delivery', 'acceptance'], description: 'Optional rules topic: shared IterxAI rules (overview, hardware-design, firmware-simulation, project-delivery, board-delivery), first-principles hardware acceptance SOP (acceptance), or a file format contract (selection, netlist, firmware, design, assembly).' }, projectPath },
       additionalProperties: false,
     },
     command: 'rules',
