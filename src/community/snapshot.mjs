@@ -1,10 +1,10 @@
 /**
- * [INPUT]: 依赖 node:fs 读取项目根下的可公开文本。
- * [OUTPUT]: 对外提供 readProjectSnapshot（组装社区 iterx-project-v1 无压缩快照，附 docs/community-source.json 记下的直接来源版本 id）与快照常量。
+ * [INPUT]: 依赖 node:fs 读取项目根下的可公开文本及 .iterx/verification 历史验收报告。
+ * [OUTPUT]: 对外提供 readProjectSnapshot（组装社区 iterx-project-v1 无压缩快照，附 docs/community-source.json 记下的直接来源版本 id；自动将 .iterx/verification/{firmware,simulation,assembly,project}.json 脱敏镜像为 design/verification/<target>.json）与快照常量。
  * [POS]: community 模块的快照边界；筛选规则与桌面端 packages/shared/src/ipc/community-project-snapshot.ts 同构，社区后端仍独立复验。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const SNAPSHOT_FORMAT = 'iterx-project-v1';
@@ -51,12 +51,36 @@ async function collect(root, prefix, out) {
   return out;
 }
 
+const PORTABLE_VERIFICATION_TARGETS = ['firmware', 'simulation', 'assembly', 'project'];
+
+/** 若工程仅存在历史 .iterx/verification/<target>.json 而尚无 design/verification/<target>.json，脱敏 project_path="." 收录进快照。 */
+async function appendPortableVerificationMirrors(root, files) {
+  const existing = new Set(files.map((f) => f.path));
+  for (const target of PORTABLE_VERIFICATION_TARGETS) {
+    const portablePath = `design/verification/${target}.json`;
+    if (existing.has(portablePath)) continue;
+    const sourcePath = join(root, '.iterx', 'verification', `${target}.json`);
+    const info = await lstat(sourcePath).catch(() => null);
+    if (!info || !info.isFile() || info.isSymbolicLink() || info.size > MAX_BYTES) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(await readFile(sourcePath, 'utf8'));
+    } catch { continue; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.kind !== 'iterx_project_verification') continue;
+    const content = `${JSON.stringify({ ...parsed, project_path: '.' })}\n`;
+    if (Buffer.byteLength(content) > MAX_BYTES) throw new Error(`${portablePath} 超过 ${MAX_LABEL}，不能作为社区项目文本发布`);
+    files.push({ path: portablePath, content });
+    existing.add(portablePath);
+  }
+}
+
 /**
  * 读取项目根，返回快照正文与摘要；缺核心文件、超数量或超大小直接抛错，不做静默裁剪。
  * @param {string} root @returns {Promise<{ content:string, files:string[], bytes:number, sourceVersionId:string|null }>}
  */
 export async function readProjectSnapshot(root) {
   const files = await collect(root, '', []);
+  await appendPortableVerificationMirrors(root, files);
   const paths = new Set(files.map((f) => f.path));
   const missing = REQUIRED_FILES.filter((p) => !paths.has(p));
   if (missing.length) throw new Error(`项目缺少核心文件：${missing.join('、')}`);
