@@ -897,4 +897,102 @@ test('CLI-149: publish authorizes fresh blocked assembly ONLY when online delive
   assert.equal(simBlocked.ok, false);
   assert.equal(simBlocked.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
   assert.match(simBlocked.error.message, /simulation \(verdict:blocked\)/);
+
+  // 7. CLI-149b: real desktop product_assembly_verification receipt (input_digest: null, no evidence.files[])
+  setReceipt(simReceiptPath, origSim, { verdict: 'passed' });
+  const realInputDigest = 'c3b83eae76a30316b34f36ba2223d19e18a6018d8494a4cb6a3399f733493cae';
+  const asmObj = JSON.parse(origAsmJson);
+  asmObj.inputDigest = realInputDigest;
+  const asmWithDigestStr = JSON.stringify(asmObj, null, 2);
+  writeFileSync(asmJsonPath, asmWithDigestStr);
+  const asmSha = `sha256:${createHash('sha256').update(Buffer.from(asmWithDigestStr, 'utf8')).digest('hex')}`;
+  const mechPath = join(dir, 'design/mechanical-relations.json');
+  const mechStr = JSON.stringify({ schemaVersion: 1, choices: [], relations: [] });
+  writeFileSync(mechPath, mechStr);
+  const mechSha = createHash('sha256').update(Buffer.from(mechStr, 'utf8')).digest('hex');
+
+  const writeRealDesktopAsmReceipt = (evOverrides = {}, instOverrides = {}) => {
+    const doc = {
+      kind: 'iterx_project_verification',
+      target: 'assembly',
+      input_digest: null,
+      verdict: 'blocked',
+      checks: [
+        {
+          check: 'consistency',
+          status: 'blocked',
+          evidence: {
+            kind: 'product_assembly_verification',
+            target: 'assembly',
+            verdict: 'blocked',
+            stale: false,
+            mechanicalRelationsStale: false,
+            installationInspection: {
+              inputDigest: realInputDigest,
+              version: asmSha,
+              relationsVersion: mechSha,
+              status: 'blocked',
+              ...instOverrides,
+            },
+            ...evOverrides,
+          },
+        },
+      ],
+    };
+    writeFileSync(asmReceiptPath, JSON.stringify(doc));
+  };
+
+  // 7a. Positive: real desktop receipt matching disk inputDigest + version + relationsVersion -> PASS
+  writeRealDesktopAsmReceipt();
+  const realPass = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realPass.ok, true, JSON.stringify(realPass.error));
+
+  // 7b. Adversarial: disk assembly.json bytes modified (version mismatch) -> stale
+  writeFileSync(asmJsonPath, asmWithDigestStr + '\n');
+  const realAsmByteStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  writeFileSync(asmJsonPath, asmWithDigestStr);
+  assert.equal(realAsmByteStale.ok, false);
+  assert.equal(realAsmByteStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realAsmByteStale.error.message, /assembly \(stale\)/);
+
+  // 7c. Adversarial: disk mechanical-relations.json modified -> stale
+  writeFileSync(mechPath, mechStr + ' ');
+  const realRelStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  writeFileSync(mechPath, mechStr);
+  assert.equal(realRelStale.ok, false);
+  assert.equal(realRelStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realRelStale.error.message, /assembly \(stale\)/);
+
+  // 7d. Adversarial: disk inputDigest differs from receipt -> stale
+  writeRealDesktopAsmReceipt({}, { inputDigest: 'deadbeef'.repeat(8) });
+  const realDigestStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realDigestStale.ok, false);
+  assert.equal(realDigestStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realDigestStale.error.message, /assembly \(stale\)/);
+
+  // 7e. Adversarial: receipt reports stale: true -> stale
+  writeRealDesktopAsmReceipt({ stale: true });
+  const realEvStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realEvStale.ok, false);
+  assert.equal(realEvStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realEvStale.error.message, /assembly \(stale\)/);
+
+  // 7f. Adversarial: missing installationInspection.inputDigest -> freshness_unverified
+  writeRealDesktopAsmReceipt({}, { inputDigest: '' });
+  const realMissingDigest = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realMissingDigest.ok, false);
+  assert.equal(realMissingDigest.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realMissingDigest.error.message, /assembly \(freshness_unverified\)/);
 });

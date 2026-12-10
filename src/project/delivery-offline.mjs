@@ -253,7 +253,77 @@ export async function readLocalVerificationSummary(root, target, localCatalogDig
   let freshnessUnverified = typeof report.input_digest !== 'string' || !report.input_digest.trim();
 
   if (!evidenceFiles || evidenceFiles.length === 0) {
-    freshnessUnverified = true;
+    // 桌面端真实 `verify assembly` 回执的 `input_digest` 为 null 且无 `evidence.files[]`，
+    // 其密码学新鲜度锚定在 `product_assembly_verification` 的 `stale`/`mechanicalRelationsStale`
+    // 与 `installationInspection.{inputDigest,version,relationsVersion}` 上。
+    const asmCheck =
+      target === 'assembly' && Array.isArray(report.checks)
+        ? report.checks.find((c) => c?.evidence?.kind === 'product_assembly_verification')
+        : null;
+    const ev = asmCheck?.evidence;
+    const inst = ev?.installationInspection;
+    const recordedInputDigest = typeof inst?.inputDigest === 'string' ? inst.inputDigest.trim() : '';
+    if (ev && (ev.stale === true || ev.mechanicalRelationsStale === true)) {
+      stale = true;
+      freshnessUnverified = false;
+    } else if (
+      ev &&
+      ev.stale === false &&
+      ev.mechanicalRelationsStale === false &&
+      recordedInputDigest
+    ) {
+      const asmPath = resolveContainedPath(root, 'design/structure/assembly.json');
+      if (!asmPath) {
+        freshnessUnverified = true;
+      } else {
+        try {
+          const asmBytes = await readFile(asmPath);
+          const asmDoc = JSON.parse(asmBytes.toString('utf8'));
+          const diskInputDigest = typeof asmDoc?.inputDigest === 'string' ? asmDoc.inputDigest.trim() : '';
+          if (!diskInputDigest) {
+            freshnessUnverified = true;
+          } else if (diskInputDigest !== recordedInputDigest) {
+            stale = true;
+            freshnessUnverified = false;
+          } else {
+            let anchorStale = false;
+            const recordedVersion = typeof inst?.version === 'string' ? inst.version.trim().toLowerCase() : '';
+            if (recordedVersion.startsWith('sha256:')) {
+              const actualAsmVersion = `sha256:${createHash('sha256').update(asmBytes).digest('hex')}`;
+              if (actualAsmVersion !== recordedVersion) anchorStale = true;
+            }
+            const recordedRelVer =
+              typeof inst?.relationsVersion === 'string'
+                ? inst.relationsVersion.trim().toLowerCase().replace(/^sha256:/, '')
+                : '';
+            if (!anchorStale && recordedRelVer) {
+              const relPath = resolveContainedPath(root, 'design/mechanical-relations.json');
+              if (!relPath) {
+                freshnessUnverified = true;
+              } else {
+                try {
+                  const relBytes = await readFile(relPath);
+                  const actualRelSha = createHash('sha256').update(relBytes).digest('hex');
+                  if (actualRelSha !== recordedRelVer) anchorStale = true;
+                } catch {
+                  anchorStale = true;
+                }
+              }
+            }
+            if (anchorStale) {
+              stale = true;
+              freshnessUnverified = false;
+            } else if (!recordedRelVer || resolveContainedPath(root, 'design/mechanical-relations.json')) {
+              freshnessUnverified = false;
+            }
+          }
+        } catch {
+          freshnessUnverified = true;
+        }
+      }
+    } else {
+      freshnessUnverified = true;
+    }
   } else {
     const coveredPaths = new Set();
     const checks = await Promise.all(evidenceFiles.map(async (entry) => {
