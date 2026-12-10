@@ -1,11 +1,12 @@
 /**
- * [INPUT]: 依赖 board/board.json、可选 docs/01-selection.json 与 board/netlist.json。
+ * [INPUT]: 依赖 board/board.json、可选 docs/01-selection.json 与 board/netlist.json，复用 preview/pcb-png 的 resolveTraceLayer 与 computeComponentLabelLayout。
  * [OUTPUT]: 对外提供 renderPcbViewSvg(board, view, { selection, netlist })：
  *           生成高对比度、确定性的 PCB 视觉核对 SVG（pcb-top / pcb-bottom 水平镜像 / pcb-drill 孔径与 <0.95mm 警告 / pcb-pinmap 逐针引脚网表对照表），
- *           内置毫米标尺网格、Pin1 金色方框与 P1 标识、元件丝印外框、接口朝向箭头与焊盘/钻孔/走线图层。
- * [POS]: preview 的纯 JS PCB 视觉核对渲染叶子，无需桌面窗口即可输出供 AI 审阅的原始 PCB 工程图（PR-L4 / CLI-ACC-11）。
+ *           内置毫米标尺网格、顶红底蓝铜层色标（兼容规范 tr.z=1/-1）、Pin1 金色方框与 P1 标识、元件丝印外框、自动外置防压焊盘位号与接口朝向箭头。
+ * [POS]: preview 的纯 JS PCB 视觉核对渲染叶子，无需桌面窗口即可输出供 AI 审阅的原始 PCB 工程图（PR-L4 / CLI-ACC-11 / CLI-049）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import { computeComponentLabelLayout, resolveTraceLayer } from './pcb-png.mjs';
 
 function esc(str) {
   return String(str ?? '')
@@ -129,8 +130,8 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
 
   // Header banner
   const titleMap = {
-    'pcb-top': 'PCB TOP VIEW (COPPER + SILKSCREEN + PIN1)',
-    'pcb-bottom': 'PCB BOTTOM VIEW (MIRRORED X — CHECK LEFT/RIGHT ORIENTATION)',
+    'pcb-top': 'PCB TOP VIEW (TOP=RED, BOT=BLUE, PIN1=GOLD)',
+    'pcb-bottom': 'PCB BOTTOM VIEW (MIRRORED X — BOT=BLUE, CHECK ORIENTATION)',
     'pcb-drill': 'PCB DRILL & HOLE DIAMETER AUDIT (THT >= 0.95mm)',
     'pcb-pinmap': 'PCB PINMAP & NETLIST CROSS-CHECK VIEW',
   };
@@ -163,17 +164,18 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
     lines.push(`<rect x="${padMarginLeft}" y="${padMarginTop}" width="${boardPxW.toFixed(1)}" height="${boardPxH.toFixed(1)}" rx="${r}" fill="${boardFill}" stroke="#34d399" stroke-width="2"/>`);
   }
 
-  // Traces (for pcb-top / pcb-bottom)
+  // Traces (for pcb-top / pcb-bottom; top=warm red, bottom=sky-blue; supports z=1/-1 & layer/side)
   if (view === 'pcb-top' || view === 'pcb-bottom') {
     const orderedLayers = view === 'pcb-top' ? ['bottom', 'top'] : ['top', 'bottom'];
     for (const layer of orderedLayers) {
-      const color = layer === 'top' ? '#f85149' : '#58a6ff';
-      const opacity = (view === 'pcb-top' && layer === 'top') || (view === 'pcb-bottom' && layer === 'bottom') ? '0.92' : '0.32';
+      const color = layer === 'top' ? '#f85149' : '#38bdf8';
+      const isPrimary = (view === 'pcb-top' && layer === 'top') || (view === 'pcb-bottom' && layer === 'bottom');
+      const opacity = isPrimary ? '0.94' : layer === 'bottom' ? '0.72' : '0.45';
       for (const tr of board.traces ?? []) {
-        if ((tr.layer ?? 'top') !== layer || !Array.isArray(tr.path) || tr.path.length < 2) continue;
+        if (resolveTraceLayer(tr) !== layer || !Array.isArray(tr.path) || tr.path.length < 2) continue;
         const pts = tr.path.map((p) => `${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
         const sw = Math.max(1.2, Number(tr.width ?? 0.25) * scale);
-        lines.push(`<polyline points="${pts}" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+        lines.push(`<polyline data-layer="${layer}" points="${pts}" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`);
       }
     }
   }
@@ -197,8 +199,10 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
     }
   }
 
-  // Components, orientation arrows, Pin1 markers, and pads
+  // Components, orientation arrows, Pin1 markers, and pads (pass 1)
   const pinmapRows = [];
+  const allPadObstacles = [];
+  const compDrawRecords = [];
   for (const comp of board.components ?? []) {
     const cx = sx(comp.placement?.x ?? 0);
     const cy = sy(comp.placement?.y ?? 0);
@@ -219,12 +223,8 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
     const arrowEndY = sy((comp.placement?.y ?? 0) + ay);
     lines.push(`<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${arrowEndX.toFixed(1)}" y2="${arrowEndY.toFixed(1)}" stroke="#f59e0b" stroke-width="1.4" marker-end="url(#arrow)"/>`);
 
-    // Component silkscreen label
     const sku = skuByRef.get(comp.ref) || comp.catalog?.skuId || comp.model || '';
-    lines.push(`<text x="${cx.toFixed(1)}" y="${(cy - 6).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold">${esc(comp.ref)}</text>`);
-    if (sku && view !== 'pcb-drill') {
-      lines.push(`<text x="${cx.toFixed(1)}" y="${(cy + 14).toFixed(1)}" text-anchor="middle" fill="#9ca3af" font-size="8.5">${esc(String(sku).slice(0, 18))}</text>`);
-    }
+    compDrawRecords.push({ comp, cx, cy, corners, sku });
 
     // Pads
     for (let idx = 0; idx < (comp.pads ?? []).length; idx += 1) {
@@ -244,6 +244,8 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
           ? '#f59e0b'
           : '#d97706';
 
+      allPadObstacles.push({ x0: px - pw / 2 - 2, y0: py - ph / 2 - 2, x1: px + pw / 2 + 2, y1: py + ph / 2 + 2 });
+
       if (pin1 || pad.shape === 'rect') {
         lines.push(`<rect x="${(px - pw / 2).toFixed(1)}" y="${(py - ph / 2).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph.toFixed(1)}" fill="${padFill}" stroke="${pin1 ? '#fef08a' : '#111827'}" stroke-width="${pin1 ? '1.6' : '0.8'}"/>`);
       } else {
@@ -259,7 +261,14 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
         }
       }
       if (pin1) {
-        lines.push(`<text x="${(px - pw / 2 - 2).toFixed(1)}" y="${(py - ph / 2 - 2).toFixed(1)}" text-anchor="end" fill="#fef08a" font-size="8.5" font-weight="bold">P1</text>`);
+        const p1X = mirrored ? px + pw / 2 + 2 : px - pw / 2 - 2;
+        const p1Y = py - ph / 2 - 2;
+        lines.push(`<text x="${p1X.toFixed(1)}" y="${p1Y.toFixed(1)}" text-anchor="${mirrored ? 'start' : 'end'}" fill="#fef08a" font-size="8.5" font-weight="bold">P1</text>`);
+        allPadObstacles.push(
+          mirrored
+            ? { x0: p1X - 2, y0: p1Y - 9, x1: p1X + 14, y1: p1Y + 2 }
+            : { x0: p1X - 14, y0: p1Y - 9, x1: p1X + 2, y1: p1Y + 2 },
+        );
       }
       if (showPinmapTable) {
         const label = `${pad.id}${net ? `:${net.name}` : pad.partPinId ? `(${pad.partPinId})` : ''}`;
@@ -278,6 +287,38 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
     if (vd > 0) recordDrill(vd, true);
     lines.push(`<circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${vr.toFixed(1)}" fill="#94a3b8"/>`);
     lines.push(`<circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${Math.max(1, (vd * scale) / 2).toFixed(1)}" fill="#0d1117"/>`);
+    allPadObstacles.push({ x0: vx - vr - 1, y0: vy - vr - 1, x1: vx + vr + 1, y1: vy + vr + 1 });
+  }
+
+  // Component silkscreen labels (pass 2: non-overlapping with pads/vias)
+  const canvasBounds = {
+    minX: 6,
+    maxX: showPinmapTable || showDrillTable ? padMarginLeft + boardPxW + 18 : svgW - 6,
+    minY: 48,
+    maxY: svgH - 36,
+  };
+  for (const rec of compDrawRecords) {
+    const layout = computeComponentLabelLayout({
+      cx: rec.cx,
+      cy: rec.cy,
+      corners: rec.corners,
+      obstacles: allPadObstacles,
+      ref: rec.comp.ref,
+      sku: rec.sku,
+      showSku: view !== 'pcb-drill',
+      canvasBounds,
+    });
+    const r = layout.ref;
+    const anchor = r.align === 'center' ? 'middle' : r.align === 'right' ? 'end' : 'start';
+    if (layout.placement !== 'inside') {
+      lines.push(`<rect x="${(r.rect.x0 - 3).toFixed(1)}" y="${(r.rect.y0 - 2).toFixed(1)}" width="${(r.rect.x1 - r.rect.x0 + 6).toFixed(1)}" height="${(r.rect.y1 - r.rect.y0 + 4).toFixed(1)}" rx="2" fill="#0d1117" fill-opacity="0.86" stroke="#475569" stroke-width="0.8"/>`);
+    }
+    lines.push(`<text data-comp-label="${esc(rec.comp.ref)}" data-placement="${layout.placement}" x="${r.x.toFixed(1)}" y="${(r.y + 8).toFixed(1)}" text-anchor="${anchor}" fill="#ffffff" font-size="11" font-weight="bold">${esc(r.text)}</text>`);
+    allPadObstacles.push(r.rect);
+    if (layout.sku) {
+      lines.push(`<text x="${layout.sku.x.toFixed(1)}" y="${(layout.sku.y + 7).toFixed(1)}" text-anchor="middle" fill="#9ca3af" font-size="8.5">${esc(layout.sku.text)}</text>`);
+      allPadObstacles.push(layout.sku.rect);
+    }
   }
 
   // Side legend table for pcb-pinmap or pcb-drill
@@ -302,12 +343,15 @@ export function renderPcbViewSvg(board, view, { selection = null, netlist = null
     }
   }
 
-  // Scale bar at bottom
+  // Scale bar & copper layer legend at bottom
   const barMm = 10;
   const barPx = barMm * scale;
   const by = svgH - 22;
   lines.push(`<line x1="${padMarginLeft}" y1="${by}" x2="${(padMarginLeft + barPx).toFixed(1)}" y2="${by}" stroke="#34d399" stroke-width="2.5"/>`);
-  lines.push(`<text x="${(padMarginLeft + barPx + 8).toFixed(1)}" y="${by + 4}" fill="#8b949e" font-size="10">${barMm} mm scale | Pin1 = gold square (P1) | Arrow = orientation</text>`);
+  const copperLegend = (view === 'pcb-top' || view === 'pcb-bottom')
+    ? ` | TOP=RED | BOT=BLUE`
+    : '';
+  lines.push(`<text x="${(padMarginLeft + barPx + 8).toFixed(1)}" y="${by + 4}" fill="#8b949e" font-size="10">${barMm} mm scale${copperLegend} | Pin1 = gold square (P1) | Arrow = orientation</text>`);
   lines.push('</svg>\n');
 
   return { svg: lines.join('\n'), width: svgW, height: svgH };

@@ -11,7 +11,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run as runRender } from '../src/commands/render.mjs';
+import { computeComponentLabelLayout, renderPcbViewPng, resolveTraceLayer } from '../src/preview/pcb-png.mjs';
+import { renderPcbViewSvg } from '../src/preview/pcb-svg.mjs';
 import { TOOLS, callTool } from '../src/mcp/tools.mjs';
+import { inflateSync } from 'node:zlib';
 import { AUTH, createProject, writeJson } from './helpers/delivery-project.mjs';
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -154,5 +157,122 @@ test('PR-L4: MCP render_verification_visuals tool is registered and invokes rend
     assert.ok(res.structuredContent.data.files.every((f) => /^[a-f0-9]{64}$/.test(f.sha256)));
   } finally {
     cleanDir(root);
+  }
+});
+
+/** 轻量无依赖解码纯色 RGB/RGBA PNG（filter type 0），用于像素级颜色回归断言。 */
+function decodePngRgbaUnfiltered(buf) {
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  const idatParts = [];
+  let off = 8;
+  while (off + 8 <= buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.subarray(off + 4, off + 8).toString('ascii');
+    if (type === 'IDAT') idatParts.push(buf.subarray(off + 8, off + 8 + len));
+    off += 12 + len;
+    if (type === 'IEND') break;
+  }
+  const raw = inflateSync(Buffer.concat(idatParts));
+  const rgba = new Uint8Array(width * height * 4);
+  const stride = 1 + width * 4;
+  for (let y = 0; y < height; y += 1) {
+    rgba.set(raw.subarray(y * stride + 1, (y + 1) * stride), y * width * 4);
+  }
+  return { width, height, rgba };
+}
+
+test('CLI-049: resolveTraceLayer handles canonical BoardTraceSchema z=1/-1 as well as layer/side aliases', () => {
+  assert.equal(resolveTraceLayer({ z: 1 }), 'top');
+  assert.equal(resolveTraceLayer({ z: -1 }), 'bottom');
+  assert.equal(resolveTraceLayer({ layer: 'bottom' }), 'bottom');
+  assert.equal(resolveTraceLayer({ layer: 'B.Cu' }), 'bottom');
+  assert.equal(resolveTraceLayer({ side: 'bottom' }), 'bottom');
+  assert.equal(resolveTraceLayer({ layer: 'F.Cu' }), 'top');
+  assert.equal(resolveTraceLayer({}), 'top');
+});
+
+test('CLI-049: pcb-top/pcb-bottom PNG & SVG render z=1 top copper in red, z=-1 bottom copper in distinct blue, and externalize narrow header labels off pads', () => {
+  const board = {
+    outline: { shape: 'rect', width: 56, height: 38 },
+    components: [
+      {
+        ref: 'U1',
+        model: 'MCU-WIDE',
+        placement: { x: 24, y: 18, rotation: 0 },
+        geometry: { bodyBounds: { minX: -14, maxX: 14, minY: -9, maxY: 9 } },
+        pads: [
+          { id: '1', x: -10, y: -7, size: [1.8, 1.8], drill: 1.0, shape: 'rect' },
+          { id: '2', x: 10, y: 7, size: [1.8, 1.8], drill: 1.0, shape: 'circle' },
+        ],
+      },
+      {
+        ref: 'J_OLED',
+        model: 'HDR-1X4 2.54MM',
+        placement: { x: 26, y: 4, rotation: 0 },
+        geometry: { bodyBounds: { minX: -5, maxX: 5, minY: -1.4, maxY: 1.4 } },
+        pads: [
+          { id: '1', x: -3.81, y: 0, size: [1.8, 1.8], drill: 1.0, shape: 'rect' },
+          { id: '2', x: -1.27, y: 0, size: [1.8, 1.8], drill: 1.0, shape: 'circle' },
+          { id: '3', x: 1.27, y: 0, size: [1.8, 1.8], drill: 1.0, shape: 'circle' },
+          { id: '4', x: 3.81, y: 0, size: [1.8, 1.8], drill: 1.0, shape: 'circle' },
+        ],
+      },
+    ],
+    traces: [
+      { net: 'SIG_TOP', z: 1, width: 0.5, path: [[10, 30], [45, 30]] },
+      { net: 'SIG_BOT', z: -1, width: 0.5, path: [[10, 34], [45, 34]] },
+    ],
+    vias: [],
+    drills: [],
+  };
+
+  // 1. SVG asserts distinct top/bottom copper colors, legend, and narrow-header label externalization
+  const topSvg = renderPcbViewSvg(board, 'pcb-top').svg;
+  assert.match(topSvg, /data-layer="top"[^>]*stroke="#f85149"/);
+  assert.match(topSvg, /data-layer="bottom"[^>]*stroke="#38bdf8"/);
+  assert.match(topSvg, /TOP=RED \| BOT=BLUE/);
+  assert.match(topSvg, /data-comp-label="U1" data-placement="inside"/);
+  assert.match(topSvg, /data-comp-label="J_OLED" data-placement="outside-/);
+
+  // 2. PNG pixel assertion: pcb-top must contain BOTH vivid warm-red top trace pixels AND distinct cyan-blue bottom trace pixels inside board region
+  const topPng = renderPcbViewPng(board, 'pcb-top');
+  const decoded = decodePngRgbaUnfiltered(topPng.png);
+  let redTopPx = 0;
+  let blueBotPx = 0;
+  for (let y = 76; y < decoded.height - 56; y += 1) {
+    for (let x = 64; x < decoded.width - 64; x += 1) {
+      const idx = (y * decoded.width + x) * 4;
+      const r = decoded.rgba[idx];
+      const g = decoded.rgba[idx + 1];
+      const b = decoded.rgba[idx + 2];
+      if (r > 190 && g < 110 && b < 110) redTopPx += 1;
+      if (b > 140 && g > 110 && r < 90) blueBotPx += 1;
+    }
+  }
+  assert.ok(redTopPx >= 80, `expected warm-red top copper pixels in pcb-top, got ${redTopPx}`);
+  assert.ok(blueBotPx >= 80, `expected cyan-blue bottom copper pixels in pcb-top, got ${blueBotPx}`);
+
+  // 3. computeComponentLabelLayout guarantees zero overlap between narrow header label and its pads
+  const padObs = [
+    { x0: 100, y0: 200, x1: 118, y1: 218 },
+    { x0: 122, y0: 200, x1: 140, y1: 218 },
+    { x0: 144, y0: 200, x1: 162, y1: 218 },
+  ];
+  const layout = computeComponentLabelLayout({
+    cx: 131,
+    cy: 209,
+    corners: [[96, 198], [166, 198], [166, 220], [96, 220]],
+    obstacles: padObs,
+    ref: 'J_OLED',
+    sku: 'HDR-1X3',
+    showSku: true,
+    canvasBounds: { minX: 6, maxX: 500, minY: 48, maxY: 400 },
+  });
+  assert.ok(layout.placement.startsWith('outside-'), `expected outside placement, got ${layout.placement}`);
+  for (const obs of padObs) {
+    const overlapX = Math.min(layout.ref.rect.x1, obs.x1) - Math.max(layout.ref.rect.x0, obs.x0);
+    const overlapY = Math.min(layout.ref.rect.y1, obs.y1) - Math.max(layout.ref.rect.y0, obs.y0);
+    assert.ok(overlapX <= 0 || overlapY <= 0, 'externalized header label must not overlap any pad');
   }
 });
