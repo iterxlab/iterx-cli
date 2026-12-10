@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 c86a291a6004c5e65832c201ae83f3931d9b94f44797487f7f4dffcb3607208c.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 c72f0de4a165f67448dd6af8d28c359ee99cc54a7567cd0815f7b3fffdbcd9e4.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -477290,7 +477290,7 @@ export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/chip-devices' {
-import { type ChipPinSpec, type PeripheralChipBus } from 'cli-core:shared/simulation/iterb/peripheral-chips';
+import { type ChipIdentityContext, type ChipPinSpec, type PeripheralChipBus } from 'cli-core:shared/simulation/iterb/peripheral-chips';
 import type { IterbDeviceType } from 'cli-core:shared/simulation/iterb/types';
 import type { NetlistComponent } from 'cli-core:shared/models/board-netlist';
 /** 可注入物理量：field 是 iterb `set` 动作与设备参数里的同名字段。 */
@@ -477337,9 +477337,9 @@ type ChipRow = {
 export const CHIP_DEVICE_TABLE: readonly ChipRow[];
 export { normalizeChipName } from 'cli-core:shared/simulation/iterb/catalog-chips';
 /** 元件芯片的 iterb 专用设备身份；没有芯片声明或芯片不在对照表里时 null。 */
-export function chipDeviceIdentity(component: Pick<NetlistComponent, 'part_model' | 'kind'>): ChipDeviceIdentity | null;
-/** 明确声明的单颗芯片 → 同一份 iterb 设备表。 */
-export function modeledChipIdentity(chip: string): ChipDeviceIdentity | null;
+export function chipDeviceIdentity(component: Pick<NetlistComponent, 'part_model' | 'kind'> & Partial<Pick<NetlistComponent, 'catalog_ref' | 'slug' | 'model'>>): ChipDeviceIdentity | null;
+/** 明确声明的单颗芯片 → 同一份 iterb 设备表；可选 context 用于对共享芯片（如 US516P6 = VC-02 / SU-03T）按模块标识消歧。 */
+export function modeledChipIdentity(chip: string, context?: ChipIdentityContext): ChipDeviceIdentity | null;
 export type PartPinFact = {
     id: string;
     name?: string;
@@ -478635,7 +478635,7 @@ export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/device-types.generated' {
-export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33", "mlx90614", "sgp41", "bmi160", "qmi8658", "pcf8575", "pcf8563", "sd3078", "mcp3421", "ads1110", "bma250e", "sths34pf80", "tsl2584", "rm3100", "si5351", "sc7a20h", "bmi160-spi", "qmi8658-spi", "rm3100-spi", "mt6826s", "mt6835", "sc7a20h-spi", "tpl0501", "ms5803-01ba-spi", "ms5803-14ba-spi"];
+export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "acs712", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1312", "ssd1312-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33", "mlx90614", "sgp41", "bmi160", "qmi8658", "pcf8575", "pcf8563", "sd3078", "mcp3421", "ads1110", "bma250e", "sths34pf80", "tsl2584", "rm3100", "si5351", "sc7a20h", "bmi160-spi", "qmi8658-spi", "rm3100-spi", "mt6826s", "mt6835", "sc7a20h-spi", "tpl0501", "ms5803-01ba-spi", "ms5803-14ba-spi"];
 }
 
 declare module 'cli-core:shared/simulation/iterb/devices' {
@@ -479371,6 +479371,31 @@ export const RS485_DIRECTION_PINS: readonly ChipPinSpec[];
 export const UART_BRIDGE_PINS: readonly ChipPinSpec[];
 /** 某型号的透传模组有哪些配置针（iterb uart-bridge variants.pins.<model>.optional）。 */
 export function uartBridgePins(model: string): ChipPinSpec[];
+/**
+ * 按参数覆盖多组型号的串口模组族：芯片 → 设备类型与参数取值只从 iterb 设备目录的 chipsBy 读（HOST_CONTRACT §19），桌面只补总线、附加针、
+ * 出处与“芯片名定不下来”的那部分规则：
+ * - firmwareBaud：出厂自动波特率的取值，波特率是固件 begin() 的值（项目 protocol_config.baud_rate），不是模块出厂值；
+ * - undecidable：同一颗芯片会出不同固件、目录没有区分它们的结构化事实时，芯片名不足以选型，如实报缺口；
+ * - requires：iterb 必填、但项目与目录都没有字段承载的设置，报缺口；
+ * - vendorPrefix：型号写法里可省略的厂家前缀（海凌科 HLK-）。
+ * 同一型号在 chipsBy 里对应多个取值（US516P6 = SU-03T / VC-02）时由模块结构化标识区分（见 disambiguateUs516p6Module），无模块上下文或冲突时仍严格报缺口。
+ */
+export type ChipIdentityContext = {
+    catalog_ref?: string;
+    slug?: string;
+    model?: string;
+    part_model?: Record<string, unknown>;
+};
+export type Us516p6ModuleModel = 'vc-02' | 'su-03t';
+/** 文本中是否出现云知声 US516P6 语音模组词元（VC-02 / SU-03T），供桥接协处理器守卫复用同一词边界。 */
+export function containsUs516p6ModuleToken(text: string): boolean;
+/**
+ * 依据模块结构化标识精确消歧云知声 US516P6（蜂鸟 M）离线语音模组（CLI-127）：
+ * - 仅命中 VC-02 / VC02（如 VC-02-Kit、vc02-kit-offline-voice）→ 'vc-02'（安信可 V1.0.0 规格书 UART1 出厂 115200 bps）；
+ * - 仅命中 SU-03T / SU03T（如 su-03t、SU03T）→ 'su-03t'（机芯智能手册未写波特率，须显式声明 baud_rate）；
+ * - 两者同时出现（冲突）或都未出现（裸 US516P6 无模块上下文）→ null（严格 fail-closed，不猜型号）。
+ */
+export function disambiguateUs516p6Module(context?: ChipIdentityContext): Us516p6ModuleModel | null;
 /**
  * 芯片名（大写、去空白/连字符/下划线）→ iterb 设备；与 CHIP_DEVICE_TABLE 同一形状，由它并入。
  * 只收 iterb 设备头部写明依据的确切型号：AT6558D、MH-Z19E、PMS5003T、SC7A20H 等手册不同的变体不在此列（留给兜底或缺口）。
@@ -480240,6 +480265,7 @@ declare module 'cli-core:shared/simulation/iterb/types' {
  * [UPDATE 2026-11-11]: 仿真结果的随机数事实 IterbRandomFacts（HOST_CONTRACT §17，运行种子是否作用在固件硬件随机数上）。
  * [UPDATE 2026-12-04]: 同步 iter-builder 6a7432f（218 设备）：ili9486 并入 ITERB_DCS_DISPLAY_TYPES；ht1621b 声明为 C 层段码液晶输出与 display 会话模块。
  * [UPDATE 2026-12-05]: 同步 iter-builder 4669135（249 设备，Phase 2 +31）：st7796s 并入 ITERB_DCS_DISPLAY_TYPES；新增 ITERB_TFT_DISPLAY_TYPES（含 ili9225/ssd1331）与 ITERB_EPAPER_DISPLAY_TYPES（ssd1680/uc8151/jd79667），灰阶/单色扩展 OLED（ssd1327/ssd1322/ch1115/st7920/uc1701）归 ITERB_MONO_OLED_TYPES。
+ * [UPDATE 2026-12-10 CLI-126]: 同步 iter-builder c10f8038（287 设备，+3）：新增 acs712（B 层模拟霍尔电流传感器）声明；ssd1312 / ssd1312-spi 自动归入 C 层与 ITERB_FRAME_DISPLAY_TYPES / ITERB_MONO_OLED_TYPES。
  * [UPDATE 2026-12-05 Phase 3]: 同步 iter-builder f658eea（260 设备，Phase 3 +11）：新增 opto-coupler（A）、analog-conditioner（B）、can-transceiver/hc165/hlw8012（C）非总线层声明；ITERB_FRAME_DISPLAY_TYPES 排除发布态 SENSOR_STATE_TYPES，使 ht16k33 走 sensor-state 投影并归 display 会话模块。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
