@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 8ee41356fab28846f92f9268179c362107d99001690462cc6461fadfca4e8eaf.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 c86a291a6004c5e65832c201ae83f3931d9b94f44797487f7f4dffcb3607208c.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -19088,6 +19088,7 @@ export * from 'cli-core:shared/models/catalog-part-binding';
 export { readAdoptedProjectPins, readProjectFirmwareBindingFacts, type CatalogPartReader, type ProjectFileReader, type ProjectFirmwareBindingInput, } from 'cli-core:shared/models/project-firmware-bindings';
 export { assembleRuntimeNetlist, type RuntimeNetlistInput } from 'cli-core:shared/simulation/runtime-netlist';
 export { hydrateNetlistAdoptedIdentity } from 'cli-core:shared/models/selection-netlist-projection';
+export { electricalTopologyIssueId, evaluateBoardElectricalTopologyRules, evaluateElectricalTopologyRules, evaluateNetlistElectricalRules, i2cConflictKey, topologyGraphFromBoard, topologyGraphFromBoardNetlist, type ElectricalTopologyGraph, type ExtraI2cBusDevice, type NetlistElectricalCheckOptions, type NetlistElectricalIssue, type NetlistElectricalIssueCode, } from 'cli-core:shared/models/netlist-electrical-rules';
 export * from 'cli-core:shared/simulation/iterb/index';
 export { betweenRequirementQuoteIssues, REQUIREMENT_FEATURES_SOURCE_PATH, } from 'cli-core:shared/models/requirement-features';
 export { firmwareFingerprint, iterbBootFailureReason, iterbRefLevel, iterbScenarioResult, type IterbScenarioOutcome, } from 'cli-core:shared/simulation/iterb/scenario-result';
@@ -22063,10 +22064,11 @@ export function directFirmwareDriverFor(part: DirectDriverPartFacts): DirectFirm
 
 declare module 'cli-core:shared/firmware/esp-pin-restrictions' {
 /**
- * [INPUT]: 乐鑫各芯片数据手册的 Strapping/USB/UART0/SPI Flash/Input-Only/ADC2 章节与 Arduino-ESP32 variants 的 pins_arduino.h（TX/RX 默认串口）。
- * [OUTPUT]: espChipPinRestrictions(chipId, gpio)：芯片级受限脚事实（strapping、usb、console-uart、flash-psram）；
- *           另提供 espInputOnlyGpios / isEspInputOnlyGpio（仅输入无输出无上下拉脚）、espAdc2Gpios / isEspAdc2Gpio（与 Wi-Fi/BLE 冲突的 ADC2 脚）、
- *           espFlashPsramGpios 与 espStrappingGpios，供固件静态检查、板级 ERC 与引脚求解器共用。
+ * [INPUT]: 乐鑫各芯片数据手册的 Strapping/USB/UART0/SPI Flash/Input-Only/ADC2/RTC 章节与 Arduino-ESP32/ESP8266 variants 的 pins_arduino.h。
+ * [OUTPUT]: espChipPinRestrictions(chipId, gpio)：芯片级受限脚事实（strapping、usb、console-uart、flash-psram，覆盖 ESP32/S2/S3/C3/C5/C6/H2/P4/ESP8266）；
+ *           另提供 espInputOnlyGpios / isEspInputOnlyGpio、espAdc2Gpios / isEspAdc2Gpio、espRtcLimitedGpios / isEspRtcLimitedGpio（ESP8266 GPIO16 禁中断/无内部上拉）、
+ *           espFlashPsramGpios / espCoreFlashGpios / espStrappingGpios / espUsbGpios / espConsoleUartGpios、
+ *           ESP8266_NODEMCU_D_PIN_TO_GPIO / resolveEsp8266SilkGpio（权威 NodeMCU/D1 丝印→物理 GPIO 映射）与 isEspOctalPsramDescriptor。
  * [POS]: shared/firmware 的芯片级引脚限制真相层；只表达芯片与模组共性，不含具体开发板的 LED/按键（板级 onboard 由种子与元件资料给出）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -22086,6 +22088,23 @@ export const ESP_INPUT_ONLY_GPIOS: Readonly<Partial<Record<ChipId, readonly numb
  * - ESP32-C3：GPIO5（ESP32-C3 Datasheet Table 2-1）
  */
 export const ESP_ADC2_GPIOS: Readonly<Partial<Record<ChipId, readonly number[]>>>;
+/**
+ * RTC 域受限引脚集合：
+ * - ESP8266 GPIO16（XPD_DCDC / NodeMCU D0）：不支持外部 GPIO 中断（attachInterrupt），无内部上拉电阻（不支持 INPUT_PULLUP，仅支持 INPUT_PULLDOWN_16）。
+ */
+export const ESP_RTC_LIMITED_GPIOS: Readonly<Partial<Record<ChipId, readonly number[]>>>;
+/**
+ * Arduino-ESP8266 NodeMCU / Wemos D1 官方丝印 D0..D8 到物理 GPIO 映射（variants/nodemcu/pins_arduino.h）。
+ * 严禁将 NodeMCU 丝印 D<n> 盲目等价为 GPIO<n>（如 D6=GPIO12 非 GPIO6 SPI Flash，D3=GPIO0 Strapping 非 GPIO3）。
+ */
+export const ESP8266_NODEMCU_D_PIN_TO_GPIO: Readonly<Record<string, number>>;
+/**
+ * 解析 ESP8266 NodeMCU/D1 丝印名（支持整串与复合丝印如 "D3/FLASH"、"SD2/S2"、"D5/CLK"、"D0 (WAKE)"）
+ * 对应的物理 GPIO 编号；复合丝印优先命中 D0..D8 再回退无歧义丝印 SD0..SD3/TX/RX（避免 "HSPI/CLK" 误判成 Flash CLK=6），未知返回 null。
+ */
+export function resolveEsp8266SilkGpio(label: string): number | null;
+/** 识别 ESP32-S3 八线 Octal Flash/PSRAM 模组（兼容连字符、下划线与 N16R8CAM 紧凑写法，不误杀 N16R4/N8R2 四线模组）。 */
+export function isEspOctalPsramDescriptor(text: string): boolean;
 /** 芯片级受限脚事实；未收录芯片或无限制的 GPIO 返回空数组。 */
 export function espChipPinRestrictions(chipId: ChipId, gpio: number): PinRestriction[];
 /** 芯片级仅输入 GPIO 列表（无输出驱动、无内部上下拉）。 */
@@ -22096,10 +22115,20 @@ export function isEspInputOnlyGpio(chipId: ChipId, gpio: number): boolean;
 export function espAdc2Gpios(chipId: ChipId): readonly number[];
 /** 判断某 GPIO 是否为芯片级 ADC2 引脚。 */
 export function isEspAdc2Gpio(chipId: ChipId, gpio: number): boolean;
-/** 芯片级 SPI Flash/PSRAM 专用脚列表（由官方数据手册受限脚表派生）。 */
+/** 芯片级 RTC 域受限 GPIO 列表（如 ESP8266 GPIO16 禁中断、无内部上拉）。 */
+export function espRtcLimitedGpios(chipId: ChipId): readonly number[];
+/** 判断某 GPIO 是否为芯片级 RTC 域受限引脚。 */
+export function isEspRtcLimitedGpio(chipId: ChipId, gpio: number): boolean;
+/** 芯片级 SPI Flash/PSRAM 专用脚列表（含 ESP32-S3 八线 PSRAM 33–37）。 */
 export function espFlashPsramGpios(chipId: ChipId): number[];
+/** 芯片级必然占用的核心 SPI Flash 脚列表（不含 ESP32-S3 四线模组可用的 33–37）。 */
+export function espCoreFlashGpios(chipId: ChipId): number[];
 /** 芯片级启动 Strapping 引脚列表（由官方数据手册受限脚表派生）。 */
 export function espStrappingGpios(chipId: ChipId): number[];
+/** 芯片级原生 USB D-/D+ 引脚列表（由官方数据手册受限脚表派生）。 */
+export function espUsbGpios(chipId: ChipId): number[];
+/** 芯片级默认控制台/下载串口 UART0 引脚列表（由官方数据手册受限脚表派生）。 */
+export function espConsoleUartGpios(chipId: ChipId): number[];
 export {};
 }
 
@@ -22113,10 +22142,10 @@ declare module 'cli-core:shared/firmware/generated' {
 export const FIRMWARE_BOARD_IDS: readonly ["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"];
 export const FIRMWARE_CAPABILITY_IDS: readonly ["arduino-cli.compile-upload", "platformio.compile-upload", "arduino-esp32.compile-upload", "arduino-rp2040.compile-upload"];
 export const FIRMWARE_DATA_STORAGE_PROFILE_IDS: readonly ["esp32-arduino-flash-fs", "esp8266-arduino-flash-fs"];
-export const FIRMWARE_BUILTIN_DEPENDENCY_IDS: readonly ["arduino-core", "arduino-wire", "arduino-spi", "arduino-eeprom", "arduino-software-serial", "arduino-hid", "esp32-arduino-ota", "esp32-async-udp", "esp32-ble", "esp32-bluetooth-serial", "esp32-dns-server", "esp32-mdns", "esp32-ethernet", "esp32-ffat", "esp32-fs", "esp32-http-client", "esp32-http-update", "esp32-http-update-server", "esp32-i2s", "esp32-rmt", "esp32-insights", "esp32-littlefs", "esp32-netbios", "esp32-preferences", "esp32-rainmaker", "esp32-sd", "esp32-sd-mmc", "esp32-spiffs", "esp32-simple-ble", "esp32-ticker", "esp32-update", "esp32-web-server", "esp32-wifi", "esp32-wifi-client-secure", "esp32-wifi-prov", "esp8266-software-serial", "esp8266-dns-server", "esp8266-http-client", "esp8266-http-update", "esp8266-http-update-server", "esp8266-web-server", "esp8266-wifi", "esp8266-mdns", "esp8266-i2s", "esp8266-littlefs", "esp8266-spiffs", "esp8266-sd", "esp8266-sdfs", "esp8266-servo", "esp8266-spi-slave", "esp8266-ticker"];
+export const FIRMWARE_BUILTIN_DEPENDENCY_IDS: readonly ["arduino-core", "arduino-wire", "arduino-spi", "arduino-eeprom", "arduino-software-serial", "arduino-hid", "avr-libc", "esp32-arduino-ota", "esp32-async-udp", "esp32-ble", "esp32-bluetooth-serial", "esp32-camera", "esp32-dns-server", "esp32-mdns", "esp32-ethernet", "esp32-ffat", "esp32-fs", "esp32-http-client", "esp32-http-update", "esp32-http-update-server", "esp32-i2s", "esp32-rmt", "esp32-insights", "esp32-littlefs", "esp32-netbios", "esp32-preferences", "esp32-rainmaker", "esp32-sd", "esp32-sd-mmc", "esp32-spiffs", "esp32-simple-ble", "esp32-ticker", "esp32-update", "esp32-web-server", "esp32-wifi", "esp32-wifi-client-secure", "esp32-wifi-prov", "esp8266-software-serial", "esp8266-dns-server", "esp8266-http-client", "esp8266-http-update", "esp8266-http-update-server", "esp8266-web-server", "esp8266-wifi", "esp8266-mdns", "esp8266-i2s", "esp8266-littlefs", "esp8266-spiffs", "esp8266-sd", "esp8266-sdfs", "esp8266-servo", "esp8266-spi-slave", "esp8266-ticker"];
 export const FIRMWARE_LIBRARY_IDS: readonly ["fastled", "accelstepper", "acs712", "adafruit-adxl345", "adafruit-ahtx0", "adafruit-bme280-library", "adafruit-bme680-library", "adafruit-bmp280-library", "adafruit-bmp3xx-library", "adafruit-bno055", "adafruit-bno08x", "adafruit-busio", "adafruit-gc9a01a", "adafruit-gfx", "adafruit-ili9341", "adafruit-ina219", "adafruit-ina3221-library", "adafruit-led-backpack-library", "adafruit-lis3dh", "adafruit-lsm6ds", "adafruit-mpr121", "adafruit-mpu6050", "adafruit-neopixel", "adafruit-pwm-servo-driver-library", "adafruit-sh110x", "adafruit-sht31-library", "adafruit-sht4x-library", "adafruit-ssd1306", "adafruit-st7735-st7789", "adafruit-tsl2591-library", "adafruit-unified-sensor", "adafruit-veml7700-library", "arduinojson", "bh1750", "bounce2", "dallastemperature", "dfrobotdfplayermini", "dht-sensor-library", "esp32-audioi2s-master", "esp32encoder", "esp32servo", "gxepd2", "hd44780", "hx711-adc", "hx711-arduino-library", "i2c-eeprom", "icm42670p", "icm42688", "ina226", "keypad", "ld2410", "ledcontrol", "liquidcrystal", "lora", "md-max72xx", "md-parola", "mh-z19", "mpu6050-light", "mqunifiedsensor", "myld2410", "onebutton", "onewire", "pms-library", "pubsubclient", "pulsesensor-playground", "pzem004tv30", "qmc5883lcompass", "radiolib", "rc-switch", "rf24", "rotaryencoder", "rtclib", "s8-uart", "sd", "sdfat", "sensirion-core", "sensirion-gas-index-algorithm", "sensirion-i2c-scd4x", "sensirion-i2c-sen5x", "sensirion-i2c-sgp41", "sensirion-i2c-sht4x", "sensirion-i2c-sps30", "sensorlib", "servo", "sparkfun-bmi270-arduino-library", "sparkfun-bmp581-arduino-library", "sparkfun-indoor-air-quality-sensor-ens160", "sparkfun-lsm6ds3-breakout", "sparkfun-max1704x-fuel-gauge-arduino-library", "sparkfun-max3010x-pulse-and-proximity-sensor-library", "sparkfun-qwiic-scale-nau7802-arduino-library", "sparkfun-scd30-arduino-library", "sparkfun-u-blox-gnss-v3", "spimemory", "stepper", "tinygpsplus", "tm1637", "tm1637tinydisplay", "tmcstepper", "u8g2", "vl53l0x", "vl53l1x", "wifiesp", "wifimanager"];
 export const FIRMWARE_RESOURCE_IDS: readonly ["arduino-cli", "arduino-avr-core", "arduino-esp32-core", "arduino-esp8266-core", "arduino-rp2040-core", "avr-gcc", "arduino-ctags", "avrdude", "platformio-runtime", "platformio-espressif32", "platformio-espressif8266", "firmware-libraries"];
-export const FIRMWARE_REGISTRY_SHA256: "87644bd2a941c22566cabb9df88ddd9b694a1b027123644c653db339167c8585";
+export const FIRMWARE_REGISTRY_SHA256: "31849b96ec73c0f5dd86dad97ba5401fccd60984b2ae68410a6dacb08d744c2a";
 }
 
 declare module 'cli-core:shared/firmware/index' {
@@ -22138,6 +22167,7 @@ export * from 'cli-core:shared/firmware/generated';
 export * from 'cli-core:shared/firmware/iterb-libraries';
 export * from 'cli-core:shared/firmware/library-api';
 export * from 'cli-core:shared/firmware/license-notice';
+export * from 'cli-core:shared/firmware/mcu-logic-voltage';
 export * from 'cli-core:shared/firmware/reference-board';
 export * from 'cli-core:shared/firmware/pico-board';
 export * from 'cli-core:shared/firmware/registry';
@@ -23011,6 +23041,65 @@ export interface FirmwareLicenseNoticeInput {
 export function firmwareLicenseNotice(input: FirmwareLicenseNoticeInput): FirmwareLicenseNotice;
 }
 
+declare module 'cli-core:shared/firmware/mcu-logic-voltage' {
+/**
+ * [INPUT]: 无外部运行依赖，纯常量与模式匹配；与 firmware/registry、chip-profile 的已知板型及芯片族保持同一事实口径。
+ * [OUTPUT]: 对外提供 McuNativeLogicVoltageTruth、inferMcuNativeLogicVoltage、extractPartDeclaredLogicVoltages、
+ *           checkMcuDeclaredLogicVoltage 与 MCU_LOGIC_VOLTAGE_MISMATCH_CODE；
+ *           识别 3.3V-only 主控家族（ESP32 全系 / ESP8266 / RP2040 / RP2350 / STM32 / nRF52 / SAMD21）与 5V AVR 家族，
+ *           拒绝 3.3V 主控错标逻辑电平 > 3.6V（彻底根治 CLI-041 家族），供 verify selection 与成板逻辑电平 ERC 共用。
+ * [POS]: shared/firmware 的主控原生逻辑电平真值叶子，不依赖 Node/Electron，可打进 cli-core 合同。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+export const MCU_LOGIC_VOLTAGE_MISMATCH_CODE: "SELECTION_CONTROLLER_LOGIC_VOLTAGE_MISMATCH";
+/** 3.3V-only 主控的逻辑电平上限（按 LVCMOS33 绝对上限 3.6V）。 */
+export const MCU_3V3_MAX_DECLARED_LOGIC_V = 3.6;
+export interface McuNativeLogicVoltageTruth {
+    family: 'esp32' | 'esp8266' | 'rp2040' | 'stm32' | 'nrf52' | 'samd' | 'avr-5v';
+    nativeVoltageV: 3.3 | 5;
+    maxDeclaredVoltageV: number;
+    /** 3.3V 芯片常规 GPIO 是否默认不耐受 5V；STM32 部分 FT 脚耐受 5V 但原生逻辑域仍严格是 3.3V。 */
+    ioTolerant5v: boolean;
+    label: string;
+}
+export interface McuIdentityHints {
+    boardId?: string | null;
+    partId?: string | null;
+    slug?: string | null;
+    displayName?: string | null;
+    model?: string | null;
+    architecture?: string | null;
+}
+export interface DeclaredLogicVoltageSample {
+    voltageV: number;
+    source: string;
+}
+export interface McuLogicVoltageViolation {
+    code: typeof MCU_LOGIC_VOLTAGE_MISMATCH_CODE;
+    family: McuNativeLogicVoltageTruth['family'];
+    expectedVoltageV: McuNativeLogicVoltageTruth['nativeVoltageV'];
+    declaredVoltageV: number;
+    source: string;
+    ioTolerant5v: boolean;
+    message: string;
+}
+/** 优先精确匹配已注册 boardId，再按型号/slug/显示名识别已知主控芯片族的原生逻辑电平。 */
+export function inferMcuNativeLogicVoltage(hints: McuIdentityHints): McuNativeLogicVoltageTruth | null;
+/**
+ * 从目录 Part / SKU / project_part 中提取所有显式声明的逻辑电平样本（用于交叉核验是否把 3.3V 主控错标成 5V）。
+ * 严格排除 5V/VIN/VBUS/VU/GND 等供电引脚，避免误杀开发板合法的 5V 电源入口引脚。
+ */
+export function extractPartDeclaredLogicVoltages(part: unknown): DeclaredLogicVoltageSample[];
+/**
+ * 核验主控芯片声明的逻辑电平是否违背芯片硬件原生真值：
+ * 只要命中 3.3V-only 主控家族且存在 > 3.6V（如错标 5V）的逻辑电平声明，即返回违例。
+ */
+export function checkMcuDeclaredLogicVoltage(input: McuIdentityHints & {
+    declaredSamples?: readonly DeclaredLogicVoltageSample[];
+    declaredVoltageV?: number | null;
+}): McuLogicVoltageViolation | null;
+}
+
 declare module 'cli-core:shared/firmware/pico-board' {
 /**
  * [INPUT]: 树莓派官方 Raspberry Pi Pico Datasheet（build d4e0f1799616，2026-03-07）、官方 Pico R3 Fritzing 部件 PCB 图、
@@ -23515,7 +23604,7 @@ export const firmwareBoards: Readonly<Record<string, {
  */
 export const firmwareIterbOnDemandCapabilityIds: ReadonlySet<string>;
 export const firmwareIterbOnDemandBoardIds: ReadonlySet<string>;
-export const firmwareRegistryDigest: "87644bd2a941c22566cabb9df88ddd9b694a1b027123644c653db339167c8585";
+export const firmwareRegistryDigest: "31849b96ec73c0f5dd86dad97ba5401fccd60984b2ae68410a6dacb08d744c2a";
 /**
  * 一次构建实际编进固件的库（iterb build 结果的 libraries：库发现选中、参与编译链接的平台库与外部库）里，
  * 有没有这块板的 radio 协议栈 builtin（registry builtin.radio，按 identities 认库名）。
@@ -151415,6 +151504,93 @@ export const MountingDocumentReadSchema: z.ZodType<{
         }[];
     }[] | undefined;
 }, z.ZodTypeDef, unknown>;
+}
+
+declare module 'cli-core:shared/models/netlist-electrical-rules' {
+import type { BoardNetlist } from 'cli-core:shared/models/board-netlist';
+import type { Board } from 'cli-core:shared/models/board';
+import type { SelectionDocument } from 'cli-core:shared/models/selection';
+export type NetlistElectricalIssueCode = 'UART_SAME_DIRECTION_CONFLICT' | 'MISSING_COMMON_GROUND' | 'SPI_SHARED_CHIP_SELECT_CONFLICT' | 'SIM_I2C_ADDRESS_CONFLICT';
+export type NetlistElectricalIssue = {
+    severity: 'error';
+    code: NetlistElectricalIssueCode;
+    message: string;
+    net?: string;
+    nets?: string[];
+    refs: string[];
+    pins?: string[];
+    path: string;
+    hint: string;
+};
+export type TopologyPinMeta = {
+    id: string;
+    name?: string;
+    direction?: string;
+    role?: string;
+    signals: string[];
+    functionTypes: string[];
+};
+export type TopologyComponent = {
+    /** 图内唯一实例位号（板上 off-board-connector 归一化或映射原模块信息时仍保留 ref 用于定位）。 */
+    ref: string;
+    /** 若为载板离板连接器，对应原模块位号，用于文案与跨件身份归一。 */
+    logicalRef?: string;
+    model: string;
+    kind: string;
+    category?: string;
+    iface?: string;
+    slug?: string;
+    notes?: string;
+    /** 显式隔离标记或基于结构化型号/类别/备注判定的电气隔离器件。 */
+    galvanicallyIsolated: boolean;
+    /** 显式 0Ω 跳线/磁珠/共地桥接器件（可将相连两条地网合并为同一地孤岛）。 */
+    groundBridge: boolean;
+    /** 是否属于可菊花链级联共享 CS/LOAD 的移位寄存器/LED 点阵（MAX7219/74HC595/74HC165）。 */
+    daisyChainShiftRegister: boolean;
+    /** 是否纯透传无源连接器（非代表离板有源模块）。 */
+    passiveConnector: boolean;
+    /** 明确声明的 7-bit I2C 地址（来自 selection protocol_config.i2c_address 或 part_model）。 */
+    declaredI2cAddress?: number;
+    pins: Map<string, TopologyPinMeta>;
+};
+export type TopologyNet = {
+    name: string;
+    kind?: string;
+    endpoints: Array<{
+        ref: string;
+        pin: string;
+        raw: string;
+    }>;
+};
+export type ElectricalTopologyGraph = {
+    components: Map<string, TopologyComponent>;
+    nets: TopologyNet[];
+    sourcePath: 'board/netlist.json' | 'board/board.json';
+};
+export type ExtraI2cBusDevice = {
+    ref: string;
+    model: string;
+    address: number;
+    busNet: string;
+};
+export type NetlistElectricalCheckOptions = {
+    /** 调用方已通过 i2cAddressIssues 检出的同总线同地址冲突键，避免重复报告同一组 I2C 冲突。 */
+    existingI2cConflictKeys?: ReadonlySet<string>;
+    /** 调用方已通过 i2cAddressIssues 按 `${bus.toLowerCase()}|${address}` 报出的器件位号集合，用于避免重复并允许混合（已建模+未建模）冲突补报。 */
+    existingI2cConflictRefsByBusAddr?: ReadonlyMap<string, ReadonlySet<string>>;
+    /** 已建模 I2C 从机的默认/声明地址列表，用于捕获“已建模默认地址 × 未建模声明地址”的跨类同总线冲突。 */
+    extraI2cDevices?: readonly ExtraI2cBusDevice[];
+};
+/** 构造按 (code, primaryNet, sortedRefs) 归一化的冲突实例稳定 ID，供 board-rule-erc 与 DrcService 精确去重且绝不吞掉同网另一组独立冲突。 */
+export function electricalTopologyIssueId(code: string, net: string | undefined, refs: readonly string[]): string;
+export function topologyGraphFromBoardNetlist(netlist: BoardNetlist): ElectricalTopologyGraph;
+export function topologyGraphFromBoard(board: Board, selection?: SelectionDocument | null): ElectricalTopologyGraph;
+export function i2cConflictKey(busNetName: string, address: number, refs: readonly string[]): string;
+export function evaluateElectricalTopologyRules(graph: ElectricalTopologyGraph, options?: NetlistElectricalCheckOptions): NetlistElectricalIssue[];
+export function evaluateNetlistElectricalRules(netlist: BoardNetlist, options?: NetlistElectricalCheckOptions): NetlistElectricalIssue[];
+export function evaluateBoardElectricalTopologyRules(board: Board, options?: {
+    selection?: SelectionDocument | null;
+} & NetlistElectricalCheckOptions): NetlistElectricalIssue[];
 }
 
 declare module 'cli-core:shared/models/network-design' {
@@ -463836,6 +464012,7 @@ declare module 'cli-core:shared/product-assembly/structure-files' {
 /**
  * [INPUT]: 已编译装配（含唯一设计源）与按路径读取项目文件的函数、sha256 实现。
  * [OUTPUT]: 结构多文件布局：design/structure/assembly.json（装配与零件清单）+ parts/<零件>.json（每个零件一个构造节点）的拆分、合并与校验；
+ *           joinStructureFiles 同时兼容无外部分片索引的单文件内联装配（保留并校验内联 design，拒绝内联 V2/V3/cad-code 绕过分片哈希与收据校验，并在缺失 design 元数据或非法根/字段时严格 fail-closed）；
  *           retiredStructureFormat 识别已停用的外壳格式（V2 JSON 图、10-28 前 build123d Python 代码包），给出停用码与原文件清单供归档；
  *           guardStructureRead 把结构文件的格式失败（JSON 语法、Zod 合同）统一成 StructureFilesError（PRODUCT_STRUCTURE_INVALID + 可读原因 reason）。
  * [POS]: product-assembly 的持久化合同；只做纯数据转换，读写与原子提交由主进程服务完成。
@@ -477210,6 +477387,7 @@ export type DeclaredDisplayPanel = {
     y: number;
     mirrorX: boolean;
     mirrorY: boolean;
+    colorOrder?: 'rgb' | 'bgr';
     source: string;
 };
 /** display_panel 写了但写法不对（DISPLAY_PANEL_INVALID）：fields 是不合格的字段及应有写法。 */
@@ -478863,17 +479041,20 @@ export type IterbFrame = {
     height: number;
     data: string;
     sha256?: string;
+    bgr?: boolean;
 };
 type State = Record<string, unknown>;
 export function isFrame(value: unknown): value is IterbFrame;
-/** mono1-msb-rows：每行 ceil(w/8) 字节，bit7 为最左像素。 */
+/** mono1-msb-rows / mono1-lsb-rows：每行 ceil(w/8) 字节对齐；截断字节流严格报错（fail-closed）。 */
 export function decodeMonoFrame(frame: IterbFrame): boolean[];
 export const hex2: (value: number) => string;
-/** rgb565be → #rrggbb（5/6 位按位复制扩展到 8 位）。 */
-export function decodeRgb565Frame(frame: IterbFrame): string[];
+/** rgb565be / rgb565le / rgb565 → #rrggbb（5/6 位按位复制扩展到 8 位，支持可选 bgr 交换；截断严格报错）。 */
+export function decodeRgb565Frame(frame: IterbFrame, options?: {
+    bgr?: boolean;
+}): string[];
 export function oledProps(state: State): IterbRefProps | null;
 export function tftProps(state: State, projection: TftProjection): IterbRefProps | null;
-/** 电子纸：SSD1680 读 bw（位 1 白、0 黑 → 墨迹 0/1）；UC8151/JD79667 读 rgb565be frame（白纸 0、黑/红/黄墨 1/2/3）并在画布保留原帧。 */
+/** 电子纸：SSD1680 读 bw（位 1 白、0 黑 → 墨迹 0/1）与可选 red（位 1 红墨 → 2）；UC8151/JD79667 读 rgb565be frame 并在画布保留原帧。 */
 export function epaperProps(state: State): IterbRefProps | null;
 export function max7219Props(state: State, tiles: readonly Max7219Tile[]): IterbRefProps | null;
 /** 字符屏：摘要按行文本与开关屏计算（自定义字形不进摘要，事件与采样同一口径）。 */
@@ -480014,6 +480195,8 @@ export type TftProjection = {
     kind: 'tft';
     /** IPS 常黑面板：INVON (0x21) 输出正常原色，INVOFF (0x20) 才反色。 */
     normallyBlack?: boolean;
+    /** 面板物理子像素色序：未声明时默认 'rgb'；与控制器 MADCTL.BGR 异或决定是否交换 R/B 通道。 */
+    colorOrder?: 'rgb' | 'bgr';
     /** 竖向显存窗口（如 1.14" 135×240）横装在八针模块板上：逆时针旋转 90° 投影为 240×135 横屏。 */
     panelRotation?: 'ccw90';
 };
@@ -480030,8 +480213,8 @@ export function mappedTftController(component: NetlistComponent): {
     ok: false;
     chip: string;
 };
-/** 按面板常黑极性（INVON 异或 normallyBlack）与横装方向投影彩屏像素帧。 */
-export function projectTftFramePixels(decoded: string[], width: number, height: number, inverted: boolean, projection: TftProjection): {
+/** 按面板色序（MADCTL.BGR 异或 colorOrder）、常黑极性（INVON 异或 normallyBlack）与横装方向投影彩屏像素帧。 */
+export function projectTftFramePixels(decoded: string[], width: number, height: number, inverted: boolean, projection: TftProjection, bgr?: boolean): {
     width: number;
     height: number;
     pixels: string[];
@@ -481132,6 +481315,7 @@ declare module 'cli-core:shared/simulation/runtime-netlist' {
  * [OUTPUT]: 对外提供 assembleRuntimeNetlist：项目文件 → 仿真运行网表（内存）。目录元件从项目采用的 Part 补回落盘时裁掉的仿真身份事实，
  *           已采用的 digitalInputs 投影为按键控件与输出有效电平；端点保持 Part Pin 身份
  *           （2026-11-09 删除固件表达式替换端点：它把 nano-mcu.D18 换成 nano-mcu.18，iterb 翻译只能按书写规则给出 D18 → SIM_PIN_UNKNOWN）。
+ * [UPDATE 2026-12-10 CLI-124]: assembleRuntimeNetlist 接入 iterb/snapshot-identity.hydrateNetlistSnapshotChipIdentity，对缺 part_model.chip 的采用快照按权威已建模芯片真值表补全内存芯片身份，避免 ECAD pin_groups 快照大量误报 COMPONENT_MODEL_UNAVAILABLE。
  * [POS]: 网表 → iterb 电路之前的唯一组装步骤；2026-11-09 由桌面 electron simulation-runtime/runtime-project 的 loadBoardNetlist 纯函数部分下沉，
  *        桌面主进程注入 fs 读取与 ProjectCatalogReader，iterx CLI（cli-core 导出）注入自己的读取，两边得到同一份网表。只改内存网表。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
