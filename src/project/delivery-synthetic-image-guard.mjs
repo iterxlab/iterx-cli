@@ -51,7 +51,6 @@ const SYNTHETIC_ASSET_SOURCES = new Set([
   'ai-generated',
   'ai_generated',
   'apiyi',
-  'iterxai',
   'wokwi',
   'rendered-part',
   'rendered_part',
@@ -61,7 +60,7 @@ const SYNTHETIC_ASSET_SOURCES = new Set([
 
 const ASSETS_VIRTUAL_PATH_RE = /(?:^|\/)assets\/virtual\.[^/]+$/u;
 const VIRTUAL_BASENAME_RE = /^virtual\.(?:png|jpe?g|webp|gif|bmp|svg)$/u;
-const SYNTHETIC_BASENAME_PREFIX_RE = /^(?:placeholder|generated[-_]?preview|synthetic|rendered[-_]?part|diagram[-_]?only)(?:[-_.\s]|$)/u;
+const SYNTHETIC_BASENAME_PREFIX_RE = /^(?:placeholder|generated[-_]?preview|virtual[-_]?preview|synthetic|rendered[-_]?part|diagram[-_]?only)(?:[-_.\s]|$)/u;
 
 function normalizeSha256(raw) {
   if (typeof raw !== 'string') return null;
@@ -164,35 +163,52 @@ function tryParseJsonString(val) {
   }
 }
 
-function collectSyntheticEntryFields(node, jsonDirRel, out) {
-  if (!node) return;
+const SYNTHETIC_PATH_KEYS = new Set(['path', 'paths', 'relpath', 'rel_path', 'file', 'files', 'local_path', 'localpath']);
+const SYNTHETIC_HASH_KEYS = new Set(['sha256', 'sha_256', 'hash', 'hashes', 'digest', 'digests']);
+
+function collectSyntheticEntryFields(node, jsonDirRel, out, depth = 0, parentKey = '') {
+  if (!node || depth > MAX_JSON_DEPTH) return;
   if (typeof node === 'string') {
+    const parsed = tryParseJsonString(node);
+    if (parsed) {
+      collectSyntheticEntryFields(parsed, jsonDirRel, out, depth + 1, parentKey);
+      return;
+    }
     const safeUrl = parseSafeHttpUrl(node);
-    if (safeUrl) out.urls.add(safeUrl.href);
-    else {
-      const sha = normalizeSha256(node);
-      if (sha) out.hashes.add(sha);
-      else if (node.trim()) out.candidatePaths.push({ baseDirRel: jsonDirRel, rawPath: node.trim() });
+    if (safeUrl) {
+      out.urls.add(safeUrl.href);
+      return;
+    }
+    const sha = normalizeSha256(node);
+    if (sha) {
+      out.hashes.add(sha);
+      return;
+    }
+    const pkLow = parentKey.toLowerCase();
+    if (node.trim() && (SYNTHETIC_PATH_KEYS.has(pkLow) || !pkLow)) {
+      out.candidatePaths.push({ baseDirRel: jsonDirRel, rawPath: node.trim() });
     }
     return;
   }
   if (Array.isArray(node)) {
-    for (const item of node) collectSyntheticEntryFields(item, jsonDirRel, out);
+    for (const item of node) {
+      collectSyntheticEntryFields(item, jsonDirRel, out, depth + 1, parentKey);
+    }
     return;
   }
   if (typeof node !== 'object') return;
-  for (const key of ['sha256', 'sha_256', 'hash', 'digest']) {
-    const sha = normalizeSha256(node[key]);
-    if (sha) out.hashes.add(sha);
-  }
-  for (const key of ['url', 'src', 'href', 'image_url', 'imageUrl']) {
-    const safeUrl = parseSafeHttpUrl(node[key]);
-    if (safeUrl) out.urls.add(safeUrl.href);
-  }
-  for (const key of ['path', 'relPath', 'rel_path', 'file', 'local_path', 'localPath']) {
-    if (typeof node[key] === 'string' && node[key].trim()) {
-      out.candidatePaths.push({ baseDirRel: jsonDirRel, rawPath: node[key].trim() });
+  for (const [key, val] of Object.entries(node)) {
+    const kLow = key.toLowerCase();
+    if (SYNTHETIC_HASH_KEYS.has(kLow)) {
+      collectSyntheticEntryFields(val, jsonDirRel, out, depth + 1, kLow);
+      continue;
     }
+    if (SYNTHETIC_PATH_KEYS.has(kLow)) {
+      collectSyntheticEntryFields(val, jsonDirRel, out, depth + 1, kLow);
+      continue;
+    }
+    // Recurse into any nested URL arrays/objects (e.g. urls: [...], variants: {...}) to stay symmetric with extractUrlsFromJsonValue
+    collectSyntheticEntryFields(val, jsonDirRel, out, depth + 1, kLow);
   }
 }
 
@@ -316,6 +332,7 @@ export async function collectSyntheticPartImageBlacklist(root) {
   };
 
   await scanJsonFile(resolve(root, 'docs', '01-selection.json'), 'docs');
+  await scanJsonFile(resolve(root, 'board', 'board.json'), 'board');
 
   const walkSelection = async (dirAbs, relDirPosix, depth = 0) => {
     if (depth > MAX_WALK_DEPTH) return;

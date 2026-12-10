@@ -444,6 +444,8 @@ test('CLI-070: isSyntheticPartImageRef blocks synthetic paths, traversal, upperc
     'docs/virtual.webp',
     'docs/placeholder-oled.jpg',
     'docs/Generated-Preview_01.PNG',
+    'docs/virtual_preview.png',
+    'docs/virtual-preview.jpg',
     'docs/synthetic_module.png',
     'docs/rendered-part-front.jpg',
     'https://cdn.iterx.ai/parts/uno/assets/virtual.png?v=2#top',
@@ -770,6 +772,116 @@ test('CLI-070 dual-layer guard: blocks virtual.png, traversal/uppercase, renamed
     });
     assert.equal(wokwiBlocked.ok, false);
     assert.equal(wokwiBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 12. P1-1: board/board.json embedded part_model.visual_assets.virtual (no 选型/ snapshot) must block both opaque URL & renamed copy
+    const boardSynthBytes = Buffer.concat([PNG_BYTES, Buffer.from('board-embedded-synthetic-999')]);
+    const boardSynthSha = createHash('sha256').update(boardSynthBytes).digest('hex');
+    addPhoto(root, 'docs/board_renamed_copy.png', boardSynthBytes);
+    const boardPath = join(root, 'board/board.json');
+    const boardJson = JSON.parse(readFileSync(boardPath, 'utf8'));
+    boardJson.components = Array.isArray(boardJson.components) ? boardJson.components : [];
+    boardJson.components.push({
+      ref: 'U99',
+      part_model: {
+        visual_assets: {
+          virtual: {
+            url: 'https://cdn.iterx.ai/opaque/synth-999',
+            sha256: boardSynthSha,
+            source: 'iterxai',
+          },
+        },
+      },
+    });
+    writeFileSync(boardPath, JSON.stringify(boardJson, null, 2));
+
+    const boardOpaqueUrlBlocked = await validateAiVerificationEvidence(root, {
+      targetKey: 'web-geometry',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: 'https://cdn.iterx.ai/opaque/synth-999', summary: 'board embedded opaque synthetic url' }],
+    });
+    assert.equal(boardOpaqueUrlBlocked.ok, false);
+    assert.equal(boardOpaqueUrlBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    const boardRenamedBlocked = await validateAiVerificationEvidence(root, {
+      targetKey: 'unverified-pads',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: 'docs/board_renamed_copy.png', sha256: boardSynthSha, summary: 'renamed copy of board synthetic sha' }],
+    });
+    assert.equal(boardRenamedBlocked.ok, false);
+    assert.equal(boardRenamedBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 13. P1-2: Nested urls array / sub-objects inside visual_assets.virtual must be recursively blacklisted
+    mkdirSync(join(root, '选型/nested_synth'), { recursive: true });
+    writeFileSync(
+      join(root, '选型/nested_synth/part.json'),
+      JSON.stringify({
+        part_id: 'nested-synth-part',
+        visual_assets: {
+          virtual: {
+            source: 'apiyi',
+            urls: ['https://cdn.iterx.ai/opaque/nested-synth-1'],
+            variants: { preview: { href: 'https://cdn.iterx.ai/opaque/nested-synth-2' } },
+          },
+        },
+      }),
+    );
+    for (const nestedUrl of ['https://cdn.iterx.ai/opaque/nested-synth-1', 'https://cdn.iterx.ai/opaque/nested-synth-2']) {
+      const nestedBlocked = await validateAiVerificationEvidence(root, {
+        targetKey: 'web-geometry',
+        verdict: 'passed',
+        evidences: [{ kind: 'image', ref: nestedUrl, summary: 'nested synthetic url bypass attempt' }],
+      });
+      assert.equal(nestedBlocked.ok, false, nestedUrl);
+      assert.equal(nestedBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN', nestedUrl);
+    }
+
+    // 14. P1-3: Genuine SKU image inside images[] with source:"iterxai" must NOT be falsely blocked, while visual_assets.virtual with source:"iterxai" stays blocked
+    const realIterxBytes = Buffer.concat([PNG_BYTES, Buffer.from('real-iterx-sku-front-photo')]);
+    const realIterxSha = addPhoto(root, '选型/iterx_real_sku/sku_images/img_01.png', realIterxBytes);
+    const virtualIterxBytes = Buffer.concat([PNG_BYTES, Buffer.from('virtual-iterx-render')]);
+    const virtualIterxSha = createHash('sha256').update(virtualIterxBytes).digest('hex');
+    addPhoto(root, 'docs/iterx_virtual_copy.png', virtualIterxBytes);
+    writeFileSync(
+      join(root, '选型/iterx_real_sku/sku.json'),
+      JSON.stringify({
+        sku_id: 'sku-iterx-real',
+        images: [
+          {
+            path: 'sku_images/img_01.png',
+            url: 'https://cdn.iterx.ai/sku/real_front.png',
+            sha256: realIterxSha,
+            source: 'iterxai',
+          },
+        ],
+        visual_assets: {
+          virtual: {
+            sha256: virtualIterxSha,
+            source: 'iterxai',
+          },
+        },
+      }),
+    );
+    const realIterxLocalOk = await validateAiVerificationEvidence(root, {
+      targetKey: 'checklist:pin-orientation',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: '选型/iterx_real_sku/sku_images/img_01.png', sha256: realIterxSha, summary: 'real sku front photo tagged source:iterxai' }],
+    });
+    assert.equal(realIterxLocalOk.ok, true, JSON.stringify(realIterxLocalOk));
+
+    const realIterxUrlOk = await validateAiVerificationEvidence(root, {
+      targetKey: 'web-geometry',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: 'https://cdn.iterx.ai/sku/real_front.png', summary: 'real sku url tagged source:iterxai' }],
+    });
+    assert.equal(realIterxUrlOk.ok, true, JSON.stringify(realIterxUrlOk));
+
+    const virtualIterxBlocked = await validateAiVerificationEvidence(root, {
+      targetKey: 'checklist:pin-orientation',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: 'docs/iterx_virtual_copy.png', sha256: virtualIterxSha, summary: 'virtual under visual_assets with source:iterxai' }],
+    });
+    assert.equal(virtualIterxBlocked.ok, false);
+    assert.equal(virtualIterxBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
   } finally {
     cleanDir(root);
   }
