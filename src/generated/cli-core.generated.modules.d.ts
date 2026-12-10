@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 8ea298e1671144a896b1713184de75ccab8578d05f0ecc3ec7cec8729a142b63.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 0724880781ce700e7d7143f9b31acce5df1f9279dd80a80b76ad067681dddd12.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -204744,6 +204744,26 @@ export const RepeatCauseEntrySchema: z.ZodObject<{
     recheckedThroughRules?: number | undefined;
 }>;
 export type RepeatCauseEntry = z.infer<typeof RepeatCauseEntrySchema>;
+export const TrialPassProofSchema: z.ZodObject<{
+    source: z.ZodLiteral<"verify_iterx_project">;
+    gate: z.ZodString;
+    input: z.ZodString;
+    identity: z.ZodString;
+    at: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    at: string;
+    source: "verify_iterx_project";
+    identity: string;
+    input: string;
+    gate: string;
+}, {
+    at: string;
+    source: "verify_iterx_project";
+    identity: string;
+    input: string;
+    gate: string;
+}>;
+export type TrialPassProof = z.infer<typeof TrialPassProofSchema>;
 export const RepeatFailureRecordSchema: z.ZodObject<{
     version: z.ZodLiteral<1>;
     entries: z.ZodArray<z.ZodUnion<[z.ZodObject<{
@@ -205063,6 +205083,28 @@ export const RepeatFailureRecordSchema: z.ZodObject<{
         }[] | undefined;
         uncoveredOutputs?: string[] | undefined;
     }>, "many">>;
+    /** CLI-147: 宿主亲跑全量无过滤试跑 100% would-pass 签发的单次重评证明（绑定 gate/input/identity，消费或失败即失效）。 */
+    trialPassProof: z.ZodOptional<z.ZodObject<{
+        source: z.ZodLiteral<"verify_iterx_project">;
+        gate: z.ZodString;
+        input: z.ZodString;
+        identity: z.ZodString;
+        at: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        at: string;
+        source: "verify_iterx_project";
+        identity: string;
+        input: string;
+        gate: string;
+    }, {
+        at: string;
+        source: "verify_iterx_project";
+        identity: string;
+        input: string;
+        gate: string;
+    }>>;
+    /** CLI-147: 已消费过的试跑重评运行身份集合（防止同一 identity 反复刷试跑死循环；正式通过时清空）。 */
+    consumedTrialIdentities: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
 }, "strict", z.ZodTypeAny, {
     entries: ({
         source: "run_project_simulation_scenario" | "verify_iterx_project";
@@ -205138,6 +205180,14 @@ export const RepeatFailureRecordSchema: z.ZodObject<{
         scope?: string | undefined;
         recheckedThroughRules?: number | undefined;
     }[] | undefined;
+    trialPassProof?: {
+        at: string;
+        source: "verify_iterx_project";
+        identity: string;
+        input: string;
+        gate: string;
+    } | undefined;
+    consumedTrialIdentities?: string[] | undefined;
 }, {
     entries: ({
         source: "run_project_simulation_scenario" | "verify_iterx_project";
@@ -205213,6 +205263,14 @@ export const RepeatFailureRecordSchema: z.ZodObject<{
         scope?: string | undefined;
         recheckedThroughRules?: number | undefined;
     }[] | undefined;
+    trialPassProof?: {
+        at: string;
+        source: "verify_iterx_project";
+        identity: string;
+        input: string;
+        gate: string;
+    } | undefined;
+    consumedTrialIdentities?: string[] | undefined;
 }>;
 export type RepeatFailureRecord = z.infer<typeof RepeatFailureRecordSchema>;
 /** 签名键：不成立断言（ref+path+expected+actual）规范化后排序拼接；窗口时长不进签名。 */
@@ -205431,12 +205489,23 @@ export type VerificationRepeatGateResult = {
     state: 'unchanged';
     report: UnchangedRunReport;
 };
+export type RecordSimulationTrialOutcomeReq = {
+    /** 仅全量无过滤试跑（未传 testIds 且覆盖全部已采用脉冲）才具备签发资格；局部试跑绝不签发。 */
+    fullScope: boolean;
+    /** 试跑最终结论；仅 100% would-pass（0 fail / 0 blocked / 0 inconclusive）可签发。 */
+    verdict: 'would-pass' | 'would-fail' | 'blocked' | 'unsupported';
+};
+export type RecordSimulationTrialOutcomeResult = {
+    proofIssued: boolean;
+    cleared?: boolean;
+};
 export function createVerificationRepeatLedger(port: VerificationRepeatLedgerPort): {
     recordVerificationOutcome: (req: VerificationOutcomeReq) => Promise<VerificationOutcomeResult>;
     verificationRepeatGate: (req: {
         source: VerificationFailureSource;
         planned?: PlannedAssertion[];
     }) => Promise<VerificationRepeatGateResult>;
+    recordSimulationTrialOutcome: (req: RecordSimulationTrialOutcomeReq) => Promise<RecordSimulationTrialOutcomeResult>;
 };
 }
 
