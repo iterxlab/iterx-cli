@@ -157,7 +157,24 @@ test('first publish creates the work, later publishes only add versions; duplica
     const work = c.works.get(first.data.workId);
     assert.deepEqual(work.tags, ['Evan', 'Uno']);
     assert.equal(work.body, '# Evan 摸头灯\n');
-    assert.deepEqual(work.versions[0].manifest, { projectId: ID, license: 'CC-BY-4.0', board: 'arduino-uno', projectVersion: '1.0.0' });
+    assert.deepEqual(work.versions[0].manifest, {
+      projectId: ID,
+      license: 'CC-BY-4.0',
+      board: 'arduino-uno',
+      projectVersion: '1.0.0',
+      verificationSummary: {
+        firmware: { status: 'passed', summary: 'firmware passed' },
+        simulation: { status: 'passed', summary: 'simulation passed' },
+        board: { status: 'passed', summary: 'board passed' },
+        assembly: { status: 'passed', summary: 'assembly passed' },
+        deliveryGate: { status: 'passed', summary: '双轨交付门禁 7/7 项通过' },
+      },
+      highlights: {
+        mcu: 'arduino-uno',
+        enclosureProcess: '3D 打印外壳装配',
+        tagline: '摸头灯',
+      },
+    });
     assert.deepEqual(JSON.parse(readFileSync(join(dir, '.iterx/community.json'), 'utf8')), { [c.url]: { workId: first.data.workId } });
 
     const again = await publish(dir, ['--category', '工具'], c.url);
@@ -547,6 +564,7 @@ test('CLI-065-1: publish without --notes detects starter template placeholder in
   manifest.name = '赛尔号·阿铁打 圆屏桌宠机器人';
   manifest.description = blinkSpec.requirement;
   writeFileSync(join(dir, 'iterx.json'), JSON.stringify(manifest, null, 2));
+  writeFreshVerificationReceipts(dir);
 
   const c = await fakeCommunity();
   try {

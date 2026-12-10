@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 d712bca6625fb032306655aeab0fb94b0463f337918824923826dfebf64cb839.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 8ee41356fab28846f92f9268179c362107d99001690462cc6461fadfca4e8eaf.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -59808,6 +59808,7 @@ const BoardObjectSchema: z.ZodObject<{
                     holdMs: number;
                     controlId: string;
                     releaseMs: number;
+                    keep?: boolean | undefined;
                 } | {
                     channel: {
                         ble?: ({
@@ -59949,6 +59950,7 @@ const BoardObjectSchema: z.ZodObject<{
                     control?: string | undefined;
                     with?: string[] | undefined;
                     holdMs?: number | undefined;
+                    keep?: boolean | undefined;
                     thenWaitMs?: number | undefined;
                 } | {
                     wait: number;
@@ -63739,6 +63741,7 @@ const BoardObjectSchema: z.ZodObject<{
                     holdMs: number;
                     controlId: string;
                     releaseMs: number;
+                    keep?: boolean | undefined;
                 } | {
                     channel: {
                         ble?: ({
@@ -63880,6 +63883,7 @@ const BoardObjectSchema: z.ZodObject<{
                     control?: string | undefined;
                     with?: string[] | undefined;
                     holdMs?: number | undefined;
+                    keep?: boolean | undefined;
                     thenWaitMs?: number | undefined;
                 } | {
                     wait: number;
@@ -65592,6 +65596,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
                     holdMs: number;
                     controlId: string;
                     releaseMs: number;
+                    keep?: boolean | undefined;
                 } | {
                     channel: {
                         ble?: ({
@@ -65733,6 +65738,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
                     control?: string | undefined;
                     with?: string[] | undefined;
                     holdMs?: number | undefined;
+                    keep?: boolean | undefined;
                     thenWaitMs?: number | undefined;
                 } | {
                     wait: number;
@@ -69523,6 +69529,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
                     holdMs: number;
                     controlId: string;
                     releaseMs: number;
+                    keep?: boolean | undefined;
                 } | {
                     channel: {
                         ble?: ({
@@ -69664,6 +69671,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
                     control?: string | undefined;
                     with?: string[] | undefined;
                     holdMs?: number | undefined;
+                    keep?: boolean | undefined;
                     thenWaitMs?: number | undefined;
                 } | {
                     wait: number;
@@ -71683,6 +71691,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
                     holdMs: number;
                     controlId: string;
                     releaseMs: number;
+                    keep?: boolean | undefined;
                 } | {
                     channel: {
                         ble?: ({
@@ -71824,6 +71833,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
                     control?: string | undefined;
                     with?: string[] | undefined;
                     holdMs?: number | undefined;
+                    keep?: boolean | undefined;
                     thenWaitMs?: number | undefined;
                 } | {
                     wait: number;
@@ -112716,21 +112726,36 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 componentRef: string;
                 controlId: string;
             }>, "many">>;
-            before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+            before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
                 componentRef: z.ZodString;
                 controlId: z.ZodString;
                 holdMs: z.ZodNumber;
                 releaseMs: z.ZodNumber;
+                keep: z.ZodOptional<z.ZodBoolean>;
             }, "strict", z.ZodTypeAny, {
                 componentRef: string;
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             }, {
                 componentRef: string;
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
+            }>, {
+                componentRef: string;
+                holdMs: number;
+                controlId: string;
+                releaseMs: number;
+                keep?: boolean | undefined;
+            }, {
+                componentRef: string;
+                holdMs: number;
+                controlId: string;
+                releaseMs: number;
+                keep?: boolean | undefined;
             }>, z.ZodObject<{
                 channel: z.ZodEffects<z.ZodObject<{
                     ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -114047,6 +114072,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -114295,6 +114321,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -114850,6 +114877,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -115253,6 +115281,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -115656,6 +115685,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -116059,6 +116089,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -116378,6 +116409,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -119413,6 +119445,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -119554,6 +119587,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -121109,6 +121143,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -121250,6 +121285,7 @@ export const DesignConstraintsSchema: z.ZodEffects<z.ZodObject<{
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -124505,21 +124541,36 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 componentRef: string;
                 controlId: string;
             }>, "many">>;
-            before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+            before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
                 componentRef: z.ZodString;
                 controlId: z.ZodString;
                 holdMs: z.ZodNumber;
                 releaseMs: z.ZodNumber;
+                keep: z.ZodOptional<z.ZodBoolean>;
             }, "strict", z.ZodTypeAny, {
                 componentRef: string;
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             }, {
                 componentRef: string;
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
+            }>, {
+                componentRef: string;
+                holdMs: number;
+                controlId: string;
+                releaseMs: number;
+                keep?: boolean | undefined;
+            }, {
+                componentRef: string;
+                holdMs: number;
+                controlId: string;
+                releaseMs: number;
+                keep?: boolean | undefined;
             }>, z.ZodObject<{
                 channel: z.ZodEffects<z.ZodObject<{
                     ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -125836,6 +125887,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -126084,6 +126136,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -126639,6 +126692,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -127042,6 +127096,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -127445,6 +127500,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -127848,6 +127904,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -128167,6 +128224,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -131202,6 +131260,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -131343,6 +131402,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -132898,6 +132958,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -133039,6 +133100,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -134594,6 +134656,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -134735,6 +134798,7 @@ export const DesignConstraintsWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObject
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -136296,6 +136360,7 @@ export const DesignConstraintsReadSchema: z.ZodType<{
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -136437,6 +136502,7 @@ export const DesignConstraintsReadSchema: z.ZodType<{
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -139504,21 +139570,36 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 componentRef: string;
                 controlId: string;
             }>, "many">>;
-            before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+            before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
                 componentRef: z.ZodString;
                 controlId: z.ZodString;
                 holdMs: z.ZodNumber;
                 releaseMs: z.ZodNumber;
+                keep: z.ZodOptional<z.ZodBoolean>;
             }, "strict", z.ZodTypeAny, {
                 componentRef: string;
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             }, {
                 componentRef: string;
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
+            }>, {
+                componentRef: string;
+                holdMs: number;
+                controlId: string;
+                releaseMs: number;
+                keep?: boolean | undefined;
+            }, {
+                componentRef: string;
+                holdMs: number;
+                controlId: string;
+                releaseMs: number;
+                keep?: boolean | undefined;
             }>, z.ZodObject<{
                 channel: z.ZodEffects<z.ZodObject<{
                     ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -140835,6 +140916,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -141083,6 +141165,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -141638,6 +141721,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -142041,6 +142125,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -142444,6 +142529,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -142847,6 +142933,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -143166,6 +143253,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -146162,6 +146250,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -146303,6 +146392,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -147858,6 +147948,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -147999,6 +148090,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -149554,6 +149646,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 holdMs: number;
                 controlId: string;
                 releaseMs: number;
+                keep?: boolean | undefined;
             } | {
                 channel: {
                     ble?: ({
@@ -149695,6 +149788,7 @@ export const FunctionalDesignConstraintsSchema: z.ZodEffects<z.ZodEffects<z.ZodO
                 control?: string | undefined;
                 with?: string[] | undefined;
                 holdMs?: number | undefined;
+                keep?: boolean | undefined;
                 thenWaitMs?: number | undefined;
             } | {
                 wait: number;
@@ -153634,6 +153728,7 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     holdMs: number;
                     controlId: string;
                     releaseMs: number;
+                    keep?: boolean | undefined;
                 } | {
                     channel: {
                         ble?: ({
@@ -153775,6 +153870,7 @@ export function readProjectFirmwareBindingFacts(input: ProjectFirmwareBindingInp
                     control?: string | undefined;
                     with?: string[] | undefined;
                     holdMs?: number | undefined;
+                    keep?: boolean | undefined;
                     thenWaitMs?: number | undefined;
                 } | {
                     wait: number;
@@ -171165,21 +171261,36 @@ export const CAUSAL_SEQUENCE_PRESSES_MAX: number;
 export const CAUSAL_SERIAL_BYTES_MAX = 1024;
 /** 一次输入里同时按住的附加控件上限（组合键）。 */
 export const CAUSAL_CHORD_EXTRA_MAX = 3;
-const sequencePress: z.ZodObject<{
+const sequencePress: z.ZodEffects<z.ZodObject<{
     componentRef: z.ZodString;
     controlId: z.ZodString;
     holdMs: z.ZodNumber;
     releaseMs: z.ZodNumber;
+    keep: z.ZodOptional<z.ZodBoolean>;
 }, "strict", z.ZodTypeAny, {
     componentRef: string;
     holdMs: number;
     controlId: string;
     releaseMs: number;
+    keep?: boolean | undefined;
 }, {
     componentRef: string;
     holdMs: number;
     controlId: string;
     releaseMs: number;
+    keep?: boolean | undefined;
+}>, {
+    componentRef: string;
+    holdMs: number;
+    controlId: string;
+    releaseMs: number;
+    keep?: boolean | undefined;
+}, {
+    componentRef: string;
+    holdMs: number;
+    controlId: string;
+    releaseMs: number;
+    keep?: boolean | undefined;
 }>;
 /**
  * 到达状态用的通道操作（先连手机并订阅、再按键）：对照组同样先做这一步，只省略本次输入，所以证明的是“已连上之后的本次输入”。
@@ -172808,21 +172919,36 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             componentRef: string;
             controlId: string;
         }>, "many">>;
-        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
             componentRef: z.ZodString;
             controlId: z.ZodString;
             holdMs: z.ZodNumber;
             releaseMs: z.ZodNumber;
+            keep: z.ZodOptional<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         }, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
+        }>, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
+        }, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
         }>, z.ZodObject<{
             channel: z.ZodEffects<z.ZodObject<{
                 ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -174139,6 +174265,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -174387,6 +174514,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -174942,6 +175070,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -175345,6 +175474,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -175748,6 +175878,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -176151,6 +176282,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -177493,21 +177625,36 @@ export const SimulationCausalTrialPlanSchema: z.ZodEffects<z.ZodObject<{
             componentRef: string;
             controlId: string;
         }>, "many">>;
-        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
             componentRef: z.ZodString;
             controlId: z.ZodString;
             holdMs: z.ZodNumber;
             releaseMs: z.ZodNumber;
+            keep: z.ZodOptional<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         }, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
+        }>, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
+        }, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
         }>, z.ZodObject<{
             channel: z.ZodEffects<z.ZodObject<{
                 ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -178824,6 +178971,7 @@ export const SimulationCausalTrialPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -179072,6 +179220,7 @@ export const SimulationCausalTrialPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -179420,6 +179569,7 @@ export const SimulationCausalTrialPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -179823,6 +179973,7 @@ export const SimulationCausalTrialPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -180226,6 +180377,7 @@ export const SimulationCausalTrialPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -180629,6 +180781,7 @@ export const SimulationCausalTrialPlanSchema: z.ZodEffects<z.ZodObject<{
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -181810,21 +181963,36 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             componentRef: string;
             controlId: string;
         }>, "many">>;
-        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
             componentRef: z.ZodString;
             controlId: z.ZodString;
             holdMs: z.ZodNumber;
             releaseMs: z.ZodNumber;
+            keep: z.ZodOptional<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         }, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
+        }>, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
+        }, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
         }>, z.ZodObject<{
             channel: z.ZodEffects<z.ZodObject<{
                 ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -183141,6 +183309,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -183389,6 +183558,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -183944,6 +184114,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -184347,6 +184518,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -184750,6 +184922,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -185153,6 +185326,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -185556,6 +185730,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -185959,6 +186134,7 @@ export const SimulationCausalPlanWriteSchema: z.ZodEffects<z.ZodEffects<z.ZodObj
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -187289,21 +187465,36 @@ export const SimulationVerificationSchema: z.ZodUnion<[z.ZodEffects<z.ZodObject<
             componentRef: string;
             controlId: string;
         }>, "many">>;
-        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
             componentRef: z.ZodString;
             controlId: z.ZodString;
             holdMs: z.ZodNumber;
             releaseMs: z.ZodNumber;
+            keep: z.ZodOptional<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         }, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
+        }>, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
+        }, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
         }>, z.ZodObject<{
             channel: z.ZodEffects<z.ZodObject<{
                 ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -188620,6 +188811,7 @@ export const SimulationVerificationSchema: z.ZodUnion<[z.ZodEffects<z.ZodObject<
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -188868,6 +189060,7 @@ export const SimulationVerificationSchema: z.ZodUnion<[z.ZodEffects<z.ZodObject<
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -189423,6 +189616,7 @@ export const SimulationVerificationSchema: z.ZodUnion<[z.ZodEffects<z.ZodObject<
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -189826,6 +190020,7 @@ export const SimulationVerificationSchema: z.ZodUnion<[z.ZodEffects<z.ZodObject<
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -190229,6 +190424,7 @@ export const SimulationVerificationSchema: z.ZodUnion<[z.ZodEffects<z.ZodObject<
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -190632,6 +190828,7 @@ export const SimulationVerificationSchema: z.ZodUnion<[z.ZodEffects<z.ZodObject<
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -191968,21 +192165,36 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             componentRef: string;
             controlId: string;
         }>, "many">>;
-        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+        before: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodEffects<z.ZodObject<{
             componentRef: z.ZodString;
             controlId: z.ZodString;
             holdMs: z.ZodNumber;
             releaseMs: z.ZodNumber;
+            keep: z.ZodOptional<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         }, {
             componentRef: string;
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
+        }>, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
+        }, {
+            componentRef: string;
+            holdMs: number;
+            controlId: string;
+            releaseMs: number;
+            keep?: boolean | undefined;
         }>, z.ZodObject<{
             channel: z.ZodEffects<z.ZodObject<{
                 ble: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
@@ -193299,6 +193511,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -193547,6 +193760,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -194102,6 +194316,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -194505,6 +194720,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -194908,6 +195124,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -195311,6 +195528,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -195714,6 +195932,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -196117,6 +196336,7 @@ export const SimulationVerificationWriteSchema: z.ZodUnion<[z.ZodEffects<z.ZodEf
             holdMs: number;
             controlId: string;
             releaseMs: number;
+            keep?: boolean | undefined;
         } | {
             channel: {
                 ble?: ({
@@ -196824,17 +197044,20 @@ export const SimulationTestInputSchema: z.ZodUnion<[z.ZodString, z.ZodObject<{
     holdMs: z.ZodOptional<z.ZodNumber>;
     thenWaitMs: z.ZodOptional<z.ZodNumber>;
     with: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    keep: z.ZodOptional<z.ZodBoolean>;
 }, "strict", z.ZodTypeAny, {
     press: string;
     control?: string | undefined;
     with?: string[] | undefined;
     holdMs?: number | undefined;
+    keep?: boolean | undefined;
     thenWaitMs?: number | undefined;
 }, {
     press: string;
     control?: string | undefined;
     with?: string[] | undefined;
     holdMs?: number | undefined;
+    keep?: boolean | undefined;
     thenWaitMs?: number | undefined;
 }>, z.ZodObject<{
     wait: z.ZodNumber;
@@ -197510,17 +197733,20 @@ export const SimulationTestSchema: z.ZodObject<{
         holdMs: z.ZodOptional<z.ZodNumber>;
         thenWaitMs: z.ZodOptional<z.ZodNumber>;
         with: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        keep: z.ZodOptional<z.ZodBoolean>;
     }, "strict", z.ZodTypeAny, {
         press: string;
         control?: string | undefined;
         with?: string[] | undefined;
         holdMs?: number | undefined;
+        keep?: boolean | undefined;
         thenWaitMs?: number | undefined;
     }, {
         press: string;
         control?: string | undefined;
         with?: string[] | undefined;
         holdMs?: number | undefined;
+        keep?: boolean | undefined;
         thenWaitMs?: number | undefined;
     }>, z.ZodObject<{
         wait: z.ZodNumber;
@@ -198837,6 +199063,7 @@ export const SimulationTestSchema: z.ZodObject<{
         control?: string | undefined;
         with?: string[] | undefined;
         holdMs?: number | undefined;
+        keep?: boolean | undefined;
         thenWaitMs?: number | undefined;
     } | {
         wait: number;
@@ -199059,6 +199286,7 @@ export const SimulationTestSchema: z.ZodObject<{
         control?: string | undefined;
         with?: string[] | undefined;
         holdMs?: number | undefined;
+        keep?: boolean | undefined;
         thenWaitMs?: number | undefined;
     } | {
         wait: number;
@@ -200075,17 +200303,20 @@ const simulationTestsSchema: z.ZodEffects<z.ZodObject<{
             holdMs: z.ZodOptional<z.ZodNumber>;
             thenWaitMs: z.ZodOptional<z.ZodNumber>;
             with: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+            keep: z.ZodOptional<z.ZodBoolean>;
         }, "strict", z.ZodTypeAny, {
             press: string;
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         }, {
             press: string;
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         }>, z.ZodObject<{
             wait: z.ZodNumber;
@@ -201402,6 +201633,7 @@ const simulationTestsSchema: z.ZodEffects<z.ZodObject<{
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         } | {
             wait: number;
@@ -201624,6 +201856,7 @@ const simulationTestsSchema: z.ZodEffects<z.ZodObject<{
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         } | {
             wait: number;
@@ -202056,6 +202289,7 @@ const simulationTestsSchema: z.ZodEffects<z.ZodObject<{
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         } | {
             wait: number;
@@ -202433,6 +202667,7 @@ const simulationTestsSchema: z.ZodEffects<z.ZodObject<{
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         } | {
             wait: number;
@@ -202810,6 +203045,7 @@ const simulationTestsSchema: z.ZodEffects<z.ZodObject<{
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         } | {
             wait: number;
@@ -203187,6 +203423,7 @@ const simulationTestsSchema: z.ZodEffects<z.ZodObject<{
             control?: string | undefined;
             with?: string[] | undefined;
             holdMs?: number | undefined;
+            keep?: boolean | undefined;
             thenWaitMs?: number | undefined;
         } | {
             wait: number;
@@ -362134,6 +362371,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             holdMs: number;
                             controlId: string;
                             releaseMs: number;
+                            keep?: boolean | undefined;
                         } | {
                             channel: {
                                 ble?: ({
@@ -362275,6 +362513,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             control?: string | undefined;
                             with?: string[] | undefined;
                             holdMs?: number | undefined;
+                            keep?: boolean | undefined;
                             thenWaitMs?: number | undefined;
                         } | {
                             wait: number;
@@ -365988,6 +366227,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             holdMs: number;
                             controlId: string;
                             releaseMs: number;
+                            keep?: boolean | undefined;
                         } | {
                             channel: {
                                 ble?: ({
@@ -366129,6 +366369,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             control?: string | undefined;
                             with?: string[] | undefined;
                             holdMs?: number | undefined;
+                            keep?: boolean | undefined;
                             thenWaitMs?: number | undefined;
                         } | {
                             wait: number;
@@ -368148,6 +368389,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             holdMs: number;
                             controlId: string;
                             releaseMs: number;
+                            keep?: boolean | undefined;
                         } | {
                             channel: {
                                 ble?: ({
@@ -368289,6 +368531,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             control?: string | undefined;
                             with?: string[] | undefined;
                             holdMs?: number | undefined;
+                            keep?: boolean | undefined;
                             thenWaitMs?: number | undefined;
                         } | {
                             wait: number;
@@ -370313,6 +370556,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             holdMs: number;
                             controlId: string;
                             releaseMs: number;
+                            keep?: boolean | undefined;
                         } | {
                             channel: {
                                 ble?: ({
@@ -370454,6 +370698,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             control?: string | undefined;
                             with?: string[] | undefined;
                             holdMs?: number | undefined;
+                            keep?: boolean | undefined;
                             thenWaitMs?: number | undefined;
                         } | {
                             wait: number;
@@ -373201,6 +373446,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             holdMs: number;
                             controlId: string;
                             releaseMs: number;
+                            keep?: boolean | undefined;
                         } | {
                             channel: {
                                 ble?: ({
@@ -373342,6 +373588,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             control?: string | undefined;
                             with?: string[] | undefined;
                             holdMs?: number | undefined;
+                            keep?: boolean | undefined;
                             thenWaitMs?: number | undefined;
                         } | {
                             wait: number;
@@ -377043,6 +377290,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             holdMs: number;
                             controlId: string;
                             releaseMs: number;
+                            keep?: boolean | undefined;
                         } | {
                             channel: {
                                 ble?: ({
@@ -377184,6 +377432,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                             control?: string | undefined;
                             with?: string[] | undefined;
                             holdMs?: number | undefined;
+                            keep?: boolean | undefined;
                             thenWaitMs?: number | undefined;
                         } | {
                             wait: number;
@@ -380887,6 +381136,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                             holdMs: number;
                             controlId: string;
                             releaseMs: number;
+                            keep?: boolean | undefined;
                         } | {
                             channel: {
                                 ble?: ({
@@ -381028,6 +381278,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                             control?: string | undefined;
                             with?: string[] | undefined;
                             holdMs?: number | undefined;
+                            keep?: boolean | undefined;
                             thenWaitMs?: number | undefined;
                         } | {
                             wait: number;
@@ -423166,6 +423417,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 holdMs: number;
                                 controlId: string;
                                 releaseMs: number;
+                                keep?: boolean | undefined;
                             } | {
                                 channel: {
                                     ble?: ({
@@ -423307,6 +423559,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 control?: string | undefined;
                                 with?: string[] | undefined;
                                 holdMs?: number | undefined;
+                                keep?: boolean | undefined;
                                 thenWaitMs?: number | undefined;
                             } | {
                                 wait: number;
@@ -427020,6 +427273,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 holdMs: number;
                                 controlId: string;
                                 releaseMs: number;
+                                keep?: boolean | undefined;
                             } | {
                                 channel: {
                                     ble?: ({
@@ -427161,6 +427415,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 control?: string | undefined;
                                 with?: string[] | undefined;
                                 holdMs?: number | undefined;
+                                keep?: boolean | undefined;
                                 thenWaitMs?: number | undefined;
                             } | {
                                 wait: number;
@@ -429180,6 +429435,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 holdMs: number;
                                 controlId: string;
                                 releaseMs: number;
+                                keep?: boolean | undefined;
                             } | {
                                 channel: {
                                     ble?: ({
@@ -429321,6 +429577,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 control?: string | undefined;
                                 with?: string[] | undefined;
                                 holdMs?: number | undefined;
+                                keep?: boolean | undefined;
                                 thenWaitMs?: number | undefined;
                             } | {
                                 wait: number;
@@ -431345,6 +431602,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 holdMs: number;
                                 controlId: string;
                                 releaseMs: number;
+                                keep?: boolean | undefined;
                             } | {
                                 channel: {
                                     ble?: ({
@@ -431486,6 +431744,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 control?: string | undefined;
                                 with?: string[] | undefined;
                                 holdMs?: number | undefined;
+                                keep?: boolean | undefined;
                                 thenWaitMs?: number | undefined;
                             } | {
                                 wait: number;
@@ -434233,6 +434492,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 holdMs: number;
                                 controlId: string;
                                 releaseMs: number;
+                                keep?: boolean | undefined;
                             } | {
                                 channel: {
                                     ble?: ({
@@ -434374,6 +434634,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 control?: string | undefined;
                                 with?: string[] | undefined;
                                 holdMs?: number | undefined;
+                                keep?: boolean | undefined;
                                 thenWaitMs?: number | undefined;
                             } | {
                                 wait: number;
@@ -438075,6 +438336,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 holdMs: number;
                                 controlId: string;
                                 releaseMs: number;
+                                keep?: boolean | undefined;
                             } | {
                                 channel: {
                                     ble?: ({
@@ -438216,6 +438478,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 control?: string | undefined;
                                 with?: string[] | undefined;
                                 holdMs?: number | undefined;
+                                keep?: boolean | undefined;
                                 thenWaitMs?: number | undefined;
                             } | {
                                 wait: number;
@@ -444044,6 +444307,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 holdMs: number;
                                 controlId: string;
                                 releaseMs: number;
+                                keep?: boolean | undefined;
                             } | {
                                 channel: {
                                     ble?: ({
@@ -444185,6 +444449,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                                 control?: string | undefined;
                                 with?: string[] | undefined;
                                 holdMs?: number | undefined;
+                                keep?: boolean | undefined;
                                 thenWaitMs?: number | undefined;
                             } | {
                                 wait: number;
