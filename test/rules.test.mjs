@@ -49,6 +49,7 @@ test('iterx rules acceptance --json returns the bundled first-principles hardwar
   assert.doesNotMatch(rawSop, /\bSELECTION_CATALOG_UNRESOLVED\b/);
   assert.match(rawSop, /SELECTION_NO_CONTROLLER/);
   assert.match(rawSop, /COST_SKU_UNRESOLVED/);
+  assert.match(rawSop, /requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board\(若有\) -> assembly\(若有\) -> procurement -> render all-verify -> deliver check/);
   assert.match(rawSop, /iterx verify selection --json/);
   assert.match(rawSop, /iterx verify procurement --json/);
   assert.match(rawSop, /esp_camera\.h/);

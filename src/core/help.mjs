@@ -220,7 +220,7 @@ export const COMMAND_HELP = {
   },
   verify: {
     options: [
-      ['<target>', 'all (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)'],
+      ['<target>', 'all (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)'],
       ['--require-simulation-change <bool>', 'simulation: omitted/true = behaviour verification; false = run-only (at most partial)'],
       ['--trial', 'simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; writes no official receipt and does not touch .iterx/verification-repeat-failures.json'],
       ['--test-ids <id,...>', 'simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)'],
@@ -229,7 +229,7 @@ export const COMMAND_HELP = {
       ['--timeout <d>', 'wait limit (default 21m: the host allows verification 20 minutes); when it runs out the host cancels the verification'],
     ],
     examples: [
-      ['iterx verify all --json', 'full formal acceptance chain (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) with unified stages/visualManifest/blockers summary'],
+      ['iterx verify all --json', 'full formal acceptance chain (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) with unified stages/visualManifest/blockers summary'],
       ['iterx verify firmware --json', 'consistency + real compile, the stage receipt for firmware'],
       ['iterx verify simulation --json', 'compile + interactive simulation against the requirement (behaviour evidence)'],
       ['iterx verify simulation --trial --test-ids increment-count --json', 'non-receipt trial run for selected simulationTests IDs (no repeat-failure penalty)'],

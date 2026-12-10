@@ -78,12 +78,11 @@ iterx deliver ai-verify --target checklist:pin-orientation --fingerprint <fp> --
 # 快捷写法（不手传 sha256，由 CLI 现场按磁盘实算并拦截合成图）：
 #   --evidence "image:<real-sku-photo-rel-path>:<事实摘要>" --pin <REF>=straight-down
 
-# 5) 跑通选型与采购专属门禁（verify all 不含 procurement 及 target=selection 专属规则），再跑全链路统一验收与最终交付强门禁（必须 ready === true）
-#    verify all 串联：project -> firmware -> pin-consistency -> simulation -> board(若有) -> assembly(若有) -> render all-verify -> deliver check
-iterx verify selection --json
-iterx verify procurement --json
+# 5) 跑通全链路统一验收与最终交付强门禁（必须 ready === true）
+#    verify all 完整串联：requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board(若有) -> assembly(若有) -> procurement -> render all-verify -> deliver check
 iterx verify all --json
 iterx deliver check --json
+# 单阶段快速定位可按需单独运行（例：iterx verify selection --json / iterx verify procurement --json）
 
 # 6) 社区发布前必先 dry-run 核对快照、封面、图库、正文配图与 3D 预览
 iterx publish --category <分类> --tags <标签> --dry-run --json
