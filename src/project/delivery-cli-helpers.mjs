@@ -1,12 +1,20 @@
 /**
- * [INPUT]: 依赖 generated/cli-core.generated.js 的双轨验证 Zod Schema 与枚举（AiVerificationEvidenceItemSchema、ConfirmedModulePinOrientationSchema、ConfirmedPinStyleSchema、DELIVERY_CHECKLIST_ITEM_IDS、DeliveryChecklistItemIdSchema、DeliveryVerificationTrackSchema）。
- * [OUTPUT]: 对外提供 TARGET_LIST_HINT、parseVerificationTarget、parseTrackFlag、parsePinFlags、parseEvidencesFlags、parseConcernsFlag、buildChecklistTracks 与 formatCheckText：供 commands/deliver.mjs 解析双轨参数并格式化 A 组与 B 组双轨摘要文本。
+ * [INPUT]: 依赖 generated/cli-core.generated.js 的双轨验证 Zod Schema 与枚举，以及 project/delivery-synthetic-image-guard 的合成图双保险守卫。
+ * [OUTPUT]: 对外提供 TARGET_LIST_HINT、isSyntheticPartImageRef、collectSyntheticPartImageHashes、parseVerificationTarget、parseTrackFlag、parsePinFlags、parseEvidencesFlags、parseConcernsFlag、validateAiVerificationEvidence、buildChecklistTracks 与 formatCheckText：供 commands/deliver.mjs 解析双轨参数、防合成图循环自证并格式化 A 组与 B 组双轨摘要文本。
  * [POS]: project 的交付命令纯参数解析与双轨摘要格式化叶子，保持 commands/deliver.mjs 简洁聚焦于在线/离线编排且 ≤800 行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { createHash } from 'node:crypto';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, posix, relative, resolve } from 'node:path';
+import {
+  PHYSICAL_PART_PHOTO_TARGET_KEYS,
+  collectSyntheticPartImageBlacklist,
+  collectSyntheticPartImageHashes,
+  isSyntheticPartImageRef,
+  isSyntheticPartImageUrl,
+  matchSyntheticLocalImage,
+} from './delivery-synthetic-image-guard.mjs';
 import {
   AiVerificationEvidenceItemSchema,
   ConfirmedModulePinOrientationSchema,
@@ -15,6 +23,13 @@ import {
   DeliveryChecklistItemIdSchema,
   DeliveryVerificationTrackSchema,
 } from '../generated/cli-core.generated.js';
+
+export {
+  PHYSICAL_PART_PHOTO_TARGET_KEYS,
+  collectSyntheticPartImageBlacklist,
+  collectSyntheticPartImageHashes,
+  isSyntheticPartImageRef,
+};
 
 export const TARGET_LIST_HINT = `checklist:<${DELIVERY_CHECKLIST_ITEM_IDS.join('|')}> | web-geometry | unverified-pads | network-design-risk`;
 
@@ -77,8 +92,8 @@ function extractUrlsFromJsonValue(node, out, depth = 0) {
   }
 }
 
-/** 收集项目快照（选型/、docs/01-selection.json、board/board.json）中登记的白名单图片/资料 URL，阻止任意编造外部 URL 绕过视觉审查。 */
-async function collectWhitelistedProjectUrls(root) {
+/** 收集项目快照（选型/、docs/01-selection.json、board/board.json）中登记的白名单图片/资料 URL，阻止任意编造外部 URL 或合成图 URL 绕过视觉审查。 */
+async function collectWhitelistedProjectUrls(root, syntheticBlacklist = null) {
   const urls = new Set();
   const scanJson = async (absPath) => {
     try {
@@ -99,6 +114,11 @@ async function collectWhitelistedProjectUrls(root) {
     }
   };
   await walkSel(resolve(root, '选型'));
+  if (syntheticBlacklist) {
+    for (const candidate of [...urls]) {
+      if (isSyntheticPartImageUrl(candidate, syntheticBlacklist)) urls.delete(candidate);
+    }
+  }
   return urls;
 }
 
@@ -111,6 +131,10 @@ export const VISUAL_REQUIRED_TARGET_KEYS = Object.freeze([
   'unverified-pads',
 ]);
 const VISUAL_REQUIRED_SET = new Set(VISUAL_REQUIRED_TARGET_KEYS);
+const PHYSICAL_PART_PHOTO_TARGET_SET = new Set(PHYSICAL_PART_PHOTO_TARGET_KEYS);
+
+const SYNTHETIC_IMAGE_FIX_HINT =
+  'replace synthetic/rendered catalog previews (assets/virtual.*, placeholder*, generated-preview*, synthetic*, rendered-part*, or renamed copies) with genuine SKU photos, silkscreen close-ups, or official datasheet pinout drawings; if no real photo exists, switch to a photo-verified SKU or submit `--verdict failed` with non-synthetic documentation evidence';
 
 const FORBIDDEN_CIRCULAR_PATHS = Object.freeze([
   'docs/01-selection.json',
@@ -120,14 +144,16 @@ const FORBIDDEN_CIRCULAR_PATHS = Object.freeze([
 
 export function evidencePolicyForTarget(targetKey) {
   const requireImageEvidence = VISUAL_REQUIRED_SET.has(targetKey);
+  const forbidSyntheticPartImages = VISUAL_REQUIRED_SET.has(targetKey);
   return {
     targetKey,
     requireImageEvidence,
     forbidCircularDerivedJson: true,
+    forbidSyntheticPartImages,
     forbiddenCircularPaths: [...FORBIDDEN_CIRCULAR_PATHS],
     requirePinPhotoCrossCheck: targetKey === 'checklist:pin-orientation',
     note: requireImageEvidence
-      ? 'Visual-required target: verdict=passed MUST attach at least 1 real non-empty image evidence (kind="image") with verified SHA-256 and MUST NOT self-attest using only derived JSON (docs/01-selection.json, board/board.json, 选型/*.json).'
+      ? 'Visual-required target: verdict=passed MUST attach at least 1 real non-empty image evidence (kind="image") with verified SHA-256, MUST NOT use synthetic/rendered catalog previews (assets/virtual.*, placeholder*, generated-preview*, synthetic*, rendered-part*, or renamed copies with matching SHA-256), and MUST NOT self-attest using only derived JSON (docs/01-selection.json, board/board.json, 选型/*.json).'
       : 'Non-visual target: all local file evidences must exist on disk with valid SHA-256 and MUST NOT rely solely on circular derived JSON (docs/01-selection.json, board/board.json, 选型/*.json).',
   };
 }
@@ -164,7 +190,12 @@ async function resolveContainedFile(root, rawRef) {
   return { full, rel: rel.replaceAll('\\', '/') };
 }
 
-async function verifyLocalFileEvidence(root, rawRef, expectedSha256, { requireRealImage = false, forbidCircularAsImage = false } = {}) {
+async function verifyLocalFileEvidence(
+  root,
+  rawRef,
+  expectedSha256,
+  { requireRealImage = false, forbidCircularAsImage = false, forbidSyntheticImage = false, syntheticBlacklist = null } = {},
+) {
   const located = await resolveContainedFile(root, rawRef);
   if (!located) {
     return {
@@ -215,6 +246,23 @@ async function verifyLocalFileEvidence(root, rawRef, expectedSha256, { requireRe
       details: { ref: rawRef, normalizedRef: located.rel, forbiddenCircularPaths: [...FORBIDDEN_CIRCULAR_PATHS] },
     };
   }
+  if (forbidSyntheticImage) {
+    const syntheticHit = matchSyntheticLocalImage({
+      rawRef,
+      normalizedRel: located.rel,
+      sha256: actualSha256,
+      blacklist: syntheticBlacklist,
+    });
+    if (syntheticHit.synthetic) {
+      return {
+        ok: false,
+        code: 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN',
+        message: `synthetic/rendered catalog image "${rawRef}" (${syntheticHit.reason}) cannot be used as physical part photo evidence`,
+        fix: SYNTHETIC_IMAGE_FIX_HINT,
+        details: { ref: rawRef, normalizedRef: located.rel, sha256: actualSha256, reason: syntheticHit.reason },
+      };
+    }
+  }
   if (requireRealImage) {
     const ext = extname(located.rel).toLowerCase();
     if (!IMAGE_EXTENSIONS.has(ext) || !hasValidImageMagic(bytes)) {
@@ -259,11 +307,21 @@ export function adaptPinsForCoreSchema(pins) {
  */
 export async function validateAiVerificationEvidence(root, { targetKey, verdict, evidences, moduleOrientations }) {
   const policy = evidencePolicyForTarget(targetKey);
+  const isPhysicalPartPhotoTarget = PHYSICAL_PART_PHOTO_TARGET_SET.has(targetKey);
+  const forbidSyntheticEvidenceImage = isPhysicalPartPhotoTarget || (policy.forbidSyntheticPartImages && verdict === 'passed');
   const verifiedEvidences = [];
   const evidenceMeta = [];
+  let syntheticBlacklist = null;
+  const getSyntheticBlacklist = async () => {
+    if (!syntheticBlacklist) syntheticBlacklist = await collectSyntheticPartImageBlacklist(root);
+    return syntheticBlacklist;
+  };
   let whitelistedUrls = null;
   const getWhitelistedUrls = async () => {
-    if (!whitelistedUrls) whitelistedUrls = await collectWhitelistedProjectUrls(root);
+    if (!whitelistedUrls) {
+      const bl = await getSyntheticBlacklist();
+      whitelistedUrls = await collectWhitelistedProjectUrls(root, bl);
+    }
     return whitelistedUrls;
   };
 
@@ -311,6 +369,16 @@ export async function validateAiVerificationEvidence(root, { targetKey, verdict,
       }
       let isWhitelistedImage = false;
       if (ev.kind === 'image') {
+        const bl = await getSyntheticBlacklist();
+        if (forbidSyntheticEvidenceImage && isSyntheticPartImageUrl(safeUrl, bl)) {
+          return {
+            ok: false,
+            code: 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN',
+            message: `remote synthetic/rendered catalog image URL "${refStr}" cannot be used as physical part photo evidence`,
+            fix: SYNTHETIC_IMAGE_FIX_HINT,
+            details: { ref: refStr, normalizedRef: safeUrl, targetKey, reason: 'synthetic_url' },
+          };
+        }
         const allow = await getWhitelistedUrls();
         isWhitelistedImage = allow.has(safeUrl);
         if (verdict === 'passed' && !isWhitelistedImage) {
@@ -341,9 +409,13 @@ export async function validateAiVerificationEvidence(root, { targetKey, verdict,
     }
 
     // Local file evidence (image / document / tool)
+    const forbidSyntheticLocal = ev.kind === 'image' && forbidSyntheticEvidenceImage;
+    const bl = forbidSyntheticLocal ? await getSyntheticBlacklist() : null;
     const check = await verifyLocalFileEvidence(root, refStr, ev.sha256, {
       requireRealImage: ev.kind === 'image',
       forbidCircularAsImage: ev.kind === 'image',
+      forbidSyntheticImage: forbidSyntheticLocal,
+      syntheticBlacklist: bl,
     });
     if (!check.ok) return check;
     verifiedEvidences.push({ ...ev, ref: check.rel, sha256: check.sha256 });
@@ -353,11 +425,21 @@ export async function validateAiVerificationEvidence(root, { targetKey, verdict,
     });
   }
 
-  // 校验 pin-orientation 扩展实物图交叉核验字段（同样强验真图魔数、防循环 JSON、防 symlink 逃逸与白名单 URL）
+  // 校验 pin-orientation 扩展实物图交叉核验字段（强验真图魔数、防循环 JSON、防合成部件图双保险、防 symlink 逃逸与白名单 URL）
   for (const pin of moduleOrientations ?? []) {
     if (pin.photoRef) {
+      const bl = await getSyntheticBlacklist();
       if (HTTP_URL_RE.test(pin.photoRef)) {
         const safeUrl = parseSafeHttpUrl(pin.photoRef);
+        if (safeUrl && isSyntheticPartImageUrl(safeUrl, bl)) {
+          return {
+            ok: false,
+            code: 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN',
+            message: `module "${pin.ref}" photoRef "${pin.photoRef}" points to a synthetic/rendered catalog image and cannot be used as physical part photo evidence`,
+            fix: SYNTHETIC_IMAGE_FIX_HINT,
+            details: { ref: pin.ref, photoRef: pin.photoRef, normalizedRef: safeUrl, reason: 'synthetic_url' },
+          };
+        }
         const allow = await getWhitelistedUrls();
         if (!safeUrl || (verdict === 'passed' && !allow.has(safeUrl))) {
           return {
@@ -371,6 +453,8 @@ export async function validateAiVerificationEvidence(root, { targetKey, verdict,
         const check = await verifyLocalFileEvidence(root, pin.photoRef, pin.photoSha256, {
           requireRealImage: true,
           forbidCircularAsImage: true,
+          forbidSyntheticImage: true,
+          syntheticBlacklist: bl,
         });
         if (!check.ok) return check;
       }

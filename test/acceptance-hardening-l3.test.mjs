@@ -1,7 +1,8 @@
 /**
  * [INPUT]: 依赖 node:test、node:crypto、src/commands/deliver.mjs、src/mcp/tools.mjs 与 helpers/delivery-project.mjs。
- * [OUTPUT]: PR-L3（CLI-ACC-03、CLI-ACC-21）TDD 回归：ai-prepare 输出 localFiles.sha256/sizeBytes 与 evidencePolicy；
+ * [OUTPUT]: PR-L3（CLI-ACC-03、CLI-ACC-21）及 CLI-070 双保险 TDD 回归：ai-prepare 输出 localFiles.sha256/sizeBytes/synthetic 与 evidencePolicy；
  *           ai-verify 在线前检与离线兜底强验本地文件存在/非空/防越界/SHA-256、视觉目标必带图片、禁衍生 JSON 循环自证、
+ *           禁程序/AI 合成部件图（路径归约 + SHA-256 黑名单防改名拷贝 + 远程 URL 防绕过，AI_SYNTHETIC_PART_IMAGE_FORBIDDEN）、
  *           pin-orientation 扩展字段 observedSilkscreenOrder/photoRef/photoSha256/matchesCatalog 校验及 MCP schema 对齐。
  * [POS]: test 的 Wave 1 P0 验收门禁加固回归套件（PR-L3）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -12,6 +13,11 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run as runDeliver } from '../src/commands/deliver.mjs';
+import {
+  collectSyntheticPartImageHashes,
+  isSyntheticPartImageRef,
+  validateAiVerificationEvidence,
+} from '../src/project/delivery-cli-helpers.mjs';
 import { TOOLS, callTool } from '../src/mcp/tools.mjs';
 import { AUTH, createProject, deliver } from './helpers/delivery-project.mjs';
 
@@ -424,6 +430,346 @@ test('PR-L3 adversarial: blocks spoofed kind=image JSON, unnormalized circular p
       '--evidence-json', JSON.stringify([{ kind: 'image', ref: 'https://cdn.example.com/whitelisted-btn.png', summary: 'official snapshot photo' }]),
     ]);
     assert.equal(whitelistedRemote.ok, true, JSON.stringify(whitelistedRemote.error));
+  } finally {
+    cleanDir(root);
+  }
+});
+
+test('CLI-070: isSyntheticPartImageRef blocks synthetic paths, traversal, uppercase, percent-encoded URLs, and allows real photos', () => {
+  const blocked = [
+    '选型/Arduino_UNO/assets/virtual.png',
+    '选型\\Arduino_UNO\\assets\\VIRTUAL.PNG',
+    '选型/Arduino_UNO/assets/../assets/VIRTUAL.PNG',
+    './选型/U1/assets/./virtual.svg',
+    'docs/virtual.webp',
+    'docs/placeholder-oled.jpg',
+    'docs/Generated-Preview_01.PNG',
+    'docs/synthetic_module.png',
+    'docs/rendered-part-front.jpg',
+    'https://cdn.iterx.ai/parts/uno/assets/virtual.png?v=2#top',
+    'https://cdn.iterx.ai/parts/uno/assets/%76irtual.png',
+    'https://cdn.iterx.ai/parts/uno/real/../assets/VIRTUAL.JPG',
+    'https://cdn.iterx.ai/parts/placeholder_board.webp',
+    'https://cdn.iterx.ai/parts/rendered-part.png',
+  ];
+  for (const ref of blocked) {
+    assert.equal(isSyntheticPartImageRef(ref), true, `must classify "${ref}" as synthetic`);
+  }
+
+  const allowed = [
+    '选型/btn/photo.png',
+    '选型/oled/sku_images/img_01.jpg',
+    'docs/real_sku_photo.png',
+    'exports/verify/pcb-top.png',
+    'exports/verify/assembly-iso.png',
+    'docs/my-virtual-assistant-enclosure.png',
+    'https://cdn.example.com/whitelisted-btn.png',
+    'https://img.alicdn.com/imgextra/i1/real_sku_01.jpg',
+  ];
+  for (const ref of allowed) {
+    assert.equal(isSyntheticPartImageRef(ref), false, `must NOT falsely flag real asset "${ref}"`);
+  }
+});
+
+test('CLI-070 dual-layer guard: blocks virtual.png, traversal/uppercase, renamed copy via SHA-256 blacklist, pin.photoRef, remote synthetic URLs, and marks ai-prepare localFiles', async () => {
+  const root = createProject();
+  try {
+    const virtualBytes = Buffer.concat([PNG_BYTES, Buffer.from('synthetic-apiyi-virtual-part-preview')]);
+    const virtualSha = createHash('sha256').update(virtualBytes).digest('hex');
+    const virtual2Bytes = Buffer.concat([PNG_BYTES, Buffer.from('disk-only-virtual-without-json-sha')]);
+    const virtual2Sha = createHash('sha256').update(virtual2Bytes).digest('hex');
+    // Genuine WebP-in-.jpg SKU photo (CLI-040 compatible, distinct hash)
+    const realWebpInJpg = Buffer.from([
+      0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+    ]);
+    const realPhotoSha = addPhoto(root, '选型/btn/sku_images/img_01.jpg', realWebpInJpg);
+
+    // Seed part.json with top-level source:"iterxai" (must NOT poison real taobao URL!) + visual_assets.virtual.sha256 + opaque virtual URL
+    mkdirSync(join(root, '选型/uno/assets'), { recursive: true });
+    writeFileSync(join(root, '选型/uno/assets/virtual.png'), virtualBytes);
+    writeFileSync(join(root, '选型/uno/assets/virtual.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    writeFileSync(
+      join(root, '选型/uno/part.json'),
+      JSON.stringify({
+        part_id: 'arduino-uno-test',
+        display_name: 'Arduino UNO',
+        source: 'iterxai',
+        taobao_image_urls: ['https://img.alicdn.com/real_sku_01.jpg'],
+        visual_assets: {
+          virtual: {
+            path: 'assets/virtual.png',
+            sha256: virtualSha,
+            source: 'apiyi',
+            url: 'https://cdn.apiyi.invalid/opaque-8f9e0a.png',
+          },
+        },
+      }),
+    );
+
+    // Seed a second part with disk assets/virtual.png ONLY (no sha256 in JSON) + renamed copies in docs/
+    addPhoto(root, '选型/sensor2/assets/virtual.png', virtual2Bytes);
+    const renamedFromJsonSha = addPhoto(root, 'docs/real_sku_photo.png', virtualBytes);
+    const renamedFromDiskOnly = addPhoto(root, 'docs/disguised_copy_2.png', virtual2Bytes);
+    assert.equal(renamedFromJsonSha, virtualSha);
+    assert.equal(renamedFromDiskOnly, virtual2Sha);
+
+    // Verify collectSyntheticPartImageHashes captures both JSON-declared and disk-scanned synthetic hashes
+    const hashSet = await collectSyntheticPartImageHashes(root);
+    assert.equal(hashSet.has(virtualSha), true, 'must collect visual_assets.virtual.sha256');
+    assert.equal(hashSet.has(virtual2Sha), true, 'must collect disk assets/virtual.png sha256');
+    assert.equal(hashSet.has(realPhotoSha), false, 'must NOT blacklist genuine SKU photo');
+
+    // 0. ai-prepare purifies synthetic assets: marks localFiles synthetic:true (including renamed copy!), excludes opaque synthetic URL, keeps real URL
+    const prep = await deliver(root, ['ai-prepare', '--target', 'checklist:pin-orientation']);
+    assert.equal(prep.ok, true, JSON.stringify(prep.error));
+    assert.equal(prep.data.evidencePolicy.forbidSyntheticPartImages, true);
+    const prepVirtual = prep.data.localFiles.find((f) => f.sourcePath === '选型/uno/assets/virtual.png');
+    const prepRenamed = prep.data.localFiles.find((f) => f.sourcePath === 'docs/real_sku_photo.png');
+    const prepReal = prep.data.localFiles.find((f) => f.sourcePath === '选型/btn/sku_images/img_01.jpg');
+    assert.equal(prepVirtual?.synthetic, true, 'ai-prepare must tag virtual.png as synthetic:true');
+    assert.equal(prepVirtual?.forbiddenForPhysicalPhotoAudit, true);
+    assert.equal(prepRenamed?.synthetic, true, 'ai-prepare must tag renamed virtual copy as synthetic:true via SHA-256 blacklist');
+    assert.equal(prepReal?.synthetic, false, 'ai-prepare must tag genuine SKU photo as synthetic:false');
+    assert.equal(
+      prep.data.availableAssets.some((a) => a.url === 'https://cdn.apiyi.invalid/opaque-8f9e0a.png'),
+      false,
+      'ai-prepare must exclude synthetic visual_assets.virtual.url from availableAssets',
+    );
+    assert.equal(
+      prep.data.availableAssets.some((a) => a.url === 'https://img.alicdn.com/real_sku_01.jpg'),
+      true,
+      'ai-prepare must preserve genuine taobao_image_urls even when part.json root has source:"iterxai"',
+    );
+
+    const allValidPins = JSON.stringify([
+      { ref: 'BTN1', actualPinStyle: 'rework-planned', photoRef: '选型/btn/sku_images/img_01.jpg', photoSha256: realPhotoSha, matchesCatalog: true },
+      { ref: 'LED1', actualPinStyle: 'rework-planned', matchesCatalog: true },
+      { ref: 'RTC1', actualPinStyle: 'straight-down', matchesCatalog: true },
+    ]);
+
+    // 1. Direct submission of 选型/uno/assets/virtual.png -> AI_SYNTHETIC_PART_IMAGE_FORBIDDEN (exit 4)
+    const directVirtual = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'attempting circular self-attestation with assets/virtual.png',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: '选型/uno/assets/virtual.png', sha256: virtualSha, summary: 'virtual part render' }]),
+      '--pins-json', allValidPins,
+    ]);
+    assert.equal(directVirtual.ok, false);
+    assert.equal(directVirtual.exitCode, 4);
+    assert.equal(directVirtual.error.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 2. Path traversal + uppercase variant (选型/uno/assets/../assets/VIRTUAL.PNG) -> AI_SYNTHETIC_PART_IMAGE_FORBIDDEN
+    // Write uppercase alias file on disk for cross-platform case-sensitive compatibility too
+    writeFileSync(join(root, '选型/uno/assets/VIRTUAL.PNG'), virtualBytes);
+    const traversalVirtual = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'attempting traversal uppercase bypass with VIRTUAL.PNG',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: '选型/uno/assets/../assets/VIRTUAL.PNG', sha256: virtualSha, summary: 'uppercase traversal virtual' }]),
+      '--pins-json', allValidPins,
+    ]);
+    assert.equal(traversalVirtual.ok, false);
+    assert.equal(traversalVirtual.exitCode, 4);
+    assert.equal(traversalVirtual.error.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 3. Renamed copy (docs/real_sku_photo.png with matching sha256) caught by part.json visual_assets.virtual.sha256 blacklist!
+    // Even if original assets/virtual.png is deleted from disk, JSON hash still catches it!
+    rmSync(join(root, '选型/uno/assets/virtual.png'), { force: true });
+    rmSync(join(root, '选型/uno/assets/VIRTUAL.PNG'), { force: true });
+    const renamedCopyJsonBlacklist = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'attempting renamed copy bypass after deleting virtual.png',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: 'docs/real_sku_photo.png', sha256: virtualSha, summary: 'disguised as real sku photo' }]),
+      '--pins-json', allValidPins,
+    ]);
+    assert.equal(renamedCopyJsonBlacklist.ok, false);
+    assert.equal(renamedCopyJsonBlacklist.exitCode, 4);
+    assert.equal(renamedCopyJsonBlacklist.error.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+    assert.equal(renamedCopyJsonBlacklist.error.details.reason, 'synthetic_sha256_blacklist');
+
+    // 3b. Renamed copy caught by disk-scanned assets/virtual.png hash even without JSON sha256
+    const renamedCopyDiskBlacklist = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'attempting renamed copy bypass from part without json sha',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: 'docs/disguised_copy_2.png', sha256: virtual2Sha, summary: 'disguised copy 2' }]),
+      '--pins-json', allValidPins,
+    ]);
+    assert.equal(renamedCopyDiskBlacklist.ok, false);
+    assert.equal(renamedCopyDiskBlacklist.exitCode, 4);
+    assert.equal(renamedCopyDiskBlacklist.error.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 3c. virtual.svg specifically reports AI_SYNTHETIC_PART_IMAGE_FORBIDDEN (not generic raster error)
+    const virtualSvg = await validateAiVerificationEvidence(root, {
+      targetKey: 'checklist:pin-orientation',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: '选型/uno/assets/virtual.svg', summary: 'synthetic vector svg' }],
+    });
+    assert.equal(virtualSvg.ok, false);
+    assert.equal(virtualSvg.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 4. pin.photoRef pointing to synthetic file OR renamed synthetic copy -> AI_SYNTHETIC_PART_IMAGE_FORBIDDEN
+    const badPinPhotoRenamed = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'real evidence image but pin.photoRef points to renamed virtual copy',
+      '--evidence-json', JSON.stringify([{ kind: 'image', ref: '选型/btn/sku_images/img_01.jpg', sha256: realPhotoSha, summary: 'real photo' }]),
+      '--pins-json', JSON.stringify([
+        { ref: 'BTN1', actualPinStyle: 'rework-planned', photoRef: 'docs/real_sku_photo.png', photoSha256: virtualSha, matchesCatalog: true },
+        { ref: 'LED1', actualPinStyle: 'rework-planned', matchesCatalog: true },
+        { ref: 'RTC1', actualPinStyle: 'straight-down', matchesCatalog: true },
+      ]),
+    ]);
+    assert.equal(badPinPhotoRenamed.ok, false);
+    assert.equal(badPinPhotoRenamed.exitCode, 4);
+    assert.equal(badPinPhotoRenamed.error.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 5. Group B targets (web-geometry & unverified-pads) & remote opaque visual_assets.virtual.url -> AI_SYNTHETIC_PART_IMAGE_FORBIDDEN
+    for (const targetKey of ['web-geometry', 'unverified-pads']) {
+      const resLocal = await validateAiVerificationEvidence(root, {
+        targetKey,
+        verdict: 'passed',
+        evidences: [{ kind: 'image', ref: 'docs/real_sku_photo.png', sha256: virtualSha, summary: 'renamed synthetic on board gate' }],
+      });
+      assert.equal(resLocal.ok, false, targetKey);
+      assert.equal(resLocal.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN', targetKey);
+
+      const resOpaqueUrl = await validateAiVerificationEvidence(root, {
+        targetKey,
+        verdict: 'passed',
+        evidences: [{ kind: 'image', ref: 'https://cdn.apiyi.invalid/opaque-8f9e0a.png', summary: 'opaque virtual url from part.json' }],
+      });
+      assert.equal(resOpaqueUrl.ok, false, `${targetKey} opaque url`);
+      assert.equal(resOpaqueUrl.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN', `${targetKey} opaque url`);
+    }
+
+    // 5b. Online pre-check rejects renamed synthetic copy BEFORE contacting host (exit 4, not exit 3)
+    const onlineBlocked = await runDeliver({
+      cwd: root,
+      argv: [
+        'ai-verify',
+        '--target', 'web-geometry',
+        '--verdict', 'passed',
+        '--model', 'claude-sonnet-4-6',
+        '--summary', 'online pre-check must reject renamed virtual copy before host IPC',
+        '--evidence-json', JSON.stringify([{ kind: 'image', ref: 'docs/real_sku_photo.png', sha256: virtualSha, summary: 'renamed virtual' }]),
+        '--json',
+      ],
+      env: { ...AUTH, ITERX_NO_BRIDGE: '1', ITERX_NO_AUTO_RUNTIME: '1', ITERX_RUNTIME_DIR: join(root, 'missing-rt') },
+      json: true,
+      flags: {},
+      io: {},
+    });
+    assert.equal(onlineBlocked.ok, false);
+    assert.equal(onlineBlocked.exitCode, 4);
+    assert.equal(onlineBlocked.error.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 6. Genuine WebP-in-.jpg SKU photo (NOT in blacklist, non-synthetic path) passes cleanly!
+    const genuinePass = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'passed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'verified genuine SKU photo silkscreen and header style across all 3 modules',
+      '--evidence-json', JSON.stringify([
+        { kind: 'image', ref: '选型/btn/sku_images/img_01.jpg', sha256: realPhotoSha, summary: 'genuine taobao WebP-in-jpg SKU photo' },
+      ]),
+      '--pins-json', allValidPins,
+    ]);
+    assert.equal(genuinePass.ok, true, JSON.stringify(genuinePass.error));
+    assert.equal(genuinePass.data.report.items.find((i) => i.id === 'pin-orientation').status, 'passed');
+
+    // 7. Genuine whitelisted remote taobao photo URL still passes cleanly!
+    const genuineRemote = await validateAiVerificationEvidence(root, {
+      targetKey: 'web-geometry',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: 'https://img.alicdn.com/real_sku_01.jpg', summary: 'genuine SKU product image url' }],
+    });
+    assert.equal(genuineRemote.ok, true, JSON.stringify(genuineRemote));
+
+    // 8. MCP delivery_ai_verify rejects renamed synthetic copy with AI_SYNTHETIC_PART_IMAGE_FORBIDDEN
+    const mcpRejected = await callTool('delivery_ai_verify', {
+      projectPath: root,
+      target: 'checklist:pin-orientation',
+      verdict: 'passed',
+      model: 'claude-sonnet-4-6',
+      summary: 'MCP tool trying to pass with renamed virtual.png copy',
+      evidences: [{ kind: 'image', ref: 'docs/real_sku_photo.png', sha256: virtualSha, summary: 'renamed virtual image' }],
+      pinOrientations: [
+        { ref: 'BTN1', actualPinStyle: 'rework-planned', matchesCatalog: true },
+        { ref: 'LED1', actualPinStyle: 'rework-planned', matchesCatalog: true },
+        { ref: 'RTC1', actualPinStyle: 'straight-down', matchesCatalog: true },
+      ],
+      offline: true,
+    }, { env: AUTH });
+    assert.equal(mcpRejected.isError, true);
+    assert.equal(mcpRejected.structuredContent.error.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 9. Standalone synthetic filenames (placeholder/generated-preview/synthetic/rendered-part) & 3D target abuse blocked
+    for (const badName of ['docs/placeholder-btn.png', 'docs/generated-preview.png', 'docs/synthetic_top.png', 'docs/rendered-part.png']) {
+      const badSha = addPhoto(root, badName, Buffer.concat([PNG_BYTES, Buffer.from(badName)]));
+      const res = await validateAiVerificationEvidence(root, {
+        targetKey: 'checklist:pin-orientation',
+        verdict: 'passed',
+        evidences: [{ kind: 'image', ref: badName, sha256: badSha, summary: 'synthetic filename check' }],
+      });
+      assert.equal(res.ok, false, badName);
+      assert.equal(res.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN', badName);
+    }
+
+    const misuseOn3d = await validateAiVerificationEvidence(root, {
+      targetKey: 'checklist:assembleability',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: 'docs/real_sku_photo.png', sha256: virtualSha, summary: 'reusing synthetic part preview on 3D target' }],
+    });
+    assert.equal(misuseOn3d.ok, false);
+    assert.equal(misuseOn3d.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+
+    // 10. Honest verdict=failed with non-synthetic document evidence when only virtual.png exists is allowed
+    const honestFail = await deliver(root, [
+      'ai-verify',
+      '--target', 'checklist:pin-orientation',
+      '--verdict', 'failed',
+      '--model', 'claude-sonnet-4-6',
+      '--summary', 'part snapshot only contains synthetic virtual.png without genuine physical photos',
+      '--evidence-json', JSON.stringify([{ kind: 'document', ref: '选型/uno/part.json', summary: 'snapshot lacks real SKU photos' }]),
+    ]);
+    assert.equal(honestFail.ok, true, JSON.stringify(honestFail.error));
+    assert.equal(honestFail.data.verdict, 'failed');
+
+    // 11. Uppercase sha256: prefix + custom visual_assets key with source:"wokwi" (JSON stringified) still blocks renamed copy
+    const wokwiBytes = Buffer.concat([PNG_BYTES, Buffer.from('wokwi-synthetic-diagram-bytes')]);
+    const wokwiSha = createHash('sha256').update(wokwiBytes).digest('hex');
+    addPhoto(root, 'docs/wokwi_renamed.png', wokwiBytes);
+    mkdirSync(join(root, '选型/wokwi_part'), { recursive: true });
+    writeFileSync(
+      join(root, '选型/wokwi_part/part.json'),
+      JSON.stringify({
+        part_id: 'wokwi-oled-test',
+        visual_assets: JSON.stringify({
+          preview: { source: 'wokwi', sha256: `SHA256:${wokwiSha.toUpperCase()}` },
+        }),
+      }),
+    );
+    const wokwiBlocked = await validateAiVerificationEvidence(root, {
+      targetKey: 'unverified-pads',
+      verdict: 'passed',
+      evidences: [{ kind: 'image', ref: 'docs/wokwi_renamed.png', sha256: wokwiSha, summary: 'renamed wokwi diagram' }],
+    });
+    assert.equal(wokwiBlocked.ok, false);
+    assert.equal(wokwiBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
   } finally {
     cleanDir(root);
   }

@@ -469,7 +469,7 @@ async function handleAiVerify(ctx, root, offline, values) {
   });
   if (!evidenceCheck.ok) {
     return fail(evidenceCheck.code, evidenceCheck.message, {
-      fix: `run \`iterx deliver ai-prepare --target ${targetKey} --json\` to inspect localFiles (with sha256) and evidencePolicy, then submit real verified evidence`,
+      fix: evidenceCheck.fix ?? `run \`iterx deliver ai-prepare --target ${targetKey} --json\` to inspect localFiles (with sha256) and evidencePolicy, then submit real verified evidence`,
       details: { target: targetKey, ...(evidenceCheck.details ?? {}) },
       exit: EXIT.CHECK,
     });

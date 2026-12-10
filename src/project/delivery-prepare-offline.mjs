@@ -11,6 +11,12 @@ import { readProjectComponentSnapshots } from './catalog-snapshots.mjs';
 import { loadBoardDualTrackContext } from './delivery-board-offline.mjs';
 import { allEvidencePolicies, evidencePolicyForTarget } from './delivery-cli-helpers.mjs';
 import {
+  collectSyntheticPartImageBlacklist,
+  isSyntheticPartImageRef,
+  isSyntheticPartImageUrl,
+  matchSyntheticLocalImage,
+} from './delivery-synthetic-image-guard.mjs';
+import {
   evaluateDeliveryChecklistOffline,
   normalizeCatalogSnapshotPart,
   readJsonTracked,
@@ -188,11 +194,12 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     });
   };
 
-  // 并行预取核心文档/回执 stat、选型快照与 7 个素材目录扫描（含 .iterx/verification），图片优先避免被 JSON 截断
+  // 并行预取核心文档/回执 stat、选型快照、合成图黑名单与 7 个素材目录扫描（含 .iterx/verification），非合成真图优先避免被合成图或 JSON 截断
   const scannedFiles = [];
-  const [, snapshots] = await Promise.all([
+  const [, snapshots, syntheticBlacklist] = await Promise.all([
     prefetchStats([...CORE_PROJECT_DOC_PATHS, ...VERIFICATION_RECEIPT_PATHS]),
     readProjectComponentSnapshots(root).catch(() => []),
+    collectSyntheticPartImageBlacklist(root).catch(() => ({ hashes: new Set(), urls: new Set(), relPaths: new Set() })),
     scanDirectoryFiles(root, '选型', 3, scannedFiles),
     scanDirectoryFiles(root, 'board', 2, scannedFiles),
     scanDirectoryFiles(root, 'design', 2, scannedFiles),
@@ -202,7 +209,10 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
     scanDirectoryFiles(root, '.iterx/verification', 2, scannedFiles),
   ]);
 
-  // 1. 先扫描并优先纳入本地图片（实物图/板图/3D 渲染/仿真帧截图），避免配额被 JSON 占满
+  const isKnownSyntheticPath = (relPath) =>
+    isSyntheticPartImageRef(relPath) || syntheticBlacklist.relPaths.has(relPath.replaceAll('\\', '/').toLowerCase());
+
+  // 1. 先扫描并优先纳入非合成真实本地图片（实物图/板图/3D 渲染/仿真帧截图），再纳合成图并标注警告，避免配额被 JSON 或合成图占满
   const snapshotRelPaths = snapshots.map((snap) => toPosixRelative(root, snap.path));
   const candidateScanned = scannedFiles
     .filter((relPath) => {
@@ -213,15 +223,32 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
       return isMedia || isPartDoc || isSimPlan;
     })
     .sort((a, b) => {
-      const aImg = IMAGE_EXTS.has(extname(a).toLowerCase()) ? 0 : 1;
-      const bImg = IMAGE_EXTS.has(extname(b).toLowerCase()) ? 0 : 1;
-      return aImg !== bImg ? aImg - bImg : a.localeCompare(b, 'en-US');
+      const rank = (p) => {
+        if (!IMAGE_EXTS.has(extname(p).toLowerCase())) return 2;
+        return isKnownSyntheticPath(p) ? 1 : 0;
+      };
+      const ra = rank(a);
+      const rb = rank(b);
+      return ra !== rb ? ra - rb : a.localeCompare(b, 'en-US');
     });
   await prefetchStats([...snapshotRelPaths, ...candidateScanned]);
 
   for (const relPath of candidateScanned) {
     if (!IMAGE_EXTS.has(extname(relPath).toLowerCase())) continue;
-    await addLocalFile(relPath);
+    const synthetic = isKnownSyntheticPath(relPath);
+    if (!synthetic) {
+      await addLocalFile(relPath);
+    } else {
+      if (seenRefs.has(relPath) || assets.length >= MAX_AVAILABLE_ASSETS) continue;
+      const st = statCache.has(relPath) ? statCache.get(relPath) : await stat(join(root, relPath)).catch(() => null);
+      if (!st || !st.isFile() || st.size <= 0 || st.size > MAX_IMAGE_FILE_BYTES) continue;
+      pushAsset({
+        kind: 'image',
+        ref: relPath,
+        title: `${basename(relPath)} [SYNTHETIC - DO NOT USE AS PHYSICAL PHOTO]`,
+        sourcePath: relPath,
+      });
+    }
   }
 
   // 2. 核心工程设计文档与验证回执
@@ -247,6 +274,7 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
           : basename(relPath);
     const { imageUrls, webUrls } = extractUrlStrings(obj);
     for (const url of imageUrls) {
+      if (isSyntheticPartImageUrl(url, syntheticBlacklist)) continue;
       pushAsset({
         kind: 'image',
         ref: url,
@@ -285,7 +313,7 @@ export async function collectDeliveryEvidenceAssets(root, extraWebUrls = []) {
   return assets;
 }
 
-/** 把 availableAssets 中位于本机项目目录下的真实文件投影成带绝对路径、精确 SHA-256 与字节大小的清单，方便 CLI AI 审图并在 ai-verify 提交防篡改哈希。 */
+/** 把 availableAssets 中位于本机项目目录下的真实文件投影成带绝对路径、精确 SHA-256、字节大小与合成图标记（synthetic）的清单，方便 CLI AI 审图并在 ai-verify 提交防篡改哈希且避开合成图。 */
 export async function buildLocalFilesIndex(root, availableAssets) {
   const candidates = [];
   const seen = new Set();
@@ -295,6 +323,11 @@ export async function buildLocalFilesIndex(root, availableAssets) {
     seen.add(asset.sourcePath);
     candidates.push(asset);
   }
+  const syntheticBlacklist = await collectSyntheticPartImageBlacklist(root).catch(() => ({
+    hashes: new Set(),
+    urls: new Set(),
+    relPaths: new Set(),
+  }));
   const entries = await Promise.all(candidates.map(async (asset) => {
     const full = resolve(root, asset.sourcePath);
     const rel = relative(root, full);
@@ -302,14 +335,32 @@ export async function buildLocalFilesIndex(root, availableAssets) {
     try {
       const bytes = await readFile(full);
       if (bytes.byteLength <= 0) return null;
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      const syntheticMatch =
+        asset.kind === 'image'
+          ? matchSyntheticLocalImage({
+              rawRef: asset.ref,
+              normalizedRel: asset.sourcePath,
+              sha256,
+              blacklist: syntheticBlacklist,
+            })
+          : { synthetic: false, reason: null };
       return {
         kind: asset.kind,
         ref: asset.ref,
         ...(asset.title ? { title: asset.title } : {}),
         sourcePath: asset.sourcePath,
         absolutePath: join(root, asset.sourcePath),
-        sha256: createHash('sha256').update(bytes).digest('hex'),
+        sha256,
         sizeBytes: bytes.byteLength,
+        synthetic: Boolean(syntheticMatch.synthetic),
+        ...(syntheticMatch.synthetic
+          ? {
+              forbiddenForPhysicalPhotoAudit: true,
+              syntheticReason: syntheticMatch.reason,
+              warning: 'Synthetic/rendered catalog preview — FORBIDDEN as physical part photo evidence (AI_SYNTHETIC_PART_IMAGE_FORBIDDEN)',
+            }
+          : {}),
       };
     } catch {
       return null;
@@ -344,7 +395,7 @@ export function buildPrepareNextStep(prepared) {
     prepared.target.group === 'checklist' && prepared.target.itemId === 'pin-orientation'
       ? '；判 passed 时必须通过 --pin <REF>=<style> 或 --pins-json 覆盖 pinOrientationAudit 中的每一个有针模块'
       : '';
-  return `请先按 availableAssets / localFiles 实际审阅本地实物图、板图/3D/仿真截图、规格书文档或联网核对商品链接，再调用 \`iterx deliver ai-verify --target ${targetKey} --verdict <passed|failed> --model <id> --fingerprint ${prepared.fingerprint} --summary "<结论>" --evidence-json '[...]'\`${pinHint}。`;
+  return `请先按 availableAssets / localFiles 实际审阅非合成（synthetic=false）的本地实物图、板图/3D/仿真截图、规格书文档或联网核对商品链接（严禁提交元件库程序合成图如 assets/virtual.* 或其改名拷贝），再调用 \`iterx deliver ai-verify --target ${targetKey} --verdict <passed|failed> --model <id> --fingerprint ${prepared.fingerprint} --summary "<结论>" --evidence-json '[...]'\`${pinHint}。`;
 }
 
 /** 离线生成单个交付目标的 AI 查证准备包（与桌面 project:prepare-delivery-verification 同构）。 */
