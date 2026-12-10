@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 38b53674bc4b32dc677a7a7ba4d7ec2b14c79da8caf7e42c29a1c6ace7038697.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 d712bca6625fb032306655aeab0fb94b0463f337918824923826dfebf64cb839.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -33539,6 +33539,9 @@ export const DeliveryVerificationAvailableAssetSchema: z.ZodObject<{
     imageRef: z.ZodOptional<z.ZodString>;
     sha256: z.ZodOptional<z.ZodString>;
     sizeBytes: z.ZodOptional<z.ZodNumber>;
+    /** 标记该图像是否属于程序/AI 合成部件图（严禁作为实物照用于丝印/焊盘反核）。 */
+    synthetic: z.ZodOptional<z.ZodBoolean>;
+    forbiddenForPhysicalPhotoAudit: z.ZodOptional<z.ZodBoolean>;
 }, "strict", z.ZodTypeAny, {
     kind: "image" | "tool" | "document" | "web";
     ref: string;
@@ -33546,8 +33549,10 @@ export const DeliveryVerificationAvailableAssetSchema: z.ZodObject<{
     url?: string | undefined;
     title?: string | undefined;
     sizeBytes?: number | undefined;
+    synthetic?: boolean | undefined;
     sourcePath?: string | undefined;
     imageRef?: string | undefined;
+    forbiddenForPhysicalPhotoAudit?: boolean | undefined;
 }, {
     kind: "image" | "tool" | "document" | "web";
     ref: string;
@@ -33555,8 +33560,10 @@ export const DeliveryVerificationAvailableAssetSchema: z.ZodObject<{
     url?: string | undefined;
     title?: string | undefined;
     sizeBytes?: number | undefined;
+    synthetic?: boolean | undefined;
     sourcePath?: string | undefined;
     imageRef?: string | undefined;
+    forbiddenForPhysicalPhotoAudit?: boolean | undefined;
 }>;
 export type DeliveryVerificationAvailableAsset = z.infer<typeof DeliveryVerificationAvailableAssetSchema>;
 export const ProjectPrepareDeliveryVerificationReqSchema: z.ZodObject<{
@@ -33734,15 +33741,18 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
     evidencePolicy: z.ZodOptional<z.ZodObject<{
         requireImageEvidence: z.ZodBoolean;
         forbidCircularDerivedJson: z.ZodBoolean;
+        forbidSyntheticPartImages: z.ZodDefault<z.ZodBoolean>;
         reason: z.ZodString;
     }, "strict", z.ZodTypeAny, {
         reason: string;
         requireImageEvidence: boolean;
         forbidCircularDerivedJson: boolean;
+        forbidSyntheticPartImages: boolean;
     }, {
         reason: string;
         requireImageEvidence: boolean;
         forbidCircularDerivedJson: boolean;
+        forbidSyntheticPartImages?: boolean | undefined;
     }>>;
     availableAssets: z.ZodArray<z.ZodObject<{
         kind: z.ZodEnum<["image", "document", "web", "tool"]>;
@@ -33753,6 +33763,9 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         imageRef: z.ZodOptional<z.ZodString>;
         sha256: z.ZodOptional<z.ZodString>;
         sizeBytes: z.ZodOptional<z.ZodNumber>;
+        /** 标记该图像是否属于程序/AI 合成部件图（严禁作为实物照用于丝印/焊盘反核）。 */
+        synthetic: z.ZodOptional<z.ZodBoolean>;
+        forbiddenForPhysicalPhotoAudit: z.ZodOptional<z.ZodBoolean>;
     }, "strict", z.ZodTypeAny, {
         kind: "image" | "tool" | "document" | "web";
         ref: string;
@@ -33760,8 +33773,10 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         url?: string | undefined;
         title?: string | undefined;
         sizeBytes?: number | undefined;
+        synthetic?: boolean | undefined;
         sourcePath?: string | undefined;
         imageRef?: string | undefined;
+        forbiddenForPhysicalPhotoAudit?: boolean | undefined;
     }, {
         kind: "image" | "tool" | "document" | "web";
         ref: string;
@@ -33769,8 +33784,10 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         url?: string | undefined;
         title?: string | undefined;
         sizeBytes?: number | undefined;
+        synthetic?: boolean | undefined;
         sourcePath?: string | undefined;
         imageRef?: string | undefined;
+        forbiddenForPhysicalPhotoAudit?: boolean | undefined;
     }>, "many">;
     existingHumanConfirmed: z.ZodBoolean;
     existingAiVerification: z.ZodOptional<z.ZodObject<{
@@ -33913,8 +33930,10 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         url?: string | undefined;
         title?: string | undefined;
         sizeBytes?: number | undefined;
+        synthetic?: boolean | undefined;
         sourcePath?: string | undefined;
         imageRef?: string | undefined;
+        forbiddenForPhysicalPhotoAudit?: boolean | undefined;
     }[];
     existingHumanConfirmed: boolean;
     pinOrientationAudit?: {
@@ -33942,6 +33961,7 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         reason: string;
         requireImageEvidence: boolean;
         forbidCircularDerivedJson: boolean;
+        forbidSyntheticPartImages: boolean;
     } | undefined;
     existingAiVerification?: {
         summary: string;
@@ -34001,8 +34021,10 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         url?: string | undefined;
         title?: string | undefined;
         sizeBytes?: number | undefined;
+        synthetic?: boolean | undefined;
         sourcePath?: string | undefined;
         imageRef?: string | undefined;
+        forbiddenForPhysicalPhotoAudit?: boolean | undefined;
     }[];
     existingHumanConfirmed: boolean;
     pinOrientationAudit?: {
@@ -34030,6 +34052,7 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         reason: string;
         requireImageEvidence: boolean;
         forbidCircularDerivedJson: boolean;
+        forbidSyntheticPartImages?: boolean | undefined;
     } | undefined;
     existingAiVerification?: {
         summary: string;
@@ -34060,8 +34083,8 @@ export const ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
     } | undefined;
 }>;
 export type ProjectPrepareDeliveryVerificationRes = z.infer<typeof ProjectPrepareDeliveryVerificationResSchema>;
-export const DELIVERY_AI_VERIFICATION_ERROR_CODES: readonly ["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "AI_VISUAL_EVIDENCE_REQUIRED", "AI_CIRCULAR_EVIDENCE_FORBIDDEN", "AI_PIN_CATALOG_MISMATCH", "AI_EVIDENCE_FILE_NOT_FOUND", "AI_EVIDENCE_HASH_MISMATCH", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"];
-export const DeliveryAiVerificationErrorCodeSchema: z.ZodEnum<["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "AI_VISUAL_EVIDENCE_REQUIRED", "AI_CIRCULAR_EVIDENCE_FORBIDDEN", "AI_PIN_CATALOG_MISMATCH", "AI_EVIDENCE_FILE_NOT_FOUND", "AI_EVIDENCE_HASH_MISMATCH", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"]>;
+export const DELIVERY_AI_VERIFICATION_ERROR_CODES: readonly ["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "AI_VISUAL_EVIDENCE_REQUIRED", "AI_CIRCULAR_EVIDENCE_FORBIDDEN", "AI_SYNTHETIC_PART_IMAGE_FORBIDDEN", "AI_PIN_CATALOG_MISMATCH", "AI_EVIDENCE_FILE_NOT_FOUND", "AI_EVIDENCE_HASH_MISMATCH", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"];
+export const DeliveryAiVerificationErrorCodeSchema: z.ZodEnum<["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "AI_VISUAL_EVIDENCE_REQUIRED", "AI_CIRCULAR_EVIDENCE_FORBIDDEN", "AI_SYNTHETIC_PART_IMAGE_FORBIDDEN", "AI_PIN_CATALOG_MISMATCH", "AI_EVIDENCE_FILE_NOT_FOUND", "AI_EVIDENCE_HASH_MISMATCH", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"]>;
 export type DeliveryAiVerificationErrorCode = z.infer<typeof DeliveryAiVerificationErrorCodeSchema>;
 export const ProjectSubmitDeliveryAiVerificationReqSchema: z.ZodObject<{
     projectPath: z.ZodString;
@@ -35250,7 +35273,7 @@ export const ProjectSubmitDeliveryAiVerificationResSchema: z.ZodDiscriminatedUni
     };
 }>, z.ZodObject<{
     ok: z.ZodLiteral<false>;
-    code: z.ZodEnum<["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "AI_VISUAL_EVIDENCE_REQUIRED", "AI_CIRCULAR_EVIDENCE_FORBIDDEN", "AI_PIN_CATALOG_MISMATCH", "AI_EVIDENCE_FILE_NOT_FOUND", "AI_EVIDENCE_HASH_MISMATCH", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"]>;
+    code: z.ZodEnum<["DELIVERY_FINGERPRINT_MISMATCH", "DELIVERY_ITEM_HARD_FAILED", "DELIVERY_ITEM_NOT_CONFIRMABLE", "DELIVERY_PIN_ORIENTATION_INCOMPLETE", "AI_VERIFICATION_SUMMARY_TOO_SHORT", "AI_VERIFICATION_EVIDENCE_REQUIRED", "AI_VISUAL_EVIDENCE_REQUIRED", "AI_CIRCULAR_EVIDENCE_FORBIDDEN", "AI_SYNTHETIC_PART_IMAGE_FORBIDDEN", "AI_PIN_CATALOG_MISMATCH", "AI_EVIDENCE_FILE_NOT_FOUND", "AI_EVIDENCE_HASH_MISMATCH", "BOARD_REQUIRED", "NETLIST_REQUIRED", "WEB_GEOMETRY_NOT_REQUIRED", "UNVERIFIED_PADS_NOT_REQUIRED", "NETWORK_DESIGN_NOT_STALE"]>;
     message: z.ZodString;
     checklistReport: z.ZodOptional<z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
@@ -35867,7 +35890,7 @@ export const ProjectSubmitDeliveryAiVerificationResSchema: z.ZodDiscriminatedUni
         staleAiVerificationIds?: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[] | undefined;
     }>>;
 }, "strict", z.ZodTypeAny, {
-    code: "DELIVERY_FINGERPRINT_MISMATCH" | "AI_VERIFICATION_SUMMARY_TOO_SHORT" | "AI_VERIFICATION_EVIDENCE_REQUIRED" | "AI_VISUAL_EVIDENCE_REQUIRED" | "AI_CIRCULAR_EVIDENCE_FORBIDDEN" | "AI_PIN_CATALOG_MISMATCH" | "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "WEB_GEOMETRY_NOT_REQUIRED" | "DELIVERY_ITEM_HARD_FAILED" | "DELIVERY_ITEM_NOT_CONFIRMABLE" | "DELIVERY_PIN_ORIENTATION_INCOMPLETE" | "AI_EVIDENCE_FILE_NOT_FOUND" | "AI_EVIDENCE_HASH_MISMATCH" | "UNVERIFIED_PADS_NOT_REQUIRED";
+    code: "AI_SYNTHETIC_PART_IMAGE_FORBIDDEN" | "DELIVERY_FINGERPRINT_MISMATCH" | "AI_VERIFICATION_SUMMARY_TOO_SHORT" | "AI_VERIFICATION_EVIDENCE_REQUIRED" | "AI_VISUAL_EVIDENCE_REQUIRED" | "AI_CIRCULAR_EVIDENCE_FORBIDDEN" | "AI_PIN_CATALOG_MISMATCH" | "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "WEB_GEOMETRY_NOT_REQUIRED" | "DELIVERY_ITEM_HARD_FAILED" | "DELIVERY_ITEM_NOT_CONFIRMABLE" | "DELIVERY_PIN_ORIENTATION_INCOMPLETE" | "AI_EVIDENCE_FILE_NOT_FOUND" | "AI_EVIDENCE_HASH_MISMATCH" | "UNVERIFIED_PADS_NOT_REQUIRED";
     message: string;
     ok: false;
     checklistReport?: {
@@ -35969,7 +35992,7 @@ export const ProjectSubmitDeliveryAiVerificationResSchema: z.ZodDiscriminatedUni
         }[];
     } | undefined;
 }, {
-    code: "DELIVERY_FINGERPRINT_MISMATCH" | "AI_VERIFICATION_SUMMARY_TOO_SHORT" | "AI_VERIFICATION_EVIDENCE_REQUIRED" | "AI_VISUAL_EVIDENCE_REQUIRED" | "AI_CIRCULAR_EVIDENCE_FORBIDDEN" | "AI_PIN_CATALOG_MISMATCH" | "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "WEB_GEOMETRY_NOT_REQUIRED" | "DELIVERY_ITEM_HARD_FAILED" | "DELIVERY_ITEM_NOT_CONFIRMABLE" | "DELIVERY_PIN_ORIENTATION_INCOMPLETE" | "AI_EVIDENCE_FILE_NOT_FOUND" | "AI_EVIDENCE_HASH_MISMATCH" | "UNVERIFIED_PADS_NOT_REQUIRED";
+    code: "AI_SYNTHETIC_PART_IMAGE_FORBIDDEN" | "DELIVERY_FINGERPRINT_MISMATCH" | "AI_VERIFICATION_SUMMARY_TOO_SHORT" | "AI_VERIFICATION_EVIDENCE_REQUIRED" | "AI_VISUAL_EVIDENCE_REQUIRED" | "AI_CIRCULAR_EVIDENCE_FORBIDDEN" | "AI_PIN_CATALOG_MISMATCH" | "BOARD_REQUIRED" | "NETLIST_REQUIRED" | "NETWORK_DESIGN_NOT_STALE" | "WEB_GEOMETRY_NOT_REQUIRED" | "DELIVERY_ITEM_HARD_FAILED" | "DELIVERY_ITEM_NOT_CONFIRMABLE" | "DELIVERY_PIN_ORIENTATION_INCOMPLETE" | "AI_EVIDENCE_FILE_NOT_FOUND" | "AI_EVIDENCE_HASH_MISMATCH" | "UNVERIFIED_PADS_NOT_REQUIRED";
     message: string;
     ok: false;
     checklistReport?: {
@@ -36077,16 +36100,16 @@ export const DeliveryVerificationToolPrepareInputSchema: z.ZodEffects<z.ZodObjec
     target_group: z.ZodEnum<["checklist", "web-geometry", "unverified-pads", "network-design-risk"]>;
     item_id: z.ZodOptional<z.ZodEnum<["pin-orientation", "pin-connections", "board-manufacturing", "model-structure", "physical-simulation", "assembleability", "structural-integrity"]>>;
 }, "strict", z.ZodTypeAny, {
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
 }, {
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
 }>, {
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
 }, {
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
 }>;
 export type DeliveryVerificationToolPrepareInput = z.infer<typeof DeliveryVerificationToolPrepareInputSchema>;
@@ -36156,7 +36179,7 @@ export const DeliveryVerificationToolSubmitInputSchema: z.ZodEffects<z.ZodObject
         sha256?: string | undefined;
         title?: string | undefined;
     }[];
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     concerns?: string[] | undefined;
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
     module_orientations?: {
@@ -36180,7 +36203,7 @@ export const DeliveryVerificationToolSubmitInputSchema: z.ZodEffects<z.ZodObject
         sha256?: string | undefined;
         title?: string | undefined;
     }[];
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     concerns?: string[] | undefined;
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
     module_orientations?: {
@@ -36204,7 +36227,7 @@ export const DeliveryVerificationToolSubmitInputSchema: z.ZodEffects<z.ZodObject
         sha256?: string | undefined;
         title?: string | undefined;
     }[];
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     concerns?: string[] | undefined;
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
     module_orientations?: {
@@ -36228,7 +36251,7 @@ export const DeliveryVerificationToolSubmitInputSchema: z.ZodEffects<z.ZodObject
         sha256?: string | undefined;
         title?: string | undefined;
     }[];
-    target_group: "checklist" | "web-geometry" | "unverified-pads" | "network-design-risk";
+    target_group: "web-geometry" | "unverified-pads" | "checklist" | "network-design-risk";
     concerns?: string[] | undefined;
     item_id?: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity" | undefined;
     module_orientations?: {
@@ -105972,12 +105995,14 @@ export function normalizeComponentKindToken(value: unknown): unknown;
 
 declare module 'cli-core:shared/models/delivery-ai-verification' {
 /**
- * [INPUT]: 依赖 zod，无任何 Node/Electron 或上层模块依赖。
- * [OUTPUT]: 对外提供最终交付双轨验证（人工验证 + AI 验证）的唯一共享契约叶子：指纹格式 DELIVERY_VERIFICATION_FINGERPRINT_PATTERN、七大清单项 ID（DELIVERY_CHECKLIST_ITEM_IDS）、排针确认形态（ConfirmedPinStyleSchema / ConfirmedModulePinOrientationSchema）、验证轨枚举（DeliveryVerificationTrackSchema / DeliveryVerifiedByTrackSchema / resolveVerifiedByTrack）、结构化 AI 验证证据与记录（AiVerificationEvidenceItemSchema / AiVerificationRecordSchema / AiVerificationSubmissionPayloadSchema）、目标定位联合（DeliveryVerificationTargetSchema / deliveryVerificationTargetFromParts / deliveryVerificationTargetKey）与记录构造校验器 buildAiVerificationRecord。
+ * [INPUT]: 依赖 zod 与 ./delivery-synthetic-image，无任何 Node/Electron 或上层模块依赖。
+ * [OUTPUT]: 对外提供最终交付双轨验证（人工验证 + AI 验证）的唯一共享契约叶子：指纹格式 DELIVERY_VERIFICATION_FINGERPRINT_PATTERN、七大清单项 ID（DELIVERY_CHECKLIST_ITEM_IDS）、排针确认形态（ConfirmedPinStyleSchema / ConfirmedModulePinOrientationSchema）、验证轨枚举（DeliveryVerificationTrackSchema / DeliveryVerifiedByTrackSchema / resolveVerifiedByTrack）、结构化 AI 验证证据与记录（AiVerificationEvidenceItemSchema / AiVerificationRecordSchema / AiVerificationSubmissionPayloadSchema）、目标定位联合（DeliveryVerificationTargetSchema / deliveryVerificationTargetFromParts / deliveryVerificationTargetKey）、程序合成图守卫（SYNTHETIC_PART_IMAGE_ERROR_CODE / PHYSICAL_PART_PHOTO_TARGET_KEYS / isSyntheticPartImageRef）与记录构造校验器 buildAiVerificationRecord。
  * [POS]: shared/models 的双轨验证纯数据与校验叶子，被 delivery-checklist、board-web-geometry、board-unverified-pad-acceptance、board-network-risk、IPC 合同与 cli-core 共同消费，消除跨模块循环依赖。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
+import { isSyntheticPartImageRef, PHYSICAL_PART_PHOTO_TARGET_KEYS, SYNTHETIC_PART_IMAGE_ERROR_CODE } from 'cli-core:shared/models/delivery-synthetic-image';
+export { isSyntheticPartImageRef, PHYSICAL_PART_PHOTO_TARGET_KEYS, SYNTHETIC_PART_IMAGE_ERROR_CODE, };
 /**
  * 覆盖 A 组 deliveryFingerprint（fnv1a64）、B1/B2 焊盘指纹（fnv1a64）、B3 网表摘要（fnv1a64 / sha256）
  * 及未来带算法前缀的十六进制摘要，禁止空串、空格或自由文本伪造指纹。
@@ -106329,15 +106354,18 @@ export function deliveryVerificationTargetKey(target: DeliveryVerificationTarget
 export const DeliveryTargetEvidencePolicySchema: z.ZodObject<{
     requireImageEvidence: z.ZodBoolean;
     forbidCircularDerivedJson: z.ZodBoolean;
+    forbidSyntheticPartImages: z.ZodDefault<z.ZodBoolean>;
     reason: z.ZodString;
 }, "strict", z.ZodTypeAny, {
     reason: string;
     requireImageEvidence: boolean;
     forbidCircularDerivedJson: boolean;
+    forbidSyntheticPartImages: boolean;
 }, {
     reason: string;
     requireImageEvidence: boolean;
     forbidCircularDerivedJson: boolean;
+    forbidSyntheticPartImages?: boolean | undefined;
 }>;
 export type DeliveryTargetEvidencePolicy = z.infer<typeof DeliveryTargetEvidencePolicySchema>;
 export type DeliveryVerificationTargetKey = `checklist:${DeliveryChecklistItemId}` | 'web-geometry' | 'unverified-pads' | 'network-design-risk';
@@ -106354,17 +106382,18 @@ export function normalizeRelativeEvidenceRef(ref: string): string;
 export function isSafeHttpUrl(ref: string): boolean;
 /** 判断某条证据引用是否属于不允许拿来循环自证的衍生工程/元件库 JSON。 */
 export function isCircularDerivedEvidenceRef(ref: string): boolean;
-export type AiVerificationBuildErrorCode = 'DELIVERY_FINGERPRINT_MISMATCH' | 'AI_VERIFICATION_SUMMARY_TOO_SHORT' | 'AI_VERIFICATION_EVIDENCE_REQUIRED' | 'AI_VISUAL_EVIDENCE_REQUIRED' | 'AI_CIRCULAR_EVIDENCE_FORBIDDEN' | 'AI_PIN_CATALOG_MISMATCH';
+export type AiVerificationBuildErrorCode = 'DELIVERY_FINGERPRINT_MISMATCH' | 'AI_VERIFICATION_SUMMARY_TOO_SHORT' | 'AI_VERIFICATION_EVIDENCE_REQUIRED' | 'AI_VISUAL_EVIDENCE_REQUIRED' | 'AI_CIRCULAR_EVIDENCE_FORBIDDEN' | 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN' | 'AI_PIN_CATALOG_MISMATCH';
 export type AiVerificationEvidencePolicyValidation = {
     ok: true;
 } | {
     ok: false;
-    code: 'AI_VERIFICATION_EVIDENCE_REQUIRED' | 'AI_VISUAL_EVIDENCE_REQUIRED' | 'AI_CIRCULAR_EVIDENCE_FORBIDDEN' | 'AI_PIN_CATALOG_MISMATCH';
+    code: 'AI_VERIFICATION_EVIDENCE_REQUIRED' | 'AI_VISUAL_EVIDENCE_REQUIRED' | 'AI_CIRCULAR_EVIDENCE_FORBIDDEN' | 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN' | 'AI_PIN_CATALOG_MISMATCH';
     message: string;
 };
 /**
- * 校验目标级视觉证据策略与实物丝印一致性：
- * 仅在 verdict === 'passed' 时阻断放行；verdict === 'failed' 允许 AI 如实报障。
+ * 校验目标级视觉证据策略、程序合成图拦截与实物丝印一致性：
+ * - 实物图核验目标（pin-orientation / web-geometry / unverified-pads）及全部 moduleOrientations[].photoRef 无论 passed/failed 均严禁以合成部件图（assets/virtual.* 等）冒充实物照片；
+ * - 其余规则仅在 verdict === 'passed' 时阻断放行，verdict === 'failed' 允许 AI 用文档如实报障。
  */
 export function validateTargetEvidences(target: DeliveryVerificationTarget | undefined, verdict: AiVerificationVerdict, evidences: readonly AiVerificationEvidenceItem[], moduleOrientations?: readonly ConfirmedModulePinOrientation[]): AiVerificationEvidencePolicyValidation;
 export type AiVerificationBuildResult = {
@@ -108134,6 +108163,37 @@ declare module 'cli-core:shared/models/delivery-checklist-model-audits' {
 import { type DeliveryAuditItemDraft, type DeliveryChecklistAuditInput } from 'cli-core:shared/models/delivery-checklist-audit-types';
 export function auditModelStructure(input: DeliveryChecklistAuditInput): DeliveryAuditItemDraft;
 export function auditPhysicalSimulation(input: DeliveryChecklistAuditInput): DeliveryAuditItemDraft;
+}
+
+declare module 'cli-core:shared/models/delivery-synthetic-image' {
+/**
+ * [INPUT]: 无任何 Node/Electron 或外部依赖，仅依赖标准 JS URL/RegExp。
+ * [OUTPUT]: 对外提供程序/AI 合成部件图第一重守卫与元数据分类器：SYNTHETIC_PART_IMAGE_ERROR_CODE、
+ *           PHYSICAL_PART_PHOTO_TARGET_KEYS、isSyntheticPartImageRef、normalizeSyntheticPathKey、
+ *           normalizeSha256Hex、parseSafeHttpUrlHref、isSyntheticAssetDescriptor、
+ *           ASSET_CONTAINER_KEYS、looksLikePartRootObject。
+ * [POS]: shared/models 的零信任实物图守卫纯叶子（CLI-070），同时被 delivery-ai-verification、
+ *        桌面主进程 project-delivery-synthetic-image-guard 与 cli-core 共用，杜绝程序合成
+ *        virtual.png 冒充实物照循环自证。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+export const SYNTHETIC_PART_IMAGE_ERROR_CODE: "AI_SYNTHETIC_PART_IMAGE_FORBIDDEN";
+export const PHYSICAL_PART_PHOTO_TARGET_KEYS: readonly ["checklist:pin-orientation", "web-geometry", "unverified-pads"];
+export const SYNTHETIC_ASSET_KEYS: ReadonlySet<string>;
+/** 注意：严禁把通用平台名 "iterxai" 纳入无条件合成来源集合，以免误杀 images[] 中带 source:"iterxai" 的真实 SKU 图。 */
+export const SYNTHETIC_ASSET_SOURCES: ReadonlySet<string>;
+export const ASSET_CONTAINER_KEYS: ReadonlySet<string>;
+export function normalizeSha256Hex(raw: unknown): string | null;
+export function parseSafeHttpUrlHref(rawRef: string): string | null;
+/** 跨平台纯 POSIX 路径归约（解析 \、?/#、. 与 .. 段并转小写），零 Node 依赖。 */
+export function normalizeSyntheticPathKey(rawPath: string): string;
+/**
+ * 第一重守卫：检测本地路径或远程 URL 是否指向程序/AI 合成部件图、占位图或渲染示意图。
+ * 经路径归约与双轮 URL 百分号解码，防御 `assets/../assets/VIRTUAL.PNG`、`%76irtual.png`、`virtual_preview.png` 等变形绕过。
+ */
+export function isSyntheticPartImageRef(rawRef: string): boolean;
+export function looksLikePartRootObject(obj: unknown): boolean;
+export function isSyntheticAssetDescriptor(keyName: string, node: unknown): boolean;
 }
 
 declare module 'cli-core:shared/models/design-constraint-board-facts' {
@@ -295679,7 +295739,7 @@ declare module 'cli-core:shared/product-assembly/printability-audit' {
 /**
  * [INPUT]: 依赖 zod、ProductAssembly / AssemblyInterference / MechanicalConstraints / MechanicalRelationsDocument / MountingDocument 类型合同、connection-graph 的件间连接图与 carrier 的旋转变换。
  * [OUTPUT]: 对外提供确定性 3D 打印工艺与装拆几何第一性原理审计器（auditAssemblyPrintability 及 5 项独立子审计：auditWallThickness、auditPortPlugBootCorridors、auditFloatingPartsAndFasteners、auditPrintOverhangs、auditDisplayActiveAreaCutouts），以及 PrintabilityAuditReportSchema / 物理阈值常量。
- * [POS]: shared/product-assembly 的 FDM 打印工艺与物理装拆走廊审计层（CLI-015）；纯确定性无 Node/Electron 依赖，同时被无头 3D 验收（headless-verification.ts）与交付清单审计（delivery-checklist-model-audits.ts）消费。
+ * [POS]: shared/product-assembly 的 FDM 打印工艺与物理装拆走廊审计层（CLI-015 / CLI-062 独立打印床姿态 printRotationDeg）；纯确定性无 Node/Electron 依赖，同时被无头 3D 验收（headless-verification.ts）与交付清单审计（delivery-checklist-model-audits.ts）消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { z } from 'cli-core:zod/index';
@@ -295779,6 +295839,7 @@ export const PrintabilityAuditReportSchema: z.ZodObject<{
         checkedFloatingEntities: z.ZodNumber;
         checkedOverhangMeshes: z.ZodNumber;
         checkedDisplayCutouts: z.ZodNumber;
+        appliedPrintRotationDeg: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
     }, "strict", z.ZodTypeAny, {
         minWallThicknessMm: number | null;
         maxOverhangRatio: number | null;
@@ -295787,6 +295848,7 @@ export const PrintabilityAuditReportSchema: z.ZodObject<{
         checkedFloatingEntities: number;
         checkedOverhangMeshes: number;
         checkedDisplayCutouts: number;
+        appliedPrintRotationDeg?: Record<string, [number, number, number]> | undefined;
     }, {
         minWallThicknessMm: number | null;
         maxOverhangRatio: number | null;
@@ -295795,6 +295857,7 @@ export const PrintabilityAuditReportSchema: z.ZodObject<{
         checkedFloatingEntities: number;
         checkedOverhangMeshes: number;
         checkedDisplayCutouts: number;
+        appliedPrintRotationDeg?: Record<string, [number, number, number]> | undefined;
     }>;
 }, "strict", z.ZodTypeAny, {
     status: "passed" | "failed" | "warn";
@@ -295816,6 +295879,7 @@ export const PrintabilityAuditReportSchema: z.ZodObject<{
         checkedFloatingEntities: number;
         checkedOverhangMeshes: number;
         checkedDisplayCutouts: number;
+        appliedPrintRotationDeg?: Record<string, [number, number, number]> | undefined;
     };
     warningCount: number;
 }, {
@@ -295838,6 +295902,7 @@ export const PrintabilityAuditReportSchema: z.ZodObject<{
         checkedFloatingEntities: number;
         checkedOverhangMeshes: number;
         checkedDisplayCutouts: number;
+        appliedPrintRotationDeg?: Record<string, [number, number, number]> | undefined;
     };
     warningCount: number;
 }>;
@@ -295873,12 +295938,17 @@ export interface PrintabilityEntityInput {
 export interface PrintabilityMeshInput {
     partId: string;
     label?: string;
-    /** 世界坐标顶点扁平数组 [x0,y0,z0, x1,y1,z1, ...] */
+    /** 世界坐标顶点扁平数组 [x0,y0,z0, x1,y1,z1, ...]（装配态，用于漂浮接触与默认悬垂统计） */
     positions: Float32Array | readonly number[];
     /** 三角形顶点索引扁平数组 [a0,b0,c0, ...] */
     indices: Uint32Array | readonly number[];
-    /** 显式打印床 Z 高度（mm）；省略时以该网格自身最低 Z 顶点作为贴床底面。 */
+    /** 显式打印床 Z 高度（mm）；省略时以该网格打印态最低 Z 顶点作为贴床底面。 */
     buildPlateZMm?: number;
+    /**
+     * 可选：FDM 打印床摆放欧拉角 [rx, ry, rz]（度，XYZ 顺次旋转，遵循 productRotatedPoint 约定）；
+     * 仅作用于 auditPrintOverhangs（旋转顶点与重算外法线并落床 z=0），严禁影响装配态漂浮检查与干涉检测。
+     */
+    printRotationDeg?: readonly [number, number, number];
 }
 export interface PrintabilityDisplayCutoutInput {
     id: string;
@@ -295930,6 +296000,7 @@ export function auditPrintOverhangs(meshes: readonly PrintabilityMeshInput[], wa
     findings: PrintabilityFinding[];
     maxOverhangRatio: number | null;
     checkedCount: number;
+    appliedPrintRotationDeg: Record<string, [number, number, number]>;
 };
 export function auditDisplayActiveAreaCutouts(cutouts: readonly PrintabilityDisplayCutoutInput[]): {
     findings: PrintabilityFinding[];
@@ -297232,6 +297303,7 @@ export const ProductExtrudedPartSchema: z.ZodObject<{
     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
     materialId: z.ZodString;
     renderBody: z.ZodDefault<z.ZodBoolean>;
     marking: z.ZodOptional<z.ZodObject<{
@@ -297394,6 +297466,7 @@ export const ProductExtrudedPartSchema: z.ZodObject<{
         } | undefined;
         lengthMm?: number | undefined;
     } | undefined;
+    printRotationDeg?: [number, number, number] | undefined;
     edgeFinish?: {
         kind: "rounded";
         segments: number;
@@ -297476,6 +297549,7 @@ export const ProductExtrudedPartSchema: z.ZodObject<{
         lengthMm?: number | undefined;
         fastens?: string[] | undefined;
     } | undefined;
+    printRotationDeg?: [number, number, number] | undefined;
     renderBody?: boolean | undefined;
     bevelMm?: number | undefined;
     edgeFinish?: {
@@ -297622,6 +297696,7 @@ export const ProductPartSchema: z.ZodUnion<[z.ZodObject<{
     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
     materialId: z.ZodString;
     renderBody: z.ZodDefault<z.ZodBoolean>;
     marking: z.ZodOptional<z.ZodObject<{
@@ -297784,6 +297859,7 @@ export const ProductPartSchema: z.ZodUnion<[z.ZodObject<{
         } | undefined;
         lengthMm?: number | undefined;
     } | undefined;
+    printRotationDeg?: [number, number, number] | undefined;
     edgeFinish?: {
         kind: "rounded";
         segments: number;
@@ -297866,6 +297942,7 @@ export const ProductPartSchema: z.ZodUnion<[z.ZodObject<{
         lengthMm?: number | undefined;
         fastens?: string[] | undefined;
     } | undefined;
+    printRotationDeg?: [number, number, number] | undefined;
     renderBody?: boolean | undefined;
     bevelMm?: number | undefined;
     edgeFinish?: {
@@ -297884,6 +297961,7 @@ export const ProductPartSchema: z.ZodUnion<[z.ZodObject<{
     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
     binding: z.ZodOptional<z.ZodObject<{
         kind: z.ZodLiteral<"control">;
         ref: z.ZodString;
@@ -299102,6 +299180,7 @@ export const ProductPartSchema: z.ZodUnion<[z.ZodObject<{
         controlId?: string | undefined;
     } | undefined;
     standard?: undefined;
+    printRotationDeg?: [number, number, number] | undefined;
 }, {
     id: string;
     label: string;
@@ -299240,6 +299319,7 @@ export const ProductPartSchema: z.ZodUnion<[z.ZodObject<{
         controlId?: string | undefined;
     } | undefined;
     standard?: undefined;
+    printRotationDeg?: [number, number, number] | undefined;
 }>]>;
 export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
     kind: z.ZodLiteral<"absolute">;
@@ -299378,6 +299458,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -299540,6 +299621,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -299622,6 +299704,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -299640,6 +299723,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         binding: z.ZodOptional<z.ZodObject<{
             kind: z.ZodLiteral<"control">;
             ref: z.ZodString;
@@ -299715,6 +299799,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             ref: string;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }, {
         id: string;
         label: string;
@@ -299738,6 +299823,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             keys?: string[] | undefined;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }>]>;
     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
 }, "strict", z.ZodTypeAny, {
@@ -299765,6 +299851,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             ref: string;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     } | {
         id: string;
         label: string;
@@ -299842,6 +299929,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -299876,6 +299964,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             keys?: string[] | undefined;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     } | {
         id: string;
         label: string;
@@ -299951,6 +300040,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -300099,6 +300189,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -300259,6 +300350,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -300339,6 +300431,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -300357,6 +300450,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         binding: z.ZodOptional<z.ZodObject<{
             kind: z.ZodLiteral<"control">;
             ref: z.ZodString;
@@ -300430,6 +300524,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             ref: string;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }, {
         id: string;
         label: string;
@@ -300451,6 +300546,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             keys?: string[] | undefined;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }>]>;
     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
     placement: z.ZodObject<{
@@ -300549,6 +300645,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -300577,6 +300674,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             ref: string;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     };
     placement: {
         rotation: [number, number, number];
@@ -300661,6 +300759,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -300691,6 +300790,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             keys?: string[] | undefined;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     };
     placement: {
         parentId: string;
@@ -300837,6 +300937,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -300997,6 +301098,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -301077,6 +301179,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -301095,6 +301198,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         binding: z.ZodOptional<z.ZodObject<{
             kind: z.ZodLiteral<"control">;
             ref: z.ZodString;
@@ -301168,6 +301272,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             ref: string;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }, {
         id: string;
         label: string;
@@ -301189,6 +301294,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             keys?: string[] | undefined;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }>]>;
     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
     placement: z.ZodObject<{
@@ -301293,6 +301399,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -301321,6 +301428,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             ref: string;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     };
     placement: {
         face: "front" | "back";
@@ -301407,6 +301515,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -301437,6 +301546,7 @@ export const ProductConstructionNodeSchema: z.ZodDiscriminatedUnion<"kind", [z.Z
             keys?: string[] | undefined;
             controlId?: string | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     };
     placement: {
         face: "front" | "back";
@@ -302015,6 +302125,7 @@ export const ProductConstructionSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -302177,6 +302288,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -302259,6 +302371,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -302277,6 +302390,7 @@ export const ProductConstructionSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -302352,6 +302466,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -302375,6 +302490,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
     }, "strict", z.ZodTypeAny, {
@@ -302402,6 +302518,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -302479,6 +302596,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -302513,6 +302631,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -302588,6 +302707,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -302736,6 +302856,7 @@ export const ProductConstructionSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -302896,6 +303017,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -302976,6 +303098,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -302994,6 +303117,7 @@ export const ProductConstructionSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -303067,6 +303191,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -303088,6 +303213,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         placement: z.ZodObject<{
@@ -303186,6 +303312,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -303214,6 +303341,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -303298,6 +303426,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -303328,6 +303457,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             parentId: string;
@@ -303474,6 +303604,7 @@ export const ProductConstructionSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -303634,6 +303765,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -303714,6 +303846,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -303732,6 +303865,7 @@ export const ProductConstructionSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -303805,6 +303939,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -303826,6 +303961,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         placement: z.ZodObject<{
@@ -303930,6 +304066,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -303958,6 +304095,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -304044,6 +304182,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -304074,6 +304213,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -304562,6 +304702,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -304639,6 +304780,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -304725,6 +304867,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -304753,6 +304896,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -304839,6 +304983,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -304867,6 +305012,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -304981,6 +305127,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -305056,6 +305203,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -305142,6 +305290,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -305172,6 +305321,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             parentId: string;
@@ -305256,6 +305406,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -305286,6 +305437,7 @@ export const ProductConstructionSchema: z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -305680,6 +305832,7 @@ export const ProductDesignSchema: z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -305842,6 +305995,7 @@ export const ProductDesignSchema: z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -305924,6 +306078,7 @@ export const ProductDesignSchema: z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -305942,6 +306097,7 @@ export const ProductDesignSchema: z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         binding: z.ZodOptional<z.ZodObject<{
             kind: z.ZodLiteral<"control">;
             ref: z.ZodString;
@@ -307160,6 +307316,7 @@ export const ProductDesignSchema: z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }, {
         id: string;
         label: string;
@@ -307298,6 +307455,7 @@ export const ProductDesignSchema: z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }>]>, "many">;
     construction: z.ZodOptional<z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
@@ -307438,6 +307596,7 @@ export const ProductDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -307600,6 +307759,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -307682,6 +307842,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -307700,6 +307861,7 @@ export const ProductDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -307775,6 +307937,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -307798,6 +307961,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -307825,6 +307989,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -307902,6 +308067,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -307936,6 +308102,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -308011,6 +308178,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -308159,6 +308327,7 @@ export const ProductDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -308319,6 +308488,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -308399,6 +308569,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -308417,6 +308588,7 @@ export const ProductDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -308490,6 +308662,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -308511,6 +308684,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -308609,6 +308783,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -308637,6 +308812,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -308721,6 +308897,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -308751,6 +308928,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -308897,6 +309075,7 @@ export const ProductDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -309057,6 +309236,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -309137,6 +309317,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -309155,6 +309336,7 @@ export const ProductDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -309228,6 +309410,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -309249,6 +309432,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -309353,6 +309537,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -309381,6 +309566,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -309467,6 +309653,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -309497,6 +309684,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -309985,6 +310173,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -310062,6 +310251,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -310148,6 +310338,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -310176,6 +310367,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -310262,6 +310454,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -310290,6 +310483,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -310404,6 +310598,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -310479,6 +310674,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -310565,6 +310761,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -310595,6 +310792,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -310679,6 +310877,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -310709,6 +310908,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -310965,6 +311165,7 @@ export const ProductDesignSchema: z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     } | {
         id: string;
         label: string;
@@ -311042,6 +311243,7 @@ export const ProductDesignSchema: z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -311105,6 +311307,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -311182,6 +311385,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -311268,6 +311472,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -311296,6 +311501,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -311382,6 +311588,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -311410,6 +311617,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -311673,6 +311881,7 @@ export const ProductDesignSchema: z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     } | {
         id: string;
         label: string;
@@ -311748,6 +311957,7 @@ export const ProductDesignSchema: z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -311813,6 +312023,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -311888,6 +312099,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -311974,6 +312186,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -312004,6 +312217,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -312088,6 +312302,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -312118,6 +312333,7 @@ export const ProductDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -312410,6 +312626,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -312572,6 +312789,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -312654,6 +312872,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -312672,6 +312891,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -312747,6 +312967,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -312770,6 +312991,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -312797,6 +313019,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -312874,6 +313097,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -312908,6 +313132,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -312983,6 +313208,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -313131,6 +313357,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -313291,6 +313518,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -313371,6 +313599,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -313389,6 +313618,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -313462,6 +313692,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -313483,6 +313714,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -313581,6 +313813,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -313609,6 +313842,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -313693,6 +313927,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -313723,6 +313958,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -313869,6 +314105,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -314029,6 +314266,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -314109,6 +314347,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -314127,6 +314366,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -314200,6 +314440,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -314221,6 +314462,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -314325,6 +314567,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -314353,6 +314596,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -314439,6 +314683,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -314469,6 +314714,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -314957,6 +315203,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -315034,6 +315281,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -315120,6 +315368,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -315148,6 +315397,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -315234,6 +315484,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -315262,6 +315513,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -315376,6 +315628,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -315451,6 +315704,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -315537,6 +315791,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -315567,6 +315822,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -315651,6 +315907,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -315681,6 +315938,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -316073,6 +316331,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -316235,6 +316494,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -316317,6 +316577,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -316406,6 +316667,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -316468,6 +316730,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -316545,6 +316808,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -316631,6 +316895,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -316659,6 +316924,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -316745,6 +317011,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -316773,6 +317040,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -316973,6 +317241,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -317037,6 +317306,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -317112,6 +317382,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -317198,6 +317469,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -317228,6 +317500,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -317312,6 +317585,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -317342,6 +317616,7 @@ export const ProductLegacyDesignSchema: z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -317771,6 +318046,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -317933,6 +318209,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -318015,6 +318292,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -318033,6 +318311,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         binding: z.ZodOptional<z.ZodObject<{
             kind: z.ZodLiteral<"control">;
             ref: z.ZodString;
@@ -319251,6 +319530,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }, {
         id: string;
         label: string;
@@ -319389,6 +319669,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }>]>, "many">;
     construction: z.ZodOptional<z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
@@ -319529,6 +319810,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -319691,6 +319973,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -319773,6 +320056,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -319791,6 +320075,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -319866,6 +320151,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -319889,6 +320175,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -319916,6 +320203,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -319993,6 +320281,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -320027,6 +320316,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -320102,6 +320392,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -320250,6 +320541,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -320410,6 +320702,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -320490,6 +320783,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -320508,6 +320802,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -320581,6 +320876,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -320602,6 +320898,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -320700,6 +320997,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -320728,6 +321026,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -320812,6 +321111,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -320842,6 +321142,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -320988,6 +321289,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -321148,6 +321450,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -321228,6 +321531,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -321246,6 +321550,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -321319,6 +321624,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -321340,6 +321646,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -321444,6 +321751,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -321472,6 +321780,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -321558,6 +321867,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -321588,6 +321898,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -322076,6 +322387,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -322153,6 +322465,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -322239,6 +322552,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -322267,6 +322581,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -322353,6 +322668,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -322381,6 +322697,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -322495,6 +322812,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -322570,6 +322888,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -322656,6 +322975,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -322686,6 +323006,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -322770,6 +323091,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -322800,6 +323122,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -323116,6 +323439,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -323278,6 +323602,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -323360,6 +323685,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -323378,6 +323704,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -323453,6 +323780,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -323476,6 +323804,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -323503,6 +323832,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -323580,6 +323910,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -323614,6 +323945,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -323689,6 +324021,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -323837,6 +324170,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -323997,6 +324331,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -324077,6 +324412,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -324095,6 +324431,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -324168,6 +324505,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -324189,6 +324527,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -324287,6 +324626,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -324315,6 +324655,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -324399,6 +324740,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -324429,6 +324771,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -324575,6 +324918,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -324735,6 +325079,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -324815,6 +325160,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -324833,6 +325179,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -324906,6 +325253,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -324927,6 +325275,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -325031,6 +325380,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -325059,6 +325409,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -325145,6 +325496,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -325175,6 +325527,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -325663,6 +326016,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -325740,6 +326094,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -325826,6 +326181,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -325854,6 +326210,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -325940,6 +326297,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -325968,6 +326326,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -326082,6 +326441,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -326157,6 +326517,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -326243,6 +326604,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -326273,6 +326635,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -326357,6 +326720,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -326387,6 +326751,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -326500,6 +326865,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -326577,6 +326943,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -326663,6 +327030,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -326691,6 +327059,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -326777,6 +327146,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -326805,6 +327175,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -326985,6 +327356,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -327060,6 +327432,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -327146,6 +327519,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -327176,6 +327550,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -327260,6 +327635,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -327290,6 +327666,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -327452,6 +327829,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -327529,6 +327907,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -327615,6 +327994,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -327643,6 +328023,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -327729,6 +328110,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -327757,6 +328139,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -327937,6 +328320,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -328012,6 +328396,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -328098,6 +328483,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -328128,6 +328514,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -328212,6 +328599,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -328242,6 +328630,7 @@ const ProductDesignV3SourceDefinition: z.ZodEffects<z.ZodObject<Omit<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -328675,6 +329064,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -328837,6 +329227,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -328919,6 +329310,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -329008,6 +329400,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -329144,6 +329537,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -329528,6 +329922,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -329690,6 +330085,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -329772,6 +330168,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -329790,6 +330187,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         binding: z.ZodOptional<z.ZodObject<{
             kind: z.ZodLiteral<"control">;
             ref: z.ZodString;
@@ -331008,6 +331406,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }, {
         id: string;
         label: string;
@@ -331146,6 +331545,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }>]>, "many">;
     construction: z.ZodOptional<z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
@@ -331286,6 +331686,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -331448,6 +331849,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -331530,6 +331932,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -331548,6 +331951,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -331623,6 +332027,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -331646,6 +332051,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -331673,6 +332079,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -331750,6 +332157,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -331784,6 +332192,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -331859,6 +332268,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -332007,6 +332417,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -332167,6 +332578,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -332247,6 +332659,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -332265,6 +332678,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -332338,6 +332752,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -332359,6 +332774,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -332457,6 +332873,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -332485,6 +332902,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -332569,6 +332987,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -332599,6 +333018,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -332745,6 +333165,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -332905,6 +333326,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -332985,6 +333407,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -333003,6 +333426,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -333076,6 +333500,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -333097,6 +333522,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -333201,6 +333627,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -333229,6 +333656,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -333315,6 +333743,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -333345,6 +333774,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -333833,6 +334263,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -333910,6 +334341,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -333996,6 +334428,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -334024,6 +334457,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -334110,6 +334544,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -334138,6 +334573,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -334252,6 +334688,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -334327,6 +334764,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -334413,6 +334851,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -334443,6 +334882,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -334527,6 +334967,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -334557,6 +334998,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -334813,6 +335255,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -334975,6 +335418,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -335057,6 +335501,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -335075,6 +335520,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -335150,6 +335596,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -335173,6 +335620,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -335200,6 +335648,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -335277,6 +335726,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -335311,6 +335761,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -335386,6 +335837,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -335534,6 +335986,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -335694,6 +336147,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -335774,6 +336228,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -335792,6 +336247,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -335865,6 +336321,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -335886,6 +336343,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -335984,6 +336442,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -336012,6 +336471,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -336096,6 +336556,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -336126,6 +336587,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -336272,6 +336734,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -336432,6 +336895,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -336512,6 +336976,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -336530,6 +336995,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -336603,6 +337069,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -336624,6 +337091,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -336728,6 +337196,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -336756,6 +337225,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -336842,6 +337312,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -336872,6 +337343,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -337360,6 +337832,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -337437,6 +337910,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -337523,6 +337997,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -337551,6 +338026,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -337637,6 +338113,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -337665,6 +338142,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -337779,6 +338257,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -337854,6 +338333,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -337940,6 +338420,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -337970,6 +338451,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -338054,6 +338536,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -338084,6 +338567,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -338196,6 +338680,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -338273,6 +338758,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -338359,6 +338845,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -338387,6 +338874,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -338473,6 +338961,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -338501,6 +338990,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -338669,6 +339159,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -338744,6 +339235,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -338830,6 +339322,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -338860,6 +339353,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -338944,6 +339438,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -338974,6 +339469,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -339124,6 +339620,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -339201,6 +339698,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -339287,6 +339785,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -339315,6 +339814,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -339401,6 +339901,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -339429,6 +339930,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -339597,6 +340099,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -339672,6 +340175,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -339758,6 +340262,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -339788,6 +340293,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -339872,6 +340378,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -339902,6 +340409,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -340053,6 +340561,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -340130,6 +340639,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -340216,6 +340726,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -340244,6 +340755,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -340330,6 +340842,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -340358,6 +340871,7 @@ export const ProductDesignSourceVariantsSchema: z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -340810,6 +341324,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -340972,6 +341487,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -341054,6 +341570,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -341143,6 +341660,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -341279,6 +341797,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -341663,6 +342182,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -341825,6 +342345,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -341907,6 +342428,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -341925,6 +342447,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         binding: z.ZodOptional<z.ZodObject<{
             kind: z.ZodLiteral<"control">;
             ref: z.ZodString;
@@ -343143,6 +343666,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }, {
         id: string;
         label: string;
@@ -343281,6 +343805,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             controlId?: string | undefined;
         } | undefined;
         standard?: undefined;
+        printRotationDeg?: [number, number, number] | undefined;
     }>]>, "many">;
     construction: z.ZodOptional<z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
@@ -343421,6 +343946,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -343583,6 +344109,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -343665,6 +344192,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -343683,6 +344211,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -343758,6 +344287,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -343781,6 +344311,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -343808,6 +344339,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -343885,6 +344417,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -343919,6 +344452,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -343994,6 +344528,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -344142,6 +344677,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -344302,6 +344838,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -344382,6 +344919,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -344400,6 +344938,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -344473,6 +345012,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -344494,6 +345034,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -344592,6 +345133,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -344620,6 +345162,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -344704,6 +345247,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -344734,6 +345278,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -344880,6 +345425,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -345040,6 +345586,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -345120,6 +345667,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -345138,6 +345686,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -345211,6 +345760,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -345232,6 +345782,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -345336,6 +345887,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -345364,6 +345916,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -345450,6 +346003,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -345480,6 +346034,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -345968,6 +346523,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -346045,6 +346601,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -346131,6 +346688,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -346159,6 +346717,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -346245,6 +346804,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -346273,6 +346833,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -346387,6 +346948,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -346462,6 +347024,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -346548,6 +347111,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -346578,6 +347142,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -346662,6 +347227,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -346692,6 +347258,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -346948,6 +347515,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -347110,6 +347678,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -347192,6 +347761,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -347210,6 +347780,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -347285,6 +347856,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -347308,6 +347880,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         }, "strict", z.ZodTypeAny, {
@@ -347335,6 +347908,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -347412,6 +347986,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -347446,6 +348021,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -347521,6 +348097,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -347669,6 +348246,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -347829,6 +348407,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -347909,6 +348488,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -347927,6 +348507,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -348000,6 +348581,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -348021,6 +348603,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -348119,6 +348702,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -348147,6 +348731,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -348231,6 +348816,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -348261,6 +348847,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -348407,6 +348994,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -348567,6 +349155,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -348647,6 +349236,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -348665,6 +349255,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -348738,6 +349329,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -348759,6 +349351,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>;
             anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             placement: z.ZodObject<{
@@ -348863,6 +349456,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -348891,6 +349485,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -348977,6 +349572,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -349007,6 +349603,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -349495,6 +350092,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -349572,6 +350170,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -349658,6 +350257,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -349686,6 +350286,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -349772,6 +350373,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -349800,6 +350402,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -349914,6 +350517,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -349989,6 +350593,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -350075,6 +350680,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -350105,6 +350711,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -350189,6 +350796,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -350219,6 +350827,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -350331,6 +350940,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -350408,6 +351018,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -350494,6 +351105,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -350522,6 +351134,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -350608,6 +351221,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -350636,6 +351250,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -350804,6 +351419,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -350879,6 +351495,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -350965,6 +351582,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -350995,6 +351613,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -351079,6 +351698,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -351109,6 +351729,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -351259,6 +351880,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -351336,6 +351958,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -351422,6 +352045,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -351450,6 +352074,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -351536,6 +352161,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -351564,6 +352190,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -351732,6 +352359,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -351807,6 +352435,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -351893,6 +352522,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -351923,6 +352553,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 parentId: string;
@@ -352007,6 +352638,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -352037,6 +352669,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     keys?: string[] | undefined;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -352188,6 +352821,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -352265,6 +352899,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -352351,6 +352986,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -352379,6 +353015,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -352465,6 +353102,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -352493,6 +353131,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -352673,6 +353312,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -352750,6 +353390,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -352836,6 +353477,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -352864,6 +353506,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -352950,6 +353593,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -352978,6 +353622,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -353195,6 +353840,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -353295,6 +353941,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -353372,6 +354019,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -353458,6 +354106,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -353486,6 +354135,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 rotation: [number, number, number];
@@ -353572,6 +354222,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -353600,6 +354251,7 @@ export const ProductDesignSourceSchema: z.ZodEffects<z.ZodUnion<[z.ZodObject<{
                     ref: string;
                     controlId?: string | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             };
             placement: {
                 face: "front" | "back";
@@ -354076,6 +354728,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -354238,6 +354891,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -354320,6 +354974,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -354338,6 +354993,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -355556,6 +356212,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -355694,6 +356351,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>, "many">;
         construction: z.ZodOptional<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
@@ -355834,6 +356492,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -355996,6 +356655,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -356078,6 +356738,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -356096,6 +356757,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -356171,6 +356833,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -356194,6 +356857,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             }, "strict", z.ZodTypeAny, {
@@ -356221,6 +356885,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -356298,6 +356963,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -356332,6 +356998,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -356407,6 +357074,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -356555,6 +357223,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -356715,6 +357384,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -356795,6 +357465,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -356813,6 +357484,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -356886,6 +357558,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -356907,6 +357580,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -357005,6 +357679,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -357033,6 +357708,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -357117,6 +357793,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -357147,6 +357824,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -357293,6 +357971,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -357453,6 +358132,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -357533,6 +358213,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -357551,6 +358232,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -357624,6 +358306,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -357645,6 +358328,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -357749,6 +358433,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -357777,6 +358462,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -357863,6 +358549,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -357893,6 +358580,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -358381,6 +359069,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -358458,6 +359147,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -358544,6 +359234,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -358572,6 +359263,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -358658,6 +359350,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -358686,6 +359379,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -358800,6 +359494,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -358875,6 +359570,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -358961,6 +359657,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -358991,6 +359688,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -359075,6 +359773,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -359105,6 +359804,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -359361,6 +360061,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -359438,6 +360139,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -359501,6 +360203,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -359578,6 +360281,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -359664,6 +360368,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -359692,6 +360397,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -359778,6 +360484,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -359806,6 +360513,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -360069,6 +360777,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -360144,6 +360853,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -360209,6 +360919,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -360284,6 +360995,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -360370,6 +361082,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -360400,6 +361113,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -360484,6 +361198,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -360514,6 +361229,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -373244,6 +373960,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -373321,6 +374038,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -373384,6 +374102,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -373461,6 +374180,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -373547,6 +374267,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -373575,6 +374296,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -373661,6 +374383,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -373689,6 +374412,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -374524,6 +375248,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -374599,6 +375324,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -374664,6 +375390,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -374739,6 +375466,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -374825,6 +375553,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -374855,6 +375584,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -374939,6 +375669,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -374969,6 +375700,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -377070,6 +377802,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -377147,6 +377880,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -377210,6 +377944,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -377287,6 +378022,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -377373,6 +378109,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -377401,6 +378138,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -377487,6 +378225,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -377515,6 +378254,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -378350,6 +379090,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -378425,6 +379166,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -378490,6 +379232,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -378565,6 +379308,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -378651,6 +379395,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -378681,6 +379426,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -378765,6 +379511,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -378795,6 +379542,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -380898,6 +381646,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -380975,6 +381724,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -381038,6 +381788,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -381115,6 +381866,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -381201,6 +381953,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -381229,6 +381982,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -381315,6 +382069,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -381343,6 +382098,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -382126,6 +382882,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -382288,6 +383045,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -382370,6 +383128,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -382459,6 +383218,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -382595,6 +383355,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -382979,6 +383740,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -383141,6 +383903,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -383223,6 +383986,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -383241,6 +384005,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -384459,6 +385224,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -384597,6 +385363,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>, "many">;
         construction: z.ZodOptional<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
@@ -384737,6 +385504,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -384899,6 +385667,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -384981,6 +385750,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -384999,6 +385769,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -385074,6 +385845,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -385097,6 +385869,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             }, "strict", z.ZodTypeAny, {
@@ -385124,6 +385897,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -385201,6 +385975,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -385235,6 +386010,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -385310,6 +386086,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -385458,6 +386235,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -385618,6 +386396,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -385698,6 +386477,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -385716,6 +386496,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -385789,6 +386570,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -385810,6 +386592,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -385908,6 +386691,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -385936,6 +386720,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -386020,6 +386805,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -386050,6 +386836,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -386196,6 +386983,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -386356,6 +387144,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -386436,6 +387225,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -386454,6 +387244,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -386527,6 +387318,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -386548,6 +387340,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -386652,6 +387445,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -386680,6 +387474,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -386766,6 +387561,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -386796,6 +387592,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -387284,6 +388081,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -387361,6 +388159,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -387447,6 +388246,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -387475,6 +388275,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -387561,6 +388362,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -387589,6 +388391,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -387703,6 +388506,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -387778,6 +388582,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -387864,6 +388669,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -387894,6 +388700,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -387978,6 +388785,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -388008,6 +388816,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -388264,6 +389073,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -388426,6 +389236,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -388508,6 +389319,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -388526,6 +389338,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -388601,6 +389414,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -388624,6 +389438,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             }, "strict", z.ZodTypeAny, {
@@ -388651,6 +389466,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -388728,6 +389544,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -388762,6 +389579,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -388837,6 +389655,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -388985,6 +389804,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -389145,6 +389965,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -389225,6 +390046,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -389243,6 +390065,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -389316,6 +390139,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -389337,6 +390161,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -389435,6 +390260,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -389463,6 +390289,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -389547,6 +390374,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -389577,6 +390405,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -389723,6 +390552,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -389883,6 +390713,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -389963,6 +390794,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -389981,6 +390813,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -390054,6 +390887,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -390075,6 +390909,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -390179,6 +391014,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -390207,6 +391043,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -390293,6 +391130,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -390323,6 +391161,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -390811,6 +391650,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -390888,6 +391728,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -390974,6 +391815,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -391002,6 +391844,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -391088,6 +391931,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -391116,6 +391960,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -391230,6 +392075,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -391305,6 +392151,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -391391,6 +392238,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -391421,6 +392269,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -391505,6 +392354,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -391535,6 +392385,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -391647,6 +392498,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -391724,6 +392576,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -391810,6 +392663,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -391838,6 +392692,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -391924,6 +392779,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -391952,6 +392808,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -392120,6 +392977,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -392195,6 +393053,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -392281,6 +393140,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -392311,6 +393171,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -392395,6 +393256,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -392425,6 +393287,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -392575,6 +393438,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -392652,6 +393516,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -392738,6 +393603,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -392766,6 +393632,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -392852,6 +393719,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -392880,6 +393748,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -393048,6 +393917,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -393123,6 +393993,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -393209,6 +394080,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -393239,6 +394111,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -393323,6 +394196,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -393353,6 +394227,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -393504,6 +394379,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -393581,6 +394457,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -393667,6 +394544,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -393695,6 +394573,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -393781,6 +394660,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -393809,6 +394689,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -393989,6 +394870,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -394066,6 +394948,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -394152,6 +395035,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -394180,6 +395064,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -394266,6 +395151,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -394294,6 +395180,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -394511,6 +395398,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -394611,6 +395499,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -394688,6 +395577,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -394774,6 +395664,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -394802,6 +395693,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -394888,6 +395780,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -394916,6 +395809,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -395090,6 +395984,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -395167,6 +396062,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -395253,6 +396149,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -395281,6 +396178,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -395367,6 +396265,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -395395,6 +396294,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -395612,6 +396512,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -395712,6 +396613,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -395789,6 +396691,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -395875,6 +396778,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -395903,6 +396807,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -395989,6 +396894,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -396017,6 +396923,7 @@ export const EnclosureCandidateSchema: z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -396474,6 +397381,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -396636,6 +397544,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -396718,6 +397627,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -396807,6 +397717,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -396943,6 +397854,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -397327,6 +398239,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -397489,6 +398402,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -397571,6 +398485,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -397589,6 +398504,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -398807,6 +399723,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -398945,6 +399862,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>, "many">;
             construction: z.ZodOptional<z.ZodObject<{
                 schemaVersion: z.ZodLiteral<1>;
@@ -399085,6 +400003,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -399247,6 +400166,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -399329,6 +400249,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -399347,6 +400268,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -399422,6 +400344,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -399445,6 +400368,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 }, "strict", z.ZodTypeAny, {
@@ -399472,6 +400396,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -399549,6 +400474,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -399583,6 +400509,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -399658,6 +400585,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -399806,6 +400734,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -399966,6 +400895,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -400046,6 +400976,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -400064,6 +400995,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -400137,6 +401069,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -400158,6 +401091,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                     placement: z.ZodObject<{
@@ -400256,6 +401190,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -400284,6 +401219,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -400368,6 +401304,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -400398,6 +401335,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -400544,6 +401482,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -400704,6 +401643,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -400784,6 +401724,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -400802,6 +401743,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -400875,6 +401817,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -400896,6 +401839,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                     placement: z.ZodObject<{
@@ -401000,6 +401944,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -401028,6 +401973,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -401114,6 +402060,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -401144,6 +402091,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -401632,6 +402580,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -401709,6 +402658,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -401795,6 +402745,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -401823,6 +402774,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -401909,6 +402861,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -401937,6 +402890,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -402051,6 +403005,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -402126,6 +403081,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -402212,6 +403168,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -402242,6 +403199,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -402326,6 +403284,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -402356,6 +403315,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -402612,6 +403572,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -402774,6 +403735,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -402856,6 +403818,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -402874,6 +403837,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -402949,6 +403913,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -402972,6 +403937,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 }, "strict", z.ZodTypeAny, {
@@ -402999,6 +403965,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -403076,6 +404043,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -403110,6 +404078,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -403185,6 +404154,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -403333,6 +404303,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -403493,6 +404464,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -403573,6 +404545,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -403591,6 +404564,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -403664,6 +404638,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -403685,6 +404660,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                     placement: z.ZodObject<{
@@ -403783,6 +404759,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -403811,6 +404788,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -403895,6 +404873,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -403925,6 +404904,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -404071,6 +405051,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -404231,6 +405212,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -404311,6 +405293,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -404329,6 +405312,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -404402,6 +405386,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -404423,6 +405408,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                     placement: z.ZodObject<{
@@ -404527,6 +405513,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -404555,6 +405542,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -404641,6 +405629,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -404671,6 +405660,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -405159,6 +406149,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -405236,6 +406227,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -405322,6 +406314,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -405350,6 +406343,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -405436,6 +406430,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -405464,6 +406459,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -405578,6 +406574,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -405653,6 +406650,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -405739,6 +406737,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -405769,6 +406768,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -405853,6 +406853,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -405883,6 +406884,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -405995,6 +406997,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -406072,6 +407075,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -406158,6 +407162,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -406186,6 +407191,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -406272,6 +407278,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -406300,6 +407307,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -406468,6 +407476,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -406543,6 +407552,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -406629,6 +407639,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -406659,6 +407670,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -406743,6 +407755,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -406773,6 +407786,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -406923,6 +407937,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -407000,6 +408015,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -407086,6 +408102,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -407114,6 +408131,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -407200,6 +408218,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -407228,6 +408247,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -407396,6 +408416,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -407471,6 +408492,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -407557,6 +408579,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -407587,6 +408610,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -407671,6 +408695,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -407701,6 +408726,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -407852,6 +408878,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -407929,6 +408956,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -408015,6 +409043,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -408043,6 +409072,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -408129,6 +409159,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -408157,6 +409188,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -408337,6 +409369,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -408414,6 +409447,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -408500,6 +409534,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -408528,6 +409563,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -408614,6 +409650,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -408642,6 +409679,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -408859,6 +409897,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -408959,6 +409998,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -409036,6 +410076,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -409122,6 +410163,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -409150,6 +410192,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -409236,6 +410279,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -409264,6 +410308,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -409438,6 +410483,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -409515,6 +410561,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -409601,6 +410648,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -409629,6 +410677,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -409715,6 +410764,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -409743,6 +410793,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -409960,6 +411011,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -410060,6 +411112,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -410137,6 +411190,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -410223,6 +411277,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -410251,6 +411306,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -410337,6 +411393,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -410365,6 +411422,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -410551,6 +411609,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -410628,6 +411687,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -410714,6 +411774,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -410742,6 +411803,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -410828,6 +411890,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -410856,6 +411919,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -411073,6 +412137,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -411173,6 +412238,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -411250,6 +412316,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -411336,6 +412403,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -411364,6 +412432,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -411450,6 +412519,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -411478,6 +412548,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -411671,6 +412742,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -411748,6 +412820,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -411834,6 +412907,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -411862,6 +412936,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -411948,6 +413023,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -411976,6 +413052,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -412193,6 +413270,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -412293,6 +413371,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -412370,6 +413449,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -412456,6 +413536,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -412484,6 +413565,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -412570,6 +413652,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -412598,6 +413681,7 @@ export const EnclosureCandidatesDocumentSchema: z.ZodEffects<z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -412792,6 +413876,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -412869,6 +413954,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -412955,6 +414041,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -412983,6 +414070,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -413069,6 +414157,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -413097,6 +414186,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -413314,6 +414404,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -413414,6 +414505,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -413491,6 +414583,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -413577,6 +414670,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -413605,6 +414699,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -413691,6 +414786,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -413719,6 +414815,7 @@ export const EnclosureCandidatesDocumentReadSchema: z.ZodType<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -414663,6 +415760,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 materialId: z.ZodString;
                 renderBody: z.ZodDefault<z.ZodBoolean>;
                 marking: z.ZodOptional<z.ZodObject<{
@@ -414825,6 +415923,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -414907,6 +416006,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -414925,6 +416025,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                 explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                 binding: z.ZodOptional<z.ZodObject<{
                     kind: z.ZodLiteral<"control">;
                     ref: z.ZodString;
@@ -416143,6 +417244,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }, {
                 id: string;
                 label: string;
@@ -416281,6 +417383,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             }>]>, "many">;
             construction: z.ZodOptional<z.ZodObject<{
                 schemaVersion: z.ZodLiteral<1>;
@@ -416421,6 +417524,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -416583,6 +417687,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -416665,6 +417770,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -416683,6 +417789,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -416758,6 +417865,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -416781,6 +417889,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 }, "strict", z.ZodTypeAny, {
@@ -416808,6 +417917,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -416885,6 +417995,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -416919,6 +418030,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -416994,6 +418106,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -417142,6 +418255,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -417302,6 +418416,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -417382,6 +418497,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -417400,6 +418516,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -417473,6 +418590,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -417494,6 +418612,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                     placement: z.ZodObject<{
@@ -417592,6 +418711,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -417620,6 +418740,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -417704,6 +418825,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -417734,6 +418856,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -417880,6 +419003,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         materialId: z.ZodString;
                         renderBody: z.ZodDefault<z.ZodBoolean>;
                         marking: z.ZodOptional<z.ZodObject<{
@@ -418040,6 +419164,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -418120,6 +419245,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -418138,6 +419264,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                         binding: z.ZodOptional<z.ZodObject<{
                             kind: z.ZodLiteral<"control">;
                             ref: z.ZodString;
@@ -418211,6 +419338,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }, {
                         id: string;
                         label: string;
@@ -418232,6 +419360,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     }>]>;
                     anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                     placement: z.ZodObject<{
@@ -418336,6 +419465,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -418364,6 +419494,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -418450,6 +419581,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -418480,6 +419612,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -418968,6 +420101,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -419045,6 +420179,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -419131,6 +420266,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -419159,6 +420295,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -419245,6 +420382,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -419273,6 +420411,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -419387,6 +420526,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -419462,6 +420602,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -419548,6 +420689,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -419578,6 +420720,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -419662,6 +420805,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -419692,6 +420836,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -419948,6 +421093,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -420025,6 +421171,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -420088,6 +421235,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -420165,6 +421313,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -420251,6 +421400,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -420279,6 +421429,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -420365,6 +421516,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -420393,6 +421545,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -420656,6 +421809,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -420731,6 +421885,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -420796,6 +421951,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -420871,6 +422027,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -420957,6 +422114,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -420987,6 +422145,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -421071,6 +422230,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -421101,6 +422261,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -433831,6 +434992,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -433908,6 +435070,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -433971,6 +435134,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -434048,6 +435212,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -434134,6 +435299,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -434162,6 +435328,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -434248,6 +435415,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -434276,6 +435444,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -435111,6 +436280,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -435186,6 +436356,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -435251,6 +436422,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -435326,6 +436498,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -435412,6 +436585,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -435442,6 +436616,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -435526,6 +436701,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -435556,6 +436732,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -437657,6 +438834,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -437734,6 +438912,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -437797,6 +438976,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -437874,6 +439054,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -437960,6 +439141,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -437988,6 +439170,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -438074,6 +439257,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -438102,6 +439286,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -438937,6 +440122,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -439012,6 +440198,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -439077,6 +440264,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -439152,6 +440340,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -439238,6 +440427,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -439268,6 +440458,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -439352,6 +440543,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -439382,6 +440574,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -443610,6 +444803,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -443687,6 +444881,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     } | undefined;
                     lengthMm?: number | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 edgeFinish?: {
                     kind: "rounded";
                     segments: number;
@@ -443750,6 +444945,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -443827,6 +445023,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -443913,6 +445110,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -443941,6 +445139,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         rotation: [number, number, number];
@@ -444027,6 +445226,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             } | undefined;
                             lengthMm?: number | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         edgeFinish?: {
                             kind: "rounded";
                             segments: number;
@@ -444055,6 +445255,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             ref: string;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -445189,6 +446390,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     controlId?: string | undefined;
                 } | undefined;
                 standard?: undefined;
+                printRotationDeg?: [number, number, number] | undefined;
             } | {
                 id: string;
                 label: string;
@@ -445264,6 +446466,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     lengthMm?: number | undefined;
                     fastens?: string[] | undefined;
                 } | undefined;
+                printRotationDeg?: [number, number, number] | undefined;
                 renderBody?: boolean | undefined;
                 bevelMm?: number | undefined;
                 edgeFinish?: {
@@ -445329,6 +446532,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     } | {
                         id: string;
                         label: string;
@@ -445404,6 +446608,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -445490,6 +446695,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -445520,6 +446726,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         parentId: string;
@@ -445604,6 +446811,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             lengthMm?: number | undefined;
                             fastens?: string[] | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                         renderBody?: boolean | undefined;
                         bevelMm?: number | undefined;
                         edgeFinish?: {
@@ -445634,6 +446842,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                             keys?: string[] | undefined;
                             controlId?: string | undefined;
                         } | undefined;
+                        printRotationDeg?: [number, number, number] | undefined;
                     };
                     placement: {
                         face: "front" | "back";
@@ -446426,6 +447635,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -446588,6 +447798,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -446670,6 +447881,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -446759,6 +447971,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -446895,6 +448108,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -447279,6 +448493,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -447441,6 +448656,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -447523,6 +448739,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -447541,6 +448758,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -448759,6 +449977,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -448897,6 +450116,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 controlId?: string | undefined;
             } | undefined;
             standard?: undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>, "many">;
         construction: z.ZodOptional<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
@@ -449037,6 +450257,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -449199,6 +450420,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -449281,6 +450503,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -449299,6 +450522,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -449374,6 +450598,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -449397,6 +450622,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             }, "strict", z.ZodTypeAny, {
@@ -449424,6 +450650,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -449501,6 +450728,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -449535,6 +450763,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -449610,6 +450839,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -449758,6 +450988,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -449918,6 +451149,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -449998,6 +451230,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -450016,6 +451249,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -450089,6 +451323,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -450110,6 +451345,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -450208,6 +451444,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -450236,6 +451473,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -450320,6 +451558,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -450350,6 +451589,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -450496,6 +451736,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -450656,6 +451897,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -450736,6 +451978,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -450754,6 +451997,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -450827,6 +452071,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -450848,6 +452093,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -450952,6 +452198,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -450980,6 +452227,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -451066,6 +452314,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -451096,6 +452345,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -451584,6 +452834,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -451661,6 +452912,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -451747,6 +452999,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -451775,6 +453028,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -451861,6 +453115,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -451889,6 +453144,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -452003,6 +453259,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -452078,6 +453335,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -452164,6 +453422,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -452194,6 +453453,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -452278,6 +453538,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -452308,6 +453569,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -452564,6 +453826,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -452726,6 +453989,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -452808,6 +454072,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -452826,6 +454091,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -452901,6 +454167,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -452924,6 +454191,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
             }, "strict", z.ZodTypeAny, {
@@ -452951,6 +454219,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -453028,6 +454297,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -453062,6 +454332,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -453137,6 +454408,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -453285,6 +454557,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -453445,6 +454718,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -453525,6 +454799,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -453543,6 +454818,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -453616,6 +454892,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -453637,6 +454914,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -453735,6 +455013,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -453763,6 +455042,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -453847,6 +455127,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -453877,6 +455158,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -454023,6 +455305,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     materialId: z.ZodString;
                     renderBody: z.ZodDefault<z.ZodBoolean>;
                     marking: z.ZodOptional<z.ZodObject<{
@@ -454183,6 +455466,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -454263,6 +455547,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -454281,6 +455566,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                     positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
                     explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                    printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
                     binding: z.ZodOptional<z.ZodObject<{
                         kind: z.ZodLiteral<"control">;
                         ref: z.ZodString;
@@ -454354,6 +455640,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }, {
                     id: string;
                     label: string;
@@ -454375,6 +455662,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 }>]>;
                 anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
                 placement: z.ZodObject<{
@@ -454479,6 +455767,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -454507,6 +455796,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -454593,6 +455883,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -454623,6 +455914,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -455111,6 +456403,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -455188,6 +456481,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -455274,6 +456568,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -455302,6 +456597,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -455388,6 +456684,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -455416,6 +456713,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -455530,6 +456828,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -455605,6 +456904,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -455691,6 +456991,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -455721,6 +457022,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -455805,6 +457107,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -455835,6 +457138,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -455947,6 +457251,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -456024,6 +457329,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -456110,6 +457416,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -456138,6 +457445,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -456224,6 +457532,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -456252,6 +457561,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -456420,6 +457730,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -456495,6 +457806,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -456581,6 +457893,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -456611,6 +457924,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -456695,6 +458009,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -456725,6 +458040,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -456875,6 +458191,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -456952,6 +458269,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -457038,6 +458356,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -457066,6 +458385,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -457152,6 +458472,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -457180,6 +458501,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -457348,6 +458670,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -457423,6 +458746,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -457509,6 +458833,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -457539,6 +458864,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     parentId: string;
@@ -457623,6 +458949,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         lengthMm?: number | undefined;
                         fastens?: string[] | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     renderBody?: boolean | undefined;
                     bevelMm?: number | undefined;
                     edgeFinish?: {
@@ -457653,6 +458980,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         keys?: string[] | undefined;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -457804,6 +459132,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -457881,6 +459210,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -457967,6 +459297,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -457995,6 +459326,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -458081,6 +459413,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -458109,6 +459442,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -458289,6 +459623,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -458366,6 +459701,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -458452,6 +459788,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -458480,6 +459817,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -458566,6 +459904,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -458594,6 +459933,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -458811,6 +460151,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -458911,6 +460252,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -458988,6 +460330,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -459074,6 +460417,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -459102,6 +460446,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -459188,6 +460533,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -459216,6 +460562,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -459413,6 +460760,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -459490,6 +460838,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -459576,6 +460925,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -459604,6 +460954,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -459690,6 +461041,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -459718,6 +461070,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -459935,6 +461288,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -460035,6 +461389,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -460112,6 +461467,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -460198,6 +461554,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -460226,6 +461583,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -460312,6 +461670,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -460340,6 +461699,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -460539,6 +461899,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -460616,6 +461977,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -460702,6 +462064,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -460730,6 +462093,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -460816,6 +462180,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -460844,6 +462209,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -461061,6 +462427,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -461161,6 +462528,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 } | {
                     id: string;
                     label: string;
@@ -461238,6 +462606,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -461324,6 +462693,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -461352,6 +462722,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     rotation: [number, number, number];
@@ -461438,6 +462809,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         } | undefined;
                         lengthMm?: number | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                     edgeFinish?: {
                         kind: "rounded";
                         segments: number;
@@ -461466,6 +462838,7 @@ export const ProductAssemblyGenerateReqSchema: z.ZodEffects<z.ZodObject<{
                         ref: string;
                         controlId?: string | undefined;
                     } | undefined;
+                    printRotationDeg?: [number, number, number] | undefined;
                 };
                 placement: {
                     face: "front" | "back";
@@ -462353,6 +463726,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -462515,6 +463889,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -462597,6 +463972,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -462615,6 +463991,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -462690,6 +464067,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -462713,6 +464091,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
     }, "strict", z.ZodTypeAny, {
@@ -462740,6 +464119,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -462817,6 +464197,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -462851,6 +464232,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -462926,6 +464308,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -463074,6 +464457,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -463234,6 +464618,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -463314,6 +464699,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -463332,6 +464718,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -463405,6 +464792,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -463426,6 +464814,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         placement: z.ZodObject<{
@@ -463524,6 +464913,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -463552,6 +464942,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -463636,6 +465027,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -463666,6 +465058,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             parentId: string;
@@ -463812,6 +465205,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -463972,6 +465366,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -464052,6 +465447,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -464070,6 +465466,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -464143,6 +465540,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -464164,6 +465562,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         placement: z.ZodObject<{
@@ -464268,6 +465667,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -464296,6 +465696,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -464382,6 +465783,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -464412,6 +465814,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -464877,6 +466280,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -464954,6 +466358,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -465040,6 +466445,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -465068,6 +466474,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -465154,6 +466561,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -465182,6 +466590,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -465287,6 +466696,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -465362,6 +466772,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -465448,6 +466859,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -465478,6 +466890,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             parentId: string;
@@ -465562,6 +466975,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -465592,6 +467006,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -465790,6 +467205,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
         positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         materialId: z.ZodString;
         renderBody: z.ZodDefault<z.ZodBoolean>;
         marking: z.ZodOptional<z.ZodObject<{
@@ -465952,6 +467368,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -466034,6 +467451,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -466122,6 +467540,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -466207,6 +467626,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             lengthMm?: number | undefined;
             fastens?: string[] | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         renderBody?: boolean | undefined;
         bevelMm?: number | undefined;
         edgeFinish?: {
@@ -466357,6 +467777,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -466519,6 +467940,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -466601,6 +468023,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -466619,6 +468042,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -466694,6 +468118,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -466717,6 +468142,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
     }, "strict", z.ZodTypeAny, {
@@ -466744,6 +468170,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -466821,6 +468248,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -466855,6 +468283,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -466930,6 +468359,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -467078,6 +468508,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -467238,6 +468669,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -467318,6 +468750,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -467336,6 +468769,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -467409,6 +468843,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -467430,6 +468865,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         placement: z.ZodObject<{
@@ -467528,6 +468964,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -467556,6 +468993,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -467640,6 +469078,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -467670,6 +469109,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             parentId: string;
@@ -467816,6 +469256,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             materialId: z.ZodString;
             renderBody: z.ZodDefault<z.ZodBoolean>;
             marking: z.ZodOptional<z.ZodObject<{
@@ -467976,6 +469417,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -468056,6 +469498,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -468074,6 +469517,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
             positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             rotation: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
             explodeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            printRotationDeg: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
             binding: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodLiteral<"control">;
                 ref: z.ZodString;
@@ -468147,6 +469591,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }, {
             id: string;
             label: string;
@@ -468168,6 +469613,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         }>]>;
         anchors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
         placement: z.ZodObject<{
@@ -468272,6 +469718,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -468300,6 +469747,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -468386,6 +469834,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -468416,6 +469865,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -469658,6 +471108,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -469735,6 +471186,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -469821,6 +471273,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -469849,6 +471302,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -469935,6 +471389,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -469963,6 +471418,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -470180,6 +471636,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -470255,6 +471712,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -470341,6 +471799,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -470371,6 +471830,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             parentId: string;
@@ -470455,6 +471915,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -470485,6 +471946,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -470684,6 +472146,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -470761,6 +472224,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -470847,6 +472311,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -470875,6 +472340,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -470961,6 +472427,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -470989,6 +472456,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -471206,6 +472674,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -471281,6 +472750,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -471367,6 +472837,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -471397,6 +472868,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             parentId: string;
@@ -471481,6 +472953,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 lengthMm?: number | undefined;
                 fastens?: string[] | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             renderBody?: boolean | undefined;
             bevelMm?: number | undefined;
             edgeFinish?: {
@@ -471511,6 +472984,7 @@ export const StructurePartFileSchema: z.ZodUnion<[z.ZodObject<{
                 keys?: string[] | undefined;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -471806,6 +473280,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -471883,6 +473358,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -471969,6 +473445,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -471997,6 +473474,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -472083,6 +473561,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -472111,6 +473590,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
@@ -472268,6 +473748,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
             } | undefined;
             lengthMm?: number | undefined;
         } | undefined;
+        printRotationDeg?: [number, number, number] | undefined;
         edgeFinish?: {
             kind: "rounded";
             segments: number;
@@ -472303,6 +473784,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         } | {
             id: string;
             label: string;
@@ -472380,6 +473862,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -472466,6 +473949,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -472494,6 +473978,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             rotation: [number, number, number];
@@ -472580,6 +474065,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 } | undefined;
                 lengthMm?: number | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
             edgeFinish?: {
                 kind: "rounded";
                 segments: number;
@@ -472608,6 +474094,7 @@ export const StructurePartFileReadSchema: z.ZodType<{
                 ref: string;
                 controlId?: string | undefined;
             } | undefined;
+            printRotationDeg?: [number, number, number] | undefined;
         };
         placement: {
             face: "front" | "back";
