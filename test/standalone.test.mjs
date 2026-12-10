@@ -116,7 +116,8 @@ test('CLI-066: doctor detects @iterx/builder drift between package.json and load
   assert.equal(pkgOk?.status, 'ok', JSON.stringify(aligned.env.data.checks));
   assert.equal(pkgOk?.pinned, true);
   assert.equal(pkgOk?.sourceKind, 'github');
-  assert.equal(pkgOk?.branch, 'dev');
+  const expectedBranch = declared.includes('#') ? declared.split('#')[1] : null;
+  assert.equal(pkgOk?.branch, expectedBranch);
   assert.doesNotMatch(pkgOk.message, /unpinned/);
   assert.equal(aligned.env.warnings.some((w) => w.code === 'DOCTOR_ITERB_PACKAGE'), false);
 
