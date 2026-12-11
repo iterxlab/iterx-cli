@@ -27,10 +27,9 @@
  * 永不读取 stdin；等待期间只轮询网络。
  */
 import { hostname } from 'node:os';
-import { readFileSync } from 'node:fs';
 import {
   writeCredentials, clearCredentials, maskToken, apiBase, apiUrl, readCredentials,
-  readDeviceLogin, writeDeviceLogin, updateDeviceLoginIf, clearDeviceLogin, clearAuthCheck,
+  readDeviceLogin, writeDeviceLogin, updateDeviceLoginIf, clearDeviceLogin, clearAuthCheck, CLI_VERSION, CLI_USER_AGENT,
 } from '../core/config.mjs';
 
 import { parse } from '../bridge/args.mjs';
@@ -52,8 +51,6 @@ const SESSIONS_PATH = '/api/v2/cli/sessions';
 const REQUEST_TIMEOUT_MS = 10_000;
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM'];
 
-let cliVersion = '0.0.0';
-try { cliVersion = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version; } catch { /* keep default */ }
 
 /** 可中止的等待：signal 一到立即返回，不留定时器拖住进程。 */
 function sleep(ms, signal) {
@@ -72,7 +69,7 @@ async function requestJson(method, path, payload, env, { headers = {}, signal } 
   try {
     const res = await fetch(url, {
       method,
-      headers: { accept: 'application/json', 'user-agent': `iterx-cli/${cliVersion}`, ...(payload !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
+      headers: { accept: 'application/json', 'user-agent': CLI_USER_AGENT, ...(payload !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
       body: payload !== undefined ? JSON.stringify(payload ?? {}) : undefined,
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
@@ -475,7 +472,7 @@ export async function run(ctx) {
   const envToken = (ctx.env.ITERX_TOKEN || '').trim();
   if (envToken) return storeToken(ctx, envToken, Boolean(values.verify));
 
-  const clientName = (typeof values['client-name'] === 'string' && values['client-name'].trim()) || `iterx-cli ${cliVersion} on ${hostname()}`;
+  const clientName = (typeof values['client-name'] === 'string' && values['client-name'].trim()) || `iterx-cli ${CLI_VERSION} on ${hostname()}`;
   const issued = await requestDeviceCode(ctx, clientName.slice(0, 128));
   if (!issued.ok) return issued;
   const pending = { ...issued.data };

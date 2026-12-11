@@ -20,7 +20,7 @@ bin/iterx.mjs ──> src/cli.mjs (main(argv))
  preview/
      │
      ▼
- src/core/         信封 ok()/fail()/warn()、退出码、通用 IO、帮助内容 help.mjs
+ src/core/         信封 ok()/fail()/warn()、退出码、通用 IO、帮助内容 help.mjs、每日心跳 ping.mjs
 ```
 
 依赖只能向下：`core` 不依赖任何人；领域模块只依赖 `core`（与必要的兄弟领域模块，如 toolchain 读 project）；`commands` 组合领域模块与 `bridge`；`mcp` 只经命令注册表调用命令，不直接绕到领域模块。

@@ -97,6 +97,7 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 - 离线（后端不可达或 `ITERX_OFFLINE=1`）：本令牌在**任一**地址上最近一次成功校验（未被吊销的条目）在 7 天内 → 放行并附 `LOGIN_OFFLINE_GRACE` 警告（`lastValidatedAt`、`lastValidatedApiBase`；换了 `ITERX_API_BASE` 且新地址不可达也算）；否则 `LOGIN_CHECK_OFFLINE`（退出码 3，要求联网一次，`data.lastValidatedAt/lastValidatedApiBase` 给出真实的最近一次成功校验，从未成功过为 null）。未来时间的 `validatedAt` 不算数。
 - 写缓存：设备码登录成功、`login --token --verify`、`whoami` 在线成功、关卡在线成功；`logout` 删除缓存。
 - `iterx whoami` 不过关卡：未登录 / 过期 / 被拒返回 ok + `data.loggedIn=false, reason` + `LOGIN_REQUIRED` 警告。`iterx doctor` 的 `login` 检查只看本地缓存，与关卡同一判定（`localLoginStatus()`）：本令牌在任一地址最近一次成功校验在 7 天内为 `ok`（关卡至少会离线放行），未登录 / 过期 / 吊销 / 别的后端 / 凭据损坏 / 超过 7 天未校验为 `fail`（fix `iterx login`）。
+- 每日心跳（`src/core/ping.mjs`）：过了关卡且不是离线宽限时，与命令并行 `GET /api/v2/cli/ping`（Bearer + `User-Agent: iterx-cli/<版本>`，2 s 超时），成功后 24 h、失败后 1 h 内不再发，状态按后端地址分条写 `$ITERX_HOME/ping.json`；命令渲染后等它结束，`data.latest_version` 比本机新且非 `--json` 时 stderr 提示一行。任何失败都不改信封与退出码；`ITERX_NO_PING=1` 或 `ITERX_OFFLINE=1` 不发。发往主后端的所有请求（`/auth/me`、设备码登录、问题上报、心跳）统一带 `CLI_USER_AGENT`（`core/config.mjs`）。
 - 云端元件库需要登录：`/api/v1/catalog-cloud/release` 被拒（401/403）报 `PARTS_LOGIN_REQUIRED`，auto 源回退离线目录。
 - MCP：所有工具都出现在 `tools/list`（会话中途登录也能用），每项带 `_meta["iterx/tier"]`（`public`/`account`）；非 public 工具未登录调用返回 `LOGIN_REQUIRED` 工具错误，关卡警告并入工具结果的 `warnings`。工具参数投影：用户值（query、id、dir、topic）放在 `--` 之后作位置参数，选项值写成 `--opt=value`，`"-5V regulator"` 这类值不会被当成 flag。
 

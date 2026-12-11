@@ -39,3 +39,7 @@ Only the latest minor release line of `@iterx/cli` published on npm receives sec
      4. 3 consecutive failures on the same CLI/MCP tool within a process.
    - Project source code, netlists, and local files are **not** uploaded. Failed reports are queued locally in `$ITERX_HOME/feedback-queue.json` (up to 50 entries) and retried on later runs or `iterx mcp` startup.
    - **How to disable (opt out):** set environment variable `ITERX_AUTO_FEEDBACK=0`, or write `{"autoFeedback": false}` in `$ITERX_HOME/config.json`.
+6. **Daily Ping (Default On / Opt-Out) / 每日心跳（默认开启，可关闭）**
+   - While signed in, `src/core/ping.mjs` sends at most one `GET https://api.iterx.ai/api/v2/cli/ping` per day (Bearer token + `User-Agent: iterx-cli/<version>`, no request body, no project data), in parallel with the command, with a 2 s timeout; failures are silent. The backend records the session's last-used time and CLI version and returns the latest CLI version, which may print a one-line upgrade notice on stderr (never with `--json`). The last success is stored in `$ITERX_HOME/ping.json`.
+   - Every request `iterx` sends to the IterxAI main backend carries the same `iterx-cli/<version>` User-Agent; those requests also update the session's last-used time.
+   - **How to disable (opt out):** set `ITERX_NO_PING=1` (`ITERX_OFFLINE=1` also suppresses it).

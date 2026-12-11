@@ -9,6 +9,7 @@
  * - 登录校验缓存：~/.iterx/auth-check.json（0600），按后端地址分条记录 token 摘要最近一次在线校验的结果（登录关卡用，见 core/capabilities.mjs）；
  *   读与 updateAuthCheck 的读-改-写都在 auth-check.json.lock 内，并发的 iterx 进程不会互相覆盖条目；读错误/锁超时原样抛出，绝不当作空缓存。
  * - ITERX_API_BASE：后端地址，默认生产 https://api.iterx.ai（真实路由挂在 /api 下；可通过该环境变量覆盖为自定义或本地测试后端）。
+ * - CLI_VERSION / CLI_USER_AGENT（`iterx-cli/<版本>`）：发往 IterxAI 主后端的每个请求都带这个 User-Agent，后台据此统计 CLI 当前版本。
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +17,11 @@ import { readFileSync, mkdirSync, chmodSync, rmSync, existsSync } from 'node:fs'
 import { writeAtomic, withLockSync, readRetry } from './fsx.mjs';
 
 export const DEFAULT_API_BASE = 'https://api.iterx.ai';
+
+let version = '0.0.0';
+try { version = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version; } catch { /* keep default */ }
+export const CLI_VERSION = version;
+export const CLI_USER_AGENT = `iterx-cli/${CLI_VERSION}`;
 
 /** @param {Record<string,string|undefined>} [env] */
 export function iterxHome(env = process.env) {

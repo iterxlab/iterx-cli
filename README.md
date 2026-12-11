@@ -207,6 +207,7 @@ iterx 是给 AI agent 调用的工具：由你自己的 AI（Codex、Claude Code
 - **未登录时**，除 `help`/`--version`/`login`/`logout`/`whoami`/`doctor`（MCP：`get_help`/`whoami`/`doctor`）外的命令都返回 `LOGIN_REQUIRED`（退出码 3，`fix: iterx login`）。agent 遇到它会请你在终端运行 `iterx login`。
 - **离线**：登录每 12 小时联网复核一次；断网时最近一次成功复核后 7 天内照常可用（`LOGIN_OFFLINE_GRACE` 警告），超过返回 `LOGIN_CHECK_OFFLINE`，联网一次即可。令牌被服务端吊销后立即失效，需重新登录。
 - **令牌只发给签发它的后端**：切换 `ITERX_API_BASE` 后，存下的登录视为「本后端未登录」（`reason: other_backend`），请对当前后端重新 `iterx login`；凭据文件损坏时报 `credentials_corrupt` 而不是静默登出。
+- **每日心跳（默认开启，可关闭）**：已登录时，需要登录的命令每天最多一次并行访问 `GET {ITERX_API_BASE}/api/v2/cli/ping`（带你的令牌与 `iterx-cli/<版本>` User-Agent），让 IterxAI 后台知道这个 CLI 还在用、用的是哪个版本，并拿回最新版本号；有新版本时命令结束后在 stderr 提示一行（`--json` 不提示）。超时 2 秒，失败静默、不影响命令；上次成功时间记在 `$ITERX_HOME/ping.json`（失败 1 小时后才重试）。设 `ITERX_NO_PING=1` 关闭（`ITERX_OFFLINE=1` 也不发）。说明：发往主后端的请求（登录复核、问题上报等）本身也带同一 User-Agent，后台据此记录会话最近使用时间，关闭心跳不影响这些请求。
 - `iterx whoami` 查看当前账号；`iterx doctor` 的 `login` 一项未登录为 fail。
 - **这是产品策略，不是许可证条款。** Apache-2.0 允许 fork 后删掉 `requireLogin()` 这道本地检查，我们接受这一点；服务端需要账号的接口（云端元件库签发、社区发布）照旧校验令牌，删掉本地检查也拿不到这些服务。
 
@@ -228,6 +229,7 @@ iterx logout                      # 服务端撤销本 CLI 会话并删除本地
 | 编译 / 仿真 / 烧录 | 全部在本地经开源 `@iterx/builder`（Apache-2.0）执行（`build --local`、`sim run --local`、`flash --local`） | 厂商公开的板卡工具链/库与仿真引擎按需下载至 `$ITERB_HOME` |
 | 工作区校验 / 事务写入 / 成板 / 3D 装配 / 预览 | 桌面端在线时经本机回环桥接执行；离线仅 `render` 与 `deliver check --offline` 不依赖宿主 | 桌面端未运行时按需从 npm 下载并本地运行闭源 `@iterx/runtime`（`UNLICENSED` 无窗口桌面宿主） |
 | 产品缺口自动上报（默认开启，可关闭） | 失败时暂存 `$ITERX_HOME/feedback-queue.json`（最多 50 条） | 登录态命中 4 类信号时异步上报至 `api.iterx.ai/api/v2/agent/issue-reports`（不上传源码/网表）；设 `ITERX_AUTO_FEEDBACK=0` 或 `$ITERX_HOME/config.json` `{"autoFeedback": false}` 关闭 |
+| 每日心跳（默认开启，可关闭） | 上次成功时间与最新版本号记在 `$ITERX_HOME/ping.json` | 已登录时每天最多一次 `GET api.iterx.ai/api/v2/cli/ping`（只带令牌与 `iterx-cli/<版本>`，不带任何项目内容），超时 2 秒、失败静默；设 `ITERX_NO_PING=1` 关闭 |
 
 源码、固件与项目文件始终留在你的磁盘上（除非你显式执行 `iterx publish` 发布到社区）；云端用于账号登录、官方签名元件库下载、社区发布以及默认开启（可关闭）的 4 类匿名化产品缺口/报错自动上报，**不调用任何 AI**。
 

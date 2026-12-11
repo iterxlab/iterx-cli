@@ -8,7 +8,7 @@
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { apiUrl, iterxHome, resolveToken } from '../core/config.mjs';
+import { apiUrl, iterxHome, resolveToken, CLI_USER_AGENT } from '../core/config.mjs';
 import { writeAtomic, withLockSync } from '../core/fsx.mjs';
 
 export const CATEGORIES = Object.freeze(['missing_part', 'data_error', 'sim_bug', 'tool_failure', 'ux_friction', 'capability_gap', 'other']);
@@ -89,7 +89,7 @@ async function post(env, token, body, fetchImpl) {
   try {
     res = await fetchImpl(apiUrl(REPORT_PATH, env), {
       method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json', 'user-agent': CLI_USER_AGENT },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });

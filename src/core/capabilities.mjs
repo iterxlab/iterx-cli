@@ -13,7 +13,7 @@
  * 失败统一 LOGIN_REQUIRED（退出码 3，fix `iterx login`）。
  */
 import { hash as cryptoHash } from 'node:crypto';
-import { resolveToken, apiBase, apiUrl, readAuthCheck, updateAuthCheck, authCheckPath, iterxHome } from './config.mjs';
+import { resolveToken, apiBase, apiUrl, readAuthCheck, updateAuthCheck, authCheckPath, iterxHome, CLI_USER_AGENT } from './config.mjs';
 import { ok, fail, EXIT } from './output.mjs';
 
 /** MCP tools/list 的 `_meta["iterx/tier"]`：public 未登录可调，account 需登录。 */
@@ -102,7 +102,7 @@ export async function fetchMe(token, env = process.env, timeoutMs = 8000) {
     const url = apiUrl(path, env);
     let res;
     try {
-      res = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+      res = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': CLI_USER_AGENT }, signal: AbortSignal.timeout(timeoutMs) });
     } catch (e) {
       return fail('NETWORK_ERROR', `cannot reach ${url}: ${e?.cause?.code ?? e?.message}`, { fix: 'check network or set ITERX_API_BASE; use `iterx whoami --offline` to inspect the local token', exit: EXIT.ENV });
     }
