@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 1a7438214af085bd0ca692c1cb721f42178647991c62473836a4e2a0ca221e54.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 3ba87de5819e46e59df15f5c4dcd03d42e9d3494f210b20c0196a290681dee50.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -84,9 +84,12 @@ export const LEGACY_SKU_VERSION: "3.0.0";
  * 24：从正式分级投影两项就绪，移除旧外观评级；
  * 25：透传引脚物理朝向 direction、针组 form/side 及商品/型号级 pin_directions 汇总；
  * 26：增加裸孔与三维包络高度交叉异常提示 pin_mounting_warnings。
+ * 27：商品行保留 sub_ghz 实际工作频率和 YR2166 固定输入量程，避免按型号默认选款仿真。
+ * 28：商品行同时检查本商品与所属型号的状态，旧货号留待同型号合并跳转。
+ * 29：只按明确的表头选款保留板载互感器量程、电流倍率与双量程寄存器身份。
  * 投影内容改变时加一，客户端据此在元件包未变时也重新导入。
  */
-export const CATALOG_V5_PROJECTION_REV: 26;
+export const CATALOG_V5_PROJECTION_REV: 29;
 export type V5AssetPurpose = 'image' | 'doc';
 export interface LegacyProjectionOptions {
     /**
@@ -18792,7 +18795,7 @@ export function catalogRowRecommendation(raw: Record<string, unknown>): {
     level_3v3?: "caution" | "five_volt_only" | undefined;
     replaced_by?: string[] | undefined;
     tier: import("cli-core:shared/catalog/recommended-parts").RecommendationTier;
-    category: "input" | "led" | "display" | "power" | "gps" | "rtc" | "imu" | "motor_driver" | "pressure" | "co2" | "light" | "distance" | "presence" | "heart_rate" | "current" | "weight" | "servo" | "soil" | "stepper" | "audio" | "storage" | "controller" | "wireless" | "temp_humidity" | "air_quality" | "switching";
+    category: "input" | "led" | "display" | "power" | "gps" | "rtc" | "imu" | "motor_driver" | "pressure" | "co2" | "light" | "distance" | "presence" | "heart_rate" | "current" | "weight" | "servo" | "soil" | "stepper" | "audio" | "controller" | "storage" | "wireless" | "temp_humidity" | "air_quality" | "switching";
     reason: string;
 };
 }
@@ -19165,7 +19168,7 @@ export function recommendationSummaryForRow(entry: RecommendedPart | null): {
     level_3v3?: "caution" | "five_volt_only" | undefined;
     replaced_by?: string[] | undefined;
     tier: RecommendationTier;
-    category: "input" | "led" | "display" | "power" | "gps" | "rtc" | "imu" | "motor_driver" | "pressure" | "co2" | "light" | "distance" | "presence" | "heart_rate" | "current" | "weight" | "servo" | "soil" | "stepper" | "audio" | "storage" | "controller" | "wireless" | "temp_humidity" | "air_quality" | "switching";
+    category: "input" | "led" | "display" | "power" | "gps" | "rtc" | "imu" | "motor_driver" | "pressure" | "co2" | "light" | "distance" | "presence" | "heart_rate" | "current" | "weight" | "servo" | "soil" | "stepper" | "audio" | "controller" | "storage" | "wireless" | "temp_humidity" | "air_quality" | "switching";
     reason: string;
 };
 /**
@@ -19182,7 +19185,7 @@ export function recommendedPartsSummary(): {
 };
 /** 单个类别的完整条目（含理由、接口、3.3V 做法、库与元件库状态），供按需读取。 */
 export function recommendedPartsCategoryDetail(category: string): {
-    category: "input" | "led" | "display" | "power" | "gps" | "rtc" | "imu" | "motor_driver" | "pressure" | "co2" | "light" | "distance" | "presence" | "heart_rate" | "current" | "weight" | "servo" | "soil" | "stepper" | "audio" | "storage" | "controller" | "wireless" | "temp_humidity" | "air_quality" | "switching";
+    category: "input" | "led" | "display" | "power" | "gps" | "rtc" | "imu" | "motor_driver" | "pressure" | "co2" | "light" | "distance" | "presence" | "heart_rate" | "current" | "weight" | "servo" | "soil" | "stepper" | "audio" | "controller" | "storage" | "wireless" | "temp_humidity" | "air_quality" | "switching";
     label: "GPS" | "气压" | "CO2" | "光照" | "声音" | "土壤湿度" | "舵机" | "显示" | "主控" | "存储" | "称重" | "电源" | "人体感应" | "输入" | "步进驱动" | "实时时钟" | "温湿度/温度" | "姿态/IMU" | "距离/测距" | "空气质量/气体" | "心率/血氧" | "电流/功率" | "直流电机驱动" | "开关/继电器" | "可寻址灯" | "无线外挂";
     parts: {
         replaced_by?: string[];
@@ -58794,7 +58797,7 @@ export const BoardTraceSchema: z.ZodEffects<z.ZodObject<{
     networkId?: string | undefined;
     layerJump?: boolean | undefined;
     layerJumpId?: string | undefined;
-    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
     unresolved?: boolean | undefined;
     unresolvedReason?: string | undefined;
 }, {
@@ -58810,7 +58813,7 @@ export const BoardTraceSchema: z.ZodEffects<z.ZodObject<{
     locked?: boolean | undefined;
     layerJump?: boolean | undefined;
     layerJumpId?: string | undefined;
-    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
     unresolved?: boolean | undefined;
     unresolvedReason?: string | undefined;
 }>, {
@@ -58826,7 +58829,7 @@ export const BoardTraceSchema: z.ZodEffects<z.ZodObject<{
     networkId?: string | undefined;
     layerJump?: boolean | undefined;
     layerJumpId?: string | undefined;
-    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
     unresolved?: boolean | undefined;
     unresolvedReason?: string | undefined;
 }, {
@@ -58842,7 +58845,7 @@ export const BoardTraceSchema: z.ZodEffects<z.ZodObject<{
     locked?: boolean | undefined;
     layerJump?: boolean | undefined;
     layerJumpId?: string | undefined;
-    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
     unresolved?: boolean | undefined;
     unresolvedReason?: string | undefined;
 }>;
@@ -62528,7 +62531,7 @@ const BoardObjectSchema: z.ZodObject<{
         networkId?: string | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }, {
@@ -62544,7 +62547,7 @@ const BoardObjectSchema: z.ZodObject<{
         locked?: boolean | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }>, {
@@ -62560,7 +62563,7 @@ const BoardObjectSchema: z.ZodObject<{
         networkId?: string | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }, {
@@ -62576,7 +62579,7 @@ const BoardObjectSchema: z.ZodObject<{
         locked?: boolean | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }>, "many">>;
@@ -63236,7 +63239,7 @@ const BoardObjectSchema: z.ZodObject<{
         networkId?: string | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }[];
@@ -64974,7 +64977,7 @@ const BoardObjectSchema: z.ZodObject<{
         locked?: boolean | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }[] | undefined;
@@ -68316,7 +68319,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         networkId?: string | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }, {
@@ -68332,7 +68335,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         locked?: boolean | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }>, {
@@ -68348,7 +68351,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         networkId?: string | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }, {
@@ -68364,7 +68367,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         locked?: boolean | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }>, "many">>;
@@ -69024,7 +69027,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         networkId?: string | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }[];
@@ -70762,7 +70765,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         locked?: boolean | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }[] | undefined;
@@ -71186,7 +71189,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         networkId?: string | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }[];
@@ -72924,7 +72927,7 @@ export const BoardSchema: z.ZodEffects<z.ZodObject<{
         locked?: boolean | undefined;
         layerJump?: boolean | undefined;
         layerJumpId?: string | undefined;
-        layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+        layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
         unresolved?: boolean | undefined;
         unresolvedReason?: string | undefined;
     }[] | undefined;
@@ -168845,13 +168848,11 @@ export function hydrateNetlistFromSelection(selection: SelectionProjectionSource
 export function netlistForPersistence(selection: SelectionProjectionSource | null, netlist: BoardNetlist): BoardNetlist;
 export function netlistHasPersistedProjectPart(netlist: BoardNetlist): boolean;
 /**
- * 落盘网表的 part_model 只保留产品态字段；外设模型身份、有效电平和模型参数的目录声明
- * 从项目采用的 选型/<Part>/part.json 快照补回（只读、只在内存，网表已有的字段不覆盖，项目虚拟件不参与）。
- * 网表整段缺 part_model（旧版 iterx CLI 落盘，CLI-030）时快照的 part_model 整段补回：2026-11-24 由 CLI 私有回填
- * （iterb-sim hydrateMissingNetlistPartModels）收进这里，桌面与 CLI 对同一份旧网表得到同一电路。
- * 主进程运行网表与渲染端仿真网表共用本函数，读取器都只读项目采用快照，两端的外设模型判定因此同源。
+ * 桌面与 CLI 只从选型/<Part>/part.json 补回运行时仿真事实，保留旧网表已有字段，跳过项目虚拟件。
+ * 同一芯片可在整板上承担不同职责。保留型号和板级协议，防止重开项目时仅凭芯片名误配外设。
+ * netlistForPersistence 落盘时剥离整个 part_model。
  */
-export const ADOPTED_SIMULATION_IDENTITY_KEYS: readonly ["chip", "chips", "active", "active_level", "simulation_models", "technical_specs", "display_panel"];
+export const ADOPTED_SIMULATION_IDENTITY_KEYS: readonly ["id", "protocol", "chip", "chips", "active", "active_level", "simulation_models", "technical_specs", "display_panel"];
 export function hydrateNetlistAdoptedIdentity(netlist: BoardNetlist, readAdoptedPart: (reference: string) => Promise<unknown>): Promise<BoardNetlist>;
 export {};
 }
@@ -297215,7 +297216,6 @@ export const BoundParametricModelSchema: z.ZodObject<{
     originZ: number;
     lengthMm?: number | undefined;
     rotationDeg?: [number, number, number] | undefined;
-    offsetMm?: [number, number, number] | undefined;
     terminals?: {
         id: string;
         contacts: {
@@ -297231,6 +297231,7 @@ export const BoundParametricModelSchema: z.ZodObject<{
         label?: string | undefined;
         strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
     }[] | undefined;
+    offsetMm?: [number, number, number] | undefined;
 }, {
     shape: "pin" | "hinge" | "washer" | "heatsink" | "socket-head-screw" | "button-head-screw" | "cylinder-head-screw" | "countersunk-screw" | "hex-head-screw" | "set-screw" | "hex-standoff" | "round-standoff" | "t-slot-extrusion" | "flange-head-screw" | "square-head-screw" | "flange-square-screw" | "thumb-screw" | "shoulder-screw" | "carriage-bolt" | "raised-countersunk-screw" | "i-profile" | "c-profile" | "z-profile" | "l-profile" | "rectangular-tube" | "round-tube" | "threaded-rod" | "headed-pin" | "shaft-key" | "split-pin" | "t-slot-bolt" | "male-female-hex-standoff" | "blind-rivet" | "rivet-nut" | "nail" | "linear-rail" | "pneumatic-cylinder" | "din-rail" | "coil-spring" | "strut-channel" | "gear-rack" | "bearing" | "hex-nut" | "square-nut" | "heat-insert" | "corner-bracket" | "flange-nut" | "wing-nut" | "cap-nut" | "thin-cap-nut" | "flanged-insert" | "press-nut" | "t-slot-nut" | "inner-corner-bracket" | "flanged-tube" | "retaining-ring" | "e-clip" | "hex-key" | "o-ring" | "spring-washer" | "knurled-nut" | "eye-bolt" | "tap" | "round-die" | "flanged-bearing" | "bearing-block" | "rod-end-bearing" | "timing-pulley" | "spur-gear" | "shaft-coupling" | "shaft-collar" | "woodruff-key" | "rotary-motor" | "servo-motor" | "axial-fan" | "pipe-flange" | "pipe-fitting" | "pressure-gauge" | "oil-seal" | "panel-mount" | "industrial-module" | "battery-cell" | "vibration-mount" | "pull-handle" | "toggle-clamp" | "caster" | "magnet" | "rigging-loop" | "valve-body" | "pipe-clamp" | "sensor-barrel" | "suction-cup" | "optical-mount" | "prismatic-cell" | "busbar-insulator" | "heavy-connector" | "drawer-slide" | "v-pulley" | "universal-joint" | "handwheel";
     family: string;
@@ -297240,7 +297241,6 @@ export const BoundParametricModelSchema: z.ZodObject<{
     originZ: number;
     lengthMm?: number | undefined;
     rotationDeg?: [number, number, number] | undefined;
-    offsetMm?: [number, number, number] | undefined;
     terminals?: {
         id: string;
         contacts: {
@@ -297256,6 +297256,7 @@ export const BoundParametricModelSchema: z.ZodObject<{
         label?: string | undefined;
         strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
     }[] | undefined;
+    offsetMm?: [number, number, number] | undefined;
 }>;
 export type BoundParametricModel = z.infer<typeof BoundParametricModelSchema>;
 /** 模块尺寸逐轴来源：profile 实测、footprint 板框+envelope 高度、项目 Part 声明板体、名义占位。 */
@@ -298056,7 +298057,6 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
         originZ: number;
         lengthMm?: number | undefined;
         rotationDeg?: [number, number, number] | undefined;
-        offsetMm?: [number, number, number] | undefined;
         terminals?: {
             id: string;
             contacts: {
@@ -298072,6 +298072,7 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             label?: string | undefined;
             strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
         }[] | undefined;
+        offsetMm?: [number, number, number] | undefined;
     }, {
         shape: "pin" | "hinge" | "washer" | "heatsink" | "socket-head-screw" | "button-head-screw" | "cylinder-head-screw" | "countersunk-screw" | "hex-head-screw" | "set-screw" | "hex-standoff" | "round-standoff" | "t-slot-extrusion" | "flange-head-screw" | "square-head-screw" | "flange-square-screw" | "thumb-screw" | "shoulder-screw" | "carriage-bolt" | "raised-countersunk-screw" | "i-profile" | "c-profile" | "z-profile" | "l-profile" | "rectangular-tube" | "round-tube" | "threaded-rod" | "headed-pin" | "shaft-key" | "split-pin" | "t-slot-bolt" | "male-female-hex-standoff" | "blind-rivet" | "rivet-nut" | "nail" | "linear-rail" | "pneumatic-cylinder" | "din-rail" | "coil-spring" | "strut-channel" | "gear-rack" | "bearing" | "hex-nut" | "square-nut" | "heat-insert" | "corner-bracket" | "flange-nut" | "wing-nut" | "cap-nut" | "thin-cap-nut" | "flanged-insert" | "press-nut" | "t-slot-nut" | "inner-corner-bracket" | "flanged-tube" | "retaining-ring" | "e-clip" | "hex-key" | "o-ring" | "spring-washer" | "knurled-nut" | "eye-bolt" | "tap" | "round-die" | "flanged-bearing" | "bearing-block" | "rod-end-bearing" | "timing-pulley" | "spur-gear" | "shaft-coupling" | "shaft-collar" | "woodruff-key" | "rotary-motor" | "servo-motor" | "axial-fan" | "pipe-flange" | "pipe-fitting" | "pressure-gauge" | "oil-seal" | "panel-mount" | "industrial-module" | "battery-cell" | "vibration-mount" | "pull-handle" | "toggle-clamp" | "caster" | "magnet" | "rigging-loop" | "valve-body" | "pipe-clamp" | "sensor-barrel" | "suction-cup" | "optical-mount" | "prismatic-cell" | "busbar-insulator" | "heavy-connector" | "drawer-slide" | "v-pulley" | "universal-joint" | "handwheel";
         family: string;
@@ -298081,7 +298082,6 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
         originZ: number;
         lengthMm?: number | undefined;
         rotationDeg?: [number, number, number] | undefined;
-        offsetMm?: [number, number, number] | undefined;
         terminals?: {
             id: string;
             contacts: {
@@ -298097,6 +298097,7 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             label?: string | undefined;
             strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
         }[] | undefined;
+        offsetMm?: [number, number, number] | undefined;
     }>>;
     envelopes: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -298282,8 +298283,6 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
         wireColor?: string | undefined;
         wireRadiusMm?: number | undefined;
     }[] | undefined;
-    catalogId?: string | undefined;
-    skuId?: string | undefined;
     profile?: {
         sha256: string;
         pins: Record<string, [number, number, number]>;
@@ -298340,6 +298339,8 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             matched: number;
         } | undefined;
     } | undefined;
+    catalogId?: string | undefined;
+    skuId?: string | undefined;
     modelSha256?: string | undefined;
     outlineMm?: [number, number][] | undefined;
     geometryTrust?: {
@@ -298363,7 +298364,6 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
         originZ: number;
         lengthMm?: number | undefined;
         rotationDeg?: [number, number, number] | undefined;
-        offsetMm?: [number, number, number] | undefined;
         terminals?: {
             id: string;
             contacts: {
@@ -298379,6 +298379,7 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             label?: string | undefined;
             strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
         }[] | undefined;
+        offsetMm?: [number, number, number] | undefined;
     } | undefined;
     envelopes?: {
         id: string;
@@ -298443,8 +298444,6 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
         wireRadiusMm?: number | undefined;
     }[] | undefined;
     diagnostics?: string[] | undefined;
-    catalogId?: string | undefined;
-    skuId?: string | undefined;
     profile?: {
         sha256: string;
         originMm: [number, number, number];
@@ -298501,6 +298500,8 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             matched: number;
         } | undefined;
     } | undefined;
+    catalogId?: string | undefined;
+    skuId?: string | undefined;
     modelSha256?: string | undefined;
     outlineMm?: [number, number][] | undefined;
     sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -298525,7 +298526,6 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
         originZ: number;
         lengthMm?: number | undefined;
         rotationDeg?: [number, number, number] | undefined;
-        offsetMm?: [number, number, number] | undefined;
         terminals?: {
             id: string;
             contacts: {
@@ -298541,6 +298541,7 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
             label?: string | undefined;
             strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
         }[] | undefined;
+        offsetMm?: [number, number, number] | undefined;
     } | undefined;
     envelopes?: {
         id: string;
@@ -366010,7 +366011,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }, {
@@ -366026,7 +366027,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 locked?: boolean | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }>, {
@@ -366042,7 +366043,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }, {
@@ -366058,7 +366059,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 locked?: boolean | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }>, "many">>;
@@ -366705,7 +366706,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[];
@@ -368443,7 +368444,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 locked?: boolean | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[] | undefined;
@@ -368867,7 +368868,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[];
@@ -370605,7 +370606,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 locked?: boolean | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[] | undefined;
@@ -371034,7 +371035,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[];
@@ -372778,7 +372779,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 locked?: boolean | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[] | undefined;
@@ -373239,7 +373240,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -373255,6 +373255,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         }, {
             shape: "pin" | "hinge" | "washer" | "heatsink" | "socket-head-screw" | "button-head-screw" | "cylinder-head-screw" | "countersunk-screw" | "hex-head-screw" | "set-screw" | "hex-standoff" | "round-standoff" | "t-slot-extrusion" | "flange-head-screw" | "square-head-screw" | "flange-square-screw" | "thumb-screw" | "shoulder-screw" | "carriage-bolt" | "raised-countersunk-screw" | "i-profile" | "c-profile" | "z-profile" | "l-profile" | "rectangular-tube" | "round-tube" | "threaded-rod" | "headed-pin" | "shaft-key" | "split-pin" | "t-slot-bolt" | "male-female-hex-standoff" | "blind-rivet" | "rivet-nut" | "nail" | "linear-rail" | "pneumatic-cylinder" | "din-rail" | "coil-spring" | "strut-channel" | "gear-rack" | "bearing" | "hex-nut" | "square-nut" | "heat-insert" | "corner-bracket" | "flange-nut" | "wing-nut" | "cap-nut" | "thin-cap-nut" | "flanged-insert" | "press-nut" | "t-slot-nut" | "inner-corner-bracket" | "flanged-tube" | "retaining-ring" | "e-clip" | "hex-key" | "o-ring" | "spring-washer" | "knurled-nut" | "eye-bolt" | "tap" | "round-die" | "flanged-bearing" | "bearing-block" | "rod-end-bearing" | "timing-pulley" | "spur-gear" | "shaft-coupling" | "shaft-collar" | "woodruff-key" | "rotary-motor" | "servo-motor" | "axial-fan" | "pipe-flange" | "pipe-fitting" | "pressure-gauge" | "oil-seal" | "panel-mount" | "industrial-module" | "battery-cell" | "vibration-mount" | "pull-handle" | "toggle-clamp" | "caster" | "magnet" | "rigging-loop" | "valve-body" | "pipe-clamp" | "sensor-barrel" | "suction-cup" | "optical-mount" | "prismatic-cell" | "busbar-insulator" | "heavy-connector" | "drawer-slide" | "v-pulley" | "universal-joint" | "handwheel";
             family: string;
@@ -373264,7 +373265,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -373280,6 +373280,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         }>>;
         envelopes: z.ZodOptional<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -373465,8 +373466,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             wireColor?: string | undefined;
             wireRadiusMm?: number | undefined;
         }[] | undefined;
-        catalogId?: string | undefined;
-        skuId?: string | undefined;
         profile?: {
             sha256: string;
             pins: Record<string, [number, number, number]>;
@@ -373523,6 +373522,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 matched: number;
             } | undefined;
         } | undefined;
+        catalogId?: string | undefined;
+        skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
         geometryTrust?: {
@@ -373546,7 +373547,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -373562,6 +373562,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         } | undefined;
         envelopes?: {
             id: string;
@@ -373626,8 +373627,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             wireRadiusMm?: number | undefined;
         }[] | undefined;
         diagnostics?: string[] | undefined;
-        catalogId?: string | undefined;
-        skuId?: string | undefined;
         profile?: {
             sha256: string;
             originMm: [number, number, number];
@@ -373684,6 +373683,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 matched: number;
             } | undefined;
         } | undefined;
+        catalogId?: string | undefined;
+        skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
         sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -373708,7 +373709,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -373724,6 +373724,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         } | undefined;
         envelopes?: {
             id: string;
@@ -373794,8 +373795,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             wireColor?: string | undefined;
             wireRadiusMm?: number | undefined;
         }[] | undefined;
-        catalogId?: string | undefined;
-        skuId?: string | undefined;
         profile?: {
             sha256: string;
             pins: Record<string, [number, number, number]>;
@@ -373852,6 +373851,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 matched: number;
             } | undefined;
         } | undefined;
+        catalogId?: string | undefined;
+        skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
         geometryTrust?: {
@@ -373875,7 +373876,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -373891,6 +373891,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         } | undefined;
         envelopes?: {
             id: string;
@@ -374299,7 +374300,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[];
@@ -376417,8 +376418,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             wireRadiusMm?: number | undefined;
         }[] | undefined;
         diagnostics?: string[] | undefined;
-        catalogId?: string | undefined;
-        skuId?: string | undefined;
         profile?: {
             sha256: string;
             originMm: [number, number, number];
@@ -376475,6 +376474,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 matched: number;
             } | undefined;
         } | undefined;
+        catalogId?: string | undefined;
+        skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
         sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -376499,7 +376500,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -376515,6 +376515,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         } | undefined;
         envelopes?: {
             id: string;
@@ -376937,7 +376938,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 locked?: boolean | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[] | undefined;
@@ -377740,8 +377741,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             wireColor?: string | undefined;
             wireRadiusMm?: number | undefined;
         }[] | undefined;
-        catalogId?: string | undefined;
-        skuId?: string | undefined;
         profile?: {
             sha256: string;
             pins: Record<string, [number, number, number]>;
@@ -377798,6 +377797,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 matched: number;
             } | undefined;
         } | undefined;
+        catalogId?: string | undefined;
+        skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
         geometryTrust?: {
@@ -377821,7 +377822,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -377837,6 +377837,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         } | undefined;
         envelopes?: {
             id: string;
@@ -378245,7 +378246,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[];
@@ -380363,8 +380364,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             wireRadiusMm?: number | undefined;
         }[] | undefined;
         diagnostics?: string[] | undefined;
-        catalogId?: string | undefined;
-        skuId?: string | undefined;
         profile?: {
             sha256: string;
             originMm: [number, number, number];
@@ -380421,6 +380420,8 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 matched: number;
             } | undefined;
         } | undefined;
+        catalogId?: string | undefined;
+        skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
         sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -380445,7 +380446,6 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -380461,6 +380461,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         } | undefined;
         envelopes?: {
             id: string;
@@ -380883,7 +380884,7 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
                 locked?: boolean | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[] | undefined;
@@ -381688,8 +381689,6 @@ export const ProductAssemblyReadSchema: z.ZodType<{
             wireColor?: string | undefined;
             wireRadiusMm?: number | undefined;
         }[] | undefined;
-        catalogId?: string | undefined;
-        skuId?: string | undefined;
         profile?: {
             sha256: string;
             pins: Record<string, [number, number, number]>;
@@ -381746,6 +381745,8 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                 matched: number;
             } | undefined;
         } | undefined;
+        catalogId?: string | undefined;
+        skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
         geometryTrust?: {
@@ -381769,7 +381770,6 @@ export const ProductAssemblyReadSchema: z.ZodType<{
             originZ: number;
             lengthMm?: number | undefined;
             rotationDeg?: [number, number, number] | undefined;
-            offsetMm?: [number, number, number] | undefined;
             terminals?: {
                 id: string;
                 contacts: {
@@ -381785,6 +381785,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                 label?: string | undefined;
                 strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
             }[] | undefined;
+            offsetMm?: [number, number, number] | undefined;
         } | undefined;
         envelopes?: {
             id: string;
@@ -382193,7 +382194,7 @@ export const ProductAssemblyReadSchema: z.ZodType<{
                 networkId?: string | undefined;
                 layerJump?: boolean | undefined;
                 layerJumpId?: string | undefined;
-                layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                 unresolved?: boolean | undefined;
                 unresolvedReason?: string | undefined;
             }[];
@@ -427635,7 +427636,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }, {
@@ -427651,7 +427652,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }>, {
@@ -427667,7 +427668,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }, {
@@ -427683,7 +427684,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }>, "many">>;
@@ -428330,7 +428331,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[];
@@ -430068,7 +430069,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[] | undefined;
@@ -430492,7 +430493,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[];
@@ -432230,7 +432231,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[] | undefined;
@@ -432659,7 +432660,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[];
@@ -434403,7 +434404,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[] | undefined;
@@ -434864,7 +434865,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -434880,6 +434880,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             }, {
                 shape: "pin" | "hinge" | "washer" | "heatsink" | "socket-head-screw" | "button-head-screw" | "cylinder-head-screw" | "countersunk-screw" | "hex-head-screw" | "set-screw" | "hex-standoff" | "round-standoff" | "t-slot-extrusion" | "flange-head-screw" | "square-head-screw" | "flange-square-screw" | "thumb-screw" | "shoulder-screw" | "carriage-bolt" | "raised-countersunk-screw" | "i-profile" | "c-profile" | "z-profile" | "l-profile" | "rectangular-tube" | "round-tube" | "threaded-rod" | "headed-pin" | "shaft-key" | "split-pin" | "t-slot-bolt" | "male-female-hex-standoff" | "blind-rivet" | "rivet-nut" | "nail" | "linear-rail" | "pneumatic-cylinder" | "din-rail" | "coil-spring" | "strut-channel" | "gear-rack" | "bearing" | "hex-nut" | "square-nut" | "heat-insert" | "corner-bracket" | "flange-nut" | "wing-nut" | "cap-nut" | "thin-cap-nut" | "flanged-insert" | "press-nut" | "t-slot-nut" | "inner-corner-bracket" | "flanged-tube" | "retaining-ring" | "e-clip" | "hex-key" | "o-ring" | "spring-washer" | "knurled-nut" | "eye-bolt" | "tap" | "round-die" | "flanged-bearing" | "bearing-block" | "rod-end-bearing" | "timing-pulley" | "spur-gear" | "shaft-coupling" | "shaft-collar" | "woodruff-key" | "rotary-motor" | "servo-motor" | "axial-fan" | "pipe-flange" | "pipe-fitting" | "pressure-gauge" | "oil-seal" | "panel-mount" | "industrial-module" | "battery-cell" | "vibration-mount" | "pull-handle" | "toggle-clamp" | "caster" | "magnet" | "rigging-loop" | "valve-body" | "pipe-clamp" | "sensor-barrel" | "suction-cup" | "optical-mount" | "prismatic-cell" | "busbar-insulator" | "heavy-connector" | "drawer-slide" | "v-pulley" | "universal-joint" | "handwheel";
                 family: string;
@@ -434889,7 +434890,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -434905,6 +434905,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             }>>;
             envelopes: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -435090,8 +435091,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireColor?: string | undefined;
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 pins: Record<string, [number, number, number]>;
@@ -435148,6 +435147,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             geometryTrust?: {
@@ -435171,7 +435172,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -435187,6 +435187,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -435251,8 +435252,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
             diagnostics?: string[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 originMm: [number, number, number];
@@ -435309,6 +435308,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -435333,7 +435334,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -435349,6 +435349,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -435419,8 +435420,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireColor?: string | undefined;
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 pins: Record<string, [number, number, number]>;
@@ -435477,6 +435476,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             geometryTrust?: {
@@ -435500,7 +435501,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -435516,6 +435516,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -435924,7 +435925,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[];
@@ -438042,8 +438043,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
             diagnostics?: string[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 originMm: [number, number, number];
@@ -438100,6 +438099,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -438124,7 +438125,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -438140,6 +438140,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -438562,7 +438563,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[] | undefined;
@@ -439365,8 +439366,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireColor?: string | undefined;
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 pins: Record<string, [number, number, number]>;
@@ -439423,6 +439422,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             geometryTrust?: {
@@ -439446,7 +439447,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -439462,6 +439462,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -439870,7 +439871,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[];
@@ -441988,8 +441989,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
             diagnostics?: string[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 originMm: [number, number, number];
@@ -442046,6 +442045,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -442070,7 +442071,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -442086,6 +442086,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -442508,7 +442509,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[] | undefined;
@@ -445584,8 +445585,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireColor?: string | undefined;
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 pins: Record<string, [number, number, number]>;
@@ -445642,6 +445641,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             geometryTrust?: {
@@ -445665,7 +445666,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -445681,6 +445681,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -446089,7 +446090,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     networkId?: string | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[];
@@ -448531,8 +448532,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 wireRadiusMm?: number | undefined;
             }[] | undefined;
             diagnostics?: string[] | undefined;
-            catalogId?: string | undefined;
-            skuId?: string | undefined;
             profile?: {
                 sha256: string;
                 originMm: [number, number, number];
@@ -448589,6 +448588,8 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     matched: number;
                 } | undefined;
             } | undefined;
+            catalogId?: string | undefined;
+            skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
@@ -448613,7 +448614,6 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 originZ: number;
                 lengthMm?: number | undefined;
                 rotationDeg?: [number, number, number] | undefined;
-                offsetMm?: [number, number, number] | undefined;
                 terminals?: {
                     id: string;
                     contacts: {
@@ -448629,6 +448629,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     label?: string | undefined;
                     strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
                 }[] | undefined;
+                offsetMm?: [number, number, number] | undefined;
             } | undefined;
             envelopes?: {
                 id: string;
@@ -449051,7 +449052,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     locked?: boolean | undefined;
                     layerJump?: boolean | undefined;
                     layerJumpId?: string | undefined;
-                    layerJumpPart?: "after" | "before" | "jumper" | "tail" | undefined;
+                    layerJumpPart?: "jumper" | "after" | "before" | "tail" | undefined;
                     unresolved?: boolean | undefined;
                     unresolvedReason?: string | undefined;
                 }[] | undefined;
@@ -479754,6 +479755,7 @@ export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/chip-devices' {
+import { type KeypadMatrix } from 'cli-core:shared/simulation/iterb/contact-matrix';
 import { type ChipIdentityContext, type ChipPinSpec, type PeripheralChipBus } from 'cli-core:shared/simulation/iterb/peripheral-chips';
 import type { IterbDeviceType } from 'cli-core:shared/simulation/iterb/types';
 import type { NetlistComponent } from 'cli-core:shared/models/board-netlist';
@@ -479787,6 +479789,8 @@ export type ChipDeviceIdentity = {
     firmwareBaud?: true;
     /** 芯片认得出、但目录事实不足以选定参数（同一芯片多种固件方言、手册没写的必填设置）：建模时如实报这条缺口。 */
     gap?: string;
+    /** 同款模块按资料指定的模式或样例帧。运行前向用户说明限制。 */
+    profileNote?: string;
     /** 数据手册出处（芯片 → 设备对照的依据）。 */
     source: string;
 };
@@ -479801,7 +479805,7 @@ type ChipRow = {
 export const CHIP_DEVICE_TABLE: readonly ChipRow[];
 export { normalizeChipName } from 'cli-core:shared/simulation/iterb/catalog-chips';
 /** 元件芯片的 iterb 专用设备身份；没有芯片声明或芯片不在对照表里时 null。 */
-export function chipDeviceIdentity(component: Pick<NetlistComponent, 'part_model' | 'kind'> & Partial<Pick<NetlistComponent, 'catalog_ref' | 'slug' | 'model'>>): ChipDeviceIdentity | null;
+export function chipDeviceIdentity(component: Pick<NetlistComponent, 'part_model' | 'kind'> & Partial<Pick<NetlistComponent, 'catalog_ref' | 'slug' | 'model' | 'uart_baud_rate'>>): ChipDeviceIdentity | null;
 /** 明确声明的单颗芯片 → 同一份 iterb 设备表；可选 context 用于对共享芯片（如 US516P6 = VC-02 / SU-03T）按模块标识消歧。 */
 export function modeledChipIdentity(chip: string, context?: ChipIdentityContext): ChipDeviceIdentity | null;
 export type PartPinFact = {
@@ -479870,23 +479874,22 @@ export function declaredDisplayPanel(component: Pick<NetlistComponent, 'part_mod
 } | ({
     ok: false;
 } & DisplayPanelInvalid) | null;
+export function singleSpec(component: Pick<NetlistComponent, 'part_model'>, key: string): string | null;
+/** 只读选款的单一工作频率，不能从频段列表、品名或供货选项猜测。 */
+export function declaredRfFrequency(component: Pick<NetlistComponent, 'part_model'>): number | null;
+/** ANT 是天线馈点。仅有 GPIO 标记时还需精确协议、数据针名及单一信号三项同时成立。 */
+export function declaredOokDataPins(component: Pick<NetlistComponent, 'part_model'>, pins: PartPinFact[]): PartPinFact[];
 /** technical_specs 的分辨率（resolution_px 或 resolution，“240×240”），宽 × 高；没有或写法不明时 null。 */
 export function declaredResolution(component: Pick<NetlistComponent, 'part_model'>): {
     width: number;
     height: number;
 } | null;
-export type KeypadMatrix = {
-    /** 行线 Part Pin（R1..Rn 按序号）与列线 Part Pin（C1..Cm）。 */
-    rows: string[];
-    cols: string[];
-    /** iterb keypad keys：按行列命名的键名，键名即控件 id。 */
-    labels: string[][];
-};
+export type { KeypadMatrix } from 'cli-core:shared/simulation/iterb/contact-matrix';
 /**
- * 无源矩阵键盘：Part 类别 keypad，且除电源/地外的针恰好是行线 R1..Rn 与列线 C1..Cm（Parallax #27899 的行列结构）。
- * 公共端独立按键板（COM + K1..Kn）与带额外针的组合板不在此列。键名用 R<行>C<列>，面板印字不是机器事实。
+ * 无源矩阵键盘保留 R<行>C<列> 键名。单公共端键排用独立信号名作为键名。
+ * 干接点不指定靠近状态，按接线决定哪一端是公共端。已有数字控件不再叠加。
  */
-export function keypadMatrix(component: Pick<NetlistComponent, 'part_model' | 'part_pins' | 'kind'>): KeypadMatrix | null;
+export function keypadMatrix(component: Pick<NetlistComponent, 'part_model' | 'part_pins' | 'kind' | 'digital_inputs' | 'simulation_config'>): KeypadMatrix | null;
 export type EncoderModule = {
     a: string;
     b: string;
@@ -479929,7 +479932,7 @@ export type DescribedSensorIncomplete = {
 /**
  * Part 的 runnable 仿真模型声明 `{engine:"iterb", element:"i2c-sensor"|"spi-sensor"|"uart-sensor", descriptor}`（或 props.descriptor）时，
  * 用这份描述文件建对应的描述文件传感器。描述文件必须带数据手册出处（datasheet 非空）与物理量表（quantities）：
- * 缺哪个就返回 SIM_DESCRIPTOR_INCOMPLETE 并点名字段，不把声明当作不存在；没有这类声明时 null。
+ * 缺哪个就返回 SIM_DESCRIPTOR_INCOMPLETE 并点名字段。未声明时只回退到同款整板的固定描述。
  * 其余结构由 iterb 在启动前逐条校验（SIM_CIRCUIT_INVALID）。只认声明，不按芯片名猜描述文件。
  */
 export function describedSensor(component: Pick<NetlistComponent, 'part_model' | 'kind'>): DescribedSensor | DescribedSensorIncomplete | null;
@@ -480142,6 +480145,24 @@ export function iterbPartCapability(component: NetlistComponent): IterbPartCapab
  * 不参与行为仿真的元件带 inert（判据与驱动它的元件），调用方不得把它们当作无模型缺口。
  */
 export function iterbComponentFacts(netlist: BoardNetlist): Map<string, IterbComponentFact>;
+}
+
+declare module 'cli-core:shared/simulation/iterb/contact-matrix' {
+import type { PartPinFact } from 'cli-core:shared/simulation/iterb/chip-devices';
+import type { NetlistComponent } from 'cli-core:shared/models/board-netlist';
+export type KeypadMatrix = {
+    rows: string[];
+    cols: string[];
+    labels: string[][];
+};
+type InputPart = Pick<NetlistComponent, 'kind' | 'part_model' | 'part_pins' | 'simulation_config' | 'digital_inputs'>;
+export function pullupKeys(part: InputPart): {
+    ground: string;
+    pins: string[];
+} | null;
+export function unboundContact(part: InputPart): string | null;
+export function contactMatrix(part: InputPart, pins: PartPinFact[]): KeypadMatrix | null;
+export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/device-action-args' {
@@ -480363,11 +480384,13 @@ export {};
 declare module 'cli-core:shared/simulation/iterb/device-catalog' {
 /**
  * [INPUT]: Generated iterb registry and the concrete device configuration.
+ * [POS]: 实例化设备目录时收窄场景参数。按型号筛掉串口协议不接收的输入和测试板固定周期。
  * [UPDATE 2026-11-15]: Descriptions carry `chips` (iterb 334a2fa: controller part numbers checked command by command).
  * [UPDATE 2026-11-16]: Descriptions carry optional `chipsBy` {param, values: {value: [chips]}} (HOST_CONTRACT §19); `chips` is their union.
  * [UPDATE 2026-11-29]: Descriptions carry optional `actionArgs` (non-set action JSON Schemas) and `events` ({kind, description, requiresControlledClock?}), iterb b429266 / HOST_CONTRACT device description.
  * [UPDATE 2026-11-19]: Catalog carries `driverBypasses` (iterb simDriverBypasses(), HOST_CONTRACT §19.1), exported as iterbDriverBypasses.
  * [OUTPUT]: Browser-safe catalog (observations may declare the publish event field they arrive in, with a description) and strict JSON value validation for set actions.
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
 export const IterbSetValueSchema: z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>;
@@ -480485,11 +480508,6 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         divisor: string;
     } | undefined;
     encoding?: "hex" | undefined;
-    settleDescription?: string | undefined;
-    minYear?: number | undefined;
-    maxYear?: number | undefined;
-    leapYear?: "divisible-by-four" | undefined;
-    clockTickMs?: number | undefined;
     rangeBy?: {
         values: Record<string, {
             min: number;
@@ -480497,6 +480515,11 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         }>;
         param: string;
     } | undefined;
+    settleDescription?: string | undefined;
+    minYear?: number | undefined;
+    maxYear?: number | undefined;
+    leapYear?: "divisible-by-four" | undefined;
+    clockTickMs?: number | undefined;
     maxFrom?: {
         offset: number;
         param: string;
@@ -480527,11 +480550,6 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         divisor: string;
     } | undefined;
     encoding?: "hex" | undefined;
-    settleDescription?: string | undefined;
-    minYear?: number | undefined;
-    maxYear?: number | undefined;
-    leapYear?: "divisible-by-four" | undefined;
-    clockTickMs?: number | undefined;
     rangeBy?: {
         values: Record<string, {
             min: number;
@@ -480539,6 +480557,11 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         }>;
         param: string;
     } | undefined;
+    settleDescription?: string | undefined;
+    minYear?: number | undefined;
+    maxYear?: number | undefined;
+    leapYear?: "divisible-by-four" | undefined;
+    clockTickMs?: number | undefined;
     maxFrom?: {
         offset: number;
         param: string;
@@ -480569,11 +480592,6 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         divisor: string;
     } | undefined;
     encoding?: "hex" | undefined;
-    settleDescription?: string | undefined;
-    minYear?: number | undefined;
-    maxYear?: number | undefined;
-    leapYear?: "divisible-by-four" | undefined;
-    clockTickMs?: number | undefined;
     rangeBy?: {
         values: Record<string, {
             min: number;
@@ -480581,6 +480599,11 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         }>;
         param: string;
     } | undefined;
+    settleDescription?: string | undefined;
+    minYear?: number | undefined;
+    maxYear?: number | undefined;
+    leapYear?: "divisible-by-four" | undefined;
+    clockTickMs?: number | undefined;
     maxFrom?: {
         offset: number;
         param: string;
@@ -480611,11 +480634,6 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         divisor: string;
     } | undefined;
     encoding?: "hex" | undefined;
-    settleDescription?: string | undefined;
-    minYear?: number | undefined;
-    maxYear?: number | undefined;
-    leapYear?: "divisible-by-four" | undefined;
-    clockTickMs?: number | undefined;
     rangeBy?: {
         values: Record<string, {
             min: number;
@@ -480623,6 +480641,11 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
         }>;
         param: string;
     } | undefined;
+    settleDescription?: string | undefined;
+    minYear?: number | undefined;
+    maxYear?: number | undefined;
+    leapYear?: "divisible-by-four" | undefined;
+    clockTickMs?: number | undefined;
     maxFrom?: {
         offset: number;
         param: string;
@@ -480905,11 +480928,6 @@ export const iterbDeviceCatalog: {
                 divisor: string;
             } | undefined;
             encoding?: "hex" | undefined;
-            settleDescription?: string | undefined;
-            minYear?: number | undefined;
-            maxYear?: number | undefined;
-            leapYear?: "divisible-by-four" | undefined;
-            clockTickMs?: number | undefined;
             rangeBy?: {
                 values: Record<string, {
                     min: number;
@@ -480917,6 +480935,11 @@ export const iterbDeviceCatalog: {
                 }>;
                 param: string;
             } | undefined;
+            settleDescription?: string | undefined;
+            minYear?: number | undefined;
+            maxYear?: number | undefined;
+            leapYear?: "divisible-by-four" | undefined;
+            clockTickMs?: number | undefined;
             maxFrom?: {
                 offset: number;
                 param: string;
@@ -481046,11 +481069,6 @@ export const iterbDeviceDescription: Map<string, {
             divisor: string;
         } | undefined;
         encoding?: "hex" | undefined;
-        settleDescription?: string | undefined;
-        minYear?: number | undefined;
-        maxYear?: number | undefined;
-        leapYear?: "divisible-by-four" | undefined;
-        clockTickMs?: number | undefined;
         rangeBy?: {
             values: Record<string, {
                 min: number;
@@ -481058,6 +481076,11 @@ export const iterbDeviceDescription: Map<string, {
             }>;
             param: string;
         } | undefined;
+        settleDescription?: string | undefined;
+        minYear?: number | undefined;
+        maxYear?: number | undefined;
+        leapYear?: "divisible-by-four" | undefined;
+        clockTickMs?: number | undefined;
         maxFrom?: {
             offset: number;
             param: string;
@@ -481099,10 +481122,12 @@ export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/device-types.generated' {
-export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "acs712", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1312", "ssd1312-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33", "mlx90614", "sgp41", "bmi160", "qmi8658", "pcf8575", "pcf8563", "sd3078", "mcp3421", "ads1110", "bma250e", "sths34pf80", "tsl2584", "rm3100", "si5351", "sc7a20h", "bmi160-spi", "qmi8658-spi", "rm3100-spi", "mt6826s", "mt6835", "sc7a20h-spi", "tpl0501", "ms5803-01ba-spi", "ms5803-14ba-spi"];
+export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "acs712", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1312", "ssd1312-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33", "mlx90614", "sgp41", "bmi160", "qmi8658", "pcf8575", "pcf8563", "sd3078", "mcp3421", "ads1110", "bma250e", "sths34pf80", "tsl2584", "rm3100", "si5351", "sc7a20h", "bmi160-spi", "qmi8658-spi", "rm3100-spi", "mt6826s", "mt6835", "sc7a20h-spi", "tpl0501", "ms5803-01ba-spi", "ms5803-14ba-spi", "manual-dc-driver", "manual-dc-reverser", "i80", "contact-relay", "limit-relay", "audio-line", "hu-servo", "tm1638", "hc164-display", "parallel-segment", "ydlidar", "sh1107", "sh1107-spi", "ascii-probe", "serial-contact-bank", "power-timer-relay", "key-latch-relay", "servo-tester", "panel-voltmeter"];
 }
 
 declare module 'cli-core:shared/simulation/iterb/devices' {
+import { type MotorCommandInput } from 'cli-core:shared/simulation/iterb/motor-command';
+import { type ProbeDivider } from 'cli-core:shared/simulation/iterb/probe-inputs';
 import { type TftProjection } from 'cli-core:shared/simulation/iterb/tft-panel';
 import { type IterbDeviceType } from 'cli-core:shared/simulation/iterb/types';
 import { type IterbPinWiring } from 'cli-core:shared/simulation/iterb/wiring';
@@ -481121,6 +481146,8 @@ export type IterbProjection = {
 } | {
     kind: 'pin-actuator';
     activeLevel: IterbOutputActiveLevel;
+    /** 板级电机指令观测。保留单针采样，按同一路方向和调速信号联合解码。 */
+    motorCommand?: MotorCommandInput;
     /** 缺的不是有效电平而是器件类型：目录蜂鸣器没有 buzzer_type（有源/无源），发声语义无法判定。 */
     missing?: 'buzzer-type';
 } | {
@@ -481148,6 +481175,10 @@ export type IterbProjection = {
     tiles: Max7219Tile[];
 } | {
     kind: 'tm1637';
+} | {
+    kind: 'segments';
+} | {
+    kind: 'hc164-display';
 } | {
     kind: 'ht1621b';
 } | {
@@ -481197,6 +481228,7 @@ export type IterbProjection = {
     kind: 'sensor-state';
 } | {
     kind: 'input';
+    divider?: ProbeDivider | null;
 };
 export type Max7219Tile = {
     column: number;
@@ -481266,6 +481298,16 @@ export type IterbButtonPull = 'up' | 'down' | 'none';
 /** 释放电平事实 → 模块上下拉：释放为高 = 上拉，释放为低 = 下拉，悬空或没有事实 = none。 */
 export function iterbButtonPull(released: boolean | number | null): IterbButtonPull;
 export type IterbDeviceDraft = {
+    /** 已核的板内连线或外设直连网，无须解析到主控。 */
+    internalPins?: Record<string, string>;
+    /** 协议归从站。收发针属于换向板，不能当作从站的端子。 */
+    uartBridge?: {
+        ref: string;
+        pins: {
+            tx: string;
+            rx: string;
+        };
+    };
     key: string;
     type: IterbDeviceType;
     params: Record<string, unknown>;
@@ -481319,7 +481361,7 @@ export type IterbDeviceSetting = {
  * - power：电源/充电/升压/稳压/电池/电源开关（Part 类别 kind=power、项目 Part 行为族 power、全部针都是电源/地角色，
  *   或全部针都落在电源/地网络上）；属于供电网络的一环时由理想供电网络处理；
  * - passive：无源件与接插件（kind=passive/connector）；
- * - driven-load：信号针不接主控、只接到其他元件的输出针（电机接驱动板输出等），其行为在驱动元件的输出上观测；
+ * - driven-load：信号针只接到驱动元件的输出针。五线步进须核对四相顺序和共用电源，行为在驱动端观测；
  * - host-link：电脑侧链路（目录子类 usb_serial USB 转串口、usb_bridge USB 转 I2C/SPI、programmer 下载器）：对端是电脑，
  *   主控串口与电脑的交换由 iterb 串口终端承担，桥本身没有固件可观测的行为（见 hostLinkClass）。
  */
@@ -481598,6 +481640,27 @@ export * from 'cli-core:shared/simulation/iterb/display-evidence';
 export * from 'cli-core:shared/simulation/iterb/unmodeled';
 }
 
+declare module 'cli-core:shared/simulation/iterb/motor-command' {
+import type { IterbDeviceBinding } from 'cli-core:shared/simulation/iterb/circuit';
+import type { IterbComponentDrafts, IterbDraftContext } from 'cli-core:shared/simulation/iterb/devices';
+import type { IterbRefProps } from 'cli-core:shared/simulation/iterb/outputs';
+import type { NetlistComponent } from 'cli-core:shared/models/board-netlist';
+type Signal = 'in1' | 'in2' | 'pwm';
+type Channel = 'a' | 'b';
+export type MotorCommandInput = {
+    channel: Channel;
+    signal: Signal;
+    fixed: Partial<Record<Signal, number>>;
+};
+export function motorCommandDrafts(component: NetlistComponent, ctx: IterbDraftContext): IterbComponentDrafts | null;
+type Sample = {
+    binding: IterbDeviceBinding;
+    state: Record<string, unknown> | null | undefined;
+};
+export function motorCommandProps(entries: readonly Sample[]): IterbRefProps | null;
+export {};
+}
+
 declare module 'cli-core:shared/simulation/iterb/observable-facts' {
 /**
  * [INPUT]: 运行网表（assembleRuntimeNetlist 同一投影）、本次电路翻译（projectIterbSession / projectIterbCircuit）、iterb 设备目录（观测声明与 absent 缺省值）、
@@ -481698,6 +481761,10 @@ export function simulationProjectFacts(netlist: BoardNetlist, circuit: ProjectIt
 
 declare module 'cli-core:shared/simulation/iterb/output-properties' {
 /**
+ * [UPDATE]: 分开 TM1650 的 1–8 级亮度与 TM1638 的 0–7 级亮度，双 164 只报移位结果。
+ * [UPDATE]: 手动驱动器无 B 路。单路可断言方向与等效占空，不虚构实物频率。
+ * [UPDATE]: HU-M35 执行器只公布实际命令与状态，不对主控虚构 PWM 脉宽。
+ * [UPDATE]: 有完整控制表的板级电机驱动只公布实际采样的通道和指令属性。
  * [INPUT]: 依赖 iterb 投影种类（devices.ts IterbProjection）、pin-actuator 的执行器属性键、display-evidence 的屏幕证据键与区域路径、
  *          sensor-outputs 的传感器输出属性词表。
  * [OUTPUT]: 对外提供 iterbOutputProperties（一个位号的输出绑定 → 本次可断言的属性名与含义）、iterbPropertyPathKnown（断言路径是否落在该集合里）
@@ -481868,6 +481935,31 @@ export const PERIPHERAL_CHIP_TABLE: ReadonlyArray<{
     pattern: RegExp;
     identity: Omit<ChipDeviceIdentity, 'chip'>;
 }>;
+}
+
+declare module 'cli-core:shared/simulation/iterb/probe-inputs' {
+import type { IterbSetParam } from 'cli-core:shared/simulation/iterb/device-catalog';
+import type { IterbComponentDrafts, IterbDraftContext } from 'cli-core:shared/simulation/iterb/devices';
+import type { IterbPinWiring } from 'cli-core:shared/simulation/iterb/wiring';
+import type { NetlistComponent } from 'cli-core:shared/models/board-netlist';
+export type ProbeDivider = {
+    signal: string;
+    resistor: string;
+    probeHigh: boolean;
+    supply: number;
+};
+export const RESISTANCE_RATIO: IterbSetParam;
+/** 只有中点直连一只主控针和一只已声明电阻，才能把该电阻从串联通路中分离。 */
+export function probeDivider(c: NetlistComponent, w: IterbPinWiring, resistors: ReadonlyMap<string, [string, string]>): ProbeDivider | null;
+export function resistiveDraft(c: NetlistComponent, ctx: IterbDraftContext): IterbComponentDrafts | null;
+/** 两款光电模块只明确模拟采样。SIGNAL 为 output + AO，不把所有 output 都视作模拟针。 */
+export function opticalPulsePin(c: NetlistComponent): string | null;
+export function opticalPulseDraft(c: NetlistComponent, ctx: IterbDraftContext): IterbComponentDrafts | null;
+/** 仅使用已核唯一 AO。T1、探头回路或其它芯片接主控时，仍需单独的设备模型。 */
+export function tdsDraft(c: NetlistComponent, ctx: IterbDraftContext, chips: readonly {
+    chip: string;
+    address?: unknown;
+}[]): IterbComponentDrafts | null;
 }
 
 declare module 'cli-core:shared/simulation/iterb/project-run' {
@@ -482712,7 +482804,13 @@ export function projectTftFramePixels(decoded: string[], width: number, height: 
 
 declare module 'cli-core:shared/simulation/iterb/types' {
 /**
- * [INPUT]: 无（纯类型与设备目录事实）。
+ * [UPDATE]: 手动舵机测试板按引脚脉冲输出归为 A 层。
+ * [UPDATE]: 两线及三线直流电压表按 B 层端子行为输出读数。
+ * [UPDATE]: 数码管按接线分配 TM1650、TM1638、8550 并行与双 74HC164。
+ * [UPDATE]: i80 为 C 层并口写屏控制器，沿用 TFT 帧输出，独立于 SPI 芯片匹配。
+ * [UPDATE]: 手动调速板和按键换向板共用单通道负载判别 isManualMotor。
+ * [UPDATE]: HU-M35 单线舵机按引脚边沿解析串口命令，列为协议执行器。
+ * [INPUT]: 生成的设备目录、芯片层及音频线路行为声明。
  * [OUTPUT]: 对外提供 iterb 电路数据的结构类型（设备、刺激、断言、只读探针、引脚观测、检查/探针结果、设备事件、仿真结果中桌面端消费的部分；
  *           断言与探针的目标是设备、MCU 引脚或屏上文字三者之一，stopOnFailure 启用检查失败停止、结果带 stoppedAtUs 与屏上文字可观测性 text）、
  *           ITERB_DEVICE_TYPES（桌面端会翻译出的 iterb 设备类型，取自 `iterb sim-devices`：执行器、模拟量、协议芯片（含串口传感器 gnss/mhz19/pms 与光频 tcs3200、描述文件设备 sht4x/sht2x/htu21d/hdc1080/ads1x15/ina3221/adxl345/adxl345-spi/sgp40）、键盘/编码器、
@@ -482736,9 +482834,11 @@ declare module 'cli-core:shared/simulation/iterb/types' {
 import { ITERB_DEVICE_TYPES } from 'cli-core:shared/simulation/iterb/device-types.generated';
 export { ITERB_DEVICE_TYPES };
 export type IterbDeviceType = (typeof ITERB_DEVICE_TYPES)[number];
+/** 手动调速与正反转板都只有一对负载端，且没有可证实的输出频率。 */
+export const isManualMotor: (type: string) => type is "manual-dc-driver" | "manual-dc-reverser";
 /** 彩色 TFT 控制器（MIPI DCS 指令集，iterb display/dcs.mjs、ili9486.mjs 与 phase2-displays.mjs）：帧为 rgb565be，state 带 on/sleep/inverted/pixelBytes。 */
 export const ITERB_DCS_DISPLAY_TYPES: ReadonlySet<IterbDeviceType>;
-/** 全部按彩屏（kind: 'tft'）投影的 RGB565 控制器：MIPI DCS 彩屏 + 寄存器式 ILI9225 + RGB OLED SSD1331（均带 pixelBytes 与 rgb565be frame）。 */
+/** 按彩屏（kind: 'tft'）投影的 RGB565 控制器。i80 与 SPI 共用帧投影，接线单独按并口解析。 */
 export const ITERB_TFT_DISPLAY_TYPES: ReadonlySet<IterbDeviceType>;
 /** 电子纸控制器（无 on 开关，刷新落盘后保留墨水内容）：黑白 SSD1680 与多色 UC8151 / JD79667。 */
 export const ITERB_EPAPER_DISPLAY_TYPES: ReadonlySet<IterbDeviceType>;
@@ -483303,6 +483403,7 @@ declare module 'cli-core:shared/simulation/iterb/wiring' {
 import { type ShiftedBus } from 'cli-core:shared/simulation/iterb/bidirectional-shifters';
 import { type IterbBoardFamily } from 'cli-core:shared/simulation/iterb/board-pins';
 import { type BufferChannel } from 'cli-core:shared/simulation/iterb/chip-devices';
+import { type ProbeDivider } from 'cli-core:shared/simulation/iterb/probe-inputs';
 import type { BoardNetlist, NetlistComponent } from 'cli-core:shared/models/board-netlist';
 export type Endpoint = {
     ref: string;
@@ -483388,10 +483489,14 @@ export type IterbFreewheelResolution = {
  */
 export interface IterbPinWiring {
     readonly boardRef: string;
+    /** 已确认的测量分压，不穿过上拉或下拉电阻把 ADC 当电源。 */
+    readonly probeDividers?: ReadonlyMap<string, ProbeDivider>;
     resolve(ref: string, pin: string, transport?: ShiftedBus): IterbPinResolution;
     role(ref: string, pin: string): IterbNetRole;
     netPins(ref: string): string[];
     signalPeers(ref: string, pin: string): Endpoint[];
+    /** 仅真实网表：不穿过电阻或缓冲器。身份扫描缺少物理端点，不提供此方法。 */
+    directPeers?(ref: string, pin: string): Endpoint[];
     wiredPins(ref: string): string[];
     /** 网表里该位号的元件（判定“被驱动负载”时读对端针脚事实）。 */
     component(ref: string): NetlistComponent | undefined;
@@ -483423,6 +483528,7 @@ export class IterbWiring implements IterbPinWiring {
     readonly boardRef: string;
     readonly family: IterbBoardFamily;
     private readonly supportsBusGates;
+    readonly probeDividers: Map<string, ProbeDivider>;
     private readonly nets;
     private readonly resistors;
     /** 单向缓冲通道（ref → 通道）：解析负载针时可从输出针穿到输入针，不合并两侧网络。 */
@@ -483443,6 +483549,7 @@ export class IterbWiring implements IterbPinWiring {
     private readonly peripheralPins;
     constructor(netlist: BoardNetlist, boardRef: string, family: IterbBoardFamily, supportsBusGates?: boolean);
     private netsOf;
+    directPeers(ref: string, pin: string): Endpoint[];
     /** 缓冲通道是否固定输出：没有使能针，或使能针固定接在有效电平（低有效接地、高有效接电源）。 */
     private channelEnabled;
     /** Nominal voltage from one known fixed rail. A network label alone does not establish power. */
@@ -483757,7 +483864,7 @@ export const SENSOR_STIMULUS_PRESSED = 0;
 export const SENSOR_STIMULUS_RELEASED = 1;
 /**
  * 传感器（光敏、温度、电位器、摇杆等）的模拟输出针是仿真里可注入的输入：控件 id 即针脚 id。
- * 只认 Part 声明的模拟输出：目录件 part_pins 的 type=analog_out，项目虚拟件 project_part.pins 的 function=analog_out；
+ * 只认 Part 声明的模拟输出：目录件 analog_out、同款光电板的明确 AO，或项目虚拟件的 analog_out；
  * 主控自身的针不算，是否真正连到主控由运行时路由判定。
  */
 export function sensorStimulusControls(netlist: BoardNetlist): RuntimeStimulusControl[];
