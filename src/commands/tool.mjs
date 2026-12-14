@@ -1,9 +1,9 @@
 /**
- * [INPUT]: 依赖 bridge/client 的 call/discover、bridge/args 的参数解析、project/load 的项目根查找。
+ * [INPUT]: 依赖 bridge/client 的 call/discover、bridge/args 的参数与超时解析、project/load 的项目根查找。
  * [OUTPUT]: 对外提供 command、run(ctx)、STANDALONE_EQUIVALENT（桌面产品工具到独立 iterx 命令的完整映射）；
  *           参数可来自 --args、--args-file <file> 或 stdin（--args - / --args-file -）；ctx.signal 中止桥接调用，ctx.onProgress 接收桌面端逐行进度。
  * [POS]: commands 的桌面工具入口（tool list / tool run）；verify_iterx_project 一律拒绝（TOOL_ROUTE_UNAVAILABLE，退出码 2，fix 指向 iterx verify <target>，设计一）。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 /**
  * commands/tool：经桥接调用桌面端已注册工具。
@@ -18,7 +18,7 @@ import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { findProjectRoot } from '../project/load.mjs';
 import { call, discover } from '../bridge/client.mjs';
-import { parse, usage, intFlag } from '../bridge/args.mjs';
+import { parse, usage, timeoutFlag } from '../bridge/args.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 
 /** tool run 的默认等待：桌面端窗口工具（只读查询、软件仿真）最长 2 分钟，CLI 多留余量。 */
@@ -29,15 +29,6 @@ const RUN_TIMEOUT_MS = 120_000;
  * 跑完的验收恒为 ok，退出码会把 failed 当成 0；正式验收只走 iterx verify。
  */
 const REFUSED = { verify_iterx_project: 'iterx verify <target> --json' };
-
-/** @param {string|undefined|true} v @param {number} dflt */
-function timeoutFlag(v, dflt) {
-  if (v === undefined || v === true) return dflt;
-  const m = /^(\d+(?:\.\d+)?)(ms|s|m)?$/.exec(String(v).trim());
-  if (!m) return intFlag(v, dflt);
-  const n = Number(m[1]) * ({ ms: 1, s: 1000, m: 60_000 })[m[2] ?? 'ms'];
-  return n > 0 ? Math.floor(n) : NaN;
-}
 
 export const command = {
   name: 'tool',

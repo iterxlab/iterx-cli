@@ -1,20 +1,22 @@
 /**
- * [INPUT]: 依赖 bridge/project-mutation 的 mutateProject（桌面端 project.mutate 或运行时 project:apply-tool-mutation）、bridge/args 的参数解析、
+ * [INPUT]: 依赖 bridge/project-mutation 的 mutateProject（桌面端 project.mutate 或运行时 project:apply-tool-mutation）、bridge/args 的参数与 JSON 输入解析、
  *          bridge/desktop 的 realPath、project/load 的项目根查找、core/progress。
- * [OUTPUT]: 对外提供 command、run(ctx)：`iterx project write|patch|delete|mutate`，以及 readPayload（--args / --args-file / --file / stdin 读取 JSON 对象）。
+ * [OUTPUT]: 对外提供 command、run(ctx)：`iterx project write|patch|delete|mutate`，以及转出的 readPayload（--args / --args-file / --file / stdin 读取 JSON 对象）。
  * [POS]: commands 的项目事务入口：canonical 项目文件（需求、选型、网表、约束、main.ino、iterx.json 等）只经宿主的写入前处理与原子事务采用，
  *        与桌面 AI 的 write_project_files / patch_project_files / delete_project_files 同一份条目合同与服务；本文件只做参数投影，
  *        不直接写任何项目文件，也不持有 CLI 项目写锁（宿主写队列持有同一把 <root>/.iterx/project.lock）。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { parse, usage } from '../bridge/args.mjs';
+import { parse, readPayload, usage } from '../bridge/args.mjs';
 import { realPath } from '../bridge/desktop.mjs';
 import { findProjectRoot } from '../project/load.mjs';
 import { mutateProject, mutationOperationCount, PROJECT_MUTATE_MAX_OPERATIONS } from '../bridge/project-mutation.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { fail, EXIT } from '../core/output.mjs';
+
+export { readPayload };
 
 const PAYLOAD = "[--args '<json>' | --args-file <file> | --file <file> | --args -]";
 export const command = {
@@ -45,41 +47,6 @@ const KEYS = {
   mutate: ['files', 'patches', 'deletes', 'pin_assignment'],
 };
 const COMMON = ['requestId'];
-
-/**
- * 读 JSON 对象载荷：--args <json>、--args-file <file>、--file <file>（同 --args-file）、--args - / --args-file - / --file -（stdin）。
- * 返回 {payload} 或 {error 信封}；都没给返回 {payload: null}。
- * @param {{cwd:string, stdin?:NodeJS.ReadableStream}} ctx @param {Record<string, any>} values @param {string} example
- */
-export async function readPayload(ctx, values, example) {
-  const given = ['args', 'args-file', 'file'].filter((k) => values[k] !== undefined);
-  if (given.length > 1) return { error: usage(`use only one of --args, --args-file, --file (got ${given.map((k) => `--${k}`).join(', ')})`, example) };
-  if (!given.length) return { payload: null };
-  const flag = given[0];
-  const source = flag === 'args' ? (values.args === '-' ? '-' : undefined) : values[flag];
-  let raw = values.args;
-  if (source !== undefined) {
-    try {
-      raw = source === '-' ? await readStream(ctx.stdin || process.stdin) : await readFile(resolve(ctx.cwd, source), 'utf8');
-    } catch (e) {
-      return { error: usage(`cannot read the JSON payload from ${source === '-' ? 'stdin' : source}: ${e.message}`, example) };
-    }
-    raw = raw.replace(/^\uFEFF/, '');
-  }
-  let payload;
-  try { payload = JSON.parse(raw); } catch (e) {
-    return { error: usage(`${source === undefined ? '--args' : source === '-' ? 'stdin' : `--${flag} ${source}`} is not valid JSON: ${e.message}`, `${example}  # write the JSON to a file (shells on Windows strip quotes from inline --args)`) };
-  }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { error: usage('the payload must be a JSON object', example) };
-  return { payload };
-}
-
-/** @param {NodeJS.ReadableStream} stream */
-async function readStream(stream) {
-  let text = '';
-  for await (const chunk of stream) text += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
-  return text;
-}
 
 const isArr = (v) => v === undefined || Array.isArray(v);
 
