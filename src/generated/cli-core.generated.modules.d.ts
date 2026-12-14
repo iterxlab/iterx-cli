@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 33854c4341c6284cc172ecb47a37c225659b8c01c3740fca6944b156f155dc5c.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 066c49c19bd566809e271b3ae3c3820a76cd60149d03642079f8d95431067abb.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -296564,6 +296564,7 @@ declare module 'cli-core:shared/product-assembly/pin-connection-lint' {
  * [INPUT]: design/mounting.json（mates/installations/harnesses）、已采用 Board、Selection 实例事实、模块/载板物理接口事实、配合规则与电气网表。
  * [OUTPUT]: 对外提供 lintPinConnections（插针元件连接完整性、目标排针一致性、端点有效性、多线束网络覆盖聚合与母口配公口配对 DRC/Lint 纯规则引擎）、inferBoardConnectorKind、suggestHarnessPairing（推荐公母配对线束）及相关诊断类型。
  * [POS]: product-assembly 的插针连接与公母配对唯一规则源；被 Board DRC、project-truth-inspection、board-implementation-plan、service-prepare 与 AI 安装工具共同消费，不写盘、不改网表。
+ * [UPDATE]: 区分板外模块的直焊线盘与常规排针，显式接口资料始终优先。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { type MountingDocument, type MountingHarness, type MountingHarnessEndpoint, type MountingInterfaceFacts, type MountingInterfaceKind, type MountingMatingRule } from 'cli-core:shared/models/mounting';
