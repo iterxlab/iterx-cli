@@ -223,6 +223,12 @@ export const COMMAND_META = Object.freeze({
     "summary": "Open a project in the IterxAI desktop app (launches it if needed)",
     "usage": "iterx open [path] [--wait-for-bridge] [--wait-timeout <ms>] [--no-launch] [--json]"
   },
+  "ui": {
+    "name": "ui",
+    "summary": "Inspect and control a running IterxAI desktop window, including real in-app chats that may use model credits",
+    "usage": "iterx ui control <action> [--args '<json>' | --args-file <file> | --args -] [--window <id>] [--timeout 30s] [--json]",
+    "subcommands": ["control"]
+  },
   "record": {
     "name": "record",
     "summary": "Record an IterxAI desktop window to HD MP4/WebM without OS screen-capture prompts",
@@ -252,7 +258,7 @@ export const COMMAND_META = Object.freeze({
   },
   "mcp": {
     "name": "mcp",
-    "summary": "Run the iterx stdio MCP server: help, create, status, parts, rules, check, sync, build, sim, toolchain, doctor, devices, render, whoami (flash/monitor stay CLI-only; every tool except get_help/whoami/doctor needs a signed-in IterxAI account)",
+    "summary": "Run the iterx stdio MCP server: help, create, status, parts, rules, check, sync, build, sim, toolchain, doctor, devices, render, desktop control, whoami (flash/monitor stay CLI-only; every tool except get_help/whoami/doctor needs a signed-in IterxAI account)",
     "usage": "iterx mcp [--cwd <project>] [--list-tools] [--json]"
   },
   "login": {

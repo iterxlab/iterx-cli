@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 commands 目录下各子命令模块的相对路径映射，以及 ./meta.mjs 的零依赖命令元数据快表 COMMAND_META。
  * [OUTPUT]: 对外提供 registry（命令名 → 模块路径）、COMMAND_META、getCommandMeta(name)、listCommandMeta() 与 loadCommand(name) 动态加载器。
- * [POS]: commands 的唯一命令注册表，被 src/cli.mjs、core/help 与 mcp/tools 消费。
+ * [POS]: commands 的唯一命令注册表（含桌面 ui.control），被 src/cli.mjs、core/help 与 mcp/tools 消费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { COMMAND_META } from './meta.mjs';
@@ -40,6 +40,7 @@ export const registry = {
   feedback: './feedback.mjs',
   open: './open.mjs',
   record: './record.mjs',
+  ui: './ui.mjs',
   bridge: './bridge.mjs',
   tool: './tool.mjs',
   mcp: './mcp.mjs',
