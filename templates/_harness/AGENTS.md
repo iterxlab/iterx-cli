@@ -12,7 +12,7 @@ Not sure what iterx can do or which flags a command takes? `iterx help --json` /
 on `LOGIN_REQUIRED` (exit 3) ask the user to run `iterx login` in a terminal (it opens the IterxAI web page;
 no account → register there), or run `iterx login --json` yourself (returns at once, like `--no-wait`), relay `data.hint`
 (`data.loginUrl`) to the user, then `iterx login --poll <deviceCode> --json`. `help`, `whoami` and `doctor` work while logged out.
-`iterx` is a tool for you to call: it has no AI features of its own, never calls an LLM and uses no AI quota.
+The CLI makes no model requests itself. Sending desktop chat through `desktop_chat_send` or the UI can consume the app’s AI quota. Only do this when authorized. On timeout, check the original window, thread and turn before acting again.
 
 ## Project files (the only source of truth)
 - `iterx.json` — manifest (`firmware.boardId`, fqbn, transport)

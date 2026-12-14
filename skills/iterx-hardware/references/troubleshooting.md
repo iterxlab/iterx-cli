@@ -145,13 +145,22 @@
 | `FLASH_TIMEOUT` | 上传超过 5 分钟被终止（整棵进程树），板子可能只写了一半。请用户拔插 USB；AVR 按一下复位，ESP 按住 BOOT 再上传；关掉其他占用串口的监视器，然后 `iterx flash --json` 重试（需用户同意） |
 | `BOARD_UNVERIFIED` | `--port auto` 只找到一个候选端口但认不出板卡身份（如 CH340 转串口）。问用户确认后用 `iterx flash --port <port> --json`；只有用户明确说板子就是项目板型时才加 `--force-board` |
 
-## 桌面端桥接（可选，失败会自动回退本地）
+## 桌面端桥接
+
+窗口操控、录屏和桌面工具都需要正在运行的客户端。操控默认开启。请在「设置 → 工具与连接 → MCP」核对「允许本机工具操控 IterxAI」。如已关闭，由用户决定是否重新开启。
 
 | 码 | 处理 |
 |---|---|
-| `BRIDGE_DISABLED`、`BRIDGE_NOT_RUNNING`、`BRIDGE_UNREACHABLE`、`BRIDGE_UNAVAILABLE`、`BRIDGE_TIMEOUT`、`BRIDGE_STALE`、`BRIDGE_PENDING`、`BRIDGE_WAIT_TIMEOUT`、`BRIDGE_ERROR`、`BRIDGE_BAD_RESPONSE`、`BRIDGE_VERSION_UNSUPPORTED`、`BRIDGE_FILE_INVALID`、`BRIDGE_FILE_INSECURE` | 桌面端不是必需的，命令会在本地或无头运行时继续。`BRIDGE_DISABLED` 表示设置了 `ITERX_NO_BRIDGE=1`；需要桌面端时取消该环境变量并打开或升级 IterxAI 桌面版 |
+| `BRIDGE_DISABLED`、`BRIDGE_NOT_RUNNING`、`BRIDGE_UNREACHABLE`、`BRIDGE_UNAVAILABLE`、`BRIDGE_TIMEOUT`、`BRIDGE_STALE`、`BRIDGE_PENDING`、`BRIDGE_WAIT_TIMEOUT`、`BRIDGE_ERROR`、`BRIDGE_BAD_RESPONSE`、`BRIDGE_VERSION_UNSUPPORTED`、`BRIDGE_FILE_INVALID`、`BRIDGE_FILE_INSECURE` | 先用 `iterx bridge status --json` 确认连接。只有具备独立实现的命令才能改走本地。写操作超时先核对实际结果，不自动重发。`BRIDGE_DISABLED` 表示设置了 `ITERX_NO_BRIDGE=1`；需要桌面端时取消该环境变量并打开或升级 IterxAI 桌面版 |
 | `DESKTOP_NOT_RUNNING`、`DESKTOP_LAUNCH_FAILED`、`DESKTOP_CHECK_UNAVAILABLE`、`DESKTOP_CHECK_FAILED`、`DESKTOP_BUILD_FAILED`、`DESKTOP_TOOLS_THREAD_ONLY` | 加 `--local` 走本地，或改用 `tool list` 中该项的 `standalone` 命令 |
-| `DESKTOP_TOO_OLD` | 正在运行的桌面端太旧，缺少对应桥接能力（如网页工作台 `ui.serve` 或窗口录屏 `window.record`）：请用户更新并重启 IterxAI 桌面版；若是 `iterx preview` 可退出桌面端改用 IterxAI 运行时，只要静态接线图时用 `iterx render --out wiring.svg` |
+| `DESKTOP_TOO_OLD` | 正在运行的桌面端太旧，缺少对应桥接能力（如桌面操控 `ui.control`、网页工作台 `ui.serve` 或窗口录屏 `window.record`）：请用户更新并重启 IterxAI 桌面版；若是 `iterx preview` 可退出桌面端改用 IterxAI 运行时，只要静态接线图时用 `iterx render --out wiring.svg` |
+| `UI_CONTROL_DISABLED` | 用户已关闭本机操控。用 `iterx ui control status --json` 查开关状态。请用户决定是否在「设置 → 工具与连接 → MCP」重新开启 |
+| `UI_CONTROL_FAILED` | 核对窗口编号、视图和动作参数。用 `snapshot` 或 `find` 检查控件状态。操作结果不明时，先确认实际状态 |
+| `SCREENSHOT_INVALID` | 桌面端没有返回有效的 PNG 或 JPEG。核对窗口编号和目标视图，确保内嵌页面可见 |
+| `CHAT_WAIT_TIMEOUT` | 一次等待已到时。保持相同窗口和会话，调用 `chat.status` 查询或继续 `desktop_chat_wait`。不得重复发送 |
+| `CHAT_TURN_MISMATCH` | 核对 `windowId`、`target`、`threadId`、`turnId`。回到原会话并查询，不能用其他回合的结果判断本轮 |
+| `CHAT_PENDING_APPROVAL` | 请用户在原窗口确认。确认后再查询原回合 |
+| `CHAT_TURN_FAILED`、`CHAT_TURN_STOPPED` | 本轮失败或已停止。核对返回的错误、会话和项目状态，不把已提交当完成 |
 | `RECORD_ALREADY_ACTIVE`、`RECORD_NOT_ACTIVE`、`FFMPEG_NOT_FOUND`、`FFMPEG_ENCODE_FAILED` | `iterx record` 桌面窗口录屏错误：`RECORD_ALREADY_ACTIVE` 先 `iterx record stop` 再开始新录屏；`RECORD_NOT_ACTIVE` 当前没有进行中的录屏；`FFMPEG_NOT_FOUND` 请用户安装 `ffmpeg`（或更新包含受管编码器的桌面端）；`FFMPEG_ENCODE_FAILED` 检查输出目录可写与参数后重试 |
 | `RUNTIME_UNAVAILABLE`、`RUNTIME_INSTALL_FAILED` | preview 首次需要从 npm 下载 IterxAI 运行时：检查网络与 npm 访问后重试 `iterx runtime install`；需要 Node ≥ 22 |
 | `RUNTIME_START_FAILED`、`RUNTIME_START_TIMEOUT`、`RUNTIME_PROTOCOL_MISMATCH`、`RUNTIME_DIR_INVALID`、`RUNTIME_ITERB_MISMATCH` | 运行时起不来或与 CLI 版本不配（协议 1 的旧运行时不托管 iterb，要 `iterx runtime install` 升级）：按 fix 查看 `~/.iterx/app/logs/main.log`、更新 CLI（`npm i -g github:iterxlab/iterx-cli`）或重装运行时；不要伪造预览地址 |

@@ -2,7 +2,7 @@
 
 <!-- 架构说明：core / commands / 领域模块 / bridge / mcp 的分层、依赖方向与执行路由。合同细节以 SPEC.md 为准。 -->
 
-定位：iterx 是给 AI agent 调用的工具，自身不含任何 AI 功能，不调用 LLM，不消耗 AI 额度；架构里没有 AI 命令、AI 工具或 AI 能力级别。
+iterx 为外部 AI 助手提供硬件工具和本机桌面操控。CLI 无模型服务。桌面聊天由应用的现有引擎执行，使用桌面端的账号和额度。
 
 ## 分层
 
@@ -33,7 +33,8 @@ bin/iterx.mjs ──> src/cli.mjs (main(argv))
 - `capabilities.mjs`：登录关卡唯一真相源，只有 public / account 两级；凭据只发往签发它的 apiBase，doctor 与关卡用同一判定。
 - `config.mjs` + `fsx.mjs`：凭据与校验缓存 0600 原子写，`auth-check.json` 锁内读-改-写；`process.mjs` 监管子进程（超时杀整棵进程树）。
 - `browser.mjs`：唯一浏览器打开器（login 与 `preview --open` 共用；不经 shell，等 spawn/error 事件给出真实结果）。
-- `bridge/args.mjs`：命令共用参数解析，字符串选项缺值抛 USAGE 信封，分发器与 MCP 原样返回。
+- `bridge/args.mjs` 共用参数、超时和 JSON 对象解析。标准输入按连续的 UTF-8 字节流解码。
+- `core/desktop-help.mjs` 在动作参数表中定义 UI_ACTIONS。CLI 帮助、命令校验和 MCP 枚举共用此表。
 
 ## commands
 
@@ -60,9 +61,22 @@ CLI ──POST──> http://127.0.0.1:<port>/v1/<action>   Authorization: Beare
 桌面端 ──响应──> 同一信封
 ```
 
-action：`ping`、`project.open`、`project.mutate`、`project.verify-report`、`build`、`flash`、`devices`、`sim.scenario`、`record.start`、`record.status`、`record.stop`、`tool.list`、`tool.run`、`ui.serve`。
+action：`ping`、`project.open`、`project.mutate`、`project.verify-report`、`build`、`flash`、`devices`、`auth.status`、`sim.run`、`sim.scenario`、`record.start`、`record.status`、`record.stop`、`tool.list`、`tool.run`、`ui.serve`、`ui.control`。
 
-执行路由（每条可桥接的命令）：
+### 桌面操控
+
+- `commands/ui.mjs` 验证入口参数。每次调用都固定本次核验过的桌面连接。
+- `mcp/desktop-tools.mjs` 将 MCP 窗口、聊天和录屏工具映射到 `ui` 和 `record` 命令。
+- `mcp/tools.mjs` 把截图字节放入图片块。`feedback/auto.mjs` 忽略桌面操控结果。
+- `test/ui-control.test.mjs` 比对桌面动作与请求合同。`test/mcp.test.mjs` 用独立 MCP 进程校验对外调用。
+
+`iterx ui control` 和 MCP 的 `desktop_control`、`desktop_screenshot`、`desktop_chat_send`、`desktop_chat_wait` 共用命令层。通过 CLI 登录检查后，以 `ping` 核对动作和能力。每次命令用同一连接发送 `ui.control`。桌面端验证本机桥接令牌、开关、窗口和动作。关闭操控后，桌面桥接只接受 `ping` 和操控状态查询。网页预览、录屏与产品工具共用这个开关。独立硬件命令仍可在本地运行。
+
+MCP 启动补发留言时检查自动留言和离线开关。
+
+聊天发送与等待分开。发送由桌面端接入真实会话，CLI 用只读 `chat.status` 轮询指定窗口和回合。超时不自动重发。审批和失败返回给调用方。截图向 MCP 返回图片块，避免在文本结果中重复图片。详见[桌面操控合同](../SPEC.md#桌面操控)。
+
+### 有独立实现的命令
 
 1. 连接文件存在、pid 存活且 `ping` 成功 → 走桥接（共享桌面端项目写锁与受管运行时）。
 2. 否则走本地独立实现（编译/烧录/串口/仿真经 `@iterx/builder`；工作区 IPC 经 `bridge/workspace.mjs` + `@iterx/runtime`）。
@@ -84,7 +98,7 @@ CLI ──GET/POST──> <loopback-origin>/web-host/health · /web-host/session
 
 ## mcp
 
-`iterx mcp` 启动 stdio MCP server：把命令注册表暴露为 **51 个工具**（包含只读交付检查 `delivery_check`、只读 AI 查证准备 `delivery_ai_prepare` 与受控 AI 轨验证 `delivery_ai_verify`，不含会直接写硬件或对外发布的 `flash`/`monitor`/`publish`/`work` 与人类交付签字 `deliver confirm/reset`），参数 schema 来自命令元数据，结果为信封 JSON。用户值放在 `--` 之后、选项写成 `--opt=value`，以 `-` 开头的值不会被当成 flag。与 CLI 共用同一实现，因此 harness 选 CLI 还是 MCP 行为一致。
+`iterx mcp` 通过标准输入输出传输 JSON-RPC。工具清单取自 `iterx mcp --list-tools --json`。参数放在 `--` 之后，选项写成 `--opt=value`，避免首字符为 `-` 的值被解析为命令参数。真实烧录、串口、社区发布和人工交付签字没有专用 MCP 工具。界面操控不得代替用户授权。
 
 ## 安全不变量
 
