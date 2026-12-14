@@ -51,7 +51,6 @@ const SYNTHETIC_ASSET_SOURCES = new Set([
   'ai-generated',
   'ai_generated',
   'apiyi',
-  'wokwi',
   'rendered-part',
   'rendered_part',
   'diagram-only',

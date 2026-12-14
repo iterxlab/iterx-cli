@@ -58,7 +58,11 @@
   "hardware_image_url": null,
   "purchase_urls": null,
   "power": {
-    "vcc_v": [3.3, 5, 4.2]
+    "vcc_v": [
+      3.3,
+      5,
+      4.2
+    ]
   },
   "footprint": null,
   "pin_groups": [
@@ -109,7 +113,9 @@
           "index": 3,
           "name": "I2C SDA",
           "electrical": {
-            "alt": ["GPIO"],
+            "alt": [
+              "GPIO"
+            ],
             "current_max": {
               "unit": "mA",
               "value": null
@@ -129,7 +135,9 @@
           "index": 4,
           "name": "I2C SCL",
           "electrical": {
-            "alt": ["GPIO"],
+            "alt": [
+              "GPIO"
+            ],
             "current_max": {
               "unit": "mA",
               "value": null
@@ -149,7 +157,12 @@
     }
   ],
   "part_model": {
-    "aliases": ["0.91寸OLED显示模块", "DISPLAY", "SSD1306", "ssd1306-2456fc00"],
+    "aliases": [
+      "0.91寸OLED显示模块",
+      "DISPLAY",
+      "SSD1306",
+      "ssd1306-2456fc00"
+    ],
     "api_surfaces": {
       "arduino": {
         "dependencies": [],
@@ -184,7 +197,11 @@
         "supported_targets": []
       }
     },
-    "application_scenarios": ["display-output", "status-display", "sensor-dashboard"],
+    "application_scenarios": [
+      "display-output",
+      "status-display",
+      "sensor-dashboard"
+    ],
     "behavior_type": "display_controller",
     "category_id": "display",
     "chip": "SSD1306",
@@ -290,7 +307,10 @@
         "address": "",
         "bus": 0,
         "notes": "",
-        "pins": ["SDA", "SCL"],
+        "pins": [
+          "SDA",
+          "SCL"
+        ],
         "protocol": "i2c",
         "role": "device",
         "voltage": 4.2
@@ -323,10 +343,9 @@
     "simulation_models": [
       {
         "adapter": "i2c_display",
-        "asset_id": "wokwi-cac4f8585a89d921",
-        "element": "wokwi-ssd1306",
+        "element": "iterx-ssd1306",
         "element_version": "",
-        "engine": "wokwi",
+        "engine": "builtin",
         "props": {
           "i2c-address": "0x3C"
         },
@@ -334,7 +353,12 @@
       }
     ],
     "summary": "0.91寸单色OLED显示模块，SSD1306驱动IC，I2C接口(GND/VCC/SCL/SDA)。自发光技术，高对比度，无需背光。黑色PCB，4个安装孔。适用于Arduino/ESP32等微控制器显示文字和图形。",
-    "tags": ["DISPLAY", "SSD1306", "closed_category:display", "interface:i2c"],
+    "tags": [
+      "DISPLAY",
+      "SSD1306",
+      "closed_category:display",
+      "interface:i2c"
+    ],
     "technical_specs": {
       "schema_version": "1",
       "specs": [
@@ -395,8 +419,8 @@
       "virtual": {
         "path": "assets/virtual.png",
         "sha256": "0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e",
-        "source": "wokwi",
-        "source_ref": "wokwi:embedded:wokwi-elements/src/ssd1306-element.ts"
+        "source": "iterxai",
+        "source_ref": "iterxai:builtin:ssd1306-element.ts"
       }
     }
   },
@@ -459,7 +483,9 @@
       },
       {
         "electrical": {
-          "alt": ["GPIO"],
+          "alt": [
+            "GPIO"
+          ],
           "current_max": {
             "unit": "mA",
             "value": null
@@ -486,7 +512,9 @@
       },
       {
         "electrical": {
-          "alt": ["GPIO"],
+          "alt": [
+            "GPIO"
+          ],
           "current_max": {
             "unit": "mA",
             "value": null
@@ -518,7 +546,12 @@
   "blocks": null,
   "driver": null,
   "compatibility": [],
-  "tags": ["DISPLAY", "SSD1306", "closed_category:display", "interface:i2c"],
+  "tags": [
+    "DISPLAY",
+    "SSD1306",
+    "closed_category:display",
+    "interface:i2c"
+  ],
   "specs": {
     "schema_version": "1",
     "specs": [
@@ -589,7 +622,10 @@
         "address": "",
         "bus": 0,
         "notes": "",
-        "pins": ["SDA", "SCL"],
+        "pins": [
+          "SDA",
+          "SCL"
+        ],
         "protocol": "i2c",
         "role": "device",
         "voltage": 4.2
@@ -598,10 +634,9 @@
     "simulation_models": [
       {
         "adapter": "i2c_display",
-        "asset_id": "wokwi-cac4f8585a89d921",
-        "element": "wokwi-ssd1306",
+        "element": "iterx-ssd1306",
         "element_version": "",
-        "engine": "wokwi",
+        "engine": "builtin",
         "props": {
           "i2c-address": "0x3C"
         },
@@ -645,8 +680,8 @@
     "visual_assets": {
       "virtual": {
         "path": "assets/virtual.png",
-        "source": "wokwi",
-        "source_ref": "wokwi:embedded:wokwi-elements/src/ssd1306-element.ts",
+        "source": "iterxai",
+        "source_ref": "iterxai:builtin:ssd1306-element.ts",
         "sha256": "0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e",
         "url": "https://assets.example.test/catalog-assets/parts/ssd1306-2456fc00/0aa6ed1143e9675054429ae680b96eacf4c7032ffe6ab7b2c9c57cec9212e85e.png",
         "preview_url": null

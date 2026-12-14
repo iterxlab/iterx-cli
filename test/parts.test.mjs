@@ -24,7 +24,7 @@ const OLED = {
   interfaces: [{ protocol: 'i2c', role: 'device', pins: ['SDA', 'SCL'] }],
   power_profile: { input_voltage: { min: 3.3, max: 5, unit: 'V' }, logic_voltage: { nominal: 3.3, unit: 'V' }, current: { unit: 'mA' } },
   api_surfaces: { arduino: { library: 'adafruit/Adafruit_SSD1306', library_version: '2.5.7', include_headers: ['Adafruit_SSD1306.h'], dependencies: [], operations: [{ name: 'begin' }], supported_targets: [{ fqbn: 'arduino:avr:uno' }, { fqbn: 'esp32:esp32:esp32' }] } },
-  simulation_models: [{ engine: 'wokwi', element: 'wokwi-ssd1306', status: 'runnable' }],
+  simulation_models: [{ engine: 'builtin', element: 'iterx-ssd1306', status: 'runnable' }],
   lifecycle: { status: 'active' }, technical_specs: { specs: [{ key: 'interface.primary', value: 'I2C', unit: '' }] },
 };
 const RELAY = {
