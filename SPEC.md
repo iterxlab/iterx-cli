@@ -1,8 +1,8 @@
 # iterx CLI 合同（所有模块共同遵守）
 
-定位：iterx 是给 AI agent 调用的工具，自身不含任何 AI 功能，不调用 LLM，不消耗 AI 额度。大脑是用户的 harness（Codex / Claude Code / Trae / WorkBuddy）或桌面端内嵌 Codex；iterx 只提供事实与动作。
+iterx 向外部 AI 助手提供硬件工具和本机桌面操控。CLI 自身不运行模型。发送桌面聊天时，桌面端使用当前模型及其额度。
 
-不需要安装桌面端；使用 iterx 需要一个 IterxAI 账号（见「账号与登录关卡」）。CLI 不搭任何 AI 脚手架：没有 AI 命令、AI 工具或 AI 能力级别。
+独立硬件流程无需安装桌面端。账号要求见「账号与登录关卡」。桌面操控要求同一台机器上有已运行的兼容客户端。
 
 ## 运行时
 - Node >= 22，纯 ESM JavaScript（`.mjs`/`"type":"module"`），JSDoc 注释类型，无构建步骤。
@@ -63,6 +63,7 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 | `iterx work show\|edit\|delete\|categories [--kind work\|topic\|all] [--work <id\|url>] [--title] [--body <file>] [--category] [--tags] [--cover <image\|assetId\|none>] [--images <a,b\|none>] [--add-images <a,b>] [--yes] [--dry-run]` | 社区作品展示信息、软删除与分类查询（`src/commands/work.mjs`）：`categories` 调公开接口 `GET /categories`（默认 `?kind=work`，支持 `topic` 与 `all`）返回 `{community, kind, categories}`。`show`/`edit`/`delete` 的作品 id 取 `--work`（id 或网址里的 UUID）或 `.iterx/community.json`，都没有 → `USAGE`。`show` 只 `GET /works/:id`，返回状态、封面、图库附件 id、`assetBase` 与版本。`delete` 要求 `--yes`（除非 `--dry-run`），否则 `CONFIRMATION_REQUIRED`（退出码 2）；`--dry-run` 只 `GET /works/:id` 确认存在与标题；正式删除调 `DELETE /works/:id` 软删除作品及其讨论，若当前工程 `.iterx/community.json` 记有该 `workId`（含旧社区域名），经 `forgetWork` 清理以便后续 `iterx publish` 新建作品。`edit` 本地前置全过才联网（正文非空、正文相对路径 `.png/.jpg/.webp` 内嵌图存在且不越界、图片 png/jpg/webp 或已有附件 id、标题/分类/标签/重写后正文上限与社区 ContentBody 一致）；`GET` 后合成整份 ContentBody（未给的字段沿用当前值，`--images` 替换、`--add-images` 追加，超过 6 张 `TOO_MANY_IMAGES`），图库、封面与正文内嵌新图按 SHA-256 去重逐张 `POST /assets` 并重写服务端 `body`（本地文件不变）；草稿 `PUT /works/:id`，已提交作品 `POST withdraw` → `PUT` → `POST submit`（社区网站“撤回修改”同一流程）；`PUT` 失败也先 `submit` 原内容再报错（`INVALID_CATEGORY` 同样附带合法分类名称与 `slug`），`submit` 失败如实说明作品停在草稿；审核中告警 `WORK_PENDING_REVIEW`，下架作品 `WORK_HIDDEN`。不碰版本；只走 CLI，不进 MCP |
 | `iterx runtime status\|install\|stop` | runtime |
 | `iterx open` / `iterx bridge status` | bridge |
+| `iterx ui control <action> [--window <id>] [--args <json> \| --args-file <file> \| --args -] [--timeout 30s]` | 调用本机应用的 `ui.control`，见[桌面操控](#桌面操控)。`chat.wait` 只轮询同一回合 |
 | `iterx record start [--out <file>] [--project <dir>] [--window <id>] [--fps <10-60>] [--crf <0-35>] [--bitrate <str>] [--width <160-3840>] [--height <160-2160>] [--crop <selector>] [--no-launch] [--wait-timeout <ms>]` / `iterx record stop` / `iterx record status` | 桌面窗口无弹窗高清录屏（`src/commands/record.mjs`）：经桥接 `record.start` / `record.stop` / `record.status` 录制桌面窗口为 MP4/WebM，要求对端声明 `window.record`（否则 `DESKTOP_TOO_OLD` 退出码 3）；`start` 按需连接或拉起桌面端并等待桥接，未传 `--project` 与 `--window` 且当前目录在项目内时自动定位该项目窗口并默认存到 `<project>/exports/recordings/`；`stop` / `status` 不自动拉起桌面端 |
 | `iterx mcp`（stdio MCP server） | mcp |
 | `iterx tool <name> --args '<json>'`（经桥接调用桌面端任意已注册工具） | bridge |
@@ -79,7 +80,7 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 - 能力边界：系统文件选择框（`E_HOST_DIALOG_UNAVAILABLE`）、图片编解码、本机加密存储、AI/聊天、自动更新、系统通知、BLE、rg 搜索与机器操控不在运行时里，调用时给受控错误，不伪装成功。
 
 ## 账号与登录关卡（`src/core/capabilities.mjs` 唯一真相源）
-**使用 iterx 需要 IterxAI 账号**（产品决定：每个 CLI 用户都有账号，便于 share 与社区）。注册与登录都在 IterxAI 社区网站完成（`iterx login` 打开或打印的设备授权页 `https://community.iterx.ai/#/device?code=…`，码已预填），不在桌面端。账号只用于归属项目与社区；iterx 自身不含任何 AI 功能，不调用 LLM，不消耗 AI 额度。
+**使用 iterx 需要 IterxAI 账号**（产品决定：每个 CLI 用户都有账号，便于 share 与社区）。注册与登录都在 IterxAI 社区网站完成（`iterx login` 打开或打印的设备授权页 `https://community.iterx.ai/#/device?code=…`，码已预填），不在桌面端。CLI 登录不改变桌面端的登录身份和计费配置。
 
 | 级别 | 含义 | 命令 |
 |---|---|---|
@@ -146,29 +147,72 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 - 桌面端运行时写连接文件 `~/.iterx/bridge/desktop.json`：`{ version:1, pid, port, token, appVersion, startedAt }`，权限 0600。
 - CLI 发 `POST http://127.0.0.1:<port>/v1/<action>`，Header `Authorization: Bearer <token>`，body JSON；响应即上面的信封。
 - `project.open` 回执 `data.generatedFiles = {created[], pending[]}`：`created` 是打开本身写入的文件（`simulation/*`、首次打开迁移出的 `design/constraints.json` 与 `选型/<part>/part.json` 引脚绑定快照等），`pending` 是编程页稍后写的 Blockly 缓存（`src/main.blocks.json`）。它们都不是构建输入，不影响回执；脚手架无需预先生成。
-- action：`ping`、`project.open {path}`、`project.mutate {path, requestId?, files?, patches?, deletes?, pin_assignment?}`（见命令树 project）、`project.verify-report {path, target, requireSimulationChange?}`（见命令树 verify）、`build {path}`、`flash {path, port}`（带 `artifact` 时见下方 flash.artifact）、`sim.scenario {path, plan}`、`devices`、`sim.run {path, durationMs, scenario}`（0.9 起 CLI 不再调用）、`tool.list`、`tool.run {name, args, projectPath}`、`ui.serve {path, stage}`（→ `{url, stage}`：桌面端按需启动本机网页宿主，URL 携带一次性令牌，页面即桌面端同一套 renderer；桌面端缺少此 action 时 CLI 报 `DESKTOP_TOO_OLD`）、`record.start {path?, windowId?, outputPath?, fps?, crf?, bitrate?, width?, height?, cropSelector?}`、`record.stop {}`、`record.status {}`。
-- `ping` data：`{app:"iterx-desktop", appVersion, actions[], features[]}`。features（桌面端 shared `ITERX_CLI_BRIDGE_FEATURES`，合同 `packages/shared/src/ipc/iterx-cli-bridge-contract.ts`）：`tool.run.threadless`（白名单工具可脱离聊天线程运行）、`project.mutate`（主进程直接执行项目事务）、`project.verify-report`（主进程无窗口统一验收，回执 `{path,target,run,changedFiles}`）、`flash.artifact`（`flash {path, port, boardId, fqbn, artifact:{path,sha256}, artifacts[], receipt:{path,sha256,sourceSha256?}}` 按 sha256 烧录回执产物、不重新编译；可选字段缺失时省略，不发 null）、`sim.scenario`（无窗口受控时钟场景）、`window.record`（无系统弹窗录制桌面窗口画面为高清 MP4/WebM）、`project.wiring-v2`（桌面端按“网表是唯一接线真相”读写项目：constraints version 2 的针脚锚点，打开项目时做同一迁移）。CLI 只在对端声明时使用对应行为；接线 v2 闸门在 `bridge/client.mjs` 的 `call` 一处：请求体带项目路径（`path`/`projectPath`）的动作（project.open/mutate/verify-report、build、flash、sim.scenario、tool.run、ui.serve、record.start）只发给声明 `project.wiring-v2` 的桌面端，否则 `DESKTOP_TOO_OLD`（退出码 3，动作不发出；能力取自本进程对同一连接最近一次 ping）——本地 build 沿用既有策略降级为本地编译并以 `DESKTOP_BUILD_FAILED` 告警；`test/project-mutation.test.mjs`、`test/bridge.test.mjs`、`test/record.test.mjs` 与 `test/board.test.mjs` 在 `ITERX_DESKTOP_REPO` 下用桌面端真实 zod Schema 校验 CLI 发出的每个请求体。
-- 桥接不承担任何登录或授权：CLI 登录只在社区网站完成（见「账号与登录」）。
+- action：`ping`、`project.open {path}`、`project.mutate {path, requestId?, files?, patches?, deletes?, pin_assignment?}`（见命令树 project）、`project.verify-report {path, target, requireSimulationChange?}`（见命令树 verify）、`build {path}`、`flash {path, port}`（带 `artifact` 时见下方 flash.artifact）、`sim.scenario {path, plan}`、`devices`、`sim.run {path, durationMs, scenario}`（0.9 起 CLI 不再调用）、`tool.list`、`tool.run {name, args, projectPath}`、`ui.control {action, args, windowId?, timeoutMs?}`（见下节）、`ui.serve {path, stage}`（→ `{url, stage}`：桌面端按需启动本机网页宿主，URL 携带一次性令牌，页面即桌面端同一套 renderer；桌面端缺少此 action 时 CLI 报 `DESKTOP_TOO_OLD`）、`record.start {path?, windowId?, outputPath?, fps?, crf?, bitrate?, width?, height?, cropSelector?}`、`record.stop {}`、`record.status {}`。
+- `ping` data：`{app:"iterx-desktop", appVersion, actions[], features[]}`。features（桌面端 shared `ITERX_CLI_BRIDGE_FEATURES`，合同 `packages/shared/src/ipc/iterx-cli-bridge-contract.ts`）：`tool.run.threadless`（白名单工具可脱离聊天线程运行）、`project.mutate`（主进程直接执行项目事务）、`project.verify-report`（主进程无窗口统一验收，回执 `{path,target,run,changedFiles}`）、`flash.artifact`（`flash {path, port, boardId, fqbn, artifact:{path,sha256}, artifacts[], receipt:{path,sha256,sourceSha256?}}` 按 sha256 烧录回执产物、不重新编译；可选字段缺失时省略，不发 null）、`sim.scenario`（无窗口受控时钟场景）、`window.record`（无系统弹窗录制桌面窗口画面为高清 MP4/WebM）、`ui.control`（操控应用窗口并查询开关状态）、`project.wiring-v2`（桌面端按“网表是唯一接线真相”读写项目：constraints version 2 的针脚锚点，打开项目时做同一迁移）。CLI 只在对端声明时使用对应行为；接线 v2 闸门在 `bridge/client.mjs` 的 `call` 一处：请求体带项目路径（`path`/`projectPath`）的动作（project.open/mutate/verify-report、build、flash、sim.scenario、tool.run、ui.serve、record.start）只发给声明 `project.wiring-v2` 的桌面端，否则 `DESKTOP_TOO_OLD`（退出码 3，动作不发出；能力取自本进程对同一连接最近一次 ping）——本地 build 沿用既有策略降级为本地编译并以 `DESKTOP_BUILD_FAILED` 告警；`test/project-mutation.test.mjs`、`test/bridge.test.mjs`、`test/record.test.mjs` 与 `test/board.test.mjs` 在 `ITERX_DESKTOP_REPO` 下用桌面端真实 zod Schema 校验 CLI 发出的每个请求体。
+- CLI 登录在社区网站完成。桌面端另行验证本机桥接令牌和桌面操控开关。
 - 只监听 127.0.0.1；token 每次启动随机 32 字节；未知 action → `UNKNOWN_ACTION`。
 - 连接文件发现：`desktop.json` 记录的 pid 不存在或 `kill(pid,0)` 返回 EPERM（别的用户的进程）都视为 stale；`ping` 回的不是 `iterx-desktop` 信封 → `BRIDGE_PEER_MISMATCH`（退出码 3，端口已被别的程序占用）。
 - 项目写锁：`<root>/.iterx/project.lock` 由桌面端写队列、IterxAI 运行时与 CLI 三方共用。常量和互斥实现统一来自桌面端 shared/project-lock，CLI 经 cli-core 生成包消费：内容 `{pid, at, token}`，兼容旧 `{pid, at}`；持有者已死或超过 60 分钟即过期，等待 20 分钟、200 ms 轮询，`.iterx/` 不随锁删除。内容写完再 link 到锁名，过期按单句柄快照判定，释放/回收经 `<lock>.<id>.reclaim` 守卫复核再删；解析不了的锁按 mtime 计龄，活守卫不按时长回收。桌面和 CLI 需同时使用新引擎，旧客户端的墓地回收不具备这些并发保证。本地 CLI 写项目（build/仿真变体编译、sync、flash 产物快照）持有它（另一进程持有 → `PROJECT_LOCKED`）；经宿主写项目（`project.mutate`、`board:generate`、`sim.scenario`）时 CLI 绝不持有，由宿主写队列取同一把锁；回执与 `iterx.json` 原子写入；回执源码摘要取自被编译的暂存字节。脚手架 `.gitignore` 含 `.iterx/`。
-- CLI 策略：桌面端在线则优先桥接（共用项目写锁）；否则本地独立执行；都不可用返回退出码 3 与 fix。各命令的具体落点：
+- 有独立实现的命令优先使用桌面桥接。界面操作、桌面工具和窗口录屏均需要桌面端。
   - `check`：即 `iterx verify project`（见命令树），判定只来自引擎的统一验收；没有本地判定路径。
   - `build`：桌面端编译不写 CLI 回执；本地回执不新鲜时 CLI 再本地编译一次写 `build/receipt.json`（`data.via:"desktop+local"`，桌面端结果在 `data.desktop`）。桌面端编译失败（第三方库拒绝 `DEPENDENCY_*`、Iter Builder 组件服务不可达、编译报错）→ 本地编译 + `DESKTOP_BUILD_FAILED` 警告（消息带桌面端原因）。`--local` 跳过桥接。
   - `sim run`：CLI 与桌面端用同一个 iterb 与同一份 shared 翻译，结果相同（见「仿真」）；`--plan` 在桌面端声明 `sim.scenario` 时交给桌面端无窗口执行。正式验收证据走 `iterx verify`（桥接 `project.verify-report` 或运行时 IPC `project:verify`，不需要窗口）。
   - `tool list`：声明 feature `tool.run.threadless` 的桌面端自己给每个工具标 `bridgeRunnable`（只读、验收、软件仿真等白名单为 true），CLI 原样保留并给 `false` 的工具补已知 `standalone` 等价命令；旧桌面端（`data.app === "iterx-desktop"` 且无该 feature）全部标 `false`。有不可桥接工具时附 `DESKTOP_TOOLS_THREAD_ONLY` 警告。`tool run` 的参数来自 `--args <json>`、`--args-file <file>` 或 stdin（`--args -`/`--args-file -`），必须是 JSON 对象，二者同给为用法错误；成功时 `data = {name, projectPath, result}`（桌面端已包好的信封不再二次嵌套）；`tool run` 被拒（`TOOL_ROUTE_UNAVAILABLE`）时 `error.fix` 给出等价的独立 iterx 命令；`tool run verify_iterx_project` 一律在本地拒绝（`TOOL_ROUTE_UNAVAILABLE`，退出码 2，fix `iterx verify <target> --json`）：经工具信封读结论会把跑完但没通过的验收当作 0。
   - `open`：不带 `--wait-for-bridge` 只拉起应用时 `status=warn`、`data.opened=false`、`data.next` 给出下一步；桥接不在线时按需拉起桌面端（macOS 默认 `open -a IterxAI`，即已安装的桌面端；`ITERX_DESKTOP_APP` 改应用名，`ITERX_DESKTOP_LAUNCH_CMD` 整体覆盖启动命令，开发/测试时用它避免拉起已安装版本），子进程 detach 后仍以短宽限计时器保活进程，保证总能输出信封。
 
+### 桌面操控
+
+`iterx ui control <action>` 和 MCP `desktop_control` 共用一条命令路径。CLI 登录后检查本机桥接 `ping` 结果。`actions` 和 `features` 都须包含 `ui.control`，否则返回 `DESKTOP_TOO_OLD`。无窗口运行时和网页预览均不提供此入口。不能经 `tool_run` 发送聊天。
+
+桌面端独立校验开关、目标窗口和动作参数。「设置 → 工具与连接 → MCP → 允许本机工具操控 IterxAI」默认开启。关闭后保留 `ping` 和 `ui.control` 的 `status` 查询。其他桌面桥接操作返回 `UI_CONTROL_DISABLED`，包括录屏。
+
+| MCP 工具 | 参数 | 结果 |
+|---|---|---|
+| `desktop_control` | `{action, args?, windowId?, timeoutMs?}` | 动作回执。目标由 `windowId` 指定，动作参数写入 `args` |
+| `desktop_screenshot` | `{windowId?, surface?, format?, quality?, timeoutMs?}` | MCP 图片块和元数据，文本中不重复图片字节 |
+| `desktop_chat_send` | `{text, target?, newSession?, expectedProjectPath?, expectedThreadId?, expectedTurnId?, windowId?, timeoutMs?}` | 提交到真实对话并返回会话、回合编号。按桌面模型配置计费 |
+| `desktop_chat_wait` | `{windowId, threadId, turnId, target?, timeoutMs?}` | 等指定回合结束，核对窗口、会话和回合 |
+
+`args` 必须是 JSON 对象。CLI 用 `--args` 传 JSON，用 `--args-file` 读文件，或用 `--args -` 读标准输入。`windowId` 对应 `--window`，为正整数。`timeoutMs` 对应 `--timeout`，默认为 30 秒，`chat.wait` 默认为 60 秒。单次范围为 1 至 600000 毫秒。CLI 可加单位 `ms`、`s`、`m`。下表只列动作参数。
+
+| 动作 | 参数与约束 |
+|---|---|
+| `status`、`windows` | 先查 `enabled`。开启后读取窗口列表，选定编号，核对项目后再操作 |
+| `window` | `op` 选择 `focus`、`show`、`hide`、`minimize`、`maximize`、`restore`、`fullscreen`、`exitFullscreen` 或 `close` |
+| `navigate` | `path` 是应用内路由，如 `/home`。切页后用 `snapshot` 核对 |
+| `snapshot`、`find` | `snapshot` 用 `offset`、`limit` 翻页。`find` 可组合 `selector`、`role`、`name`、`text` 和 `exact`。检查 `clickable` 和遮挡状态 |
+| `screenshot` | `format` 为 `png` 或 `jpeg`。仅 JPEG 接受 `quality`（1–100）。坐标基于视图的 CSS 像素 |
+| `click`、`move` | 传 `x`、`y`，或传能唯一定位控件的 `find` 条件。点击次数 `clickCount` 为 1–3。主页面单次左键可传 `pickPaths` |
+| `drag`、`scroll` | 拖拽传 `from`、`to` 两个 `{x,y}` 点。滚动传 `x`、`y`、`deltaY` 和可选的 `deltaX` |
+| `type`、`key` | 先聚焦可编辑控件，再用 `text` 输入。按键传 `key` 和可选 `modifiers` 数组 |
+| `upload` | `selector` 指向主界面的文件输入框，`files` 为已获授权的本机文件路径数组 |
+| `structure.control` | 在三维视图传 `view`、`explode`、`cameraPreset` 等参数。例如 `{"view":"exploded","explode":1}` |
+| `chat.send` | `text` 为消息。需要新会话时传 `newSession:true`。可传 `expectedProjectPath` 绑定工程。每条任务只提交一次 |
+| `chat.status`、`chat.stop` | 可传 `threadId`、`turnId` 核对目标。先查询当前回合，再决定是否停止 |
+| `chat.wait` | CLI 层动作。指定窗口，`args` 带 `threadId` 和 `turnId`。CLI 轮询 `chat.status`，不向桌面端重复提交 |
+
+查询、截图和键鼠动作可指定 `surface` 为 `window`（默认）、`community` 或 `browser`。内嵌页必须可见。查询和操作应使用同一视图。按坐标操作时，使用该视图内的 CSS 像素。指针动作和按键的 `modifiers` 可含 `shift`、`control`、`alt`、`meta`。`click` 和 `drag` 支持 `button` 为 `left`、`middle`、`right`。按键使用 Electron 标准键名。系统及开发者工具快捷键受限。桌面操控不接收任意脚本。
+
+`click.pickPaths` 仅用于应用主页面的单次左键点击，视图须为 `window`。传入 1 至 100 个已存在的本机绝对路径，每个最多 4096 个字符。仅限本次点击直接打开的工程目录、文件、导入工程快照或导入元件库选择器。文件类型、数量须符合选择器要求。权限和系统确认仍由用户决定。
+
+工程测试先核对 `snapshot.state.project.path`，把绝对路径原值传给 `expectedProjectPath`（1 至 4000 个字符）。收到请求时和发送前均核对工程路径。路径变化则拒绝发送。`snapshot.state.project` 为 `null` 时，先打开目标工程。
+
+续聊时从 `snapshot.state.chat.main` 或 `snapshot.state.chat.evan` 读取 `threadId` 和 `turnId`，分别传给 `expectedThreadId` 和 `expectedTurnId`。值为 `null` 时要求对应编号为空。省略字段时跳过该项核对。若会话或回合已变更，先重新读取窗口状态。
+
+所有聊天动作均用 `target` 选择项目对话 `main`（默认）或应用助手 `evan`。等待时传原目标和发送回执的编号。指定回合状态须为 `worked`，且流式输出和工具执行均已结束。遇到错误、停止、待审批或编号不匹配时停止等待。超时和取消等待都不能证明原任务已停止。先查询原回合，再决定下一步。调用方负责核对 `assistantText` 和项目产物。
+
 ## MCP server（`iterx mcp`，stdio JSON-RPC）
 - `notifications/cancelled` 中止对应请求（命令收到 `signal`，返回 `CANCELLED`）且不再回响应；stdin 关闭时中止全部进行中的调用。
 - 请求带 `_meta.progressToken` 时，命令的进度事件（`core/progress.mjs` 的 `onProgress`）转成 `notifications/progress`。
 - 空批处理返回 `-32600`（Invalid Request）。
 - 工具参数投影与登录关卡见「账号与登录关卡」。
-- 工具（`src/mcp/tools.mjs` + `src/mcp/assembly-tools.mjs`，共 48 个工具，经命令注册表执行；`public` 级：`get_help`、`doctor`、`whoami`，其余均为 `account` 级）：
-  - 目录与项目：`search_parts`（支持 `kind`/`full`/`limit`≤200）、`get_part`、`sync_parts_catalog`、`report_issue`、`get_help`、`create_project`、`add_part`、`remove_part`、`connect_pins`、`disconnect_pins`、`list_pins`、`pull_community_project`、`project_status`、`get_rules`、`check_project`、`sync_project`、`build_project`、`ensure_toolchain`、`doctor`、`list_devices`、`render_wiring`、`whoami`。
+- 通过 `iterx mcp --list-tools --json` 获取工具清单和参数。本版共 56 个工具。`get_help`、`doctor`、`whoami` 为 `public`，其余均为 `account`。
+  - 目录与项目：`search_parts`（支持 `kind`/`full`/`limit`≤200）、`get_part`、`sync_parts_catalog`、`report_issue`、`get_help`、`create_project`、`add_part`、`remove_part`、`connect_pins`、`disconnect_pins`、`list_pins`、`pull_community_project`、`project_status`、`get_rules`、`check_project`、`sync_project`、`build_project`、`ensure_toolchain`、`doctor`、`list_devices`、`render_wiring`、`render_verification_visuals`、`whoami`。
   - 项目事务：`write_project_files {files, pin_assignment?, requestId?}` / `patch_project_files {patches, …}` / `delete_project_files {paths}` → `iterx project write|patch|delete --args=<json>`（与桌面 AI 同名工具同一条目合同）。
   - 仿真与验收：`sim_run`、`sim_devices`、`sim_capabilities {board?}`、`sim_preview_tests`（`iterx sim preview-tests`）、`sim_facts`（`iterx sim facts`）、`verify_project {target, requireSimulationChange?, trial?, test_ids?, timeout?}` → `iterx verify`。
   - 成板与三维装配：`generate_board`（含 `mode`、`prototypePlacement`、`outlineScale`、`outlineScales`、`layoutPlacement`、`planningPlacement`、`resumeManufacturing` 等，保留完整桌面回执）、`assembly_prepare`、`assembly_read`、`assembly_inspect`、`assembly_simulate`、`assembly_generate`、`assembly_undo`、`assembly_candidates`、`assembly_preview_candidate`、`assembly_installation_choices`、`assembly_inspect_installation`、`search_standard_parts`（→ `iterx assembly standard-parts`）。
+  - 交付检查使用 `delivery_check`、`delivery_ai_prepare`、`delivery_ai_verify`。人工确认由用户本人完成。
+  - 桌面操控使用 `desktop_control`、`desktop_screenshot`、`desktop_chat_send`、`desktop_chat_wait`。参数见[桌面操控](#桌面操控)。
   - 桌面桥接与录屏：`tool_list`、`tool_run {name, args?, timeout?}`（先取 `tool list`，只有桌面端标 `bridgeRunnable:true` 的工具才调用 `tool.run`，其余 `TOOL_ROUTE_UNAVAILABLE` 并给独立命令）、`record_window_start` / `record_window_stop` / `record_window_status` → `iterx record start|stop|status`（桌面窗口无弹窗高清录屏）。`flash`、`monitor`、`publish` 是真机或对外动作，只走 CLI。
 
 ## 工具链（iterb，受管、隔离、可离线）

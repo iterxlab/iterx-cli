@@ -1,22 +1,23 @@
 /**
- * [INPUT]: 依赖 ./tools.mjs 的 listTools/callTool（可经 opts.callTool 注入，测试用）。
+ * [INPUT]: 依赖 ./tools.mjs 的 listTools/callTool，feedback/auto 的上报开关与 feedback/report 的离线补发。
  * [OUTPUT]: 对外提供 PROTOCOL_VERSION、handleMessage(msg, opts)、serve(opts)。
- * [POS]: mcp 的传输层：无 SDK 的 stdio MCP 服务器，JSON-RPC 2.0，换行分隔，协议版本 2025-06-18；被 commands/mcp.mjs 启动。
+ * [POS]: mcp 的传输层：无 SDK 的 stdio MCP 服务器，JSON-RPC 2.0，换行分隔，协议版本 2025-06-18；被 commands/mcp.mjs 启动。初始化提示声明桌面聊天的额度与确认边界。
  * 方法：initialize、notifications/initialized、notifications/cancelled、ping、tools/list、tools/call。
  * 取消：每个进行中的 tools/call 按 id 持有一个 AbortController，signal 经 callTool opts.signal 交给命令（ctx.signal）；
  *   notifications/cancelled 中止对应请求且不再回响应（MCP 规范）；stdin 关闭或进程退出时中止全部进行中的请求
  *   （断开导致的中止仍写出命令返回的信封，管道里排队的请求不会无声消失）。
  * 进度：请求 params._meta.progressToken 存在时，命令的进度事件（opts.onProgress）变成 notifications/progress。
  * 空批处理 `[]` → -32600 Invalid Request。stdout 只写协议消息；日志走 stderr。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { listTools, callTool as defaultCallTool } from './tools.mjs';
+import { autoFeedbackEnabled } from '../feedback/auto.mjs';
 import { flushQueue } from '../feedback/report.mjs';
 
 export const PROTOCOL_VERSION = '2025-06-18';
 const SUPPORTED = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const PROGRESS_MIN_INTERVAL_MS = 200;
-const INSTRUCTIONS = 'IterxAI hardware toolchain. For a new project always call create_project first (never hand-write iterx.json); if the main board the user named has no starter template (e.g. arduino-leonardo), scaffold with arduino-uno and then swap the core board in docs/01-selection.json and run sync. Call get_rules first, then search_parts/get_part, write canonical project files only with write_project_files/patch_project_files/delete_project_files (one atomic project transaction each), then check_project, build_project, sim_run. Every result carries the iterx envelope {ok,status,data,error,warnings}; on error follow error.fix. iterx requires a signed-in IterxAI account: if a tool returns LOGIN_REQUIRED, ask the user to run `iterx login` in a terminal (it opens a browser to register/sign in), then retry; get_help, whoami and doctor work while logged out. Part choice: parts the user names are used as named (pool tier only decides what to tell them is unverified, never a swap); search_parts rows carry pool.tier (1 best verified .. 4; NOT the same as maturity L1-L5) and pool.missing: when the user named nothing and the scheme is common, prefer tier 1; niche needs go by relevance. Never swap a part or board only to get simulation or a template. When the catalog has nothing suitable, use your own knowledge/web or a project virtual part, and call report_issue (category missing_part, once, briefly) without stopping the work; also report unexpected tool failures or wrong catalog data the same way. iterx logs known gaps itself (no catalog hit, a board without a template, an engine limit, a tool failing 3 times in a row) and says so in the result (AUTO_FEEDBACK warning): do not report those again. After any report, continue the original task immediately and never stop to ask the user whether to continue. iterx is a tool for AI agents: it has no AI features of its own, never calls an LLM and uses no AI quota.';
+const INSTRUCTIONS = 'IterxAI hardware toolchain. For a new project always call create_project first (never hand-write iterx.json); if the main board the user named has no starter template (e.g. arduino-leonardo), scaffold with arduino-uno and then swap the core board in docs/01-selection.json and run sync. Call get_rules first, then search_parts/get_part, write canonical project files only with write_project_files/patch_project_files/delete_project_files (one atomic project transaction each), then check_project, build_project, sim_run. Every result carries the iterx envelope {ok,status,data,error,warnings}; on error follow error.fix. iterx requires a signed-in IterxAI account: if a tool returns LOGIN_REQUIRED, ask the user to run `iterx login` in a terminal (it opens a browser to register/sign in), then retry; get_help, whoami and doctor work while logged out. Part choice: parts the user names are used as named (pool tier only decides what to tell them is unverified, never a swap); search_parts rows carry pool.tier (1 best verified .. 4; NOT the same as maturity L1-L5) and pool.missing: when the user named nothing and the scheme is common, prefer tier 1; niche needs go by relevance. Never swap a part or board only to get simulation or a template. When the catalog has nothing suitable, use your own knowledge/web or a project virtual part, and call report_issue (category missing_part, once, briefly) without stopping the work; also report unexpected tool failures or wrong catalog data the same way. iterx logs known gaps itself (no catalog hit, a board without a template, an engine limit, a tool failing 3 times in a row) and says so in the result (AUTO_FEEDBACK warning): do not report those again. After any report, continue the original task immediately and never stop to ask the user whether to continue. For desktop automation use desktop_control status then windows, pin windowId and inspect snapshot. The CLI never calls a model itself. Sending messages via the desktop uses its real account and can incur charges. Exclude desktop control calls, chats and screenshots from issue reports. Only act with user permission. Never approve sensitive or hardware operations on the user’s behalf. After an ambiguous send, inspect chat.status and never automatically resend.';
 
 /**
  * 处理一条已解析的 JSON-RPC 消息；返回响应对象（通知、被取消的请求返回 null）。
@@ -112,7 +113,9 @@ function rpcError(id, code, message) {
  */
 export async function serve(opts) {
   const { input, output } = opts;
-  void flushQueue(opts.env ?? process.env); // 补发上次离线时暂存的留言板条目（不等待、不报错）
+  // 启动时的自动补发遵循同一开关。显式 feedback flush 独立执行。
+  const env = opts.env ?? process.env;
+  if (env.ITERX_OFFLINE !== '1' && autoFeedbackEnabled(env)) void flushQueue(env);
   const inflight = new Map();
   const pending = new Set();
   const send = (obj) => { if (obj) output.write(JSON.stringify(obj) + '\n'); };

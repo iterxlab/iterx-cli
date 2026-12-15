@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 桌面端仓（ITERX_DESKTOP_REPO）的 packages/shared/src/ipc/iterx-cli-bridge-contract.ts、project-tool-mutation.ts、
+ * [INPUT]: 桌面端仓（ITERX_DESKTOP_REPO）的 packages/shared/src/ipc/iterx-cli-bridge-contract.ts、ai-control.ts、project-tool-mutation.ts、
  *          board-generation.ts、board-space-planning.ts、product-cad.ts、product-assembly/* 与 project-lock/protocol.ts，用桌面端自己装的 esbuild 即时打包（platform node）。
- * [OUTPUT]: loadDesktopContract(repo) → 桥接与 IPC 的真实 zod Schema 与常量（project.mutate / flash / sim.scenario 请求、
+ * [OUTPUT]: loadDesktopContract(repo) → 桥接与 IPC 的真实 zod Schema 与常量（project.mutate / flash / sim.scenario / ui.control 请求、
  *           project:apply-tool-mutation 请求与回执、board:generate / board:plan-space 请求、product-assembly:* / product-cad:prepare-source 请求、
  *           project:verify 请求/回执/进度/取消、验收报告合同与唯一判定 verificationDecision、ping 能力表、项目写锁协议）；repo 不含合同源码时返回 null。
  * [POS]: test/helpers 的跨仓合同对照：CLI 发出的每个请求体都拿桌面端同一份 Schema 校验，合同漂移即测试失败。
@@ -23,6 +23,7 @@ export async function loadDesktopContract(repo) {
     stdin: {
       contents: [
         "export * from './iterx-cli-bridge-contract.ts';",
+        existsSync(path.join(ipc, 'ai-control.ts')) ? "export * as ui from './ai-control.ts';" : 'export const ui = null;',
         "export { ProjectApplyToolMutationReqSchema, ProjectApplyToolMutationResSchema } from './project-tool-mutation.ts';",
         "export { BoardGenerateReqSchema } from './board-generation.ts';",
         "export { BoardSpacePlanReqSchema } from './board-space-planning.ts';",

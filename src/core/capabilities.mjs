@@ -1,7 +1,11 @@
 /**
- * core/capabilities：登录关卡的唯一真相源（见 SPEC.md「账号与登录关卡」）。
- * iterx 是给 AI agent 调用的工具，自身不含任何 AI 功能、不调用 LLM、不消耗 AI 额度；使用它只需要 IterxAI 账号
- * （在网页上注册/登录，见 `iterx login`）。能力只有两级：
+ * [INPUT]: 依赖 config 的本地凭据、登录校验缓存和后端地址。
+ * [OUTPUT]: 提供 CLI 与 MCP 的公开入口清单、登录检查和失败提示。
+ * [POS]: 统一校验 CLI 账号。桌面端另行校验本机操控开关和应用权限。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ *
+ * CLI 自身不调用模型，不消耗模型额度。桌面端的真实聊天请求按应用规则计费。
+ * 运行 `iterx login` 在网页注册或登录。能力只有两级：
  * - public：不需要登录——帮助/版本、login、logout、whoami、doctor（报告「未登录」与修复）、mcp 服务进程本身
  *   （tools/list 照常；工具调用逐个过关卡，get_help/whoami/doctor 除外）。
  * - account：其余全部命令（含 create/init/setup：项目要归属到账号，便于 share 与社区）。

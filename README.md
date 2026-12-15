@@ -4,9 +4,9 @@
 
 `iterx` 让 Codex、Claude Code、Trae、WorkBuddy 等 AI 编程助手直接做 Arduino / ESP32 硬件项目：查元件和针脚、校验接线、编译、软件仿真、预览、烧录、看串口。
 
-**iterx 是给 AI agent 调用的工具，自身不含任何 AI 功能，不调用 LLM，不消耗 AI 额度。** 大脑是你的 agent（或 IterxAI 桌面端内嵌的 Codex）；iterx 只提供可靠的事实与动作。每条命令都非交互、支持 `--json`、返回统一信封，失败时附带下一步该做什么的 `error.fix`。
+**iterx 自身不运行模型。** 常规硬件命令不消耗 AI 额度。通过桌面操控发送的消息由桌面端所选模型回答，按该模型的账号和配置计费。命令支持 `--json`，失败时查看 `error.fix`。
 
-> **English Quick Start:** `iterx` is an agent-first, LLM-free hardware toolchain (parts lookup, checks, build, simulate, preview, flash, serial monitor, 51-tool MCP server). Every command is non-interactive and returns a JSON envelope with an actionable `fix` on failure.
+> **English Quick Start** — `iterx` gives agents hardware tools and optional control of a running IterxAI desktop app. The CLI has no model of its own. Sending a desktop chat can use the app’s AI quota. Use `--json` for structured results and recovery steps.
 > ```bash
 > npm i -g github:iterxlab/iterx-cli#main   # Requires Node.js >= 22 (use #dev for dev branch)
 > iterx login                                # Free IterxAI web account (OAuth device code)
@@ -24,13 +24,13 @@
 
 > [!NOTE]
 > **自动产品缺口上报（默认开启，可随时关闭 / Opt-Out Telemetry）：** 已登录状态下，命中 4 类已知信号时（`parts search` 无命中/部分匹配会附带搜索词 `query`、`create` 缺板型/配方模板、`sim` 命中仿真引擎能力限制、同一工具连续失败 3 次），`iterx` 默认会异步向 `https://api.iterx.ai/api/v2/agent/issue-reports` 提交匿名化产品缺口/报错留言（**不上传**用户项目源码、网表或本地文件），失败时暂存 `$ITERX_HOME/feedback-queue.json`（最多 50 条）并在下次上报或 `iterx mcp` 启动时补发。
-> 关闭方式：设置环境变量 `ITERX_AUTO_FEEDBACK=0`，或在 `$ITERX_HOME/config.json` 写入 `{"autoFeedback": false}`。详见 [SECURITY.md](SECURITY.md)。
+> 桌面操控（`iterx ui` 和四个 `desktop_*` 工具）不触发自动上报。要关闭自动上报，请设置环境变量 `ITERX_AUTO_FEEDBACK=0`，或在 `$ITERX_HOME/config.json` 写入 `{"autoFeedback": false}`。详见 [SECURITY.md](SECURITY.md)。
 >
-> **Automatic issue reporting (default on, opt-out):** while signed in, `iterx` asynchronously posts anonymized product-gap/error reports to `api.iterx.ai/api/v2/agent/issue-reports` on 4 signals (`parts search` no/partial match including the search query, missing `create` template, simulator engine limits, or 3 consecutive tool failures), never uploading project files or netlists. Disable via `ITERX_AUTO_FEEDBACK=0` or `{"autoFeedback": false}` in `$ITERX_HOME/config.json`.
+> **Automatic issue reporting (default on, opt-out):** while signed in, `iterx` asynchronously posts anonymized product-gap/error reports to `api.iterx.ai/api/v2/agent/issue-reports` on 4 signals (`parts search` no/partial match including the search query, missing `create` template, simulator engine limits, or 3 consecutive tool failures), never uploading project files or netlists. Desktop control (`iterx ui` and the four `desktop_*` tools) is excluded. Disable via `ITERX_AUTO_FEEDBACK=0` or `{"autoFeedback": false}` in `$ITERX_HOME/config.json`.
 
 ## 安装
 
-需要 Node.js ≥ 22 和一个 IterxAI 账号（`iterx login` 在网页注册/登录）。不需要 IterxAI 桌面端。
+需要 Node.js ≥ 22 和一个 IterxAI 账号（`iterx login` 在网页注册或登录）。独立硬件流程无需桌面端。窗口操控需要在本机运行支持 `ui.control` 的 IterxAI 桌面端。
 
 ```bash
 npm i -g github:iterxlab/iterx-cli#main                          # 全局安装 iterx（稳定分支，或 pnpm add -g github:iterxlab/iterx-cli#main）
@@ -152,7 +152,8 @@ iterx setup workbuddy  # AGENTS.md、.codebuddy/rules/iterx.md、.mcp.json（Cod
 | `iterx open` / `iterx bridge status` | 打开桌面端 / 查看桥接状态 |
 | `iterx record start [--out demo.mp4] [--project <dir>] [--window <id>] [--fps <10-60>] [--crf <0-35>] [--bitrate <str>] [--width <160-3840>] [--height <160-2160>] [--crop <selector>] [--no-launch]` / `iterx record status` / `iterx record stop` | 无系统弹窗录制 IterxAI 桌面窗口为高清 MP4/WebM（需桌面端声明桥接能力 `window.record`）：在项目内默认定位该项目窗口并存到 `<project>/exports/recordings/`，`stop` 返回视频路径、分辨率、帧数与文件大小；MCP 工具 `record_window_start` / `record_window_status` / `record_window_stop` |
 | `iterx tool list` / `iterx tool <name> --args '<json>'` | 列出 / 调用桌面端已注册工具（见下方桥接限制） |
-| `iterx mcp [--list-tools]` | 以 stdio MCP server 暴露以上能力（51 个工具：`search_parts`、`get_part`、`sync_parts_catalog`、`report_issue`、`get_help`、`create_project`、`add_part`、`remove_part`、`connect_pins`、`disconnect_pins`、`list_pins`、`pull_community_project`、`project_status`、`get_rules`、`check_project`、`sync_project`、`build_project`、`sim_run`、`ensure_toolchain`、`doctor`、`list_devices`、`render_wiring`、`write_project_files`、`patch_project_files`、`delete_project_files`、`sim_devices`、`sim_capabilities`、`sim_preview_tests`、`sim_facts`、`verify_project`、`tool_list`、`tool_run`、`generate_board`、`assembly_prepare`、`assembly_read`、`assembly_inspect`、`assembly_simulate`、`assembly_generate`、`assembly_undo`、`assembly_candidates`、`assembly_preview_candidate`、`assembly_installation_choices`、`assembly_inspect_installation`、`search_standard_parts`、`delivery_check`、`delivery_ai_prepare`、`delivery_ai_verify`、`record_window_start`、`record_window_stop`、`record_window_status`、`whoami`；用户给的值放在 `--` 之后传给命令，`"-5V regulator"` 不会被当成参数；烧录、串口、社区发布、人类交付签字（`deliver confirm`/`reset`）与长驻预览只走 CLI，保证 agent 先征得用户同意且绝不冒充人类签字；`tool_run` 只运行桌面端标 `bridgeRunnable:true` 的工具） |
+| `iterx ui control <action> [--args '<json>' \| --args-file <file> \| --args -] [--window <id>] [--timeout 30s]` | [操控桌面窗口](#操控桌面窗口)，可定位控件、截图、输入、拖拽、操作三维视图及发起和核对真实对话 |
+| `iterx mcp [--list-tools]` | 通过标准输入输出提供 56 个工具。用 `iterx mcp --list-tools --json` 获取当前版本的参数和权限。烧录、串口、社区发布、人类交付签字与长驻预览没有专用 MCP 工具。不得用界面操控绕过用户确认 |
 | `iterx login [--wait\|--no-wait] [--poll <device_code>\|--continue] [--no-open] [--timeout] [--token]` / `iterx logout [--local]` / `iterx whoami` | 登录（使用 iterx 必需，见下方「需要 IterxAI 账号」）：所有登录都在 IterxAI 社区网站完成，没有账号就在网页上注册，无需安装桌面版。用一次性验证码登录（OAuth 设备码 RFC 8628，与 `gh auth login` 相同）：自动打开已预填验证码的社区授权页并打印链接与验证码，点「授权 iterx CLI」后 CLI 自动拿到会话；无图形界面 / CI / SSH 或 `--no-open` 时只打印「在任意设备的浏览器打开 <url> 完成登录」；Ctrl+C 或超时只停止等待，`iterx login --continue` 接着等同一个码；`--no-wait` 立即返回码与 `iterx login --poll <device_code>`（`--json` 或非终端调用时默认如此，`--wait` 才阻塞等待）；`logout` 先在服务端撤销 CLI 会话再删本地凭据；`whoami` 未登录时返回 `loggedIn:false` + `LOGIN_REQUIRED` 警告 |
 
 全局参数：`--json --cwd <dir> --help --version --verbose`。
@@ -193,17 +194,49 @@ IterxAI 桌面端运行时会写 `~/.iterx/bridge/desktop.json`（端口 + 随�
 | `check` | 桥接 `project.verify-report target=project`（与 `iterx verify` 同一路由与判定） |
 | `build` | 桌面端编译；因桌面端不写 `build/receipt.json`，CLI 随后本地补编一次写回执（`via:"desktop+local"`）。桌面端编译失败（拒绝第三方库、Iter Builder 组件服务不可达、编译报错）时直接本地编译（`DESKTOP_BUILD_FAILED` 警告） |
 | `sim run` | `--plan` 在桌面端在线且声明 `sim.scenario` 时经桥接无窗口执行（`data.via:"desktop"`，共用桌面项目写锁与重复失败账本）；加 `--local` 或覆盖 `--board`、以及自由运行均在本机用同一 iterb 与 shared 翻译执行 |
-| `tool list` | 列出桌面端注册的产品工具，每项带 `bridgeRunnable`：只读、验收与软件仿真工具可直接 `tool run`；其余只能在桌面端 AI 对话里执行，附等价 `standalone` 命令和 `DESKTOP_TOOLS_THREAD_ONLY` 警告 |
+| `ui control` | 通过 `ui.control` 操控应用窗口。使用 `status` 查看开关。窗口操控只走桌面端，无离线替代 |
+| `tool list` | 列出桌面端注册的产品工具。只有标记 `bridgeRunnable:true` 的工具能由 `tool run` 直接运行。其余查看 `standalone` 或 `DESKTOP_TOOLS_THREAD_ONLY` 警告 |
 | `tool run` | 成功时 `data = {name, projectPath, result}`；不可桥接的工具返回 `TOOL_ROUTE_UNAVAILABLE`，`error.fix` 给出等价的独立命令（如 `iterx build --json`）；`verify_iterx_project` 一律本地拒绝并指向 `iterx verify <target> --json` |
 
-`--local`（`build` / `flash` / `sim run`）跳过桥接。桌面端不在线时 iterx 在本地或 IterxAI 运行时独立执行，返回同样的信封；两者都不可用时返回退出码 3 和修复建议。`iterx bridge status --json` 查看当前走哪条路。
+`--local`（`build` / `flash` / `sim run`）跳过桥接。有独立实现的命令可在本地或 IterxAI 运行时执行。`iterx bridge status --json` 查看桥接状态。
+
+### 操控桌面窗口
+
+先用 `iterx login` 登录 CLI，再打开桌面端。桌面操控默认开启。只让可信的本机客户端连接。截图、项目内容和聊天结果会返回给调用方。无需操控时，在「设置 → 工具与连接 → MCP」关闭「允许本机工具操控 IterxAI」。这会禁止本机工具操控客户端并停止录屏。独立硬件命令和应用内接入的外部 MCP 服务仍可使用。
+
+```bash
+iterx ui control status --json
+iterx ui control windows --json
+# 以下用 3 举例，请换成 windows 返回的目标窗口编号
+iterx ui control snapshot --window 3 --json
+iterx ui control find --window 3 --args '{"role":"button","name":"新建项目","exact":true}' --json
+```
+
+Codex 等外部助手可通过同一个 `iterx mcp` 操控桌面端。先调用 `desktop_control` 的 `status`。仅当 `enabled` 为真时才调用 `windows`。多窗口操作请固定 `windowId`，先核对当前项目。
+
+| MCP 工具 | 用法 |
+|---|---|
+| `desktop_control` | 传 `action`、`args` 和目标 `windowId`。用 `snapshot`、`find` 检查控件，再用 `click`、`type`、`key` 等操作。主页面单次左键点击可用 `pickPaths` 指定选择器要选的文件或目录 |
+| `desktop_screenshot` | 返回窗口图片。截图可选主界面 `window`、内嵌社区 `community` 或浏览器面板 `browser` |
+| `desktop_chat_send` | 用户同意使用桌面模型后，传 `text`、`windowId`。指定 `target` 为项目对话 `main` 或应用助手 `evan`。需要新会话时传 `newSession:true`。测试工程时用 `expectedProjectPath` 绑定快照中的工程绝对路径 |
+| `desktop_chat_wait` | 使用同一窗口、同一 `target` 及发送回执的 `threadId` 和 `turnId`。默认等 60 秒。单次最长等 10 分钟 |
+
+连续测试时，先核对 `snapshot.state.project.path`，把原值传给 `expectedProjectPath`。如果切换了工程，桌面端会拒绝发送。每轮只发送一次。等待超时后查询 `chat.status` 或继续等待同一回合。发送结果不明时先核对当前对话，避免重复扣费。收到完成状态后，还要验证回答和项目变更。遇到审批交给用户。运行 24 小时测试时，由调用方控制总时长、费用上限与异常恢复。
+
+例如，已有发送回执时，可用以下命令再等 10 分钟。将示例中的窗口、目标、会话和回合编号换成回执中的值。
+
+```bash
+iterx ui control chat.wait --window 3 --args '{"target":"main","threadId":"thread-1","turnId":"turn-1"}' --timeout 10m --json
+```
+
+完整动作和参数见 `iterx help ui --json` 和 [桌面操控合同](SPEC.md#桌面操控)。
 
 ## 需要 IterxAI 账号
 
-iterx 是给 AI agent 调用的工具：由你自己的 AI（Codex、Claude Code、Trae、WorkBuddy……）调用 iterx，iterx 自身不含任何 AI 功能。
+CLI 登录与桌面登录各自独立。
 
 - **使用 iterx 需要一个 IterxAI 账号**，这样每个项目都能方便地分享到社区。注册和登录都在网页上完成（`iterx login` 打开的社区网页），**不需要安装桌面端**。
-- **不调用 LLM，不消耗 AI 额度。** 思考由你的 agent 完成，iterx 只提供事实与动作；没有任何命令或 MCP 工具会调用云端 AI。
+- **桌面模型按桌面端配置计费。** 通过 `chat.send` 或点按发送按钮提交对话，均会使用桌面端的真实聊天服务。
 - **未登录时**，除 `help`/`--version`/`login`/`logout`/`whoami`/`doctor`（MCP：`get_help`/`whoami`/`doctor`）外的命令都返回 `LOGIN_REQUIRED`（退出码 3，`fix: iterx login`）。agent 遇到它会请你在终端运行 `iterx login`。
 - **离线**：登录每 12 小时联网复核一次；断网时最近一次成功复核后 7 天内照常可用（`LOGIN_OFFLINE_GRACE` 警告），超过返回 `LOGIN_CHECK_OFFLINE`，联网一次即可。令牌被服务端吊销后立即失效，需重新登录。
 - **令牌只发给签发它的后端**：切换 `ITERX_API_BASE` 后，存下的登录视为「本后端未登录」（`reason: other_backend`），请对当前后端重新 `iterx login`；凭据文件损坏时报 `credentials_corrupt` 而不是静默登出。
@@ -231,7 +264,7 @@ iterx logout                      # 服务端撤销本 CLI 会话并删除本地
 | 产品缺口自动上报（默认开启，可关闭） | 失败时暂存 `$ITERX_HOME/feedback-queue.json`（最多 50 条） | 登录态命中 4 类信号时异步上报至 `api.iterx.ai/api/v2/agent/issue-reports`（不上传源码/网表）；设 `ITERX_AUTO_FEEDBACK=0` 或 `$ITERX_HOME/config.json` `{"autoFeedback": false}` 关闭 |
 | 每日心跳（默认开启，可关闭） | 上次成功时间与最新版本号记在 `$ITERX_HOME/ping.json` | 已登录时每天最多一次 `GET api.iterx.ai/api/v2/cli/ping`（只带令牌与 `iterx-cli/<版本>`，不带任何项目内容），超时 2 秒、失败静默；设 `ITERX_NO_PING=1` 关闭 |
 
-源码、固件与项目文件始终留在你的磁盘上（除非你显式执行 `iterx publish` 发布到社区）；云端用于账号登录、官方签名元件库下载、社区发布以及默认开启（可关闭）的 4 类匿名化产品缺口/报错自动上报，**不调用任何 AI**。
+本地硬件命令不向云端模型发送项目。执行社区发布、文件上传或桌面 AI 对话时，目标服务会接收相应内容。MCP 客户端也可将工具结果提供给其所用的模型。截图前请避开凭据和其他敏感信息。
 
 ## 0.4.1 变更
 

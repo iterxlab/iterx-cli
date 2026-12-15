@@ -1,19 +1,21 @@
 /**
- * [INPUT]: 依赖 node:test、src/cli.mjs、mcp/tools 与 feedback/auto。
- * [OUTPUT]: 验证已知信号自动留言（search 无命中/PARTIAL_MATCH、create 无模板、引擎能力限制、连续失败 3 次、开关与去重）的 CLI 与 MCP 入口。
+ * [INPUT]: 依赖 node:test、src/cli.mjs、mcp/server、mcp/tools 与 feedback/auto。
+ * [OUTPUT]: 验证已知信号自动留言（search 无命中/PARTIAL_MATCH、create 无模板、引擎能力限制、连续失败 3 次、开关、启动补发与去重）的 CLI 与 MCP 入口。
  * [POS]: test 的自动反馈回归。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
+import { serve } from '../src/mcp/server.mjs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from '../src/cli.mjs';
 import { callTool } from '../src/mcp/tools.mjs';
 import { detectSignal, observeOutcome, drainAutoReports, autoFeedbackEnabled, resetAutoFeedbackForTests, AUTO_FEEDBACK_NOTE } from '../src/feedback/auto.mjs';
-import { CONTINUE_NOTE } from '../src/feedback/report.mjs';
+import { CONTINUE_NOTE, queuePath } from '../src/feedback/report.mjs';
 import { EXIT } from '../src/core/output.mjs';
 import { loggedIn } from './helpers/auth.mjs';
 
@@ -163,4 +165,19 @@ test('MCP/auto-feedback fast-path handles empty error.code with exitCode === EXI
     assert.equal(b.seen[0].category, 'tool_failure');
     assert.equal(b.seen[0].subject_ref, 'check_project');
   } finally { await b.close(); }
+});
+
+test('MCP startup leaves queued reports untouched when automatic feedback is disabled or offline', async (t) => {
+  const env = loggedIn();
+  t.after(() => rmSync(env.ITERX_HOME, { recursive: true, force: true }));
+  writeFileSync(queuePath(env), JSON.stringify({ version: 1, items: [{ id: 'one', body: { title: 'offline' } }] }));
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 503 }));
+  const start = (config) => serve({ input: Readable.from([]), output: { write() {} }, env: config });
+  await start(env);
+  await start({ ...env, ITERX_AUTO_FEEDBACK: '1', ITERX_OFFLINE: '1' });
+  writeFileSync(join(env.ITERX_HOME, 'config.json'), JSON.stringify({ autoFeedback: false }));
+  await start({ ...env, ITERX_AUTO_FEEDBACK: undefined });
+  assert.equal(fetch.mock.callCount(), 0);
+  await start({ ...env, ITERX_AUTO_FEEDBACK: '1' });
+  assert.equal(fetch.mock.callCount(), 1);
 });

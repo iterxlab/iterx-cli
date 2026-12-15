@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 2fff403aebf50b605d5a37bf17b7883217b78d31d208c3f52ae14f262d0f3106.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 f47f7b3788e5de897fecc0b13de949aad93fd89dde2e57f8746438ad8061e725.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -26118,16 +26118,16 @@ export type IterxCliBridgeToolResultReq = z.infer<typeof IterxCliBridgeToolResul
 declare module 'cli-core:shared/ipc/iterx-cli-bridge-contract' {
 /**
  * [INPUT]: 依赖 zod、iterx-cli-bridge 的产品工具白名单、project-tool-mutation 的工具写入条目 Schema 与 project-mutation 的项目事务回执/警告 Schema（直接引用叶子模块，不经 ipc 桶文件，cli-core 因此不带桌面其余 IPC）。
- * [OUTPUT]: 对外提供 iterx CLI 桌面端桥接的共享合同：动作清单 ITERX_CLI_BRIDGE_ACTIONS、ping 能力 ITERX_CLI_BRIDGE_FEATURES、
+ * [OUTPUT]: 对外提供 iterx CLI 桌面端桥接的共享合同：动作清单 ITERX_CLI_BRIDGE_ACTIONS、ping 能力 ITERX_CLI_BRIDGE_FEATURES（含 ui.control）、
  *           信封 Schema，以及 project.mutate、project.verify-report（类型化验收运行）、flash（含 flash.artifact 产物烧录）、sim.scenario、record.start/stop/status 的请求/响应 Schema 与项目写锁协议常量（来自 shared project-lock）。
- * [POS]: 桌面主进程 iterx-cli-bridge/actions、桌面合同测试与 docs/ITERX_CLI_BRIDGE_CONTRACT.zh-CN.md 的唯一来源；CLI 的 test/helpers/fake-bridge.mjs 按该文档对照。
+ * [POS]: 桌面主进程 iterx-cli-bridge/actions 与 CLI 生成合同共享的动作目录。声明能力不代表用户已开启本机操控。
  *        不经 ipc 聚合导出，由包顶层 index 导出。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
 /** 连接文件 ~/.iterx/bridge/desktop.json 的协议版本。 */
 export const ITERX_CLI_BRIDGE_PROTOCOL_VERSION = 1;
-export const ITERX_CLI_BRIDGE_ACTIONS: readonly ["ping", "project.open", "project.mutate", "project.verify-report", "build", "flash", "devices", "sim.run", "sim.scenario", "tool.list", "tool.run", "auth.status", "ui.serve", "record.start", "record.stop", "record.status"];
+export const ITERX_CLI_BRIDGE_ACTIONS: readonly ["ping", "project.open", "project.mutate", "project.verify-report", "build", "flash", "devices", "sim.run", "sim.scenario", "tool.list", "tool.run", "auth.status", "ui.serve", "record.start", "record.stop", "record.status", "ui.control"];
 export type IterxCliBridgeAction = (typeof ITERX_CLI_BRIDGE_ACTIONS)[number];
 /**
  * ping 声明的能力；CLI 只在对端声明时使用对应行为：
@@ -26140,8 +26140,9 @@ export type IterxCliBridgeAction = (typeof ITERX_CLI_BRIDGE_ACTIONS)[number];
  * - window.record：桌面端支持经桥接无弹窗录制项目窗口或当前活动窗口画面。
  * - project.wiring-v2：桌面端按“网表是唯一接线真相”读写项目（design/constraints.json version 2：信号/布线按针脚锚点引用网络，
  *   方案没有 connections、网表不存 part_model/part_pins），project.open 时一次性迁移旧项目；新 CLI 看不到它就报 DESKTOP_TOO_OLD。
+ * - ui.control：操控应用窗口，传 {action, args?, windowId?, timeoutMs?}。以 status 读取当前权限。
  */
-export const ITERX_CLI_BRIDGE_FEATURES: readonly ["tool.run.threadless", "project.mutate", "project.verify-report", "flash.artifact", "sim.scenario", "window.record", "project.wiring-v2"];
+export const ITERX_CLI_BRIDGE_FEATURES: readonly ["tool.run.threadless", "project.mutate", "project.verify-report", "flash.artifact", "sim.scenario", "window.record", "project.wiring-v2", "ui.control"];
 export type IterxCliBridgeFeature = (typeof ITERX_CLI_BRIDGE_FEATURES)[number];
 /**
  * 与 CLI withProjectLock 共用的项目写锁：桌面写队列在写入时持有同一把锁。协议常量与判定的唯一来源是 shared project-lock，

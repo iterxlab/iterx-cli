@@ -1,6 +1,8 @@
 /**
- * mcp 模块测试：进程内工具调用（注入假命令模块）+ 真实 stdio 子进程协议交换；
- * 参数投影（值放 `--` 之后、选项写 --opt=value，"-5V regulator" 不被当成 flag）、只有 public/account 两级、没有 AI 工具。
+ * [INPUT]: MCP 工具目录、模拟命令与真实 stdio 子进程。
+ * [OUTPUT]: 校验参数投影、工具数与 public/account 两级权限。
+ * [POS]: MCP 协议回归。界面控制和桌面聊天由 ui-control.test.mjs 验证。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { test } from 'node:test';
 import { parseArgs } from 'node:util';
@@ -15,6 +17,7 @@ import { callTool, listTools, validateArgs, TOOLS } from '../src/mcp/tools.mjs';
 import { usageError } from '../src/bridge/args.mjs';
 import { handleMessage } from '../src/mcp/server.mjs';
 import { loggedIn } from './helpers/auth.mjs';
+import { startFakeBridge } from './helpers/fake-bridge.mjs';
 
 /** 已登录的 env（ITERX_TOKEN + 新鲜校验缓存，临时 ITERX_HOME），进程内与子进程共用。 */
 const AUTH = loggedIn({ ...process.env, ITERX_HOME: '' });
@@ -22,9 +25,9 @@ const AUTH = loggedIn({ ...process.env, ITERX_HOME: '' });
 const cliUrl = new URL('../src/cli.mjs', import.meta.url).href;
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-function spawnServer() {
+function spawnServer(env = AUTH) {
   const child = spawn(process.execPath, ['--input-type=module', '-e',
-    `import { main } from ${JSON.stringify(cliUrl)}; process.exitCode = await main(['mcp']);`], { cwd: root, env: AUTH, stdio: ['pipe', 'pipe', 'pipe'] });
+    `import { main } from ${JSON.stringify(cliUrl)}; process.exitCode = await main(['mcp']);`], { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let buf = '';
   const waiters = new Map();
   const msgs = [];
@@ -86,6 +89,49 @@ test('stdio server: initialize, tools/list, ping, tools/call, errors', { timeout
   s.child.stdin.end();
   const code = await new Promise((res) => s.child.on('close', res));
   assert.equal(code, 0);
+});
+
+test('stdio server exposes all desktop tools and carries screenshots and turn receipts', { timeout: 30000 }, async (t) => {
+  const env = loggedIn();
+  const turn = { windowId: 8, target: 'evan', threadId: 'thread', turnId: 'turn' };
+  const bridge = await startFakeBridge({
+    home: env.ITERX_HOME, features: ['ui.control'],
+    handlers: { 'ui.control': ({ action }) => {
+      if (action === 'windows') return [{ id: turn.windowId, kind: 'app' }];
+      if (action === 'screenshot') return { windowId: 8, mimeType: 'image/png', base64: 'aW1hZ2U=' };
+      if (action === 'chat.send') return { ...turn, submitted: true };
+      return { ...turn, status: 'worked', assistantText: 'done' };
+    } },
+  });
+  const s = spawnServer(env);
+  t.after(async () => {
+    s.child.stdin.end();
+    await bridge.close();
+    await rm(env.ITERX_HOME, { recursive: true, force: true });
+  });
+  const init = await s.request(1, 'initialize', { protocolVersion: '2025-06-18' });
+  assert.match(init.result.instructions, /desktop_control/);
+  s.notify('notifications/initialized');
+  const names = (await s.request(2, 'tools/list')).result.tools.map((tool) => tool.name);
+  const call = async (id, name, args) => {
+    assert.ok(names.includes(name));
+    const { result } = await s.request(id, 'tools/call', { name, arguments: args });
+    assert.equal(result.isError, false, JSON.stringify(result.structuredContent.error));
+    return result;
+  };
+  const windows = await call(3, 'desktop_control', { action: 'windows' });
+  const { id: windowId } = windows.structuredContent.data[0];
+  const image = await call(4, 'desktop_screenshot', { windowId });
+  assert.equal(image.content[0].type, 'image');
+  assert.equal(image.content[0].data, 'aW1hZ2U=');
+  assert.equal(image.structuredContent.data.base64, undefined);
+  const send = await call(5, 'desktop_chat_send', { target: 'evan', text: 'test', windowId });
+  const { submitted, ...receipt } = send.structuredContent.data;
+  assert.equal(submitted, true);
+  const complete = await call(6, 'desktop_chat_wait', receipt);
+  assert.equal(complete.structuredContent.data.assistantText, 'done');
+  assert.deepEqual(bridge.requests.filter((r) => r.action === 'ui.control').map((r) => r.body.action),
+    ['windows', 'screenshot', 'chat.send', 'chat.status']);
 });
 
 const fakeLoad = (mods) => async (name) => mods[name] ?? null;
@@ -206,7 +252,7 @@ test('a usage error thrown by the argument parser comes back as USAGE, not INTER
   assert.equal(r.structuredContent.error.fix, '--port <value>');
 });
 
-test('no AI tools; tiers are only public/account', () => {
+test('no standalone model API; tiers are only public/account', () => {
   const tools = listTools();
   assert.equal(tools.length, TOOLS.length);
   for (const t of tools) {
@@ -545,10 +591,10 @@ test('render_verification_visuals & verify_project(target="all") project onto CL
   assert.deepEqual(seenVerify.at(-1), ['--render-visuals=false', '--timeout=5m', '--json', '--', 'all']);
 });
 
-test('TOOLS registry has unique names and exact expected count (52)', () => {
+test('TOOLS registry has unique names and exact expected count (56)', () => {
   const names = TOOLS.map((t) => t.name);
   assert.equal(new Set(names).size, names.length, 'duplicate MCP tool names');
-  assert.equal(TOOLS.length, 52);
+  assert.equal(TOOLS.length, 56);
   assert.ok(names.includes('render_verification_visuals'), 'render_verification_visuals MCP tool must be registered');
   assert.ok(names.includes('delivery_check'), 'delivery_check MCP tool must be registered');
   assert.ok(names.includes('delivery_ai_prepare'), 'delivery_ai_prepare MCP tool must be registered');

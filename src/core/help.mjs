@@ -1,11 +1,12 @@
 /**
- * [INPUT]: 依赖命令注册表的用法及 delivery-help.mjs 的交付说明。
+ * [INPUT]: 依赖命令注册表、delivery-help 的交付说明和 desktop-help 的桌面操作说明。
  * [OUTPUT]: 提供命令分组、参数说明、示例和帮助渲染。
  * [POS]: core 的帮助内容入口；CLI 与 MCP 共用同一份命令说明。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { DELIVERY_HELP } from './delivery-help.mjs';
-export const TAGLINE = 'IterxAI hardware toolchain for AI agents (LLM-free; needs a free IterxAI account — run `iterx login` to register or sign in on the web; no desktop app needed)';
+import { DESKTOP_HELP } from './desktop-help.mjs';
+export const TAGLINE = 'IterxAI hardware toolchain for AI agents. Run `iterx login` for a free account. Local tools use no model credits. Optional desktop chat can use them.';
 /** 顶层分组：顺序即 `iterx help` 的展示顺序。 */
 export const GROUPS = [
   { id: 'account', title: 'Account (required: register or sign in on the web with iterx login)', commands: ['login', 'whoami', 'logout'] },
@@ -18,7 +19,7 @@ export const GROUPS = [
   { id: 'feedback', title: 'Feedback board', commands: ['feedback'] },
   { id: 'hardware', title: 'Real hardware (flash needs the user\'s explicit OK)', commands: ['devices', 'flash', 'monitor'] },
   { id: 'agents', title: 'AI agents', commands: ['mcp'] },
-  { id: 'desktop', title: 'IterxAI desktop app (optional)', commands: ['open', 'record', 'bridge', 'tool'] },
+  { id: 'desktop', title: 'IterxAI desktop app (optional)', commands: ['open', 'record', 'bridge', 'tool', 'ui'] },
 ];
 
 export const GLOBAL_FLAGS = [
@@ -592,71 +593,13 @@ export const COMMAND_HELP = {
       ['iterx mcp --list-tools', 'see which tools agents get'],
       ['claude mcp add iterx -- iterx mcp', 'register with Claude Code'],
     ],
-    notes: ['flash and monitor are CLI-only on purpose, so an agent has to ask the user first.'],
-    related: ['setup'],
-  },
-  open: {
-    options: [
-      ['[path]', 'project to open (default: current project)'],
-      ['--wait-for-bridge', 'wait until the desktop bridge is reachable'],
-      ['--wait-timeout <ms>', 'how long to wait'],
-      ['--no-launch', 'do not start the app if it is not running'],
-    ],
-    examples: [['iterx open', 'open this project in the IterxAI desktop app']],
-    related: ['record', 'bridge'],
-  },
-  record: {
-    options: [
-      ['start | stop | status', 'start window recording, stop and finalize the video file, or inspect current recording status'],
-      ['--out, -o <file>', '(start) output .mp4 or .webm path (relative to cwd or absolute; defaults to <project>/exports/recordings/ inside a project)'],
-      ['--project <dir>', '(start) IterxAI project whose desktop window should be recorded (default: current project when cwd is inside one and --window is omitted)'],
-      ['--window <id>', '(start) explicit desktop window id (>= 1)'],
-      ['--fps <10-60>', '(start) frame rate (integer 10–60)'],
-      ['--crf <0-35>', '(start) Constant Rate Factor quality (integer 0–35; lower = higher quality)'],
-      ['--bitrate <str>', '(start) target video bitrate, e.g. 8M or 5000k'],
-      ['--width <160-3840>', '(start) output width in pixels (integer 160–3840)'],
-      ['--height <160-2160>', '(start) output height in pixels (integer 160–2160)'],
-      ['--crop <selector>', '(start) CSS selector inside the window to crop the recorded region'],
-      ['--no-launch', '(start) do not auto-launch the IterxAI desktop app if it is not running'],
-      ['--wait-timeout <ms>', '(start) how long to wait for the desktop bridge after launching (default 20000)'],
-    ],
-    examples: [
-      ['iterx record start --out demo.mp4 --fps 30', 'start recording the project window to demo.mp4 at 30 fps'],
-      ['iterx record status --json', 'check active recording frames and elapsed time'],
-      ['iterx record stop --json', 'stop recording and return the saved video path, resolution and file size'],
-    ],
     notes: [
-      'Records IterxAI desktop windows directly from compositor frames via ffmpeg (MP4/WebM) without OS screen-capture permission prompts.',
-      'Requires an IterxAI desktop version that advertises bridge feature window.record (older versions return DESKTOP_TOO_OLD, exit 3).',
-      'Inside an IterxAI project (when neither --project nor --window is passed), start automatically targets that project window and saves under <project>/exports/recordings/ unless --out is set.',
+      'Use get_help with {"command":"ui"} for desktop_control, desktop_screenshot, desktop_chat_send and desktop_chat_wait.',
+      'Desktop actions run in the app and can use model credits. Never use UI automation to bypass user approval. Flash and monitor remain CLI-only.',
     ],
-    related: ['open', 'bridge'],
+    related: ['setup', 'ui'],
   },
-  bridge: {
-    examples: [['iterx bridge status', 'is the desktop app reachable, and which features it offers']],
-    notes: ['The bridge is optional: with the app running, commands share its project lock; without it they run locally.'],
-    related: ['open', 'tool'],
-  },
-  tool: {
-    options: [
-      ['list', 'tools registered by the desktop app (only bridgeRunnable:true can run; others carry standalone equivalents)'],
-      ['run <name>', 'run one desktop tool'],
-      ['--args <json>', 'tool arguments as a JSON object (`-` reads it from stdin)'],
-      ['--args-file <file>', 'read the JSON object from a file (use on Windows: cmd/PowerShell strip quotes from inline JSON)'],
-      ['--project <dir>', 'project for the tool'],
-      ['--timeout <ms>', 'call timeout'],
-    ],
-    examples: [
-      ['iterx tool list', 'list desktop tools'],
-      ['iterx tool run <name> --args \'{"key":"value"}\'', 'run a desktop tool whose bridgeRunnable is true'],
-      ['iterx tool run <name> --args-file args.json', 'same, with the arguments in a JSON file'],
-    ],
-    notes: [
-      'verify_iterx_project is refused locally (TOOL_ROUTE_UNAVAILABLE, exit 2): always use `iterx verify <target> --json` so verdict and exit code come from the verification report.',
-      'Chat-thread-only tools return TOOL_ROUTE_UNAVAILABLE with error.fix pointing to their standalone iterx command.',
-    ],
-    related: ['bridge', 'verify'],
-  },
+  ...DESKTOP_HELP,
   feedback: {
     options: [
       ['report', 'leave one short note on the feedback board (default subcommand)'],
@@ -704,7 +647,7 @@ export const COMMAND_HELP = {
       'Ctrl+C (exit 130) or --timeout only stops waiting: the code stays valid until it expires and `iterx login --continue` resumes it; once it has expired run `iterx login` again.',
       'Only help, login, logout, whoami, doctor and the MCP get_help/whoami/doctor tools work while logged out; everything else returns LOGIN_REQUIRED (exit 3).',
       'The login is re-checked online every 12 hours; offline, iterx keeps working for 7 days after the last successful check.',
-      'iterx is a tool for AI agents: it has no AI features of its own, never calls an LLM and uses no AI quota.',
+      'The CLI has no AI features of its own, never calls an LLM directly and uses no model credits itself. Sending a real chat through desktop control can consume model credits in the app.',
     ],
     related: ['logout', 'whoami'],
   },
