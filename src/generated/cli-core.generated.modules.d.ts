@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 412747d94dc948dad8c3d1001c70dff9229c02b14c7622eef60803762cff9417.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 d1a82de8ef22e86c88cebdf05c2946f750bb64825eb08bdc7a787e2442cd2bfb.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -18835,7 +18835,7 @@ export function findCatalogRecord(api: CatalogLookupApi, identity: string, optio
 declare module 'cli-core:shared/catalog/index' {
 /**
  * [INPUT]: 依赖 ./recommended-parts 的推荐元件数据与查询、./recommended-part-libraries 的推荐库 → firmware 库锁投影。
- * [OUTPUT]: 对外聚合导出选型推荐知识（推荐清单、默认主控、档位规则、目录行匹配与规则摘要）、目录检索推荐层（编程环境判定、同分次序键、每行推荐字段）、分级元件池（catalog-pool：每行 pool 与池级×常用度次序键）与目录精确身份查询（catalog-record-lookup）、项目采用快照读取规则（project-snapshots，宿主注入 fs）与采用元件逻辑（project-adoption：目录引用 → 选型条目/网表成员事实/快照文件/针脚 id）。
+ * [OUTPUT]: 对外聚合导出选型推荐知识（推荐清单、默认主控、档位规则、目录行匹配与规则摘要）、目录检索推荐层（编程环境判定、同分次序键、每行推荐字段）、分级元件池（catalog-pool：每行 pool 与池级×常用度次序键）与目录精确身份查询（catalog-record-lookup）、项目采用快照读取/校验/读侧分区规则（project-snapshots，宿主注入 fs）与采用元件逻辑（project-adoption：目录引用 → 选型条目/网表成员事实/快照文件/针脚 id）。
  * [POS]: shared/catalog 的公共入口；元件库 v5 合同仍在 ../catalog-v5。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -18894,16 +18894,11 @@ export type { CatalogPartRaw };
 
 declare module 'cli-core:shared/catalog/project-snapshots' {
 /**
- * [INPUT]: 依赖 models/catalog-part 的目录记录合同 CatalogPartRawSchema 与 project-firmware-bindings 的 CatalogPartReader；
- *          宿主文件端口 ProjectSnapshotFileSystem（项目相对正斜杠路径；路径链安全、不跟随链接与读取期间不变由宿主保证）。
- * [OUTPUT]: 对外提供项目采用快照的唯一读取规则：PROJECT_COMPONENTS_DIRECTORY（选型）、单个快照大小上限、isProjectCatalogSnapshotPath、
- *           readProjectComponentSnapshotFiles（按名称排序遍历 选型/<元件>/part.json、sku.json、skus/*.json；元件目录是符号链接或快照不是普通文件时抛错，
- *           事务已替换的路径跳过，超过上限抛错）、projectCatalogSnapshotIdentities（id/slug/sku_id/无 SKU 时的 part_id）、
- *           indexProjectCatalogSnapshots（快照按目录合同解析并建身份索引，后读到的覆盖先读到的；不合法抛带快照路径与中文问题的 PROJECT_CATALOG_SNAPSHOT_INVALID）与 createProjectCatalogReader（只读项目、不回退元件库）。
- * [POS]: shared/catalog 的项目快照读取纯逻辑；桌面主进程（project-component-archive / ProjectCatalogReader，注入带路径守卫的 fs）
- *        与 iterx CLI（cli-core 导出，注入 node:fs）共用，仿真运行网表组装经它补回落盘时裁掉的仿真身份事实。不 import node:*。
- * [UPDATE 2026-12-07]: readProjectComponentSnapshotFiles 按元件目录与目录内快照文件两级 Promise.all 并行读取（保持 en-US 目录次序与 part.json → sku.json → skus/*.json 确定性顺序）。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [INPUT]: 依赖宿主的安全文件读取端口、CatalogPartRawSchema 与 ProjectMutationError。
+ * [OUTPUT]: 共享选型文件定位、parseProjectCatalogSnapshot、validateProjectCatalogSnapshot 与身份索引。
+ *           readProjectComponentSnapshotFiles 供工程严格读取。readAndPartitionProjectCatalogSnapshots 供浏览与打开项目收集异常。
+ * [POS]: 桌面端与 iterx CLI 共用同一次序和读取限制。工程遇错停止，浏览保留有效文件。宿主校验路径链和文件身份。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { type CatalogPartRaw } from 'cli-core:shared/models/catalog-part';
 import type { CatalogPartReader } from 'cli-core:shared/models/project-firmware-bindings';
@@ -18912,6 +18907,9 @@ export const PROJECT_COMPONENT_PART_FILE = "part.json";
 export const PROJECT_COMPONENT_SKU_FILE = "sku.json";
 /** 快照是 JSON 记录，不该是大文件；桌面与 CLI 同一上限。 */
 export const MAX_PROJECT_COMPONENT_SNAPSHOT_BYTES: number;
+/** 项目快照不符合目录合同：带快照路径与逐条中文问题（PROJECT_CATALOG_SNAPSHOT_INVALID），不抛裸 ZodError / SyntaxError。 */
+export const PROJECT_CATALOG_SNAPSHOT_INVALID: "PROJECT_CATALOG_SNAPSHOT_INVALID";
+export const PROJECT_CATALOG_SNAPSHOT_WRITE_GUIDANCE = "\u9009\u578B/*/part.json \u53EA\u4FDD\u5B58\u5DF2\u91C7\u7528\u5B98\u65B9\u76EE\u5F55\u5143\u4EF6\u7684\u5B8C\u6574\u5FEB\u7167\uFF1B\u5E93\u5916\u65B0\u5668\u4EF6\u8BF7\u4F7F\u7528 compile_project_simulation_part \u5199\u5165 docs/01-selection.json \u7684 project_part\uFF0C\u4E0D\u8981\u5728 \u9009\u578B/ \u4E0B\u624B\u5EFA part.json\u3002";
 export type ProjectSnapshotEntryType = 'directory' | 'file' | 'symlink' | 'other';
 export interface ProjectSnapshotFileSystem {
     /** 项目相对目录的直接成员；目录不存在时 null。 */
@@ -18933,17 +18931,35 @@ export type ProjectComponentSnapshot = {
     path: string;
     value: unknown;
 };
+export type ProjectCatalogSnapshotIssue = {
+    path: string;
+    code: typeof PROJECT_CATALOG_SNAPSHOT_INVALID;
+    message: string;
+};
+export type PartitionedProjectCatalogSnapshots = {
+    index: Map<string, CatalogPartRaw>;
+    invalid: ProjectCatalogSnapshotIssue[];
+};
 export function isProjectCatalogSnapshotPath(path: string): boolean;
-/** 读出全部采用快照（path 为项目相对正斜杠路径），按元件目录名排序；replacedPaths 是事务已替换（将重写或删除）的路径。 */
+export function formatProjectCatalogSnapshotWriteError(message: string): string;
+export function validateProjectCatalogSnapshot(path: string, value: unknown): {
+    ok: true;
+    data: CatalogPartRaw;
+} | {
+    ok: false;
+    issue: ProjectCatalogSnapshotIssue;
+};
+export function parseProjectCatalogSnapshot(path: string, text: string): unknown;
 export function readProjectComponentSnapshotFiles(fs: ProjectSnapshotFileSystem, replacedPaths?: ReadonlySet<string>): Promise<ProjectComponentSnapshot[]>;
 export function projectCatalogSnapshotIdentities(record: CatalogPartRaw): string[];
-/** 项目快照不符合目录合同：带快照路径与逐条中文问题（PROJECT_CATALOG_SNAPSHOT_INVALID），不抛裸 ZodError。 */
-export const PROJECT_CATALOG_SNAPSHOT_INVALID = "PROJECT_CATALOG_SNAPSHOT_INVALID";
 /**
  * 快照按目录合同解析并按身份建索引；新的逐 SKU 文件排在旧单一 sku.json 之后，同身份时覆盖它。
  * 不合法时抛 ProjectMutationError（快照路径 + 「字段路径：问题」逐条），事务写入与磁盘读取同一说法。
  */
 export function indexProjectCatalogSnapshots(snapshots: readonly ProjectComponentSnapshot[]): Map<string, CatalogPartRaw>;
+/** 保留磁盘次序，逐 SKU 记录优先于旧 sku.json。 */
+export function partitionProjectCatalogSnapshots(snapshots: readonly (ProjectComponentSnapshot | ProjectCatalogSnapshotIssue)[]): PartitionedProjectCatalogSnapshots;
+export function readAndPartitionProjectCatalogSnapshots(fs: ProjectSnapshotFileSystem, replacedPaths?: ReadonlySet<string>): Promise<PartitionedProjectCatalogSnapshots>;
 /** 只读项目采用快照、不回退元件库的读取器（与桌面运行服务 ProjectCatalogReader(projectPath, {getPart: null}) 同一视图）。 */
 export function createProjectCatalogReader(fs: ProjectSnapshotFileSystem): CatalogPartReader;
 }
@@ -297100,10 +297116,10 @@ export function createResourceCapability(partial: {
 
 declare module 'cli-core:shared/product-assembly/schema' {
 /**
- * [INPUT]: zod 和项目实例、目录资产的稳定身份。
+ * [INPUT]: zod 和项目实例、目录资产的稳定身份。审图读取资产可携带原调用身份。
  * [OUTPUT]: 毫米装配、模型/无模型模块共用触点合同 ProductContactSchema（含可选逐触点插拔方向 matingDir）、模块尺寸逐轴来源与资料子包络（含不依赖板厚的模块级异形板框 outlineMm）、模型交互配置、显式主控内部服务件、参数化外壳与项目 IPC 合同；prepare 响应可选携带 CAD 运行时状态 cadRuntime；prepare/read 响应可选携带 PCBA 投影、有效资料视图与资料缺口；prepare 另可选携带载板现状事实 carrierBoard（ProductCarrierBoardFactsSchema，只作上下文）；read 响应可选携带 structureError（ProductStructureErrorSchema：已保存结构读不出的错误码与可读原因）及社区只读三维预览 communityPreview / communityPreviewError。
  * [POS]: 成品体验唯一装配合同；不拥有 BOM、电气网络或运行行为。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
 import { MechanicalConstraintsSchema } from 'cli-core:shared/models/design-constraints';
@@ -466069,16 +466085,19 @@ export const ProductAssemblyInspectReqSchema: z.ZodObject<{
 export const ProductAssemblyAssetReqSchema: z.ZodObject<{
     projectPath: z.ZodString;
 } & {
+    originCallId: z.ZodOptional<z.ZodString>;
     ref: z.ZodString;
     sha256: z.ZodString;
 }, "strict", z.ZodTypeAny, {
     sha256: string;
     ref: string;
     projectPath: string;
+    originCallId?: string | undefined;
 }, {
     sha256: string;
     ref: string;
     projectPath: string;
+    originCallId?: string | undefined;
 }>;
 export const ProductAssemblyAssetResSchema: z.ZodObject<{
     base64: z.ZodString;
