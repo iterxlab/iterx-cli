@@ -25,24 +25,24 @@ description: 一句话交付或用户请求进入成板时使用：PCB 初版、
 
 已采用过初版（有 `board/board.json`）后，用户要缩小/放大、换造型、换模块或挪件时，保留现有板形与相对布局，走修改路线，不走一句话交付的重新生成：
 
-- 摆放与布线都用 adjust（`prototype_placement="adjust"`，之后 layout 带 `layout_placement="adjust"`），只挪不得不挪的器件，不重新换算骨架板形；`search` 只用于用户明确要求重新设计或重新布局。
-- 整体缩放两条路：等比缩放先用 plan 查保持形状的最小可行比例，再由工具按比例缩放板框（不手算、不手抄多边形顶点）；或设计 2–3 个同主题紧凑造型交 plan 验证，选定后写 `boardOutline` 再 adjust。用户已说明走哪条就照做；只说“小一点”时先按保持形状的等比缩放做，回复里用一句话提一下也可以换成更紧凑的造型。参数写法见 `iterx board generate` 工具说明。
-- 放不下时按改动从小到大找可行方案：先只调整本次改动器件自己的位置（其余器件原位），其次才挪其他器件或外露件，最后换造型或改尺寸。直接执行改动最小的可行方案，在回复里说清卡住的器件、动了什么、为什么小的不行；只有每个可行方案都要改掉用户点名或确认过的部分时，才按 rules.md 的三条标准出卡。不改用 search 整板重排凑结果，不擅自换型号。
-- 换模块先改 Selection/网表再 adjust：新模块接替旧模块的位置，其余器件原位。
-- 汇报照回执 `PROTOTYPE_ADJUST` 与 plan 的 `changes` 说清：板形是否保持、尺寸前后、哪些器件动了多少。
+- 摆放与布线用 adjust（`prototype_placement="adjust"`，`layout_placement="adjust"`），只挪必要器件、不重算骨架；`search` 仅用于明确重新设计。
+- 缩放两条路：等比先 plan 查最小比例再由工具缩放（不手算顶点），或给 2–3 个紧凑造型交 plan 验证后写 `boardOutline` 再 adjust；只说“小一点”先等比缩放并一句提示可换造型（参数见 `iterx board generate` 说明）。
+- 放不下按改动从小到大：先只调整本次改动器件自己的位置（其余器件原位），其次才挪其他器件或外露件，最后换造型或改尺寸。执行最小可行方案并说明卡点与改动；仅所有可行方案都改掉用户确认项时按 rules.md 三条询问，不用 search 重排或擅换型号。
+- 换模块先改 Selection/网表再 adjust，新件接替旧位、其余原位。
+- 汇报按 `PROTOTYPE_ADJUST` 与 `changes` 说明板形、前后尺寸与器件位移。
 
 ## 焊盘资料落地
 
 目标：板图焊盘与实物一致。布线沿焊盘走线，焊盘错了整块板要重布、实物插不上，所以这是板图正确的前提，非下单手续。
 
-- **时机**：初版回执列出名义焊盘（`nominalGeometryRefs`）或估计坐标（`PROTOTYPE_ESTIMATED_PAD_COORDINATES`）的上板模块时，在 `mode=layout` 前按回执路线补资料。用户明说只要草图、先不管焊盘或在赶时间时，可以先按现有焊盘布线，回复里说清哪些焊盘未核实。
+- **时机**：初版回执列出名义焊盘（`nominalGeometryRefs`）或估计坐标（`PROTOTYPE_ESTIMATED_PAD_COORDINATES`）的上板模块时，在 `mode=layout` 前按回执路线补资料；用户只要草图或赶时间时可先按现有焊盘布线并说明未核实项。
 - **查**：联网按商品/模块型号查卖家尺寸图或规格书（模块厂商、卖家详情页、规格书），摘要不够就打开原页；读出板框长宽、排数、针距、针序（与丝印一致）和每个针的位置。同一元件最多两组实质不同的查询。环境不能联网时保留默认排针。
 - **写**：写进项目副本当前采用的那份文件（采用了 SKU 时为 `选型/<Part>/skus/<SKU>.json`，否则 `选型/<Part>/part.json`；项目虚拟元件改它的 `project_part.physical`），不改官方或个人元件库：`footprint.coordinate_frame` 写 `module_front_bottom_left_v1`、`footprint.size_mm` 写板框长宽，`pin_groups[].pinout[]` 按实物针序逐针写 `physical.x_mm/y_mm`（原点在元件面朝上时板框左下角）与 `physical.coordinate_source`：`drawing`（尺寸图/规格书标注）或 `seller`（卖家图标注），footprint 层不收来源；针上（physical 外）`source_note` 写 `web:<id>`，来源链接与原文片段（`url`、`quote`）追加到同一文件的 `meta_ext.web_sources`。
-- **推算**：查到结构（排数、针序）但无逐针坐标时按结构推算（沿边等距、居中，同型号常见结构可借用），不退回默认单排；来源写估计，不能冒充尺寸图/卖家图，继续阻断下单，不算编造。连排数、针序都查不到才保留默认排针。
+- **推算**：查到排数、针序但无逐针坐标时按结构推算（沿边等距、居中），来源标估计、继续阻断下单；连排数针序都查不到才保留默认排针。
 - **写法**：用 `iterx project patch` 的 JSON 精确编辑（json_edits），全部元件一次调用、每个元件一条 patch，只改下面三处，不读不改其余字段、不整份重写 SKU 文件。`part_pin_id` 逐字取已采用 Part 的引脚 id（网表 endpoint 用的那个），坐标来源写在 `physical` 里：
-- **重新生成**：写完用 `prototype_placement="adjust"` 重新生成初版（按新焊盘重建、以当前板为参照只挪放不下的器件），再进入 `mode=layout`。
-- **下单边界**：网络来源焊盘（`web-pad-geometry-unconfirmed`）、名义/估计焊盘（`unverified-pad-geometry`）与网表变更后的板图过期风险均阻断下单与导出（rules.md 硬边界第 5 条）：把回执列出的元件与链接告诉用户，请其到交付/打板页核对确认或「我已知晓」，不必重新成板；你不能代替确认，也不得直接改写确认文件或 `board/board.json#networkDesign.manufacturingOverride`（如需 AI 协助核查，须走受控双轨 AI 验证通道提交带证据判定），焊盘、来源或网表一变即失效。
-- **汇报**：上板元件焊盘来源分三类：按尺寸图/卖家图（附链接，打板页确认后可下单）、按结构推算（未核实）、默认排针（未查到资料）；后两类需实物核对，或用户在打板页知晓后才能下单。
+- **重新生成**：写完用 `prototype_placement="adjust"` 重建初版，再进 `mode=layout`。
+- **下单边界**：网络来源（`web-pad-geometry-unconfirmed`）、名义/估计焊盘（`unverified-pad-geometry`）与网表过期风险均阻断下单与导出（rules.md 硬边界第 5 条）：告知用户元件与链接，请其到交付/打板页确认或“我已知晓”；AI 不能代替确认或裸改确认文件与 `board/board.json#networkDesign.manufacturingOverride`，变动即失效。
+- **汇报**：上板焊盘分三类——图纸/卖家图（附链接，打板页确认后可下单）、结构推算（未核实）、默认排针（未查到资料）；后两类须实物核对或用户知晓后才能下单。
 
 ## 输入与范围
 
@@ -62,11 +62,11 @@ Selection 的安装语义：省略 `board_mounting` 表示模块装在载板上�
 
 layout 完成后用 `iterx board generate --mode board --resume-manufacturing true` 只补制造文件，不重布刚选中的板图。板已保存与制造受阻分别报告。取消/超时等待原任务终态并按任务 id 对齐回执，未知终态不能当作未执行而重发。只读取 files 中本次实际写入的路径。
 
-失败时读回执的错误码、事实归属与修复动作，按归属改 Selection、网表或约束后重跑，不手改 Board 几何绕过预检。缺尺寸或针脚位置不是失败原因，按“焊盘资料落地”处理；PROTOTYPE_PAD_MAPPING_WRONG 仍需先修正。相同诊断且事实未变时，换一个有依据的动作或报告缺口，保留现有板卡，不重复生成覆盖用户成果。
+失败时读回执的错误码、事实归属与修复动作，按归属持续修正 Selection、网表或约束并重跑直到通过，不手改 Board 几何绕过预检。缺尺寸或针脚位置不是失败原因，按“焊盘资料落地”处理；PROTOTYPE_PAD_MAPPING_WRONG 须先修正。同一诊断反复出现且事实未变时，换有依据的新方案（调约束、布局或换脚）或报告缺口，不盲目用同参数覆盖用户成果。
 
 Catalog Part 拥有功能针脚，SKU 与 project_part.physical 提供物理模板，已保存 Board 拥有项目几何。不得用 `iterx project patch` 修改 netlist 中的投影副本来对抗功能身份来源。物理模板有误时写项目副本并重新生成（不因没有公共库发布权限停住），保留推定或证据标记（项目虚拟元件的 evidence 由编译器记账，推定值不改写成明确值）；只有用户明确给出实测尺寸或位置时才直接写入 Board。功能身份要变时回到选型事务。
 
-工具不可用时用其返回的替代入口，无法补齐的实物选择交给用户。一次恢复得到 `ok=true`、0 个阻断错误或完整交接清单时立即收束。
+工具不可用时用其返回的替代入口，无法补齐的实物选择交给用户。修正重跑得到 `ok=true`、0 个阻断错误或完整交接清单时即可收束进入下一步。
 
 ## 制造与外部动作
 
