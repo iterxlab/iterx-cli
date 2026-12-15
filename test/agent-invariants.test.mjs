@@ -1,4 +1,9 @@
-// Executable guard for repo-level agent documentation invariants.
+/**
+ * [INPUT]: 读取仓库内的助手文档路径和根目录 AGENTS.md 内容。
+ * [OUTPUT]: 校验文档清单、根文档大小与本机信息泄露。
+ * [POS]: 限定仓库导航、插件说明与工程模板的文档边界。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -8,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWLIST = [
   'AGENTS.md',
+  'CLAUDE.md',
+  'plugins/CLAUDE.md',
+  'plugins/dsh-plugin-iterx/CLAUDE.md',
   'templates/_harness/AGENTS.md',
   'templates/_harness/CLAUDE.md',
 ];
