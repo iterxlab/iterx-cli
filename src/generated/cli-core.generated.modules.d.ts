@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 89c6cc85bd8f25ec595ab6eeac8c87b7e6e292746ebf2e976987e8fa144acc4f.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 2940dad8f2c63a828d2e6e39a77a56313c1d868638f09e02af2245bafe16099c.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -481374,6 +481374,7 @@ export type IterbProjection = {
     pixels?: Record<string, number[]>;
 } | {
     kind: 'servo';
+    pwm?: Readonly<Record<string, unknown>>;
 } | {
     kind: 'speaker';
 } | {
@@ -481973,6 +481974,7 @@ export function simulationProjectFacts(netlist: BoardNetlist, circuit: ProjectIt
 
 declare module 'cli-core:shared/simulation/iterb/output-properties' {
 /**
+ * [UPDATE]: PWM 舵机的 angle 说明取实际脉宽标定。命令角与机械角需分别核实。
  * [UPDATE]: 分开 TM1650 的 1–8 级亮度与 TM1638 的 0–7 级亮度，双 164 只报移位结果。
  * [UPDATE]: 手动驱动器无 B 路。单路可断言方向与等效占空，不虚构实物频率。
  * [UPDATE]: HU-M35 执行器只公布实际命令与状态，不对主控虚构 PWM 脉宽。
