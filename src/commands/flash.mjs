@@ -1,9 +1,12 @@
 /**
- * `iterx flash [--port auto|<addr>] [--board <id>] [--local] [--force-board]`：只烧录 build/receipt.json 指向且 sha256 匹配的产物。
+ * [INPUT]: 依赖 toolchain 的板卡与回执核验、bridge/client 的桌面能力发现和 iterb 上传接口。
+ * [OUTPUT]: `iterx flash [--port auto|<addr>] [--board <id>] [--local] [--force-board]` 只烧录 build/receipt.json 指向且 sha256 匹配的产物。
+ * [POS]: commands 的固件写入入口。桌面端接手后仅等回执，断线或停止等待不得重放写入。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  * 项目根从 cwd 向上找 iterx.json（realpath）。回执缺失/过期 → RECEIPT_MISSING/RECEIPT_STALE；可识别时校验已连接板卡与项目 boardId 一致。
  * 项目写锁内只读一次回执并把产物快照到临时目录（复核 sha256），之后经 iterb 只烧快照（平台上传配方，avrdude / esptool / bossac…）。
  * --port auto 时唯一候选端口身份不确定（如 CH340 可能是多种板）→ BOARD_UNVERIFIED，要求显式 --port（--force-board 跳过）。
- * 上传 5 min 硬超时（AbortSignal 杀整棵进程树）→ FLASH_TIMEOUT。
+ * 本地上传保留调用方传入的取消信号；等候时间只触发终端提示。
  *
  * 桥接：只有桌面端在 ping 中声明 `flash.artifact` 能力（能烧录调用方指定、按 sha256 校验的产物）时才委托桌面端：
  *   --port auto 先经桥接 devices 解析端点并做板卡身份核对（本机 iterb ports 提供 VID:PID），
@@ -17,7 +20,7 @@ import { createRequire } from 'node:module';
 import { mkdtemp, copyFile, rm } from 'node:fs/promises';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { withProjectLock, projectLockedFailure } from '../project/load.mjs';
-import { parseCmdArgs, resolveProjectBoard, pickPort } from '../toolchain/common.mjs';
+import { parseCmdArgs, resolveProjectBoard, pickPort, submitFirmwareJob, withFirmwareWait } from '../toolchain/common.mjs';
 import { verifyReceipt, stageSketch, sha256File, RECEIPT_PATH } from '../toolchain/project.mjs';
 import { discover, call } from '../bridge/client.mjs';
 
@@ -119,7 +122,8 @@ async function flashSnapshot(ctx, a, pb, snap) {
   // ---- 桥接（能力协商）
   let bridgeInfo = { online: false, used: false, reason: null };
   if (!a.values.local && ctx.env.ITERX_NO_BRIDGE !== '1') {
-    const d = await discover({ env: ctx.env });
+    const d = await discover({ env: ctx.env, signal: ctx.signal });
+    if (d.error?.code === 'CANCELLED') return d;
     if (d.ok) {
       const features = Array.isArray(d.data.features) ? d.data.features : [];
       bridgeInfo = { online: true, used: false, appVersion: d.data.appVersion ?? null, reason: null };
@@ -145,9 +149,18 @@ async function flashSnapshot(ctx, a, pb, snap) {
   if (staged.error) return fail('SOURCE_MISSING', staged.error, { fix: 'iterx build --local --json', exit: EXIT.USAGE });
   const started = Date.now();
   try {
-    try { await flash(ctx.env, board, { sketch: staged.sketchDir, port: pick.port, inputDir: snap.dir, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) }); } catch (e) {
+    try {
+      const result = await withFirmwareWait(ctx, 'local flash', () =>
+        flash(ctx.env, board, { sketch: staged.sketchDir, port: pick.port, inputDir: snap.dir, signal: ctx.signal }));
+      if (result?.ok === false) return result;
+    } catch (e) {
+      if (ctx.signal?.aborted && ctx.signal.reason?.name !== 'TimeoutError') {
+        return fail('CANCELLED', `upload to ${pick.port} was cancelled. The board may hold a partial image.`, {
+          fix: 'Check the board and the original upload before retrying.',
+        });
+      }
       if (!(e instanceof IterError)) throw e;
-      return uploadFailure({ stdout: e.details?.stdout ?? '', stderr: e.details?.stderr ?? e.message, timedOut: e.code === 'UPLOAD_ABORTED', durationMs: Date.now() - started, errorCode: e.code, fix: e.fix }, pick.port, bridgeInfo);
+      return uploadFailure({ stdout: e.details?.stdout ?? '', stderr: e.details?.stderr ?? e.message, timedOut: ctx.signal?.reason?.name === 'TimeoutError', durationMs: Date.now() - started, errorCode: e.code, fix: e.fix }, pick.port, bridgeInfo);
     }
     return ok({
       via: 'local', root, port: pick.port, boardId: board.id, fqbn: board.fqbn, sourceSha256: receipt.sourceSha256,
@@ -160,15 +173,12 @@ async function flashSnapshot(ctx, a, pb, snap) {
   }
 }
 
-/** 上传硬上限：超时经 AbortSignal 杀上传工具整棵进程树（avrdude / esptool 一并结束）。 */
-const UPLOAD_TIMEOUT_MS = 300_000;
-
 /** 上传失败 → FLASH_FAILED / FLASH_TIMEOUT，按日志给最可能的 fix。 */
 export function uploadFailure(r, port, bridgeInfo) {
   const log = `${r.stdout}\n${r.stderr}`.trim();
   const data = { via: 'local', bridge: bridgeInfo, timedOut: r.timedOut, durationMs: r.durationMs };
   if (r.timedOut) {
-    return fail('FLASH_TIMEOUT', `upload to ${port} did not finish within ${UPLOAD_TIMEOUT_MS / 1000}s and was killed; the board may hold a partial image`, {
+    return fail('FLASH_TIMEOUT', `upload to ${port} hit the caller's deadline and was killed. The board may hold a partial image.`, {
       fix: 'reconnect the board (AVR: press reset just before upload; ESP: hold BOOT while connecting), close other serial monitors, then rerun: iterx flash --json',
       details: { log: log.slice(-4000) }, data, exit: EXIT.ERROR,
     });
@@ -198,11 +208,11 @@ export function flashArtifactArgs({ root, board, receipt, receiptSha256, port })
 }
 
 /**
- * 经桌面端烧录指定产物。端口 auto 时经桥接 devices 解析并做身份核对。返回信封；null 表示桥接中途离线、应回落本地。
+ * 经桌面端烧录指定产物。仅在查询设备时离线且尚未发送写入请求时返回 null，允许本地执行。
  */
 async function flashViaBridge(ctx, { board, root, receipt, receiptSha256, force, port }) {
   const warnings = [];
-  const dev = await call('devices', { transport: board.transport?.kind ?? 'serial' }, { env: ctx.env, timeoutMs: 30_000 });
+  const dev = await call('devices', { transport: board.transport?.kind ?? 'serial' }, { env: ctx.env, timeoutMs: 30_000, signal: ctx.signal });
   if (!dev.ok) return /^BRIDGE_(UNREACHABLE|NOT_RUNNING|STALE)$/.test(dev.error?.code ?? '') ? null : dev;
   const endpoints = Array.isArray(dev.data?.endpoints) ? dev.data.endpoints : Array.isArray(dev.data?.devices) ? dev.data.devices : [];
   // 桌面端端点不带 USB 身份：用本机 iterb ports（同地址）补 VID:PID；列举失败时只能用端点自带信息
@@ -225,14 +235,13 @@ async function flashViaBridge(ctx, { board, root, receipt, receiptSha256, force,
     target = pick.port;
   }
   const body = flashArtifactArgs({ root, board, receipt, receiptSha256, port: target });
-  const res = await call('flash', body, { env: ctx.env, timeoutMs: 300_000 });
+  const res = await submitFirmwareJob('flash', body, ctx);
   if (!res.ok) {
-    if (/^BRIDGE_(UNREACHABLE|NOT_RUNNING|STALE)$/.test(res.error?.code ?? '')) return null;
     res.data = { via: 'desktop', port: target, ...(res.data && typeof res.data === 'object' ? res.data : {}) };
     return res;
   }
   const flashedSha = res.data?.artifactSha256 ?? res.data?.artifact?.sha256 ?? null;
-  if (flashedSha !== body.artifact.sha256) warnings.push({ code: 'ARTIFACT_UNCONFIRMED', message: `desktop did not confirm flashing ${body.artifact.path} sha256 ${body.artifact.sha256.slice(0, 12)}`, fix: 'iterx flash --local --json  # to flash the receipt artifact locally' });
+  if (flashedSha !== body.artifact.sha256) warnings.push({ code: 'ARTIFACT_UNCONFIRMED', message: `desktop did not confirm flashing ${body.artifact.path} sha256 ${body.artifact.sha256.slice(0, 12)}`, fix: 'Check the original desktop flash job and artifact hash before retrying.' });
   return ok({
     via: 'desktop', root, port: target, boardId: board.id, fqbn: board.fqbn, sourceSha256: receipt.sourceSha256,
     receipt: body.receipt, artifact: body.artifact, artifacts: body.artifacts, desktop: res.data ?? null,

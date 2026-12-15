@@ -3,10 +3,10 @@
  *          toolchain/compile 的 compileLocal/adoptDesktopBuild/replaceArtifacts 与 sim/iterb-sim 的 prepareSimulationArtifact。
  * [OUTPUT]: 提供 `iterx build [--board <id>] [--local] [--with-sim] [--json]` 命令入口，及辅助函数 desktopFailure、mergeDesktopAndLocal、mergeAdoptedDesktop、annotateBridged、replaceArtifacts。
  * [POS]: commands 的固件编译命令：桌面在线优先桥接（优先复用桌面 .iterx-build/firmware-build-receipt.json 与产物写回 build/receipt.json 避免二次重编；
- *        仅当桌面未产出有效回执或桥接失败时才回落本地 iterb 增量编译）；支持 `--with-sim` 在同进程内连续执行主固件构建与仿真产物准备（复用 deviceBuild 与 objcache）。
+ *        桌面任务未确认、已取消或停滞时不再启动本地编译）；支持 `--with-sim` 在同进程内连续执行主固件构建与仿真产物准备（复用 deviceBuild 与 objcache）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { parseCmdArgs, resolveProjectBoard, tryBridge } from '../toolchain/common.mjs';
+import { parseCmdArgs, resolveProjectBoard, submitFirmwareJob, withFirmwareWait } from '../toolchain/common.mjs';
 import { readReceipt, receiptSourceState, RECEIPT_PATH } from '../toolchain/project.mjs';
 
 export async function replaceArtifacts(...args) {
@@ -14,7 +14,8 @@ export async function replaceArtifacts(...args) {
 }
 
 /** 本地编译（主固件，写 build/receipt.json）。 */
-const buildLocal = async (ctx, board, root) => (await import('../toolchain/compile.mjs')).compileLocal({ env: ctx.env, board, root });
+const buildLocal = (ctx, board, root) => withFirmwareWait(ctx, 'local build', async () =>
+  (await import('../toolchain/compile.mjs')).compileLocal({ env: ctx.env, board, root, signal: ctx.signal }));
 
 function preserveDeviceBuild(target, source) {
   if (source?._deviceBuild && target && typeof target === 'object') {
@@ -60,13 +61,19 @@ export async function run(ctx) {
   if (pb.error) return pb.error;
   const { board, root } = pb;
 
-  if (!a.values.local && !a.values.board) {
-    const bridged = await tryBridge('build', { path: root }, ctx.env);
-    if (bridged) {
+  if (!a.values.local && !a.values.board && ctx.env.ITERX_NO_BRIDGE !== '1') {
+    const { discover } = await import('../bridge/client.mjs');
+    const desktop = await discover({ env: ctx.env, signal: ctx.signal });
+    if (desktop.error?.code === 'CANCELLED') return desktop;
+    if (desktop.ok) {
+      const bridged = await submitFirmwareJob('build', { path: root }, ctx);
       const annotated = await annotateBridged(bridged, root);
       if (!annotated.ok) {
-        // 桌面端编译失败（只信任内置库表、Iter Builder 组件服务不可达、编译报错…）：CLI 有自己校验过的隔离工具链，
-        // 一律本地再编一次——编译错误本地会以 CLI 诊断格式复现，环境问题则被绕开。
+        // 只在旧桌面明确拒绝请求，或编译终态证实普通失败时使用本地隔离工具链。
+        const event = annotated.error.details?.event;
+        const refused = ['DESKTOP_TOO_OLD', 'UNKNOWN_ACTION'].includes(annotated.error.code);
+        const failed = event?.phase === 'failed' && event.error?.kind !== 'TIMEOUT';
+        if (ctx.signal?.aborted || (!refused && !failed)) return annotated;
         const local = await buildLocal(ctx, board, root);
         const w = { code: 'DESKTOP_BUILD_FAILED', message: `desktop build failed (${desktopFailure(annotated)}); built locally instead`, fix: 'iterx build --local --json  # skips the desktop round trip' };
         return withSimIfRequested(ctx, a.values, board, root, preserveDeviceBuild({ ...local, status: local.ok ? 'warn' : local.status, warnings: [...(local.warnings ?? []), w] }, local));

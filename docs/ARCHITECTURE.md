@@ -82,6 +82,8 @@ MCP 启动补发留言时检查自动留言和离线开关。
 2. 否则走本地独立实现（编译/烧录/串口/仿真经 `@iterx/builder`；工作区 IPC 经 `bridge/workspace.mjs` + `@iterx/runtime`）。
 3. 两条路都不可用 → 退出码 3，`fix` 指向 `iterx open`、`iterx runtime install` 或 `iterx toolchain ensure`。
 
+固件任务由实际执行端报告结果。桥接默认等待 `build` 和 `flash` 的终态，保留调用方显式截止与中止信号。`toolchain/common.mjs` 只在终端提醒等待。设备写入请求发出后，断线或停止等待均不触发本地重放。
+
 安全：桥接与运行时请求均强制校验 `http:` 回环地址（`127.0.0.1` / `localhost` / `[::1]`，`assertLoopbackOrigin`）；`~/.iterx/app` 以 0700 创建，`desktop.json` 与 `runtime.json` 校验属主与 0600 权限（非 Windows）；`ITERX_RUNTIME_VERSION` 与 `ITERX_RUNTIME_PACKAGE` 走严格字符白名单校验；未知 action 返回 `UNKNOWN_ACTION`。
 
 ### IterxAI 运行时（`bridge/runtime.mjs` & `bridge/workspace.mjs`）

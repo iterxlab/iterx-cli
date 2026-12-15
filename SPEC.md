@@ -25,7 +25,7 @@ iterx 向外部 AI 助手提供硬件工具和本机桌面操控。CLI 自身不
 ### 错误码（节选，完整排查见 `skills/iterx-hardware/references/troubleshooting.md`）
 | code | 退出码 | 含义 |
 |---|---|---|
-| `FLASH_TIMEOUT` | 1 | 上传超过 5 分钟被杀（整棵进程树），板子可能只写了一半 |
+| `FLASH_TIMEOUT` | 1 | 调用方显式指定的截止时间已到，本地上传已停止。设备存在部分写入风险。 |
 | `BOARD_UNVERIFIED` | 3 | `flash --port auto` 唯一候选端口的板卡身份未知（如 CH340），要求显式 `--port` |
 | `PROJECT_LOCKED` | 3 | 另一个本地 iterx 进程正持有 `<root>/.iterx/project.lock` |
 | `TOOLCHAIN_BUSY` | 3 | 另一个 iterx 进程正在下载/安装同一组件 |
@@ -155,7 +155,8 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 - 项目写锁：`<root>/.iterx/project.lock` 由桌面端写队列、IterxAI 运行时与 CLI 三方共用。常量和互斥实现统一来自桌面端 shared/project-lock，CLI 经 cli-core 生成包消费：内容 `{pid, at, token}`，兼容旧 `{pid, at}`；持有者已死或超过 60 分钟即过期，等待 20 分钟、200 ms 轮询，`.iterx/` 不随锁删除。内容写完再 link 到锁名，过期按单句柄快照判定，释放/回收经 `<lock>.<id>.reclaim` 守卫复核再删；解析不了的锁按 mtime 计龄，活守卫不按时长回收。桌面和 CLI 需同时使用新引擎，旧客户端的墓地回收不具备这些并发保证。本地 CLI 写项目（build/仿真变体编译、sync、flash 产物快照）持有它（另一进程持有 → `PROJECT_LOCKED`）；经宿主写项目（`project.mutate`、`board:generate`、`sim.scenario`）时 CLI 绝不持有，由宿主写队列取同一把锁；回执与 `iterx.json` 原子写入；回执源码摘要取自被编译的暂存字节。脚手架 `.gitignore` 含 `.iterx/`。
 - 有独立实现的命令优先使用桌面桥接。界面操作、桌面工具和窗口录屏均需要桌面端。
   - `check`：即 `iterx verify project`（见命令树），判定只来自引擎的统一验收；没有本地判定路径。
-  - `build`：桌面端编译不写 CLI 回执；本地回执不新鲜时 CLI 再本地编译一次写 `build/receipt.json`（`data.via:"desktop+local"`，桌面端结果在 `data.desktop`）。桌面端编译失败（第三方库拒绝 `DEPENDENCY_*`、Iter Builder 组件服务不可达、编译报错）→ 本地编译 + `DESKTOP_BUILD_FAILED` 警告（消息带桌面端原因）。`--local` 跳过桥接。
+  - `build` 与 `flash` 由执行端报告终态。CLI 在 12 分钟后向终端标准错误流提示一次，继续等待。JSON 模式不提示。调用方显式截止时间与取消信号仍生效。请求发出后若连接中断、终态缺失、取消或超时，CLI 不重复执行。先核对原任务。
+  - `build` 成功后优先复用有效回执。没有可用回执时，本地补编写入 `build/receipt.json`（`data.via:"desktop+local"`）。旧桌面端拒绝或编译终态明确报告普通失败时，本地再编并返回 `DESKTOP_BUILD_FAILED` 警告。`--local` 跳过桥接。
   - `sim run`：CLI 与桌面端用同一个 iterb 与同一份 shared 翻译，结果相同（见「仿真」）；`--plan` 在桌面端声明 `sim.scenario` 时交给桌面端无窗口执行。正式验收证据走 `iterx verify`（桥接 `project.verify-report` 或运行时 IPC `project:verify`，不需要窗口）。
   - `tool list`：声明 feature `tool.run.threadless` 的桌面端自己给每个工具标 `bridgeRunnable`（只读、验收、软件仿真等白名单为 true），CLI 原样保留并给 `false` 的工具补已知 `standalone` 等价命令；旧桌面端（`data.app === "iterx-desktop"` 且无该 feature）全部标 `false`。有不可桥接工具时附 `DESKTOP_TOOLS_THREAD_ONLY` 警告。`tool run` 的参数来自 `--args <json>`、`--args-file <file>` 或 stdin（`--args -`/`--args-file -`），必须是 JSON 对象，二者同给为用法错误；成功时 `data = {name, projectPath, result}`（桌面端已包好的信封不再二次嵌套）；`tool run` 被拒（`TOOL_ROUTE_UNAVAILABLE`）时 `error.fix` 给出等价的独立 iterx 命令；`tool run verify_iterx_project` 一律在本地拒绝（`TOOL_ROUTE_UNAVAILABLE`，退出码 2，fix `iterx verify <target> --json`）：经工具信封读结论会把跑完但没通过的验收当作 0。
   - `open`：不带 `--wait-for-bridge` 只拉起应用时 `status=warn`、`data.opened=false`、`data.next` 给出下一步；桥接不在线时按需拉起桌面端（macOS 默认 `open -a IterxAI`，即已安装的桌面端；`ITERX_DESKTOP_APP` 改应用名，`ITERX_DESKTOP_LAUNCH_CMD` 整体覆盖启动命令，开发/测试时用它避免拉起已安装版本），子进程 detach 后仍以短宽限计时器保活进程，保证总能输出信封。

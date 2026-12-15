@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 toolchain/project 的草图暂存、回执与设备构建元数据写盘、project/sources 的源码摘要、toolchain/libraries 的依赖闸门与许可证提示、
- *          toolchain/iterb 的本地编译与 diagnostics 解析、project/migrate 的写锁迁移。
+ *          toolchain/iterb 的可取消本地编译与 diagnostics 解析、project/migrate 的写锁迁移。
  * [OUTPUT]: 对外提供 compileLocal、adoptDesktopBuild、sizeFromIterb 与 replaceArtifacts。
  * [POS]: toolchain 的本地编译管线：锁内增量暂存 src/main.ino 与附属 C/C++/汇编源码（CLI-058）、过依赖闸门、
  *        经 iterb 在固定构建目录 .iterx/build 编译（激活增量编译与 link.stamp.json 链接戳）、原子更新 build/ 与 build/receipt.json，
@@ -23,7 +23,7 @@ import { compile, iterbEnvelope, IterError, ITERB_VERSION } from './iterb.mjs';
 /**
  * 本地 iterb 编译并写回执（build/ 与 build/receipt.json）。
  * 成功时在返回信封上附不可枚举属性 `_deviceBuild`，供同进程 `--with-sim` 直接复用。
- * @param {{ env:object, board:any, root:string }} o
+ * @param {{ env:object, board:any, root:string, signal?:AbortSignal }} o
  */
 export async function compileLocal(o) {
   let deviceBuild = null;
@@ -85,7 +85,7 @@ async function compileLocked(o, onDeviceBuild) {
     if (!deps.ok) return dependencyFailure(deps, board);
     const src = staged.source; // 回执摘要 = 被编译的那份暂存字节
     let r;
-    try { r = await compile(env, board, { sketch: staged.sketchDir, buildDir: iterbBuildDir, lockedLibraries: deps.specs }); } catch (e) { return iterbEnvelope(e) ?? iterbFailure(e, { staged, board, firmware }); }
+    try { r = await compile(env, board, { sketch: staged.sketchDir, buildDir: iterbBuildDir, lockedLibraries: deps.specs, signal: o.signal }); } catch (e) { return iterbEnvelope(e) ?? iterbFailure(e, { staged, board, firmware }); }
     const size = sizeFromIterb(r.size);
     const artifacts = await replaceArtifacts(iterbBuildDir, buildDir, staged.sketchName, root, r.artifacts);
     const usedLibs = r.libraries.map((l) => ({ name: l.name, version: l.version || null, location: l.location ?? null }));

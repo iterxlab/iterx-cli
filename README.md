@@ -135,7 +135,7 @@ iterx setup workbuddy  # AGENTS.md、.codebuddy/rules/iterx.md、.mcp.json（Cod
 | `iterx doctor [--board] [--offline] [--deep]` | 环境体检：Node、工具链、core、仿真引擎、网络、桥接、登录，每项带 fix |
 | `iterx build [--local]` | 编译，生成 `build/receipt.json`；`data.licenses` 列出板卡核心与实际链接库的版本、许可证和分发义务（只提醒，GPL 库照常编译），人话末行“用到 N 个开源库，其中 GPL x 个，分发前请看 licenses” |
 | `iterx devices` | 列出串口设备 |
-| `iterx flash [--port auto] [--local] [--force-board]` | 烧录当前回执中 sha256 匹配的产物（agent 必须先取得用户同意）；`--port auto` 在唯一候选端口的板卡身份未知（如 CH340）时拒绝（`BOARD_UNVERIFIED`），要求显式 `--port`；上传超过 5 分钟按 `FLASH_TIMEOUT` 终止；桌面端未声明 `flash.artifact` 时始终本地烧录并附 `FLASH_LOCAL_ONLY` 警告 |
+| `iterx flash [--port auto] [--local] [--force-board]` | 只烧录当前回执中 SHA-256 匹配的产物。Agent 必须先取得用户同意。自动选择的板卡身份未知时返回 `BOARD_UNVERIFIED`，请显式指定 `--port`。桌面端未声明 `flash.artifact` 时走本地烧录，并附 `FLASH_LOCAL_ONLY` 警告。 |
 | `iterx monitor [--until] [--timeout] [--follow]` | 串口监视 |
 | `iterx sim run [--plan file.json \| --scenario old.yaml] [--duration] [--local]` / `iterx sim preview-tests` / `iterx sim facts` / `iterx sim devices` / `iterx sim capabilities [--board]` | iterb 软件仿真：SimScenarioPlan（与桌面端同一合同，支持 `wait`/`until_serial`/`press`/`release`/`set`/`serial`/`power-off`/`power-on`/`http-request`/`channel`/`repeat`、`long_run` 与 `equals`/`contains`/`near`/`between`/`runs`/`changes`/`observe` 断言，失败或无法验证退出码 4，重复失败 2 次停止，仅 `observe` 计划不改账本）、自由运行、旧场景转换；`preview-tests` 只读预检 `simulationTests` 草稿；`facts` 查询项目可观测与可注入清单；设备模型目录与板卡仿真能力 |
 | `iterx verify <target> [--require-simulation-change true\|false] [--trial] [--test-ids <id,...>]` | 正式阶段验收与仿真试跑：target 支持 `firmware/simulation/connection/selection/requirements/prototype/board/procurement/pin-consistency/assembly/project`。正式验收由桌面端 `verify_iterx_project` 同一实现无窗口执行（桌面端开着走桥接 `project.verify-report`，没开走 IterxAI 运行时 IPC `project:verify`，全部目标含 `assembly` 均不需要桌面窗口），报告写入 `.iterx/verification/<target>.json`，通过退出码 0，failed/blocked/partial/unverifiable 退出码 4 并在 `data.report` 附完整回执。`--trial [--test-ids <id,...>]`（仅限 `simulation`）经 `project:trial-simulation` 执行非回执试跑，不覆盖正式回执、不触发重复失败锁定 |
@@ -192,11 +192,13 @@ IterxAI 桌面端运行时会写 `~/.iterx/bridge/desktop.json`（端口 + 随�
 | `open` | 桌面端为项目打开独立窗口（`/blockly?project=…`）；`data.desktop.generatedFiles` 列出桌面端打开时写入的文件（`created`：`design/constraints.json`、`选型/<part>/part.json`、`simulation/*`；`pending`：编程页随后写的 `src/main.blocks.json`），这些都不影响构建回执。不在线时拉起桌面端（`ITERX_DESKTOP_LAUNCH_CMD` 可自定义启动命令） |
 | `record` | 桌面端声明 `window.record` 时无系统弹窗直接采集目标窗口合成帧编码为 MP4/WebM（`record.start` / `record.status` / `record.stop`）；未在线时 `start` 默认按需拉起桌面端并等待桥接，旧桌面端返回 `DESKTOP_TOO_OLD` |
 | `check` | 桥接 `project.verify-report target=project`（与 `iterx verify` 同一路由与判定） |
-| `build` | 桌面端编译；因桌面端不写 `build/receipt.json`，CLI 随后本地补编一次写回执（`via:"desktop+local"`）。桌面端编译失败（拒绝第三方库、Iter Builder 组件服务不可达、编译报错）时直接本地编译（`DESKTOP_BUILD_FAILED` 警告） |
+| `build` | 优先复用有效回执。桌面端编译成功但没有可用回执时，本地补编一次。旧版本明确拒绝或桌面端明确报告普通编译失败时，转本地编译并附 `DESKTOP_BUILD_FAILED` 警告。 |
 | `sim run` | `--plan` 在桌面端在线且声明 `sim.scenario` 时经桥接无窗口执行（`data.via:"desktop"`，共用桌面项目写锁与重复失败账本）；加 `--local` 或覆盖 `--board`、以及自由运行均在本机用同一 iterb 与 shared 翻译执行 |
 | `ui control` | 通过 `ui.control` 操控应用窗口。使用 `status` 查看开关。窗口操控只走桌面端，无离线替代 |
 | `tool list` | 列出桌面端注册的产品工具。只有标记 `bridgeRunnable:true` 的工具能由 `tool run` 直接运行。其余查看 `standalone` 或 `DESKTOP_TOOLS_THREAD_ONLY` 警告 |
 | `tool run` | 成功时 `data = {name, projectPath, result}`；不可桥接的工具返回 `TOOL_ROUTE_UNAVAILABLE`，`error.fix` 给出等价的独立命令（如 `iterx build --json`）；`verify_iterx_project` 一律本地拒绝并指向 `iterx verify <target> --json` |
+
+编译或烧录等待 12 分钟后，终端提示一次并继续等待。`--json` 模式只返回结果。等候期间请勿重复发起同一任务。连接中断或停止等待后，先查看原桌面任务和设备状态。CLI 不会因丢失回执而再次烧录。
 
 `--local`（`build` / `flash` / `sim run`）跳过桥接。有独立实现的命令可在本地或 IterxAI 运行时执行。`iterx bridge status --json` 查看桥接状态。
 
