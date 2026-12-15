@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 d1a82de8ef22e86c88cebdf05c2946f750bb64825eb08bdc7a787e2442cd2bfb.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 89c6cc85bd8f25ec595ab6eeac8c87b7e6e292746ebf2e976987e8fa144acc4f.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -36758,7 +36758,7 @@ export const ProjectSimulationFactsResSchema: z.ZodType<ProjectSimulationFactsRe
 declare module 'cli-core:shared/ipc/project-stage-progress' {
 /**
  * [INPUT]: 依赖 zod；阶段事实由主进程从既有项目验收、编译回执、仿真验收回执与打板制造回执投影。
- * [OUTPUT]: 对外提供六个工作阶段的完成事实请求/响应合同（stale 可带 reviewItems 需复核条数）：done（验收报告 passed，2026-11-24 起只此一种）、ran（只有运行回执）、partial（验收部分验证）、blocked（产物在、但当前有阻断问题，附个数）、stale（宿主回执自证已过期）、none（尚未满足）、unknown（本次未能检查，附原因）、unverifiable（按当前事实无法由宿主验收证明），以及每步自有文件摘要。
+ * [OUTPUT]: 对外提供六个工作阶段的完成事实请求/响应合同（stale 可带 reviewItems 需复核条数）与可选的 3D 结构阶段事实（structure）：done（验收报告 passed，2026-11-24 起只此一种）、ran（只有运行回执）、partial（验收部分验证）、blocked（产物在、但当前有阻断问题，附个数）、stale（宿主回执自证已过期）、none（尚未满足）、unknown（本次未能检查，附原因）、unverifiable（按当前事实无法由宿主验收证明），以及每步自有文件摘要。
  * [POS]: shared/ipc 的阶段进度 wire 合同；只描述“做完没有”，不承载 AI 实时活动，也不由 renderer 自选检查集合。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -37077,6 +37077,36 @@ export const ProjectStageProgressSchema: z.ZodObject<{
             reviewItems?: number | undefined;
         };
     }>;
+    /** 3D 结构阶段统一宿主事实（可选，与 6 阶段同源刷新、不改变 6 阶段交付门禁结构）。 */
+    structure: z.ZodOptional<z.ZodObject<{
+        state: z.ZodEnum<["incomplete", "done", "ran", "partial", "blocked", "stale", "none", "unknown", "unverifiable"]>;
+        /** 给人看的一句事实说明（为什么是这个状态），不作为机器判断依据。 */
+        reason: z.ZodString;
+        /** blocked 时的阻断问题个数（导航角标显示）；其他状态不带。 */
+        blockers: z.ZodOptional<z.ZodNumber>;
+        /**
+         * stale 时宿主逐条点得出的需复核条数（2026-11-16：需求与当前设计不一致的处数，与需求页标注、待确认面板同源）；
+         * 上游回执过期这类整体过期的 stale 不带。带了它的需复核由宿主直接证明，不按盖章记忆推成“已修改”。
+         */
+        reviewItems: z.ZodOptional<z.ZodNumber>;
+        /**
+         * 这一步自有文件（如编程的 src/main.ino）当前内容摘要；全部缺失或为空白时为 null。
+         * 界面据此区分“这一步自己被改过”（摘要变了）与“上游改动让它失效”（摘要未变）。
+         */
+        ownDigest: z.ZodNullable<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        reason: string;
+        state: "unknown" | "none" | "incomplete" | "done" | "blocked" | "partial" | "unverifiable" | "stale" | "ran";
+        ownDigest: string | null;
+        blockers?: number | undefined;
+        reviewItems?: number | undefined;
+    }, {
+        reason: string;
+        state: "unknown" | "none" | "incomplete" | "done" | "blocked" | "partial" | "unverifiable" | "stale" | "ran";
+        ownDigest: string | null;
+        blockers?: number | undefined;
+        reviewItems?: number | undefined;
+    }>>;
 }, "strict", z.ZodTypeAny, {
     projectPath: string;
     inspectedAt: string;
@@ -37124,6 +37154,13 @@ export const ProjectStageProgressSchema: z.ZodObject<{
             reviewItems?: number | undefined;
         };
     };
+    structure?: {
+        reason: string;
+        state: "unknown" | "none" | "incomplete" | "done" | "blocked" | "partial" | "unverifiable" | "stale" | "ran";
+        ownDigest: string | null;
+        blockers?: number | undefined;
+        reviewItems?: number | undefined;
+    } | undefined;
 }, {
     projectPath: string;
     inspectedAt: string;
@@ -37171,6 +37208,13 @@ export const ProjectStageProgressSchema: z.ZodObject<{
             reviewItems?: number | undefined;
         };
     };
+    structure?: {
+        reason: string;
+        state: "unknown" | "none" | "incomplete" | "done" | "blocked" | "partial" | "unverifiable" | "stale" | "ran";
+        ownDigest: string | null;
+        blockers?: number | undefined;
+        reviewItems?: number | undefined;
+    } | undefined;
 }>;
 export type ProjectStageProgress = z.infer<typeof ProjectStageProgressSchema>;
 }
@@ -204314,28 +204358,14 @@ export {};
 
 declare module 'cli-core:shared/models/verification-repeat-failure' {
 /**
- * [UPDATE 2026-11-13 两次停止]: 用户将原有同一失败的停止阈值从 4 改为 2；签名级、根因级与成板共用阈值，停止该项验证，不中断其他交付流程，其他计数与放行规则不变。
- * [UPDATE 2026-11-13 r6 根因级]: 因果失败另记根因维度（失败原因码 + 不成立的输出 ref，failedCausalCause）：同一来源、同一原因码、同一组 ref
- *           连续 REPEATED_FAILURE_STOP_COUNT 次（不看断言写法、脉冲参数与判据身份）时回执给 REPEATED_CAUSE_STOP 强制提示与汇报模板。
- *           根因：盆栽第 5 轮 BZ1 上连续 5 次 input-has-no-requested-effect，每次改脉冲都换了签名与判据身份，计数一直是 1–2。
- *           只提示不拒绝执行：同一根因下改对计划（如把基线写成默认状态）本身也会改动计划，拒绝会挡住真正的修正。
- * [UPDATE 2026-11-12]: 等待/窗口时长不再进失败签名与闸门比对（场景计划断言按 ref+path+expected 比对）；判据身份里的因果计划由
- *           repeatGateCausalPlan 去掉 baselineMs/settleMs。根因：签名与判据身份都含等待时长，模型每次加长 settle_ms 计数就从 1 重来。
+ * [UPDATE 2026-12-15 移除 2 次失败硬停]: 取消签名级、根因级与成板 2 次重复失败硬停及执行前拒跑闸门（repeatFailureStopped / repeatCauseStopped 恒为 false，repeatFailureGate 恒为 allowed）；
+ *           保留失败签名、历史计数与不变重跑闸门 unchangedRunGate（仅在完全未做任何改动时返回 UNCHANGED_RERUN_REFUSED，提示改动后再验），允许 AI 持续修固件、接线、板图与断言直到通过。
  * [INPUT]: 一次仿真验收（verify_iterx_project 的因果对照 CausalVerification）、模型直接场景（run_project_simulation_scenario 的 SimScenarioResult）
  *          或成板电气检查（verify_iterx_project target=board 的 drc 检查：不通过的 DRC/ERC/板级约束 error 规则）的结构化结果。
- * [OUTPUT]: 对外提供重复失败的停止规则：REPEATED_FAILURE_STOP_COUNT（同一签名连续失败到第几次就要求停止并如实汇报）、
- *           失败签名（不成立断言的 ref+path+expected+actual，按规范 JSON 排序，不看文字；窗口时长只记录不进签名，只加长等待仍是同一失败）、
- *           判据身份用的因果计划 repeatGateCausalPlan（去掉 baselineMs/settleMs 等待时长）、宿主记录合同 .iterx/verification-repeat-failures.json、
- *           记录推进 nextRepeatFailureEntry、执行前闸门 repeatFailureGate（停止后断言与需求都没改就拒绝再执行同一验收）
- *           与如实汇报模板 repeatedFailureReport；不变重跑闸门 unchangedRunGate / unchangedRunReport：最近一次执行的非通过验收（failed/partial）
- *           与本次运行身份（断言与需求身份 + 固件构建与仿真功能输入 + 仿真实现身份）完全相同时拒绝执行，被拒绝的请求不计入连续失败次数。
- * [POS]: shared/models 的验收重复失败合同；渲染端工具只交结构化结果，签名计算、计数与闸门判定都在这里，主进程只负责读写记录与计算需求/断言身份。
- *        不改判结论、不改需求参数：停止与拒绝只约束“再跑同一验收”，结论仍是失败。
- * [UPDATE 2026-11-06 b]: 新增成板来源 verify_iterx_project_board：签名为不通过规则的稳定规则码 + 位置（不看文字与数组下标），
- *        每次出现记成板输入版本；同签名连续 2 次停止、停止后需求与设计约束都没改就拒绝再执行成板电气检查；不变重跑闸门同样适用（运行身份由主进程按
- *        需求 + 设计约束 + board/board.json + 成板规则实现计算）。条目与非通过记录按来源分为断言型（仿真）与规则型（成板）。
- * [UPDATE 2026-11-06]: 因果失败带 failure.assertions（基线/前面脉冲重放时执行器判定不成立的断言）时，签名取这些断言本身。
- * [UPDATE 2026-11-06 P2]: scenarioAssertionExpected统一计划/结果的瞬时与ever期望身份，因果窗口满足状态进入失败签名。
+ * [OUTPUT]: 对外提供失败签名（failureSignatureKey / boardFailureSignatureKey）、判据身份用的因果计划 repeatGateCausalPlan、
+ *           宿主记录合同 .iterx/verification-repeat-failures.json、记录推进 nextRepeatFailureEntry / nextBoardRepeatFailureEntry / nextRepeatCauseEntry、
+ *           不变重跑闸门 unchangedRunGate / unchangedRunReport，以及保持导出兼容的 REPEATED_FAILURE_STOP_COUNT / repeatFailureStopped / repeatCauseStopped / repeatFailureGate / repeatedFailureReport / repeatedCauseReport。
+ * [POS]: shared/models 的验收失败记录与不变重跑合同；签名计算、历史计数与不变重跑判定都在这里，主进程只负责读写记录与计算运行身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { z } from 'cli-core:zod/index';
@@ -205510,7 +205540,8 @@ export function nextRepeatCauseEntry(previous: RepeatCauseEntry | undefined, obs
     gate: string;
     at: string;
 }): RepeatCauseEntry;
-export const repeatCauseStopped: (entry: RepeatCauseEntry | undefined) => boolean;
+/** 已取消 2 次失败硬停，保持符号导出兼容并恒为 false，允许持续自修重验。 */
+export const repeatCauseStopped: (_entry: RepeatCauseEntry | undefined) => boolean;
 /** 根因级停止的强制提示与如实汇报模板：同一输出因同一原因连续失败，改断言写法或脉冲参数都没有改变根因。 */
 export function repeatedCauseReport(entry: RepeatCauseEntry): {
     code: "REPEATED_CAUSE_STOP";
@@ -205547,12 +205578,13 @@ export function nextBoardRepeatFailureEntry(previous: RepeatFailureEntry | undef
     input: string;
     at: string;
 }): BoardRepeatFailureEntry;
-export const repeatFailureStopped: (entry: RepeatFailureEntry | undefined) => boolean;
+/** 已取消 2 次失败硬停，保持符号导出兼容并恒为 false，允许持续自修重验。 */
+export const repeatFailureStopped: (_entry: RepeatFailureEntry | undefined) => boolean;
 /**
- * 执行前闸门：已到停止次数、断言与需求身份都没变（固件改了不算）时拒绝。
- * 场景工具另给本次计划的断言：计划里不含已停止的那条断言（ref+path+expected）时放行。
+ * 执行前闸门（保持导出兼容）：已移除基于重复失败次数的阻断，恒返回 allowed；
+ * 仅 0 改动原样重跑由 unchangedRunGate 拦截。
  */
-export function repeatFailureGate(entry: RepeatFailureEntry | undefined, current: {
+export function repeatFailureGate(_entry: RepeatFailureEntry | undefined, _current: {
     gate: string;
     planned?: readonly PlannedAssertion[];
 }): 'allowed' | 'refused';
@@ -205628,6 +205660,18 @@ export type UnchangedRunReport = ReturnType<typeof unchangedRunReport>;
 }
 
 declare module 'cli-core:shared/models/verification-repeat-ledger' {
+/**
+ * [UPDATE 2026-12-15 彻底放开验证闸门]: 取消所有基于重复失败或未改动重跑的硬性拒跑与硬停指令（Pure Codex 风格）；
+ *           recordVerificationOutcome 继续记录失败历史与 runs（通过时清掉）并恒返回 report=null、causeReport=null；
+ *           verificationRepeatGate 始终返回 { state: 'allowed' }，由上下文与报错反馈引导持续修正直到通过。
+ * [INPUT]: 依赖 verification-repeat-failure 的签名、计数与记录合同，以及宿主注入的读写端口（读项目文件、原子写、写入串行化、
+ *          sha256、固件/输入身份、仿真实现身份）。
+ * [OUTPUT]: 对外提供 createVerificationRepeatLedger(port) → { recordVerificationOutcome, verificationRepeatGate, recordSimulationTrialOutcome }：
+ *           一次验收/场景的不成立断言并入 .iterx/verification-repeat-failures.json（通过时清掉该来源的记录；带 nonPass 时按运行身份记下最近一次非通过结论，partial 不清计数），
+ *           执行前闸门始终返回 { state: 'allowed' }。
+ * [POS]: shared/models 的验收失败历史账本：桌面主进程与 iterx CLI（cli-core 导出）读写同一份记录文件、同一规则。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import { BOARD_VERIFICATION_FAILURE_SOURCE, type FailedAssertion, type FailedBoardRule, type FailureCause, type RepeatedCauseReport, type NonPassRunVerdict, type PlannedAssertion, type RepeatFailureEntry, type RepeatedFailureReport, type SimulationFailureSource, type UnchangedRunReport, type VerificationFailureSource } from 'cli-core:shared/models/verification-repeat-failure';
 /** 宿主端口：账本只做编排与判定，文件、锁、摘要与构建身份由宿主给。 */
 export type VerificationRepeatLedgerPort = {
@@ -205639,7 +205683,7 @@ export type VerificationRepeatLedgerPort = {
     serialize<T>(action: () => Promise<T>): Promise<T>;
     /** sha256 十六进制摘要（shared 不依赖 node:crypto）。 */
     sha256Hex(text: string): string;
-    /** 仿真来源的输入版本（固件构建 + 仿真功能输入）：只用于说明“期间改过几次”，不进签名与闸门。 */
+    /** 仿真来源的输入版本（固件构建 + 仿真功能输入）：用于计算运行身份与记录改动版本。 */
     simulationInput(): Promise<string>;
     /** 仿真实现身份（iterb、翻译层、判定规则）或成板规则实现身份；证明不了时返回 null（不记不拒）。 */
     implementation(source: VerificationFailureSource): Promise<unknown>;
@@ -205664,9 +205708,9 @@ export type VerificationOutcomeReq = {
 });
 export type VerificationOutcomeResult = {
     entry: RepeatFailureEntry | null;
-    /** 到停止次数时的停止指令与如实汇报模板。 */
+    /** 已取消 2 次硬停，始终返回 null（保留字段以兼容宿主与 CLI 类型）。 */
     report: RepeatedFailureReport | null;
-    /** 同一根因（原因码 + 输出 ref）连续到停止次数时的强制提示（与签名级停止并存，签名换了也照样累计）。 */
+    /** 已取消根因级硬停，始终返回 null（保留字段以兼容宿主与 CLI 类型）。 */
     causeReport?: RepeatedCauseReport | null;
 };
 export type VerificationRepeatGateResult = {
@@ -205682,9 +205726,9 @@ export type VerificationRepeatGateResult = {
     report: UnchangedRunReport;
 };
 export type RecordSimulationTrialOutcomeReq = {
-    /** 仅全量无过滤试跑（未传 testIds 且覆盖全部已采用脉冲）才具备签发资格；局部试跑绝不签发。 */
+    /** 仅全量无过滤试跑（未传 testIds 且覆盖全部已采用脉冲）才为 true。 */
     fullScope: boolean;
-    /** 试跑最终结论；仅 100% would-pass（0 fail / 0 blocked / 0 inconclusive）可签发。 */
+    /** 试跑最终结论。 */
     verdict: 'would-pass' | 'would-fail' | 'blocked' | 'unsupported';
 };
 export type RecordSimulationTrialOutcomeResult = {
@@ -205693,11 +205737,11 @@ export type RecordSimulationTrialOutcomeResult = {
 };
 export function createVerificationRepeatLedger(port: VerificationRepeatLedgerPort): {
     recordVerificationOutcome: (req: VerificationOutcomeReq) => Promise<VerificationOutcomeResult>;
-    verificationRepeatGate: (req: {
+    verificationRepeatGate: (_req: {
         source: VerificationFailureSource;
         planned?: PlannedAssertion[];
     }) => Promise<VerificationRepeatGateResult>;
-    recordSimulationTrialOutcome: (req: RecordSimulationTrialOutcomeReq) => Promise<RecordSimulationTrialOutcomeResult>;
+    recordSimulationTrialOutcome: (_req: RecordSimulationTrialOutcomeReq) => Promise<RecordSimulationTrialOutcomeResult>;
 };
 }
 
@@ -209824,7 +209868,7 @@ export function aabbGap(a: Aabb, b: Aabb): number;
 declare module 'cli-core:shared/product-assembly/interference/schema' {
 /**
  * [INPUT]: zod。
- * [OUTPUT]: AssemblyInterferenceSchema 等静态干涉/间隙/操作面检查回执合同与类型；InterferenceAdvisorySchema 为不计入结论的非阻断提醒（advisories）。
+ * [OUTPUT]: AssemblyInterferenceSchema 等静态干涉/间隙/操作面与装配适配冲突（越界/重叠/触点错位/机械约束违背）检查回执合同与类型；InterferenceAdvisorySchema 为不计入结论的非阻断提醒（advisories）。
  * [POS]: interference 的唯一结果合同；read/generate IPC、AI 工具与问题列表共用，不进入 product-assembly.json。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -209840,9 +209884,9 @@ export const InterferenceObjectSchema: z.ZodObject<{
     id: string;
     kind: "module" | "carrier" | "part";
 }>;
-export const InterferenceIssueCodeSchema: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+export const InterferenceIssueCodeSchema: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
 export const InterferenceIssueSchema: z.ZodObject<{
-    code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+    code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
     severity: z.ZodEnum<["failed", "blocked"]>;
     /** 第一个对象是问题主体（被挡住的器件、被穿透的器件或零件），第二个是另一方。 */
     objects: z.ZodArray<z.ZodObject<{
@@ -209888,7 +209932,7 @@ export const InterferenceIssueSchema: z.ZodObject<{
     message: z.ZodString;
     suggestedAction: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
     message: string;
     rule: string;
     severity: "failed" | "blocked";
@@ -209911,7 +209955,7 @@ export const InterferenceIssueSchema: z.ZodObject<{
         max: [number, number, number];
     } | undefined;
 }, {
-    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
     message: string;
     rule: string;
     severity: "failed" | "blocked";
@@ -209939,7 +209983,7 @@ export const InterferenceIssueSchema: z.ZodObject<{
  * 目前只有 ACCESS_PLUG_RECESSED（插头胶头插不到位）；问题列表与 AI 回执照样列出并给改法。
  */
 export const InterferenceAdvisorySchema: z.ZodObject<{
-    code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+    code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
     objects: z.ZodArray<z.ZodObject<{
         kind: z.ZodEnum<["part", "module", "carrier"]>;
         id: z.ZodString;
@@ -209981,7 +210025,7 @@ export const InterferenceAdvisorySchema: z.ZodObject<{
 } & {
     severity: z.ZodLiteral<"warning">;
 }, "strict", z.ZodTypeAny, {
-    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
     message: string;
     rule: string;
     severity: "warning";
@@ -210004,7 +210048,7 @@ export const InterferenceAdvisorySchema: z.ZodObject<{
         max: [number, number, number];
     } | undefined;
 }, {
-    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+    code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
     message: string;
     rule: string;
     severity: "warning";
@@ -211317,7 +211361,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
     nominal: z.ZodOptional<z.ZodObject<{
         status: z.ZodEnum<["passed", "failed", "blocked"]>;
         issues: z.ZodArray<z.ZodObject<{
-            code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+            code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
             severity: z.ZodEnum<["failed", "blocked"]>;
             /** 第一个对象是问题主体（被挡住的器件、被穿透的器件或零件），第二个是另一方。 */
             objects: z.ZodArray<z.ZodObject<{
@@ -211363,7 +211407,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             message: z.ZodString;
             suggestedAction: z.ZodString;
         }, "strict", z.ZodTypeAny, {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -211386,7 +211430,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }, {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -211412,7 +211456,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         scope: z.ZodLiteral<"current-digital-geometry">;
     }, "strict", z.ZodTypeAny, {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -211439,7 +211483,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         scope: "current-digital-geometry";
     }, {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -211482,7 +211526,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         toleranceMm: number;
     }>;
     issues: z.ZodArray<z.ZodObject<{
-        code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+        code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
         severity: z.ZodEnum<["failed", "blocked"]>;
         /** 第一个对象是问题主体（被挡住的器件、被穿透的器件或零件），第二个是另一方。 */
         objects: z.ZodArray<z.ZodObject<{
@@ -211528,7 +211572,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         message: z.ZodString;
         suggestedAction: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "failed" | "blocked";
@@ -211551,7 +211595,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             max: [number, number, number];
         } | undefined;
     }, {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "failed" | "blocked";
@@ -211576,7 +211620,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
     }>, "many">;
     /** 非阻断提醒（见 InterferenceAdvisorySchema）；没有提醒时省略。 */
     advisories: z.ZodOptional<z.ZodArray<z.ZodObject<{
-        code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+        code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
         objects: z.ZodArray<z.ZodObject<{
             kind: z.ZodEnum<["part", "module", "carrier"]>;
             id: z.ZodString;
@@ -211618,7 +211662,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
     } & {
         severity: z.ZodLiteral<"warning">;
     }, "strict", z.ZodTypeAny, {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "warning";
@@ -211641,7 +211685,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             max: [number, number, number];
         } | undefined;
     }, {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "warning";
@@ -211788,7 +211832,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
     }>;
 }, "strict", z.ZodTypeAny, {
     issues: {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "failed" | "blocked";
@@ -211854,7 +211898,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
     };
     nominal?: {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -212074,7 +212118,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         } | undefined;
     } | undefined;
     advisories?: {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "warning";
@@ -212099,7 +212143,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
     }[] | undefined;
 }, {
     issues: {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "failed" | "blocked";
@@ -212165,7 +212209,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
     };
     nominal?: {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -212385,7 +212429,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         }[] | undefined;
     } | undefined;
     advisories?: {
-        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+        code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
         message: string;
         rule: string;
         severity: "warning";
@@ -444640,7 +444684,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         nominal: z.ZodOptional<z.ZodObject<{
             status: z.ZodEnum<["passed", "failed", "blocked"]>;
             issues: z.ZodArray<z.ZodObject<{
-                code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+                code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
                 severity: z.ZodEnum<["failed", "blocked"]>;
                 objects: z.ZodArray<z.ZodObject<{
                     kind: z.ZodEnum<["part", "module", "carrier"]>;
@@ -444681,7 +444725,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 message: z.ZodString;
                 suggestedAction: z.ZodString;
             }, "strict", z.ZodTypeAny, {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -444704,7 +444748,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     max: [number, number, number];
                 } | undefined;
             }, {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -444730,7 +444774,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             scope: z.ZodLiteral<"current-digital-geometry">;
         }, "strict", z.ZodTypeAny, {
             issues: {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -444757,7 +444801,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             scope: "current-digital-geometry";
         }, {
             issues: {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -444800,7 +444844,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             toleranceMm: number;
         }>;
         issues: z.ZodArray<z.ZodObject<{
-            code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+            code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
             severity: z.ZodEnum<["failed", "blocked"]>;
             objects: z.ZodArray<z.ZodObject<{
                 kind: z.ZodEnum<["part", "module", "carrier"]>;
@@ -444841,7 +444885,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             message: z.ZodString;
             suggestedAction: z.ZodString;
         }, "strict", z.ZodTypeAny, {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -444864,7 +444908,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }, {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -444888,7 +444932,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             } | undefined;
         }>, "many">;
         advisories: z.ZodOptional<z.ZodArray<z.ZodObject<{
-            code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED"]>;
+            code: z.ZodEnum<["INTERFERENCE_PART_MODULE", "INTERFERENCE_PART_CARRIER", "INTERFERENCE_PART_PART", "CLEARANCE_BELOW_MINIMUM", "DISPLAY_OCCLUDED", "DISPLAY_NOT_COVERED", "DISPLAY_SURFACE_MISSING", "CONTROL_BLOCKED", "CONTROL_CAP_MISALIGNED", "CONTROL_SURFACE_MISSING", "ACCESS_BLOCKED", "ACCESS_SURFACE_MISSING", "ACCESS_PLUG_RECESSED", "STANDARD_FASTENER_NOT_ENGAGED", "SHELL_PARTS_NOT_RETAINED", "CARRIER_NOT_RETAINED", "ASSEMBLY_PATH_BLOCKED", "MODULE_INSERTION_BLOCKED", "INSERTION_MESH_MISSING", "FASTENER_TOOL_ACCESS_BLOCKED", "FASTENER_HEAD_BURIED", "FASTENER_SEAT_UNSUPPORTED", "FASTENER_MISSING_CLEARANCE_HOLE", "FASTENER_MISSING_PILOT_HOLE", "FASTENER_NO_THREAD_ENGAGEMENT", "FASTENER_WALL_TOO_THIN", "JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED", "WALL_TOO_THIN", "CAD_GEOMETRY_CHECK_REQUIRED", "MODULE_GEOMETRY_UNVERIFIED", "MODULE_OUTSIDE_ENCLOSURE", "MODULE_OVERLAP", "CARRIER_OUTSIDE_ENCLOSURE", "PART_OUTSIDE_ENCLOSURE", "CARRIER_CONTACT_MISALIGNED", "MECHANICAL_CONSTRAINT_VIOLATED"]>;
             objects: z.ZodArray<z.ZodObject<{
                 kind: z.ZodEnum<["part", "module", "carrier"]>;
                 id: z.ZodString;
@@ -444930,7 +444974,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         } & {
             severity: z.ZodLiteral<"warning">;
         }, "strict", z.ZodTypeAny, {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "warning";
@@ -444953,7 +444997,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }, {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "warning";
@@ -445098,7 +445142,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         }>;
     }, "strict", z.ZodTypeAny, {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -445164,7 +445208,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         };
         nominal?: {
             issues: {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -445384,7 +445428,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             } | undefined;
         } | undefined;
         advisories?: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "warning";
@@ -445409,7 +445453,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         }[] | undefined;
     }, {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -445475,7 +445519,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         };
         nominal?: {
             issues: {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -445695,7 +445739,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             }[] | undefined;
         } | undefined;
         advisories?: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "warning";
@@ -448357,7 +448401,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
     savedVersion: string | null;
     interference?: {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -448423,7 +448467,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         };
         nominal?: {
             issues: {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -448643,7 +448687,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             } | undefined;
         } | undefined;
         advisories?: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "warning";
@@ -450001,7 +450045,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
     savedVersion: string | null;
     interference?: {
         issues: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "failed" | "blocked";
@@ -450067,7 +450111,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
         };
         nominal?: {
             issues: {
-                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+                code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
                 message: string;
                 rule: string;
                 severity: "failed" | "blocked";
@@ -450287,7 +450331,7 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             }[] | undefined;
         } | undefined;
         advisories?: {
-            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED";
+            code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED";
             message: string;
             rule: string;
             severity: "warning";
