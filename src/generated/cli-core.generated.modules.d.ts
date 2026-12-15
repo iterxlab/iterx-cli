@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 2940dad8f2c63a828d2e6e39a77a56313c1d868638f09e02af2245bafe16099c.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 608207293ad1ee52f888878656013128db676e3a968cd886e7ebf04a1ff8420d.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -155396,8 +155396,9 @@ export function causalEvaluatedAssertions(causal: CausalVerification | null | un
 /** 功能项的来源文档：项目需求正文（由零依赖叶子 requirement-headings.ts 定义并原样再导出）。 */
 export { REQUIREMENT_FEATURES_SOURCE_PATH };
 /**
- * Ignore Markdown line wrapping and indentation; every non-whitespace character must match.
- * 去掉引用标注前缀与外层引号后比对：11-19 BLE 实测模型写 “需求：按住说话键 1 秒内至少收到 20 条语音通知”，原文逐字在需求里，只因前缀被拒。
+ * Ignore Markdown line wrapping and indentation; exact compact match first, then lossless formatting-normalized fallback
+ * (strips Markdown backticks/emphasis/table pipes, leading list/Fn prefixes, trailing stops, and CJK/ASCII punctuation differences
+ * without weakening any numeric, unit, operator, or semantic check).
  */
 export function requirementContainsQuote(requirement: string | null, quote: string): boolean;
 /** 带需求原文引用的断言：数值区间 between 与节奏断言 runs / changes（边界与节奏都只能来自需求原文）。 */
@@ -477612,6 +477613,7 @@ declare module 'cli-core:shared/project-verification/report' {
  *           verificationDecision（passed / code / 退出码 0|4 / 给 CLI 的下一步）、toolEnvelopeFromReport / toolEnvelopeFromRun
  *           （verify_iterx_project 给模型的工具信封，16KB 摘要只在这里做）与它的逆 verificationReceiptOf（工具结果文字 → 回执，唯一解析处），
  *           stageFactFromReport（报告 → 导航阶段事实，按稳定摘要判过期，原因取与结论同级的证据；只有 passed 是 done）。
+ * [UPDATE 2026-12-16]: toolEnvelopeFromReport 在 board/assembly 验收通过时附带单行 next_stage 推进提示，衔接 3D 外壳与 AI 交付核验闭环。
  * [POS]: project-verification 的唯一结论来源（设计一，2026-11-24）：pipeline 产出报告，主进程 ProjectVerificationService 唯一落盘，
  *        renderer 工具、CLI 桥接、运行时 IPC、阶段印章与 agent 回合结论都只读这份报告，不再各自解析信封文字或另立退出码规则。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
