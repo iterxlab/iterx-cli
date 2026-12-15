@@ -26,6 +26,7 @@ Agent-friendly hardware toolchain CLI (`@iterx/cli`) for parts selection, projec
 - Safety: `iterx flash` requires sha256-matched artifacts and explicit user consent; never auto-purchase.
 
 <directory>
+plugins/      DeepSeek Harness bundle and project MCP template (dsh-plugin-iterx/)
 bin/          CLI entrypoint (`iterx.mjs` -> `src/cli.mjs`)
 src/          ESM modules (`core/`, `commands/`, `mcp/`, `parts/`, `project/`, `toolchain/`, `sim/`, `bridge/`, `preview/`, `community/`, `feedback/`, `generated/`)
 skills/       Packaged `iterx-hardware` skill + `references/` + `references/generated/`

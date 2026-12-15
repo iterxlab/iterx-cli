@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 零 cli-core 依赖；依赖 node:fs/path/url/util 与 templates/_harness、skills/iterx-hardware；内联镜像 CODEX_FALLBACK_RULES_FAST（由 test/usage-hints.test.mjs 守卫与 cli-core 逐字节一致）。
- * [OUTPUT]: 对外提供 HARNESSES、whichOnPath、mcpServer、mcpConfigProblems、MCP_SERVER、CODEX_FALLBACK_RULES_FAST、parseScaffoldArgs、parseHarnesses、harnessFiles、readManifest、writePlan、skippedWarnings、summaryText。
+ * [INPUT]: 零 cli-core 依赖；依赖 node:fs/path/url/util 与 plugins/dsh-plugin-iterx、templates/_harness、skills/iterx-hardware；内联镜像 CODEX_FALLBACK_RULES_FAST（由 test/usage-hints.test.mjs 守卫与 cli-core 逐字节一致）。
+ * [OUTPUT]: 对外提供 HARNESSES、DEEPSEEK_PATCH、DEEPSEEK_START、whichOnPath、mcpServer、mcpConfigProblems、MCP_SERVER、CODEX_FALLBACK_RULES_FAST、parseScaffoldArgs、parseHarnesses、harnessFiles、readManifest、writePlan、skippedWarnings、summaryText。
  * [POS]: commands 的 harness 与 MCP 配置轻量叶子；供 setup.mjs、doctor.mjs（MCP 配置巡检）与 create.mjs 复用，避免为写/检 harness 文件而急切扫 PATH、重读 Skill 或加载 2.2 MB cli-core。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,7 +13,10 @@ const ROOT = new URL('../../', import.meta.url);
 const TEMPLATES = new URL('templates/', ROOT);
 const BIN = fileURLToPath(new URL('../../bin/iterx.mjs', import.meta.url));
 
-export const HARNESSES = ['codex', 'claude', 'trae', 'workbuddy'];
+export const HARNESSES = ['codex', 'claude', 'trae', 'workbuddy', 'deepseek'];
+export const DEEPSEEK_PATCH = '.dsh/iterx.patch.yml';
+export const DEEPSEEK_START = `dsh web --patch ${DEEPSEEK_PATCH}`;
+const DSH_SERVER = '@deepseek-ai/dsh-mcp-manager/server';
 
 const real = (p) => { try { return realpathSync(p); } catch { return null; } };
 const readText = (url) => readFileSync(url, 'utf8');
@@ -98,6 +101,23 @@ export function mcpConfigProblems(dir, env = process.env) {
   for (const f of ['.mcp.json', '.trae/mcp.json', '.workbuddy/mcp.json']) {
     try { const j = JSON.parse(readFileSync(join(dir, f), 'utf8')); const s = j?.mcpServers?.iterx; if (s) checkCmd(f, s.command, s.args); } catch { /* 没有或不是 JSON */ }
   }
+  // ---- 只检查 Iterx 生成的 JSON 格式补丁。移动项目后旧路径仍存在时也要提醒。
+  const patch = join(dir, DEEPSEEK_PATCH);
+  if (existsSync(patch)) {
+    try {
+      const rows = JSON.parse(readText(patch)).flatMap((op) => op.insert ?? []);
+      const server = rows.find((row) => row.name === DSH_SERVER && row.config?.serverName === 'iterx')?.config;
+      if (!server || server.transport !== 'stdio' || !server.command || !Array.isArray(server.args)) {
+        throw new Error('missing iterx stdio server');
+      }
+      checkCmd(DEEPSEEK_PATCH, server.command, server.args);
+      if (!isAbsolute(server.cwd ?? '') || real(server.cwd) !== real(dir)) {
+        out.push({ file: DEEPSEEK_PATCH, command: server.command, problem: 'cwd does not match this project' });
+      }
+    } catch {
+      out.push({ file: DEEPSEEK_PATCH, command: '', problem: 'expected an iterx-generated JSON patch with an iterx stdio server' });
+    }
+  }
   try {
     const t = readFileSync(join(dir, '.codex/config.toml'), 'utf8');
     const sec = /\[mcp_servers\.iterx\]([\s\S]*?)(?:\n\[|$)/.exec(t)?.[1] ?? '';
@@ -179,15 +199,20 @@ export const CODEX_FALLBACK_RULES_FAST = Object.freeze({
 });
 
 /** Harness files for the given harnesses. AGENTS.md is shared by all. */
-export function harnessFiles(harnesses, vars) {
+export function harnessFiles(harnesses, vars, dir = process.cwd()) {
   const T = (f) => fillVars(readHarnessTemplate(f), vars);
   const srv = defaultMcpServer();
   const mcpJson = j({ mcpServers: { iterx: { command: srv.command, args: srv.args } } });
   const stdioMcpJson = j({ mcpServers: { iterx: { type: 'stdio', command: srv.command, args: srv.args } } });
   const files = { 'AGENTS.md': T('AGENTS.md') };
   for (const h of harnesses) {
-    if (h === 'codex') {
-      addSkillFiles(files, '.agents/skills/iterx-hardware');
+    if (h === 'codex' || h === 'deepseek') addSkillFiles(files, '.agents/skills/iterx-hardware');
+    if (h === 'deepseek') {
+      // ---- 与常驻插件共用注册项。项目模式固定工作目录和当前 CLI。
+      const patch = JSON.parse(readText(new URL('plugins/dsh-plugin-iterx/cordis.patch.yml', ROOT)));
+      Object.assign(patch[0].insert[0].config, srv, { cwd: resolve(dir) });
+      files[DEEPSEEK_PATCH] = j(patch);
+    } else if (h === 'codex') {
       files['.codex/config.toml'] = `# Codex project config: iterx MCP server\n[mcp_servers.iterx]\ncommand = ${JSON.stringify(srv.command)}\nargs = [${srv.args.map((a) => JSON.stringify(a)).join(', ')}]\nstartup_timeout_sec = 30\n`;
       files[`.codex/rules/${CODEX_FALLBACK_RULES_FAST.file}`] = CODEX_FALLBACK_RULES_FAST.content;
     } else if (h === 'claude') {

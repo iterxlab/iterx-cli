@@ -27,17 +27,17 @@ export const COMMAND_META = Object.freeze({
   "init": {
     "name": "init",
     "summary": "Initialize an IterxAI project in an existing directory",
-    "usage": "iterx init [dir] [--board <id>] [--recipe <id>] [--harness codex,claude,trae,workbuddy] [--force] [--dry-run] [--json]"
+    "usage": "iterx init [dir] [--board <id>] [--recipe <id>] [--harness codex,claude,trae,workbuddy,deepseek] [--force] [--dry-run] [--json]"
   },
   "setup": {
     "name": "setup",
-    "summary": "Install agent harness files (codex, claude, trae, workbuddy)",
-    "usage": "iterx setup <codex|claude|trae|workbuddy|all>[,...] [--force] [--dry-run] [--json]"
+    "summary": "Install agent harness files (codex, claude, trae, workbuddy, deepseek)",
+    "usage": "iterx setup <codex|claude|trae|workbuddy|deepseek|all>[,...] [--force] [--dry-run] [--json]"
   },
   "create": {
     "name": "create",
     "summary": "Scaffold a new hardware project (+ agent harness files)",
-    "usage": "iterx create <dir> [--board uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico] [--recipe blink|dht-oled] [--harness codex,claude,trae,workbuddy] [--name <n>] [--force] [--dry-run] [--json]"
+    "usage": "iterx create <dir> [--board uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico] [--recipe blink|dht-oled] [--harness codex,claude,trae,workbuddy,deepseek] [--name <n>] [--force] [--dry-run] [--json]"
   },
   "check": {
     "name": "check",

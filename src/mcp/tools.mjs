@@ -127,7 +127,7 @@ export const TOOLS = [
         dir: { type: 'string', description: 'New project directory (absolute, or relative to the server cwd).' },
         board: { type: 'string', description: 'Board id or alias, e.g. uno, nano, mega, esp32-devkit, esp32-s3, esp32-c3, esp8266, rp2040-pico (see get_rules topic "firmware"). Default arduino-uno. Only starter-template boards are accepted here; if the user named another main board (e.g. arduino-leonardo), scaffold with any starter board, then swap the core board in docs/01-selection.json and run sync. Never replace the user\'s board just because it has no template.' },
         recipe: { type: 'string', enum: ['blink', 'dht-oled'], description: 'Starter recipe (default blink).' },
-        harness: { type: 'string', description: 'Comma-separated agents to configure: codex,claude,trae,workbuddy (default all).' },
+        harness: { type: 'string', description: 'Comma-separated agents to configure: codex,claude,trae,workbuddy,deepseek (default all).' },
         name: { type: 'string', description: 'Project display name.' },
         dryRun: { type: 'boolean', description: 'Only report the files that would be written.' },
       },

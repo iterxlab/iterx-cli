@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 core/output、core/config、core/capabilities、toolchain/common、toolchain/iterb-meta（轻量包版本、磁盘缓存 runtimeInfo 与已装平台快路径，缓存未命中/测试覆盖/需仿真能力时懒加载 toolchain/iterb）、
  *          parts/cache-meta，以及按需懒加载的 parts/cloud、parts/bundle、commands/create 与 bridge/client。
- * [OUTPUT]: 对外提供 `iterx doctor [--board <id>] [--offline] [--json]` 命令：一次性环境体检（Node、ITERX_HOME、工具链、iterb 运行身份与包版本一致性、仿真能力、网络、元件库缓存、MCP 配置、桥接与登录态），每项附可执行 fix，退出码始终 0。
+ * [OUTPUT]: 对外提供 `iterx doctor [--board <id>] [--offline] [--json]` 命令：一次性环境体检（Node、ITERX_HOME、工具链、iterb 运行身份与包版本一致性、仿真能力、网络、元件库缓存、MCP 配置与 DeepSeek 启动目录、桥接与登录态），每项附可执行 fix，退出码始终 0。
  * [POS]: commands 的只读环境诊断入口；与登录关卡、runtimes、toolchain 共用同一份身份与版本判定，不下载不安装。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,7 +21,12 @@ import {
 } from '../toolchain/iterb-meta.mjs';
 import { readCacheSummaryFast, readSyncStatus } from '../parts/cache-meta.mjs';
 
-const MCP_CONFIG_FILES = ['.mcp.json', '.trae/mcp.json', '.workbuddy/mcp.json', '.codex/config.toml'];
+import { DEEPSEEK_PATCH, mcpConfigProblems } from './harness.mjs';
+
+const MCP_CONFIG_FILES = {
+  '.mcp.json': 'claude', '.trae/mcp.json': 'trae', '.workbuddy/mcp.json': 'workbuddy',
+  '.codex/config.toml': 'codex', [DEEPSEEK_PATCH]: 'deepseek',
+};
 
 export const command = {
   name: 'doctor',
@@ -190,10 +195,10 @@ export async function run(ctx) {
     else checks.push(check('parts-catalog', 'warn', running ? 'parts catalog download running' : 'parts catalog not downloaded yet (parts search/get and check download it on first use)', 'iterx parts sync --json   # one-time ~10 MB signed download'));
   } catch (e) { checks.push(check('parts-catalog', 'info', `parts catalog check failed: ${e.message}`)); }
 
-  // ---- 当前目录 harness MCP 配置（仅当目录内存在配置文件时懒加载轻量 harness.mjs 校验）
-  const hasMcpConfig = MCP_CONFIG_FILES.some((f) => existsSync(join(ctx.cwd, f)));
-  const mcpProblems = hasMcpConfig ? (await import('./harness.mjs')).mcpConfigProblems(ctx.cwd, env) : [];
-  if (mcpProblems.length) checks.push(check('mcp-config', 'warn', `harness MCP config cannot start iterx: ${mcpProblems.map((p) => `${p.file}: ${p.problem}`).join('; ')}`, `iterx setup ${[...new Set(mcpProblems.map((p) => ({ '.mcp.json': 'claude', '.trae/mcp.json': 'trae', '.workbuddy/mcp.json': 'workbuddy', '.codex/config.toml': 'codex' }[p.file])))].join(',')} --force   # rewrites the MCP launch command for this install`));
+  // ---- 当前目录 harness MCP 配置（仅当目录内存在配置文件时校验）
+  const hasMcpConfig = Object.keys(MCP_CONFIG_FILES).some((f) => existsSync(join(ctx.cwd, f)));
+  const mcpProblems = hasMcpConfig ? mcpConfigProblems(ctx.cwd, env) : [];
+  if (mcpProblems.length) checks.push(check('mcp-config', 'warn', `harness MCP config cannot start iterx: ${mcpProblems.map((p) => `${p.file}: ${p.problem}`).join('; ')}`, `iterx setup ${[...new Set(mcpProblems.map((p) => MCP_CONFIG_FILES[p.file]))].join(',')} --force   # rewrites the MCP launch command for this install`));
 
   // ---- 桥接
   const bridgeRes = await bridgeP;

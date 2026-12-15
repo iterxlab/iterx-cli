@@ -2,7 +2,7 @@
 
 <!-- 仓库首页：定位、安装、各 harness 快速开始、命令表、桥接、本地/云端、版本变更与开源范围。 -->
 
-`iterx` 让 Codex、Claude Code、Trae、WorkBuddy 等 AI 编程助手直接做 Arduino / ESP32 硬件项目：查元件和针脚、校验接线、编译、软件仿真、预览、烧录、看串口。
+`iterx` 让 Codex、Claude Code、Trae、WorkBuddy、DeepSeek Harness 等 AI 编程助手直接做 Arduino / ESP32 硬件项目：查元件和针脚、校验接线、编译、软件仿真、预览、烧录、看串口。
 
 **iterx 自身不运行模型。** 常规硬件命令不消耗 AI 额度。通过桌面操控发送的消息由桌面端所选模型回答，按该模型的账号和配置计费。命令支持 `--json`，失败时查看 `error.fix`。
 
@@ -112,7 +112,18 @@ iterx setup workbuddy  # AGENTS.md、.codebuddy/rules/iterx.md、.mcp.json（Cod
 ```
 也可以在 WorkBuddy「插件 → MCP 服务器 → 配置 MCP」或用户级 `~/.workbuddy/mcp.json` 里加 `{"mcpServers":{"iterx":{"command":"iterx","args":["mcp"]}}}`。
 
-`iterx init --harness codex,claude,trae,workbuddy`（或 `iterx setup all`）可一次配置多个；已存在的文件默认跳过，`--force` 覆盖，`--dry-run` 只列出将写入的文件。随包 Skill 位于 [`skills/iterx-hardware`](skills/iterx-hardware/SKILL.md)。
+### DeepSeek Harness
+
+在工程目录运行 `iterx setup deepseek`，按输出启动 DSH Web。
+命令写入项目规则、硬件技能和 `.dsh/iterx.patch.yml`，不改全局配置。
+项目补丁包含本机路径，请勿跨机器复用。
+
+需要常驻入口时，从 iterx-cli 仓库根目录执行
+`dsh plugin --profile web add ./plugins/dsh-plugin-iterx`。
+安装后在工程目录运行 `dsh web`，省略 `--patch`，避免重复注册。
+详见[插件安装和卸载](plugins/dsh-plugin-iterx/README.md)。
+
+`iterx init --harness codex,claude,trae,workbuddy,deepseek`（或 `iterx setup all`）可一次配置多个；已存在的文件默认跳过，`--force` 覆盖，`--dry-run` 只列出将写入的文件。随包 Skill 位于 [`skills/iterx-hardware`](skills/iterx-hardware/SKILL.md)。
 
 ## 命令
 

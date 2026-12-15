@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 node:test、src/cli.mjs、create-iterx、core/boards、project/scaffold、parts/cloud、sim/iterb-sim 与 starter-v5-rows 夹具。
- * [OUTPUT]: 验证 iterx create / init / setup、create-iterx 委托、桌面端字节格式同构、Blockly/固件预生成一致性，
+ * [OUTPUT]: 验证 iterx create / init / setup、DeepSeek 项目补丁与启动命令、create-iterx 委托、桌面端字节格式同构、Blockly/固件预生成一致性，
  *           以及 CLI-002 / CLI-069 全板型（uno/nano/mega/esp32/esp32-s3/esp32-c3/esp8266/rp2040）× 全配方在真实 v5 目录下的完整采用、非空针脚、默认 SKU、接线、仿真投影与中性搭建引导闭环。
  * [POS]: test 的项目脚手架与起步模板回归。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -150,6 +150,42 @@ test('setup writes only harness files', async () => {
   assert.equal((await iterx(['setup', 'emacs'], d)).env.error.code, 'UNKNOWN_HARNESS');
   const none = await iterx(['setup', 'codex'], tmp());
   assert.ok(none.env.warnings.some((x) => x.code === 'NO_PROJECT'));
+});
+
+test('setup deepseek installs only project instructions and the hardware integration', async () => {
+  const { mcpServer } = await import('../src/commands/harness.mjs');
+  const dir = join(tmp(), '验收 工程');
+  mkdirSync(dir);
+  const preview = await iterx(['setup', 'deepseek', '--dry-run'], dir);
+  assert.equal(preview.code, 0, JSON.stringify(preview.env));
+  assert.deepEqual(readdirSyncFs(dir), []);
+  const { code, env } = await iterx(['setup', 'deepseek'], dir);
+  assert.equal(code, 0, JSON.stringify(env));
+  assert.deepEqual(env.data.harnesses, ['deepseek']);
+  assert.deepEqual(env.data.written, preview.env.data.written);
+  const launch = 'dsh web --patch .dsh/iterx.patch.yml';
+  assert.deepEqual(env.data.next, [launch]);
+  assert.deepEqual(preview.env.data.next, [launch]);
+  const { io, out } = cap();
+  const args = ['setup', 'deepseek', '--cwd', dir, '--dry-run'];
+  assert.equal(await main(args, io, gateEnv(args, {})), 0);
+  assert.ok(out.s.includes(launch));
+  const profileDir = join(dir, 'profiles/web');
+  mkdirSync(profileDir, { recursive: true });
+  writeFileSync(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@iterx/dsh-plugin'] } } }));
+  const installed = cap();
+  assert.equal(await main([...args, '--json'], installed.io, gateEnv(args, { DSH_HOME: dir })), 0);
+  assert.deepEqual(JSON.parse(installed.out.s).data.next, ['dsh web']);
+  assert.deepEqual(JSON.parse(rd(dir, '.dsh/iterx.patch.yml')), [{ insert: [{
+    id: 'mcp-server-iterx', name: '@deepseek-ai/dsh-mcp-manager/server',
+    config: { serverName: 'iterx', transport: 'stdio', ...mcpServer(), cwd: dir, toolCallTimeoutMs: 660000 },
+  }] }]);
+  assert.match(rd(dir, 'AGENTS.md'), /Never invent pins/);
+  assert.match(rd(dir, '.agents/skills/iterx-hardware/SKILL.md'), /name: iterx-hardware/);
+  assert.ok(!existsSync(join(dir, '.codex')));
+  assert.ok(!existsSync(join(dir, 'iterx.json')));
+  const repeat = await iterx(['setup', 'deepseek'], dir);
+  assert.deepEqual(repeat.env.data.skipped, env.data.written);
 });
 
 test('create-iterx delegates to iterx create', () => {

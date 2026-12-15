@@ -6,7 +6,7 @@
  */
 /**
  * `iterx create <dir>` — scaffold a new IterxAI hardware project from templates/<recipe>/ with a
- * board variant, plus agent harness files (Codex / Claude Code / Trae / WorkBuddy).
+ * board variant, plus agent harness files (Codex / Claude Code / Trae / WorkBuddy / DeepSeek Harness).
  * Project files come from src/project/scaffold.mjs (desktop ProjectService.create replica).
  */
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
@@ -55,7 +55,7 @@ export const DEFAULT_RECIPE = 'blink';
 export const command = {
   name: 'create',
   summary: 'Scaffold a new hardware project (+ agent harness files)',
-  usage: 'iterx create <dir> [--board uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico] [--recipe blink|dht-oled] [--harness codex,claude,trae,workbuddy] [--name <n>] [--force] [--dry-run] [--json]',
+  usage: 'iterx create <dir> [--board uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico] [--recipe blink|dht-oled] [--harness codex,claude,trae,workbuddy,deepseek] [--name <n>] [--force] [--dry-run] [--json]',
 };
 
 function readJson(url) { return JSON.parse(readFileSync(url, 'utf8')); }
@@ -164,7 +164,7 @@ export async function run(ctx) {
   const adoption = await recipeAdoptions(ctx, choice);
   const { files, warnings } = projectFiles({ name, ...choice, adopted: adoption.adopted });
   warnings.push(...adoption.warnings);
-  Object.assign(files, harnessFiles(choice.harnesses, templateVars({ name, ...choice })));
+  Object.assign(files, harnessFiles(choice.harnesses, templateVars({ name, ...choice }), dir));
   const plan = writePlan(dir, files, { force: values.force, dryRun: values['dry-run'] });
   const next = [`cd ${target}`, 'iterx check --json', 'iterx build --json'];
   return ok({

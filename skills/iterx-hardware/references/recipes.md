@@ -11,7 +11,7 @@
 | 不知道 iterx 能做什么 | `iterx help --json` | `get_help` |
 | 新建项目 | `iterx create <dir> --board <id>` | `create_project` |
 | 把已有目录变成项目 | `iterx init [dir] --board <id>` | — |
-| 给别的 agent 配置 | `iterx setup <codex\|claude\|trae\|workbuddy>` | — |
+| 给别的 agent 配置 | `iterx setup <codex\|claude\|trae\|workbuddy\|deepseek>` | — |
 | 看项目进度 | `iterx status` | `project_status` |
 | 环境哪里不对 | `iterx doctor` | `doctor` |
 | 装编译器 / 仿真器 | `iterx toolchain ensure --board <id>` | `ensure_toolchain` |

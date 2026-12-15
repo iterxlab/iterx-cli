@@ -40,6 +40,8 @@
     "src",
     "!src/**/*.d.ts",
     "!src/**/CLAUDE.md",
+    "plugins/dsh-plugin-iterx",
+    "!plugins/**/CLAUDE.md",
     "templates",
     "!templates/_desktop",
     "skills",

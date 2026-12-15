@@ -1,7 +1,8 @@
 /**
- * `iterx init` — turn the current (or --cwd) directory into an IterxAI project in place.
- * Missing project files are generated from a recipe; existing files are kept unless --force.
- * If iterx.json already exists, its firmware.boardId and name are reused.
+ * [INPUT]: 依赖 create 的模板选择和项目文件生成，以及 harness 的助手配置与写入计划。
+ * [OUTPUT]: iterx init 在目标目录补全项目，并按目标绝对路径配置 DeepSeek Harness。
+ * [POS]: commands 的就地初始化入口。复用已有清单的名称和板型。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { resolve, basename } from 'node:path';
 import { ok, fail, EXIT } from '../core/output.mjs';
@@ -13,7 +14,7 @@ import {
 export const command = {
   name: 'init',
   summary: 'Initialize an IterxAI project in an existing directory',
-  usage: 'iterx init [dir] [--board <id>] [--recipe <id>] [--harness codex,claude,trae,workbuddy] [--force] [--dry-run] [--json]',
+  usage: 'iterx init [dir] [--board <id>] [--recipe <id>] [--harness codex,claude,trae,workbuddy,deepseek] [--force] [--dry-run] [--json]',
 };
 
 export async function run(ctx) {
@@ -33,7 +34,7 @@ export async function run(ctx) {
   const name = values.name ?? manifest?.name ?? basename(dir);
   const { files, warnings } = projectFiles({ name, ...choice });
   const vars = { NAME: name, BOARD_ID: choice.boardId, FQBN: choice.board.firmware.fqbn, RECIPE: choice.recipe, MCU_PART_ID: choice.board.mcuPartId };
-  Object.assign(files, harnessFiles(choice.harnesses, vars));
+  Object.assign(files, harnessFiles(choice.harnesses, vars, dir));
   const plan = writePlan(dir, files, { force: values.force, dryRun: values['dry-run'] });
   return ok({
     dir, name, boardId: choice.boardId, recipe: choice.recipe, harnesses: choice.harnesses,

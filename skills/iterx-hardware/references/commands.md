@@ -15,8 +15,8 @@
 | 元件来源 | parts 通用：`--source auto\|api\|local`（默认在线 Catalog，断网回退离线库）、`--refresh` |
 | 规则/合同/枚举 | `iterx rules [overview\|hardware-design\|firmware-simulation\|project-delivery\|board-delivery\|acceptance\|selection\|netlist\|firmware\|design\|assembly]`（前五个与桌面端同一份规则，由桌面端生成；`acceptance` 输出第一性原理硬件验收 SOP；`design`/`assembly` 给出完整约束与 V3 Replicad 创作合同；`firmware --json` 另给 registry 板卡、受信库精确版本、排除名单与无库直接驱动） |
 | 新建项目 | `iterx create <dir> [--board uno\|nano\|mega\|esp32-devkit\|esp32-s3\|esp32-c3\|esp8266\|rp2040-pico] [--recipe blink\|dht-oled] [--harness ...] [--dry-run]` |
-| 现有目录变项目 | `iterx init [dir] [--board <id>] [--harness codex,claude,trae,workbuddy] [--force] [--dry-run]` |
-| 只写 agent 配置与 Skill | `iterx setup <codex\|claude\|trae\|workbuddy\|all>[,...] [--force] [--dry-run]` |
+| 现有目录变项目 | `iterx init [dir] [--board <id>] [--harness codex,claude,trae,workbuddy,deepseek] [--force] [--dry-run]` |
+| 只写 agent 配置与 Skill | `iterx setup <codex\|claude\|trae\|workbuddy\|deepseek\|all>[,...] [--force] [--dry-run]` |
 | 写项目文件（项目事务，最后手段） | `iterx project write\|patch\|delete\|mutate [--args-file x.json \| --args '<json>' \| --args -] [--put <rel>=<本地文件>] [--project <dir>] [--request-id <id>]`：write `{files:[{path,content}], pin_assignment?}`、patch `{patches:[{path,json_edits:[{op,pointer,value}]} 或 {path,oldText,newText}]}`、delete `{paths:[...]}`（或直接给路径）、mutate 四类混合；一次 1–32 个操作、一个原子事务，与桌面 AI 的写入工具同一合同。`data = {via, changes[], transactionId, warnings[], simulation?}`；`status=error` 即整批未写（`details.stage` preprocess/transaction） |
 | 派生字段同步 | `iterx sync [--dry-run]`（只在文件被事务之外改过时用） |
 | 一致性校验 | `iterx check`（= `iterx verify project`，由 IterxAI 引擎判定） |

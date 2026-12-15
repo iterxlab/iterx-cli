@@ -1,0 +1,17 @@
+[
+  {
+    "insert": [
+      {
+        "id": "mcp-server-iterx",
+        "name": "@deepseek-ai/dsh-mcp-manager/server",
+        "config": {
+          "serverName": "iterx",
+          "transport": "stdio",
+          "command": "iterx",
+          "args": ["mcp"],
+          "toolCallTimeoutMs": 660000
+        }
+      }
+    ]
+  }
+]

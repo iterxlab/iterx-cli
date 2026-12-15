@@ -53,7 +53,7 @@ export const ENV_VARS = [
 
 export const QUICK_START = [
   'npm i -g github:iterxlab/iterx-cli',
-  'iterx create my-lamp --board uno      # project + config/skill for Codex, Claude Code, Trae, WorkBuddy',
+  'iterx create my-lamp --board uno      # project + config/skill for Codex, Claude Code, Trae, WorkBuddy, DeepSeek Harness',
   'cd my-lamp && iterx doctor             # what is installed / missing, with fixes',
   'iterx check && iterx build && iterx sim run',
   'then ask your agent: "use iterx to build a lamp that turns on in the dark, simulate it first"',
@@ -69,7 +69,7 @@ export const COMMAND_HELP = {
       ['<dir>', 'new project directory (must not exist or be empty unless --force)'],
       ['--board <id>', 'uno | nano | mega | esp32-devkit | esp32-s3 | esp32-c3 | esp8266 (NodeMCU, blink only) | rp2040-pico (blink only); default arduino-uno'],
       ['--recipe <id>', 'starter: blink (default) | dht-oled'],
-      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy (default: all)'],
+      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy,deepseek (default: all)'],
       ['--name <name>', 'project display name (default: directory name)'],
       ['--force', 'write into a non-empty directory, overwriting scaffold files'],
       ['--dry-run', 'show the files that would be written'],
@@ -86,7 +86,7 @@ export const COMMAND_HELP = {
       ['[dir]', 'existing directory to turn into a project (default: current directory)'],
       ['--board <id>', 'uno | nano | mega | esp32-devkit | esp32-s3 | esp32-c3 | esp8266 (NodeMCU, blink only) | rp2040-pico (blink only)'],
       ['--recipe <id>', 'starter files: blink | dht-oled'],
-      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy'],
+      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy,deepseek'],
       ['--force', 'overwrite existing scaffold files'],
       ['--dry-run', 'show the plan only'],
     ],
@@ -98,13 +98,14 @@ export const COMMAND_HELP = {
   },
   setup: {
     options: [
-      ['<harness>', 'codex | claude | trae | workbuddy | all (comma-separated)'],
+      ['<harness>', 'codex | claude | trae | workbuddy | deepseek | all (comma-separated)'],
       ['--force', 'overwrite files iterx wrote before'],
       ['--dry-run', 'show the files that would be written'],
     ],
     examples: [
       ['iterx setup claude', 'CLAUDE.md, .claude/skills/iterx-hardware and .mcp.json'],
       ['iterx setup codex', 'AGENTS.md, .agents/skills/iterx-hardware and .codex/config.toml'],
+      ['iterx setup deepseek', 'DeepSeek Harness: run dsh web --patch .dsh/iterx.patch.yml from this project'],
       ['iterx setup all --dry-run', 'preview files for every agent'],
     ],
     notes: ['Use a global install (npm i -g github:iterxlab/iterx-cli): generated MCP configs point at the installed iterx.'],
@@ -325,7 +326,7 @@ export const COMMAND_HELP = {
       'Assertions: equals|contains|near|between|runs|changes (supports changes.anchor)|observe; assert a board pin with {"ref":"<core board ref>","path":"pins.D13","equals":true}. serial_expect [{"text","count"}] only adds conditions. Observe-only plans emit judged:false and do not mutate or clear the repeat-failure ledger.',
       'data.scenario is the desktop SimScenarioResult (verdict passed|failed|blocked, steps[].assertions expected vs actual, serial); data.run has the iterb engine, clock, firmware fingerprint, boot and screen-text facts.',
       'Same engine and translation as the desktop app (iterb + shared rules); the desktop app is not needed. With the desktop online (bridge feature sim.scenario) --plan runs there windowless; --local forces this machine.',
-      'Repeated failures: the same assertion failing the same way 2 times stops (SIM_SCENARIO_REPEATED_FAILURE_STOP, data.repeatedFailure.honest_report); further runs are refused until the assertion or docs/00-requirement.md changes (same ledger file as the desktop).',
+      'Repeated failures: failures are recorded in .iterx/verification-repeat-failures.json for observability and cleared on pass; retries are not hard-refused so you can diagnose, fix, and re-verify continuously.',
     ],
     related: ['verify', 'build', 'toolchain'],
   },

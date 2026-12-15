@@ -1,6 +1,6 @@
 ---
 name: iterx-hardware
-description: 用 iterx CLI 做 Arduino/ESP32 等开源硬件项目时使用：查元件与针脚、写 selection/netlist/main.ino、check、build、软件仿真、预览、成板（PCB 布线与 Gerber/嘉立创下单包）、经用户授权烧录与串口监视。需要 IterxAI 账号（`iterx login` 在网页上注册/登录）。独立硬件流程无需桌面端。也可用 MCP 操作运行中的 IterxAI 窗口并核对桌面聊天。Use when designing, coding, simulating or flashing an IterxAI hardware project from Codex, Claude Code, Trae or WorkBuddy.
+description: 用 iterx CLI 做 Arduino/ESP32 等开源硬件项目时使用：查元件与针脚、写 selection/netlist/main.ino、check、build、软件仿真、预览、成板（PCB 布线与 Gerber/嘉立创下单包）、经用户授权烧录与串口监视。需要 IterxAI 账号（`iterx login` 在网页上注册/登录）。独立硬件流程无需桌面端。也可用 MCP 操作运行中的 IterxAI 窗口并核对桌面聊天。Use when designing, coding, simulating or flashing an IterxAI hardware project from Codex, Claude Code, Trae, WorkBuddy or DeepSeek Harness.
 ---
 
 <!--
@@ -47,7 +47,7 @@ iterx 提供硬件命令和可选的桌面操控。CLI 自身不运行模型。�
 
 ## 端到端流程
 
-1. **定位项目**：`iterx status --json`。没有项目时 `iterx create <dir> --board <uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico> --json`；已有目录 `iterx init --json`；只缺 agent 配置时 `iterx setup <codex|claude|trae|workbuddy>`。
+1. **定位项目**：`iterx status --json`。没有项目时 `iterx create <dir> --board <uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico> --json`；已有目录 `iterx init --json`；只缺 agent 配置时 `iterx setup <codex|claude|trae|workbuddy|deepseek>`。
 2. **需求**：起草 `docs/00-requirement.md`（第 6 步与其它文件一起提交）。只问会改变方案的未知项，其余写成标注过的假设。见 `references/generated/project-delivery.md`。
 
    **写项目文件只经项目事务**：需求、选型、网表、约束、`src/main.ino`、`iterx.json` 等 canonical 文件一律用 `iterx project write`（整份写，一次可提交多文件，一个原子事务）、`iterx project patch`（`json_edits` 或精确文本替换）、`iterx project delete`；载荷写进 JSON 文件后 `--args-file x.json`（Windows 的 shell 会吃掉命令行 JSON 的引号），源码可用 `--put src/main.ino=./main.ino`。不要用编辑器、Shell 或脚本直接改这些文件。`status=error` 表示整批没写：按 `error.details` 改后整批重交；`warnings` 表示已写入。selection 的 `version`/`updated_at`、netlist 的 `source.selectionDigest`、`iterx.json` 的 `firmware`/`updatedAt` 由事务生成，不要自己算。桌面端开着就由它执行（窗口即时刷新），否则 iterx 自动启动 IterxAI 运行时执行（首次下载一次）。

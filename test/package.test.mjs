@@ -1,4 +1,9 @@
-// 打包回归：npm pack --dry-run 的文件清单只含运行时文件（无 test/fixtures、开发脚本），发布检查通过且无 git 安装生命周期脚本，create-iterx 只发布入口。
+/**
+ * [INPUT]: 读取 CLI、DSH 插件和 create-iterx 的发布清单与 npm 打包结果。
+ * [OUTPUT]: 验证运行文件完整性、发布约束和许可证。
+ * [POS]: test 的离线打包回归，防止发布后缺少插件配置。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -14,6 +19,7 @@ const packFiles = (cwd) => JSON.parse(npm(['pack', '--dry-run', '--json', '--ign
 test('@iterx/cli tarball contains runtime files only', () => {
   const files = packFiles(root);
   for (const f of ['package.json', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'bin/iterx.mjs', 'src/cli.mjs', 'src/commands/index.mjs',
+    'plugins/dsh-plugin-iterx/package.json', 'plugins/dsh-plugin-iterx/cordis.patch.yml',
     'templates/boards.json', 'templates/_harness/AGENTS.md', 'skills/iterx-hardware/SKILL.md', 'templates/blink/generated/arduino-uno/main.ino']) {
     assert.ok(files.includes(f), `tarball missing ${f}`);
   }
