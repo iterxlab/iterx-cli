@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 066c49c19bd566809e271b3ae3c3820a76cd60149d03642079f8d95431067abb.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 2fff403aebf50b605d5a37bf17b7883217b78d31d208c3f52ae14f262d0f3106.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -87,9 +87,10 @@ export const LEGACY_SKU_VERSION: "3.0.0";
  * 27：商品行保留 sub_ghz 实际工作频率和 YR2166 固定输入量程，避免按型号默认选款仿真。
  * 28：商品行同时检查本商品与所属型号的状态，旧货号留待同型号合并跳转。
  * 29：只按明确的表头选款保留板载互感器量程、电流倍率与双量程寄存器身份。
+ * 30：参数模型独立触发机械快照，保留项目采用时的标准件规格。
  * 投影内容改变时加一，客户端据此在元件包未变时也重新导入。
  */
-export const CATALOG_V5_PROJECTION_REV: 29;
+export const CATALOG_V5_PROJECTION_REV: 30;
 export type V5AssetPurpose = 'image' | 'doc';
 export interface LegacyProjectionOptions {
     /**
@@ -37169,6 +37170,7 @@ declare module 'cli-core:shared/ipc/project-truth' {
  * [INPUT]: 依赖 zod、目标绑定的 canonical 项目路径、可选设计约束、现有 AI 项目动作与三态验收语义。
  * [OUTPUT]: 对外提供目标绑定的只读 ProjectTruthInspection 请求、稳定快照元数据、包含项目目录定义的输入摘要及带事实拥有者/合法动作/无进展建议的问题检查；connection 只验结构一致性。
  * [POS]: shared/ipc 的项目真相验收、修复导航与验证范围唯一 wire 合同；主进程持有正文、校验和缺口归因实现，renderer 不能自选文件、检查集合或猜修复入口。
+ * [UPDATE 2026-12-15]: 初版与成板均快照可选的 design/mounting.json，板外模块的安装缺口和插针配对检查使用同一批文件证据。
  * [UPDATE 2026-11-24 设计二]: 真相路径加入可选的 .iterx/migrations/wiring-v2/unresolved-signals.json：凡快照 design/constraints.json 的目标一并快照它，设计引脚核对才能报迁移丢弃的信号。
  * [UPDATE 2026-11-19]: board 目标加入可选的 design/prototype-receipt.json：成板投影检查据此区分“尚未生成初版”与“初版投影已落后于当前连接”。
  * [UPDATE 2026-11-05]: connection/board 目标加入 iterx.json：设计引脚核对与写入事务共用固件板型，引脚能力判定同源。
@@ -52617,7 +52619,7 @@ export type SimInputContract = {
         setSelector?: IterbSetValues;
         /**
          * 可设定具体值的控件（传感器物理量、模拟量）：场景 set 步与因果计划 value 脉冲的单位与量程，default 是空闲/释放值（对照组保持它）。
-         * 模拟量的单位是 "ratio"（满量程比例，0=0V、1=ADC 参考电压）。按键等离散输入没有该字段。
+         * 通用模拟量的单位是 "ratio"（0=0V、1=主控逻辑电压）。按键等离散输入没有该字段。
          */
         settable?: IterbSetParam;
     }>;
@@ -197356,6 +197358,8 @@ declare module 'cli-core:shared/models/simulation-tests' {
  *           compileSimulationTests（确定性编译为既有因果计划 SimulationCausalPlan：对照组、键集对齐、累积重放、判定时刻、
  *           ever 窗口与诊断观测都由宿主生成，所有能静态确定的问题一次列全并给改法）、simulationTestsSkeleton（按需求功能项与输入件
  *           生成可直接写入的合法骨架）、simulationTestsRules（写法说明，从清单常量与 Schema 生成）。
+ *           simulationInputSequenceOptions 与 simulationTestsWriteLimits 区分自动验收和独立场景的连续设值、分时串口输入能力。
+ *           模拟输出针的设值描述电压激励，验收仍按需求核对固件读数。
  * [POS]: 新项目默认的仿真验证写法：模型只写“哪个输入之后哪个可观测量应当怎样”，机制归宿主。旧的手写 simulationVerification 照常读写；
  *        有 simulationTests 时 simulationVerification 是它的编译产物，由项目写入事务重新生成。
  *        判定时刻：默认值来自 SIM_TEST_DEFAULTS；试跑（verify trial）测出的是“期望何时首次成立/输出何时稳定”的时序，只用来调 withinMs，
@@ -209753,9 +209757,9 @@ export function resolveEffectiveResources(input: ResolveEffectiveResourcesInput)
 declare module 'cli-core:shared/product-assembly/interference/math' {
 /**
  * [INPUT]: 世界坐标下的凸多面体顶点与面索引（毫米）。
- * [OUTPUT]: ConvexPiece 构造、AABB、分离轴重叠/穿透深度与分离时的精确最小距离。
+ * [OUTPUT]: ConvexPiece 构造、AABB、让两凸块沿分离轴移至相切的最短穿透深度与分离时的精确最小距离。
  * [POS]: interference 的纯几何内核；不认识零件、器件或业务规则，被 solids/inspect 消费。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 export type Vec3 = [number, number, number];
 export const sub: (a: Vec3, b: Vec3) => Vec3;
@@ -212400,7 +212404,7 @@ declare module 'cli-core:shared/product-assembly/mechanical-relations' {
 /**
  * [INPUT]: 依赖 zod 与 mechanical-inspection.ts 的 MechanicalInspectionSchema。
  * [OUTPUT]: 对外提供开放式件间机械连接合同（18 种内置与 custom 连接方式）、二态主权（user 锁定 + ai-proposal 提案 + delegated-ai 兼容）、轻量化可选 frameId 端点及不可变选择/实现更新函数。
- * [POS]: product-assembly 的 CAD/显示/查询/物理共用连接图真相源；不含引擎坐标轴或第二套可编辑位姿。
+ * [POS]: CAD、显示与物理共用连接关系。铰链可声明成品试玩的直接驱动，不授予工程验收结论。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
@@ -216125,6 +216129,28 @@ export const MechanicalRelationSchema: z.ZodEffects<z.ZodDiscriminatedUnion<"kin
 } & {
     kind: z.ZodLiteral<"hinge">;
     limitsRad: z.ZodOptional<z.ZodEffects<z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>, [number, number], [number, number]>>;
+    drive: z.ZodOptional<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+        kind: z.ZodLiteral<"servo">;
+        neutralDeg: z.ZodNumber;
+        direction: z.ZodOptional<z.ZodUnion<[z.ZodLiteral<1>, z.ZodLiteral<-1>]>>;
+    }, "strict", z.ZodTypeAny, {
+        kind: "servo";
+        neutralDeg: number;
+        direction?: 1 | -1 | undefined;
+    }, {
+        kind: "servo";
+        neutralDeg: number;
+        direction?: 1 | -1 | undefined;
+    }>, z.ZodObject<{
+        kind: z.ZodLiteral<"dc-motor">;
+        direction: z.ZodOptional<z.ZodUnion<[z.ZodLiteral<1>, z.ZodLiteral<-1>]>>;
+    }, "strict", z.ZodTypeAny, {
+        kind: "dc-motor";
+        direction?: 1 | -1 | undefined;
+    }, {
+        kind: "dc-motor";
+        direction?: 1 | -1 | undefined;
+    }>]>>;
 }, "strict", z.ZodTypeAny, {
     id: string;
     kind: "hinge";
@@ -216284,6 +216310,14 @@ export const MechanicalRelationSchema: z.ZodEffects<z.ZodDiscriminatedUnion<"kin
         } | undefined;
     } | undefined;
     limitsRad?: [number, number] | undefined;
+    drive?: {
+        kind: "servo";
+        neutralDeg: number;
+        direction?: 1 | -1 | undefined;
+    } | {
+        kind: "dc-motor";
+        direction?: 1 | -1 | undefined;
+    } | undefined;
 }, {
     id: string;
     kind: "hinge";
@@ -216443,6 +216477,14 @@ export const MechanicalRelationSchema: z.ZodEffects<z.ZodDiscriminatedUnion<"kin
         } | undefined;
     } | undefined;
     limitsRad?: [number, number] | undefined;
+    drive?: {
+        kind: "servo";
+        neutralDeg: number;
+        direction?: 1 | -1 | undefined;
+    } | {
+        kind: "dc-motor";
+        direction?: 1 | -1 | undefined;
+    } | undefined;
 }>, z.ZodObject<{
     id: z.ZodString;
     choiceId: z.ZodString;
@@ -243099,6 +243141,14 @@ export const MechanicalRelationSchema: z.ZodEffects<z.ZodDiscriminatedUnion<"kin
         } | undefined;
     } | undefined;
     limitsRad?: [number, number] | undefined;
+    drive?: {
+        kind: "servo";
+        neutralDeg: number;
+        direction?: 1 | -1 | undefined;
+    } | {
+        kind: "dc-motor";
+        direction?: 1 | -1 | undefined;
+    } | undefined;
 } | {
     id: string;
     kind: "slider";
@@ -245721,6 +245771,14 @@ export const MechanicalRelationSchema: z.ZodEffects<z.ZodDiscriminatedUnion<"kin
         } | undefined;
     } | undefined;
     limitsRad?: [number, number] | undefined;
+    drive?: {
+        kind: "servo";
+        neutralDeg: number;
+        direction?: 1 | -1 | undefined;
+    } | {
+        kind: "dc-motor";
+        direction?: 1 | -1 | undefined;
+    } | undefined;
 } | {
     id: string;
     kind: "slider";
@@ -251603,6 +251661,28 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
     } & {
         kind: z.ZodLiteral<"hinge">;
         limitsRad: z.ZodOptional<z.ZodEffects<z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>, [number, number], [number, number]>>;
+        drive: z.ZodOptional<z.ZodDiscriminatedUnion<"kind", [z.ZodObject<{
+            kind: z.ZodLiteral<"servo">;
+            neutralDeg: z.ZodNumber;
+            direction: z.ZodOptional<z.ZodUnion<[z.ZodLiteral<1>, z.ZodLiteral<-1>]>>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        }, {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        }>, z.ZodObject<{
+            kind: z.ZodLiteral<"dc-motor">;
+            direction: z.ZodOptional<z.ZodUnion<[z.ZodLiteral<1>, z.ZodLiteral<-1>]>>;
+        }, "strict", z.ZodTypeAny, {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        }, {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        }>]>>;
     }, "strict", z.ZodTypeAny, {
         id: string;
         kind: "hinge";
@@ -251762,6 +251842,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     }, {
         id: string;
         kind: "hinge";
@@ -251921,6 +252009,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     }>, z.ZodObject<{
         id: z.ZodString;
         choiceId: z.ZodString;
@@ -278577,6 +278673,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     } | {
         id: string;
         kind: "slider";
@@ -281199,6 +281303,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     } | {
         id: string;
         kind: "slider";
@@ -283844,6 +283956,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     } | {
         id: string;
         kind: "slider";
@@ -286507,6 +286627,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     } | {
         id: string;
         kind: "slider";
@@ -289170,6 +289298,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     } | {
         id: string;
         kind: "slider";
@@ -291833,6 +291969,14 @@ const MechanicalRelationsDocumentDefinition: z.ZodEffects<z.ZodObject<{
             } | undefined;
         } | undefined;
         limitsRad?: [number, number] | undefined;
+        drive?: {
+            kind: "servo";
+            neutralDeg: number;
+            direction?: 1 | -1 | undefined;
+        } | {
+            kind: "dc-motor";
+            direction?: 1 | -1 | undefined;
+        } | undefined;
     } | {
         id: string;
         kind: "slider";
@@ -477403,7 +477547,7 @@ declare module 'cli-core:shared/project-verification/report' {
  *           projectVerificationReportPath 与便携镜像位置 portableVerificationReportPath / toPortableVerificationReport（design/verification/<target>.json，project_path="."，检查证据中的工程路径同样相对化），以及从同一份报告派生的全部结论：verificationConclusion（码与给模型的说明，pipeline 写进报告）、
  *           verificationDecision（passed / code / 退出码 0|4 / 给 CLI 的下一步）、toolEnvelopeFromReport / toolEnvelopeFromRun
  *           （verify_iterx_project 给模型的工具信封，16KB 摘要只在这里做）与它的逆 verificationReceiptOf（工具结果文字 → 回执，唯一解析处），
- *           stageFactFromReport（报告 → 导航阶段事实，按输入摘要判过期；只有 passed 是 done，partial 单列）。
+ *           stageFactFromReport（报告 → 导航阶段事实，按稳定摘要判过期，原因取与结论同级的证据；只有 passed 是 done）。
  * [POS]: project-verification 的唯一结论来源（设计一，2026-11-24）：pipeline 产出报告，主进程 ProjectVerificationService 唯一落盘，
  *        renderer 工具、CLI 桥接、运行时 IPC、阶段印章与 agent 回合结论都只读这份报告，不再各自解析信封文字或另立退出码规则。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -479420,7 +479564,7 @@ export function toolEnvelopeFromRun(run: ProjectVerificationRun, store?: DomainE
 export type ProjectVerificationReceipt = Pick<ProjectVerificationReport, 'verdict'> & Partial<Pick<ProjectVerificationReport, 'target' | 'conclusive_for_input' | 'reuseEligible' | 'verdict_code' | 'verdict_message'>> & Record<string, unknown>;
 export type ProjectVerificationStageFact = Pick<ProjectStageFact, 'state' | 'reason' | 'blockers'>;
 /**
- * 报告 → 阶段事实（唯一投影）。currentInputDigest 是该目标当前的输入摘要：与报告绑定的不同即过期（都没有摘要时按报告结论投影，
+ * 报告 → 阶段事实（唯一投影）。当前快照没有摘要时无法确认旧报告是否过期。摘要不同即过期（都没有摘要时按报告结论投影，
  * 没有摘要的报告不会是 passed）。
  * passed → done；partial → partial；unverifiable → unverifiable；failed → blocked（成板带失败规则条数）；
  * blocked → none（证据尚不完整），快照/目录在验收期间变化时 → unknown。
@@ -479601,7 +479745,8 @@ export function simBleOperationIssue(characteristic: SimBleFirmwareCharacteristi
 
 declare module 'cli-core:shared/simulation/iterb/bidirectional-shifters' {
 import type { NetlistComponent } from 'cli-core:shared/models/board-netlist';
-export type ShiftedBus = 'i2c' | 'spi';
+export type ShiftedBus = 'i2c' | 'spi' | 'ws2812';
+export function shiftedBusForPin(type: string, buses: readonly string[], key: string): ShiftedBus | undefined;
 export type BidirectionalShifter = {
     chip: 'PCA9306' | 'TXS0108E';
     channels: Array<readonly [string, string]>;
@@ -481769,7 +481914,7 @@ declare module 'cli-core:shared/simulation/iterb/output-properties' {
  * [UPDATE]: HU-M35 执行器只公布实际命令与状态，不对主控虚构 PWM 脉宽。
  * [UPDATE]: 有完整控制表的板级电机驱动只公布实际采样的通道和指令属性。
  * [INPUT]: 依赖 iterb 投影种类（devices.ts IterbProjection）、pin-actuator 的执行器属性键、display-evidence 的屏幕证据键与区域路径、
- *          sensor-outputs 的传感器输出属性词表。
+ *          sensor-outputs 的传感器输出属性词表、outputs 的逐针合成规则。
  * [OUTPUT]: 对外提供 iterbOutputProperties（一个位号的输出绑定 → 本次可断言的属性名与含义）、iterbPropertyPathKnown（断言路径是否落在该集合里）
  *           与 describeIterbOutputProperties（“名称（含义）”清单，回执与拒绝原因共用）；像素屏文字说明保留局部像素覆盖未被跟踪的边界。
  * [POS]: shared/simulation/iterb 的“可断言属性”唯一真相源：outputs.ts 的证据投影（projectIterbRef evidence）只会产出这里列出的键
@@ -481864,6 +482009,10 @@ export function projectIterbRef(entries: ReadonlyArray<{
 }>,
 /** 断言里点名的屏幕区域路径（display_region.*）：只为它们计算区域证据，帧不进证据。 */
 regionPaths?: readonly string[]): IterbRefProps | null;
+/** 逐针驱动强度取输入通道最大值。H 桥同名的 value 属于输出，保留在各自的通道内。 */
+export function driveAggregateOwners<T extends {
+    binding: Pick<IterbDeviceBinding, 'projection'>;
+}>(owners: T[]): T[];
 /** 通道名取设备键（声明输出的 Part Pin id）；断言路径按点分段，点改成下划线。 */
 export function iterbChannelKey(key: string): string;
 }
@@ -483862,7 +484011,7 @@ export function digitalInputRuntimeControls(netlist: BoardNetlist): RuntimeStimu
  * 控件 id = 输出针 id；项目 digitalInputs / simulation_config.controls 对同一针的声明优先（runtimeBaseStimulusControls 按针去重）。
  */
 export function catalogDigitalInputControls(netlist: BoardNetlist): RuntimeStimulusControl[];
-/** 通用模拟激励：按下取 0，未声明实例轴中心时释放取 1；归一化到 ADC 参考电压。 */
+/** 通用模拟激励：按下取 0，未声明实例轴中心时释放取 1。 */
 export const SENSOR_STIMULUS_PRESSED = 0;
 export const SENSOR_STIMULUS_RELEASED = 1;
 /**
@@ -483877,7 +484026,7 @@ export function componentSensorStimulusControls(component: BoardNetlist['compone
  * pin 是该键的行线 / 编码器对应相位或按压线，只用于接线判定与“同一针只保留一个控件”的去重，不被驱动成电平。
  */
 export function deviceInputControls(netlist: BoardNetlist): RuntimeStimulusControl[];
-/** 模拟激励（analog_out）设定值的单位：相对 ADC 参考电压的满量程比例，0 = 0V（低端），1 = 满量程。 */
+/** 通用 analog_out 激励电压 = ratio × 主控逻辑电压。 */
 export const SENSOR_ANALOG_UNIT = "ratio";
 /** The projected domain for a physical model field or the legacy normalized pin input. */
 export type RuntimeControlValueRange = IterbSetParam;
