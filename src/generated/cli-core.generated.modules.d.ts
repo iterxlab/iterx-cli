@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 62d26ff93f2acd889189984947f9d3e393f892bdfd306dd2143069d919f9cbc4.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 403ef81b2680f4aaa2cda9f0a63dbdb678668511b0c8fc4d518ac7ccbabac468.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -206419,13 +206419,13 @@ declare module 'cli-core:shared/product-assembly/assembly-simulator' {
 /**
  * [UPDATE 2026-12-03]: Snapshot 可携带 canonical staticLoads；Report.loadCases 保留逐操作工况状态/指标/缺口，与静置检查分开。
  * [INPUT]: 依赖 zod、./cad/source 的 isCadPart、./carrier 的 productModuleBounds/productRotatedPoint、./contour 的 productContourPoints、./part-geometry 的 productPartEnvelopePoints、./connection-graph 的 PartConnectionGraph 与 ./schema 的 ProductAssembly/ProductVector。
- * [OUTPUT]: 对外提供 AssemblySimulationKind、AssemblySimulationBody、AssemblySimulationSnapshot、AssemblySimulationIssue、AssemblySimulationReport、AssemblySimulator 极薄插件契约，对应 IPC 严格 Schema，以及 defaultGravityForSupportPlane 与 estimateAssemblySimulationBodies 纯函数。
+ * [OUTPUT]: 装配模拟合同与 estimateAssemblySimulationBodies。静力和运动共用 matchedCatalogMass 核对货号及型号。
  * [POS]: product-assembly 的外部物理模拟测试台公共契约层；定义零侵入插件边界（内置 gravity-stability，预留 drop/thermal/airflow 槽位），只做确定性质量/质心估算与类型校验，不执行具体物理引擎。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
 import type { PartConnectionGraph } from 'cli-core:shared/product-assembly/connection-graph';
-import type { ProductAssembly, ProductVector } from 'cli-core:shared/product-assembly/schema';
+import type { ProductAssembly, ProductAssemblyModule, ProductVector } from 'cli-core:shared/product-assembly/schema';
 import type { MechanicalStaticLoads } from 'cli-core:shared/product-assembly/static-loads';
 /** 默认重力加速度（m/s²，产品坐标 -Z 向下）。 */
 export const DEFAULT_GRAVITY_MPS2: ProductVector;
@@ -206435,7 +206435,7 @@ export const DEFAULT_PLA_DENSITY_KG_PER_MM3 = 0.00000124;
 export const DEFAULT_PRINT_INFILL_FACTOR = 0.35;
 /** FR4 载板估算密度（1.85 g/cm³ = 1.85e-6 kg/mm³）。 */
 export const DEFAULT_FR4_DENSITY_KG_PER_MM3 = 0.00000185;
-/** 电子模块按外包络体积估算的等效密度（0.80 g/cm³ = 0.8e-6 kg/mm³）。 */
+/** @deprecated 仅为旧调用保留常量，模块质量不再使用包络密度。 */
 export const DEFAULT_MODULE_EFFECTIVE_DENSITY_KG_PER_MM3 = 8e-7;
 /** 金属标准件（螺钉/螺母/铜柱等）估算密度（7.85 g/cm³ = 7.85e-6 kg/mm³）。 */
 export const DEFAULT_STANDARD_METAL_DENSITY_KG_PER_MM3 = 0.00000785;
@@ -206464,6 +206464,8 @@ export interface AssemblySimulationBody {
     boundsMm: AssemblySimulationBoundsMm;
     massKg?: number;
     massProvenance: AssemblySimulationMassProvenance;
+    catalogMass?: ProductAssemblyModule['catalogMass'];
+    approximateCenter?: boolean;
     materialId?: string;
 }
 export interface AssemblySimulationSnapshot {
@@ -206524,7 +206526,7 @@ export interface EstimateAssemblySimulationBodiesOptions {
     shellInfillFactor?: number;
     /** 载板估算密度（kg/mm³），默认 FR4 1.85e-6。 */
     carrierDensityKgPerMm3?: number;
-    /** 模块包络等效密度（kg/mm³），默认 0.8e-6。 */
+    /** @deprecated 保留旧接口，计算时不接受模块包络密度作为质量。 */
     moduleDensityKgPerMm3?: number;
     /** 标准件估算密度（kg/mm³），默认 7.85e-6。 */
     standardDensityKgPerMm3?: number;
@@ -206984,9 +206986,28 @@ export type ProductAssemblySimulateResult = z.infer<typeof ProductAssemblySimula
  * 因此重力沿 `outwardNormal` 方向（9.81 m/s²）；缺省支承面时取 `[0, 0, -9.81]`。
  */
 export function defaultGravityForSupportPlane(supportPlane?: Pick<AssemblySimulationSupportPlane, 'outwardNormal'>): ProductVector;
+/** 装配重投影和机械运行时都要核对当前型号和确切货号。 */
+export function matchedCatalogMass(module: ProductAssemblyModule): {
+    value: number;
+    status: "available";
+    source: {
+        kind: "manufacturer" | "measurement";
+        sha256: string;
+        reference: string;
+    };
+    partId: string;
+    skuId: string;
+    mediaVersion: number;
+} | {
+    status: "missing";
+    reason: string;
+} | {
+    status: "conflict";
+    reason: string;
+} | undefined;
 /**
  * 将已编译装配估算为模拟测试台输入刚体列表：
- * - 质量优先取 `opts.explicitMassKg[id]`（标 `'verified'`），否则按体积 × 密度估算（标 `'estimated'`）；
+ * - 质量优先取显式值。电子模块仅补本款目录质量。外壳、载板和标准件沿用体积与密度估算。
  * - 质心优先取 `opts.explicitCenterOfMassMm[id]`，其次 OCCT `measurement.centerOfMassMm` 刚体变换至世界坐标，再次包围盒中心；
  * - 展开后的多子件标准件按 `standard.ref` 聚合为单一物理体，与连接图实体 ID 一一对应。
  */
@@ -297123,7 +297144,7 @@ export function createResourceCapability(partial: {
 
 declare module 'cli-core:shared/product-assembly/schema' {
 /**
- * [INPUT]: zod 和项目实例、目录资产的稳定身份。审图读取资产可携带原调用身份。
+ * [INPUT]: zod、项目实例与目录资产身份。模块可带按货号核对的单件质量或缺项原因。
  * [OUTPUT]: 毫米装配、模型/无模型模块共用触点合同 ProductContactSchema（含可选逐触点插拔方向 matingDir）、模块尺寸逐轴来源与资料子包络（含不依赖板厚的模块级异形板框 outlineMm）、模型交互配置、显式主控内部服务件、参数化外壳与项目 IPC 合同；prepare 响应可选携带 CAD 运行时状态 cadRuntime；prepare/read 响应可选携带 PCBA 投影、有效资料视图与资料缺口；prepare 另可选携带载板现状事实 carrierBoard（ProductCarrierBoardFactsSchema，只作上下文）；read 响应可选携带 structureError（ProductStructureErrorSchema：已保存结构读不出的错误码与可读原因）及社区只读三维预览 communityPreview / communityPreviewError。
  * [POS]: 成品体验唯一装配合同；不拥有 BOM、电气网络或运行行为。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -297848,6 +297869,66 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
     selectionId: z.ZodString;
     catalogId: z.ZodOptional<z.ZodString>;
     skuId: z.ZodOptional<z.ZodString>;
+    catalogMass: z.ZodOptional<z.ZodDiscriminatedUnion<"status", [z.ZodObject<{
+        status: z.ZodLiteral<"available">;
+        skuId: z.ZodString;
+        partId: z.ZodString;
+        mediaVersion: z.ZodNumber;
+        value: z.ZodNumber;
+        source: z.ZodObject<{
+            kind: z.ZodEnum<["manufacturer", "measurement"]>;
+            reference: z.ZodString;
+            sha256: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            kind: "manufacturer" | "measurement";
+            sha256: string;
+            reference: string;
+        }, {
+            kind: "manufacturer" | "measurement";
+            sha256: string;
+            reference: string;
+        }>;
+    }, "strict", z.ZodTypeAny, {
+        value: number;
+        status: "available";
+        source: {
+            kind: "manufacturer" | "measurement";
+            sha256: string;
+            reference: string;
+        };
+        partId: string;
+        skuId: string;
+        mediaVersion: number;
+    }, {
+        value: number;
+        status: "available";
+        source: {
+            kind: "manufacturer" | "measurement";
+            sha256: string;
+            reference: string;
+        };
+        partId: string;
+        skuId: string;
+        mediaVersion: number;
+    }>, z.ZodObject<{
+        status: z.ZodLiteral<"missing">;
+        reason: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        status: "missing";
+        reason: string;
+    }, {
+        status: "missing";
+        reason: string;
+    }>, z.ZodObject<{
+        status: z.ZodLiteral<"conflict">;
+        reason: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        status: "conflict";
+        reason: string;
+    }, {
+        status: "conflict";
+        reason: string;
+    }>]>>;
     label: z.ZodString;
     role: z.ZodEnum<["controller", "display", "control", "sensor", "module"]>;
     summary: z.ZodOptional<z.ZodString>;
@@ -298512,6 +298593,24 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
     skuId?: string | undefined;
     modelSha256?: string | undefined;
     outlineMm?: [number, number][] | undefined;
+    catalogMass?: {
+        value: number;
+        status: "available";
+        source: {
+            kind: "manufacturer" | "measurement";
+            sha256: string;
+            reference: string;
+        };
+        partId: string;
+        skuId: string;
+        mediaVersion: number;
+    } | {
+        status: "missing";
+        reason: string;
+    } | {
+        status: "conflict";
+        reason: string;
+    } | undefined;
     geometryTrust?: {
         axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
         notes: string[];
@@ -298673,6 +298772,24 @@ export const ProductAssemblyModuleSchema: z.ZodObject<{
     skuId?: string | undefined;
     modelSha256?: string | undefined;
     outlineMm?: [number, number][] | undefined;
+    catalogMass?: {
+        value: number;
+        status: "available";
+        source: {
+            kind: "manufacturer" | "measurement";
+            sha256: string;
+            reference: string;
+        };
+        partId: string;
+        skuId: string;
+        mediaVersion: number;
+    } | {
+        status: "missing";
+        reason: string;
+    } | {
+        status: "conflict";
+        reason: string;
+    } | undefined;
     sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
     geometryTrust?: {
         axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -373031,6 +373148,66 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
         selectionId: z.ZodString;
         catalogId: z.ZodOptional<z.ZodString>;
         skuId: z.ZodOptional<z.ZodString>;
+        catalogMass: z.ZodOptional<z.ZodDiscriminatedUnion<"status", [z.ZodObject<{
+            status: z.ZodLiteral<"available">;
+            skuId: z.ZodString;
+            partId: z.ZodString;
+            mediaVersion: z.ZodNumber;
+            value: z.ZodNumber;
+            source: z.ZodObject<{
+                kind: z.ZodEnum<["manufacturer", "measurement"]>;
+                reference: z.ZodString;
+                sha256: z.ZodString;
+            }, "strict", z.ZodTypeAny, {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            }, {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            }>;
+        }, "strict", z.ZodTypeAny, {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        }, {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        }>, z.ZodObject<{
+            status: z.ZodLiteral<"missing">;
+            reason: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            status: "missing";
+            reason: string;
+        }, {
+            status: "missing";
+            reason: string;
+        }>, z.ZodObject<{
+            status: z.ZodLiteral<"conflict">;
+            reason: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            status: "conflict";
+            reason: string;
+        }, {
+            status: "conflict";
+            reason: string;
+        }>]>>;
         label: z.ZodString;
         role: z.ZodEnum<["controller", "display", "control", "sensor", "module"]>;
         summary: z.ZodOptional<z.ZodString>;
@@ -373695,6 +373872,24 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
         skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
+        catalogMass?: {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        } | {
+            status: "missing";
+            reason: string;
+        } | {
+            status: "conflict";
+            reason: string;
+        } | undefined;
         geometryTrust?: {
             axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
             notes: string[];
@@ -373856,6 +374051,24 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
         skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
+        catalogMass?: {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        } | {
+            status: "missing";
+            reason: string;
+        } | {
+            status: "conflict";
+            reason: string;
+        } | undefined;
         sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
         geometryTrust?: {
             axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -374024,6 +374237,24 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
         skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
+        catalogMass?: {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        } | {
+            status: "missing";
+            reason: string;
+        } | {
+            status: "conflict";
+            reason: string;
+        } | undefined;
         geometryTrust?: {
             axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
             notes: string[];
@@ -376647,6 +376878,24 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
         skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
+        catalogMass?: {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        } | {
+            status: "missing";
+            reason: string;
+        } | {
+            status: "conflict";
+            reason: string;
+        } | undefined;
         sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
         geometryTrust?: {
             axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -377970,6 +378219,24 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
         skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
+        catalogMass?: {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        } | {
+            status: "missing";
+            reason: string;
+        } | {
+            status: "conflict";
+            reason: string;
+        } | undefined;
         geometryTrust?: {
             axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
             notes: string[];
@@ -380593,6 +380860,24 @@ export const ProductAssemblySchema: z.ZodEffects<z.ZodObject<{
         skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
+        catalogMass?: {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        } | {
+            status: "missing";
+            reason: string;
+        } | {
+            status: "conflict";
+            reason: string;
+        } | undefined;
         sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
         geometryTrust?: {
             axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -381918,6 +382203,24 @@ export const ProductAssemblyReadSchema: z.ZodType<{
         skuId?: string | undefined;
         modelSha256?: string | undefined;
         outlineMm?: [number, number][] | undefined;
+        catalogMass?: {
+            value: number;
+            status: "available";
+            source: {
+                kind: "manufacturer" | "measurement";
+                sha256: string;
+                reference: string;
+            };
+            partId: string;
+            skuId: string;
+            mediaVersion: number;
+        } | {
+            status: "missing";
+            reason: string;
+        } | {
+            status: "conflict";
+            reason: string;
+        } | undefined;
         geometryTrust?: {
             axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
             notes: string[];
@@ -434656,6 +434959,66 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             selectionId: z.ZodString;
             catalogId: z.ZodOptional<z.ZodString>;
             skuId: z.ZodOptional<z.ZodString>;
+            catalogMass: z.ZodOptional<z.ZodDiscriminatedUnion<"status", [z.ZodObject<{
+                status: z.ZodLiteral<"available">;
+                skuId: z.ZodString;
+                partId: z.ZodString;
+                mediaVersion: z.ZodNumber;
+                value: z.ZodNumber;
+                source: z.ZodObject<{
+                    kind: z.ZodEnum<["manufacturer", "measurement"]>;
+                    reference: z.ZodString;
+                    sha256: z.ZodString;
+                }, "strict", z.ZodTypeAny, {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                }, {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                }>;
+            }, "strict", z.ZodTypeAny, {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            }, {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            }>, z.ZodObject<{
+                status: z.ZodLiteral<"missing">;
+                reason: z.ZodString;
+            }, "strict", z.ZodTypeAny, {
+                status: "missing";
+                reason: string;
+            }, {
+                status: "missing";
+                reason: string;
+            }>, z.ZodObject<{
+                status: z.ZodLiteral<"conflict">;
+                reason: z.ZodString;
+            }, "strict", z.ZodTypeAny, {
+                status: "conflict";
+                reason: string;
+            }, {
+                status: "conflict";
+                reason: string;
+            }>]>>;
             label: z.ZodString;
             role: z.ZodEnum<["controller", "display", "control", "sensor", "module"]>;
             summary: z.ZodOptional<z.ZodString>;
@@ -435320,6 +435683,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
                 notes: string[];
@@ -435481,6 +435862,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -435649,6 +436048,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
                 notes: string[];
@@ -438272,6 +438689,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -439595,6 +440030,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
                 notes: string[];
@@ -442218,6 +442671,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -445814,6 +446285,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
                 notes: string[];
@@ -448761,6 +449250,24 @@ export const ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             skuId?: string | undefined;
             modelSha256?: string | undefined;
             outlineMm?: [number, number][] | undefined;
+            catalogMass?: {
+                value: number;
+                status: "available";
+                source: {
+                    kind: "manufacturer" | "measurement";
+                    sha256: string;
+                    reference: string;
+                };
+                partId: string;
+                skuId: string;
+                mediaVersion: number;
+            } | {
+                status: "missing";
+                reason: string;
+            } | {
+                status: "conflict";
+                reason: string;
+            } | undefined;
             sizeProvenance?: ["placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body", "placeholder" | "profile" | "footprint+envelope" | "declared-body"] | undefined;
             geometryTrust?: {
                 axes: ["estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified", "estimate" | "verified" | "placeholder" | "unverified"];
@@ -480344,7 +480851,7 @@ export {};
 declare module 'cli-core:shared/simulation/iterb/device-action-args' {
 /**
  * [INPUT]: 依赖 Zod 和指定 iterb 提交生成的设备动作参数快照。
- * [OUTPUT]: 提供采样参数校验、输入示例和未绑定器件的采样合同。
+ * [OUTPUT]: 从同一设备表提供采样设备类型校验、采样参数校验、输入示例和未绑定器件的采样合同。
  * [POS]: 场景写入和运行按目标器件共用采样合同。MAX30100 为 16 位必填 {ir,red}，绿光通道只属于 MAX30105。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -480479,6 +480986,7 @@ const sampleDevices: {
     };
 };
 export type IterbSampleDeviceType = keyof typeof sampleDevices;
+export const IterbSampleDeviceTypeSchema: z.ZodEnum<["max30102" | "i2s-mic" | "max30100" | "max30105", ...("max30102" | "i2s-mic" | "max30100" | "max30105")[]]>;
 export function iterbSampleActionInput(type: string, action?: string): {
     action: string;
     schema: z.ZodObject<{
@@ -481841,7 +482349,7 @@ export {};
 declare module 'cli-core:shared/simulation/iterb/observable-facts' {
 /**
  * [INPUT]: 运行网表（assembleRuntimeNetlist 同一投影）、本次电路翻译（projectIterbSession / projectIterbCircuit）、iterb 设备目录（观测声明与 absent 缺省值）、
- *          可断言属性唯一真相源 iterbOutputProperties、运行控件 runtimeStimulusControls / runtimeControlValueRange，以及主控对外输出路径（串口、虚拟手机、虚拟局域网）。
+ *          可断言属性 iterbOutputProperties、采样设备类型 IterbSampleDeviceTypeSchema、运行控件 runtimeStimulusControls / runtimeControlValueRange，以及主控对外输出路径（串口、虚拟手机、虚拟局域网）。
  * [OUTPUT]: simulationProjectFacts：本项目“可断言清单”——每个可观测量的 ref.path、值的种类、读取/通知前的初值语义、可用写法（取自 CAUSAL_EXPECTATION_FORMS）
  *           与一行示例；可注入输入（按键/设定值，含 analog_out 比例量程）与屏幕尺寸。describeNetworkAbsentSemantics 把设备目录的 absent 声明写成取值语义句子。
  *           unverifiable（2026-11-19）：仿真验证不了的元件与该照抄的原因码（verification-scope.simulationUnverifiableComponents，与写入核对同一份事实）。
@@ -481853,8 +482361,8 @@ declare module 'cli-core:shared/simulation/iterb/observable-facts' {
 import { z } from 'cli-core:zod/index';
 import { type CausalExpectationForm } from 'cli-core:shared/models/simulation-causal';
 import { type SimUnverifiableComponentFact } from 'cli-core:shared/simulation/verification-scope';
+import { type IterbSampleDeviceType } from 'cli-core:shared/simulation/iterb/device-action-args';
 import type { ProjectIterbCircuit } from 'cli-core:shared/simulation/iterb/circuit';
-import type { IterbSampleDeviceType } from 'cli-core:shared/simulation/iterb/device-action-args';
 import type { SimBleFirmwareFacts } from 'cli-core:shared/simulation/ble-firmware-characteristics';
 import type { BoardNetlist } from 'cli-core:shared/models/board-netlist';
 /** 可观测量的值种类：决定能写哪些断言写法。 */
