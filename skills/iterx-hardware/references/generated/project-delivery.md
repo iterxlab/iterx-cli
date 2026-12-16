@@ -40,6 +40,6 @@ description: 完整硬件项目交付（“做一个X”：需求→选型→网
 
 ## 事务、验收与交付强阻断层
 
-- **事务与验收**：一次性交付用 `iterx project write` 原子提交五文件；小改 `iterx project patch`，删除 `iterx project delete`；不手写事务派生字段，不手改派生仿真文件、Blockly 缓存或制造交接产物。Warn 表已执行，勿抄到 `/tmp` 重建。写完直调 `iterx verify`（需求到仿真只验 `simulation`，成板后验 `board`），恢复看 `owner`/`missing_facts`/`fingerprint`。
+- **事务与验收**：一次性交付用 `iterx project write` 原子提交五文件；小改 `iterx project patch`，删除 `iterx project delete`；不手写事务派生字段，不手改派生仿真文件或制造交接产物。Warn 表已执行，勿抄到 `/tmp` 重建。写完直调 `iterx verify`（需求到仿真只验 `simulation`，成板后验 `board`），恢复看 `owner`/`missing_facts`/`fingerprint`。
 
 - **S0–S6 与交付双轨**：交付/发布过 S0–S6 原始图核验与 `community-preview.json`。最终下单/采购/导出 ZIP 前运行 `iterx deliver check --json` 核对 7 项双轨清单（`human` 与 `ai` 独立），任一硬失败或未确认均阻断交付。AI 禁改 `design/delivery-checklist.json` 或伪造 `iterx deliver confirm`；硬失败先修设计，人工确认归用户，AI 查证后经 `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）提交带证据与指纹的判定。

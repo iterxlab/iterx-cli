@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 608207293ad1ee52f888878656013128db676e3a968cd886e7ebf04a1ff8420d.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 b8a221905f02510aab0fc67a2c28f13b3efa8f2d96d087f204c61d7cb64e6a84.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -26557,45 +26557,45 @@ export const IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             file: z.ZodOptional<z.ZodString>;
             files: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 path: z.ZodString;
-                kind: z.ZodEnum<["markdown", "json", "code", "blockly"]>;
+                kind: z.ZodEnum<["markdown", "json", "code"]>;
                 lang: z.ZodOptional<z.ZodString>;
             }, "strip", z.ZodTypeAny, {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }, {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }>, "many">>;
             dir: z.ZodOptional<z.ZodString>;
-            kind: z.ZodEnum<["markdown", "json", "code", "blockly", "dir", "multi"]>;
+            kind: z.ZodEnum<["markdown", "json", "code", "dir", "multi"]>;
         }, "strip", z.ZodTypeAny, {
             id: string;
-            kind: "code" | "dir" | "markdown" | "json" | "blockly" | "multi";
+            kind: "code" | "dir" | "markdown" | "json" | "multi";
             title: string;
             order: number;
             file?: string | undefined;
             dir?: string | undefined;
             files?: {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }[] | undefined;
         }, {
             id: string;
-            kind: "code" | "dir" | "markdown" | "json" | "blockly" | "multi";
+            kind: "code" | "dir" | "markdown" | "json" | "multi";
             title: string;
             order: number;
             file?: string | undefined;
             dir?: string | undefined;
             files?: {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }[] | undefined;
         }>, "many">;
-        editMode: z.ZodLiteral<"blockly_driven">;
+        editMode: z.ZodLiteral<"code_driven">;
         minAppVersion: z.ZodString;
         firmware: z.ZodNullable<z.ZodEffects<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
@@ -26820,18 +26820,18 @@ export const IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         } | null;
         stages: {
             id: string;
-            kind: "code" | "dir" | "markdown" | "json" | "blockly" | "multi";
+            kind: "code" | "dir" | "markdown" | "json" | "multi";
             title: string;
             order: number;
             file?: string | undefined;
             dir?: string | undefined;
             files?: {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }[] | undefined;
         }[];
-        editMode: "blockly_driven";
+        editMode: "code_driven";
         minAppVersion: string;
         firmwareData: {
             source: "data";
@@ -26874,18 +26874,18 @@ export const IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         } | null;
         stages: {
             id: string;
-            kind: "code" | "dir" | "markdown" | "json" | "blockly" | "multi";
+            kind: "code" | "dir" | "markdown" | "json" | "multi";
             title: string;
             order: number;
             file?: string | undefined;
             dir?: string | undefined;
             files?: {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }[] | undefined;
         }[];
-        editMode: "blockly_driven";
+        editMode: "code_driven";
         minAppVersion: string;
         description?: string | undefined;
         firmwareData?: {
@@ -26984,18 +26984,18 @@ export const IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         } | null;
         stages: {
             id: string;
-            kind: "code" | "dir" | "markdown" | "json" | "blockly" | "multi";
+            kind: "code" | "dir" | "markdown" | "json" | "multi";
             title: string;
             order: number;
             file?: string | undefined;
             dir?: string | undefined;
             files?: {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }[] | undefined;
         }[];
-        editMode: "blockly_driven";
+        editMode: "code_driven";
         minAppVersion: string;
         firmwareData: {
             source: "data";
@@ -27060,18 +27060,18 @@ export const IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         } | null;
         stages: {
             id: string;
-            kind: "code" | "dir" | "markdown" | "json" | "blockly" | "multi";
+            kind: "code" | "dir" | "markdown" | "json" | "multi";
             title: string;
             order: number;
             file?: string | undefined;
             dir?: string | undefined;
             files?: {
                 path: string;
-                kind: "code" | "markdown" | "json" | "blockly";
+                kind: "code" | "markdown" | "json";
                 lang?: string | undefined;
             }[] | undefined;
         }[];
-        editMode: "blockly_driven";
+        editMode: "code_driven";
         minAppVersion: string;
         description?: string | undefined;
         firmwareData?: {
@@ -81475,8 +81475,6 @@ declare module 'cli-core:shared/models/catalog-part' {
  * 真相源：
  *   - 本仓库运行时契约：packages/shared/src/models/catalog-part.ts
  *   - 桌面端 catalog IPC：packages/shared/src/ipc
- *   - Blockly 生成物：packages/ai-core/dist-blocks
- *   - 可选源数据：packages/ai-core/catalog/SKU（存在时用于重新生成 dist-blocks）
  *
  * 两种"形态"：
  *   - Raw（对齐后端 API / 本地 SQLite 列）：嵌套字段是 JSON 字符串或后端直出的对象
@@ -85049,16 +85047,6 @@ export const CatalogPartPinGroupsSchema: z.ZodArray<z.ZodObject<{
         source_note: z.ZodOptional<z.ZodString>;
     }, z.ZodTypeAny, "passthrough">>, "many">;
 }, z.ZodTypeAny, "passthrough">>, "many">;
-export const CatalogPartBlocksSchema: z.ZodObject<{
-    blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-    toolbox: z.ZodOptional<z.ZodUnknown>;
-}, "passthrough", z.ZodTypeAny, z.objectOutputType<{
-    blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-    toolbox: z.ZodOptional<z.ZodUnknown>;
-}, z.ZodTypeAny, "passthrough">, z.objectInputType<{
-    blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-    toolbox: z.ZodOptional<z.ZodUnknown>;
-}, z.ZodTypeAny, "passthrough">>;
 export const CatalogPartDriverSchema: z.ZodObject<{
     source_package: z.ZodOptional<z.ZodString>;
     source_version: z.ZodOptional<z.ZodString>;
@@ -93515,7 +93503,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups: z.ZodOptional<z.ZodNullable<z.ZodUnion<[z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodArray<z.ZodUnknown, "many">]>>>;
     part_model: z.ZodOptional<z.ZodNullable<z.ZodUnion<[z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodArray<z.ZodUnknown, "many">]>>>;
     part_pins: z.ZodOptional<z.ZodNullable<z.ZodUnion<[z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodArray<z.ZodUnknown, "many">]>>>;
-    blocks: z.ZodOptional<z.ZodNullable<z.ZodUnion<[z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodArray<z.ZodUnknown, "many">]>>>;
     driver: z.ZodOptional<z.ZodNullable<z.ZodUnion<[z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodArray<z.ZodUnknown, "many">]>>>;
     compatibility: z.ZodOptional<z.ZodNullable<z.ZodUnion<[z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodArray<z.ZodUnknown, "many">]>>>;
     tags: z.ZodOptional<z.ZodNullable<z.ZodUnion<[z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodArray<z.ZodUnknown, "many">]>>>;
@@ -93547,7 +93534,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     model_number?: string | null | undefined;
     keywords?: string | null | undefined;
@@ -93583,7 +93569,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     is_full?: boolean | undefined;
     model_number?: string | null | undefined;
@@ -93621,7 +93606,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     model_number?: string | null | undefined;
     keywords?: string | null | undefined;
@@ -93657,7 +93641,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     is_full?: boolean | undefined;
     model_number?: string | null | undefined;
@@ -93695,7 +93678,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     model_number?: string | null | undefined;
     keywords?: string | null | undefined;
@@ -93731,7 +93713,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     is_full?: boolean | undefined;
     model_number?: string | null | undefined;
@@ -93769,7 +93750,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     model_number?: string | null | undefined;
     keywords?: string | null | undefined;
@@ -93805,7 +93785,6 @@ export const CatalogPartRawSchema: z.ZodEffects<z.ZodEffects<z.ZodEffects<z.ZodO
     pin_groups?: string | unknown[] | Record<string, unknown> | null | undefined;
     tags?: string | unknown[] | Record<string, unknown> | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: string | unknown[] | Record<string, unknown> | null | undefined;
     sku_id?: string | null | undefined;
     is_full?: boolean | undefined;
     model_number?: string | null | undefined;
@@ -101847,16 +101826,6 @@ const catalogPartObjectSchema: z.ZodObject<{
         version: z.ZodDefault<z.ZodString>;
         pins: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
     }, z.ZodTypeAny, "passthrough">>>>;
-    blocks: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-        toolbox: z.ZodOptional<z.ZodUnknown>;
-    }, "passthrough", z.ZodTypeAny, z.objectOutputType<{
-        blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-        toolbox: z.ZodOptional<z.ZodUnknown>;
-    }, z.ZodTypeAny, "passthrough">, z.objectInputType<{
-        blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-        toolbox: z.ZodOptional<z.ZodUnknown>;
-    }, z.ZodTypeAny, "passthrough">>>>;
     driver: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         source_package: z.ZodOptional<z.ZodString>;
         source_version: z.ZodOptional<z.ZodString>;
@@ -102821,10 +102790,6 @@ const catalogPartObjectSchema: z.ZodObject<{
     }, z.ZodTypeAny, "passthrough">[] | null | undefined;
     tags?: string[] | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: z.objectOutputType<{
-        blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-        toolbox: z.ZodOptional<z.ZodUnknown>;
-    }, z.ZodTypeAny, "passthrough"> | null | undefined;
     sku_id?: string | null | undefined;
     model_number?: string | null | undefined;
     keywords?: string | null | undefined;
@@ -104786,10 +104751,6 @@ const catalogPartObjectSchema: z.ZodObject<{
     }, z.ZodTypeAny, "passthrough">[] | null | undefined;
     tags?: string[] | null | undefined;
     source_note?: string | null | undefined;
-    blocks?: z.objectInputType<{
-        blocks: z.ZodOptional<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>, "many">>;
-        toolbox: z.ZodOptional<z.ZodUnknown>;
-    }, z.ZodTypeAny, "passthrough"> | null | undefined;
     sku_id?: string | null | undefined;
     is_full?: boolean | undefined;
     model_number?: string | null | undefined;
