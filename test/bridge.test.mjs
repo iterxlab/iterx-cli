@@ -323,9 +323,10 @@ describe('toolchain via bridge', () => {
     const proj = await projectWithReceipt();
     const fb = await startFakeBridge({ home, handlers: {
       build: (b) => {
-        // 模拟桌面端打开/编译时写入 Blockly 投影
-        writeFileSync(join(b.path, 'src', 'main.blocks.xml'), '<xml/>');
-        return { kind: 'build', generatedFiles: ['src/main.blocks.xml'] };
+        // 模拟桌面端写入仿真清单。
+        mkdirSync(join(b.path, 'simulation'), { recursive: true });
+        writeFileSync(join(b.path, 'simulation', 'manifest.json'), '{}');
+        return { kind: 'build', generatedFiles: ['simulation/manifest.json'] };
       },
     } });
     try {
@@ -334,7 +335,7 @@ describe('toolchain via bridge', () => {
       assert.equal(fb.requests.at(-1).action, 'build');
       assert.equal(fb.requests.at(-1).body.path, realpathSync(proj));
       assert.equal(r.json.data.via, 'desktop');
-      assert.deepEqual(r.json.data.generatedFiles, ['src/main.blocks.xml']);
+      assert.deepEqual(r.json.data.generatedFiles, ['simulation/manifest.json']);
       assert.equal(r.json.data.receipt.state, 'fresh');
       assert.ok(r.json.warnings.some((w) => w.code === 'RECEIPT_NOT_UPDATED'));
     } finally { await fb.close(); }

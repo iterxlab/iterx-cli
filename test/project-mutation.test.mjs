@@ -184,7 +184,7 @@ test('project patch/delete via runtime: refusals, transaction failures, old runt
   const s = await runtimeSetup();
   try {
     const cases = [
-      [{ value: { kind: 'refused', code: 'AI_EDIT_POLICY_BLOCKED', message: '不是 blockly_driven' } }, 'AI_EDIT_POLICY_BLOCKED', 1, (j) => { assert.equal(j.error.details.stage, 'preprocess'); assert.match(j.error.fix, /iterx open/); }],
+      [{ value: { kind: 'refused', code: 'AI_EDIT_POLICY_BLOCKED', message: '不是 code_driven' } }, 'AI_EDIT_POLICY_BLOCKED', 1, (j) => { assert.equal(j.error.details.stage, 'preprocess'); assert.match(j.error.fix, /iterx open/); }],
       [{ value: { kind: 'applied', result: { ok: false, transactionId: 'tx-3', changes: [], reconciled: [], warnings: [], failure: { code: 'PATCH_ANCHOR_NOT_FOUND', message: 'no anchor', path: 'src/main.ino', transaction: { atomic: true, state: 'aborted', uncommittedPaths: ['src/main.ino'] } } }, hostWarnings: [], receiptIds: [] } }, 'PATCH_ANCHOR_NOT_FOUND', 1, (j) => { assert.deepEqual(j.error.details.stage, 'transaction'); assert.equal(j.error.details.transactionId, 'tx-3'); assert.match(j.error.fix, /resubmit/); }],
       [{ value: { kind: 'cancelled' } }, 'CANCELLED', 1, () => {}],
       [{ reject: "Error: No handler registered for 'project:apply-tool-mutation'" }, 'WORKSPACE_CHANNEL_UNSUPPORTED', 3, (j) => assert.match(j.error.fix, /iterx runtime install/)],
