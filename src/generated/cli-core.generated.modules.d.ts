@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 b8a221905f02510aab0fc67a2c28f13b3efa8f2d96d087f204c61d7cb64e6a84.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 62d26ff93f2acd889189984947f9d3e393f892bdfd306dd2143069d919f9cbc4.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -19938,6 +19938,7 @@ declare module 'cli-core:shared/firmware/compile-diagnosis' {
  * [OUTPUT]: parseGccDiagnostics（解析 gcc/g++/ld 的 file:line:col: error/fatal error/warning 与链接错误）、classifyCompileFailure（环境 vs 代码 vs 未判定，绝不把环境失败报成代码错误）与 diagnoseCompileFailure（前几条精确错误 + 源码行摘录 + 工具链身份 + 原始日志位置）。
  * [POS]: shared/firmware 的编译诊断纯叶子（2026-11-09 自 desktop features/toolchain 下沉：renderer 编译工具回执与主进程验收 compile 检查共用）；只读，不修改源码、不安装环境、不重试编译。归因规则：只有错误落在项目源码里才算代码问题；
  *        工具链/库文件里的错误、进程与运行时故障、已锁定库的头文件缺失都归环境；解析不出位置时如实标“未判定”。
+ *        只根据已识别的外部库报错和本次编译平台提供兼容建议。未取得平台版本时要求核对，不推断已用版本。
  * [UPDATE 2026-11-11]: 项目内构建根 `.iterx-build/` 下的 sketch 路径按文件名回到 src/main.ino（此前按项目相对路径原样返回）；
  *        位置落在预处理生成的 main.ino.cpp 本身（不在 #line 映射内）时标 generated，行号不是源码行号，编程页不据此标注；
  *        逐字相同的诊断行只计一次（流式输出与错误信封 stderr 尾部常重复同一行，此前回执与标注会出现两条相同错误）。
