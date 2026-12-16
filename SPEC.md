@@ -106,7 +106,7 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 - `iterx.json`（manifest：name, firmware.boardId, …）
 - `docs/01-selection.json`（Selection：成员、Part/SKU；不存模块关系 `connections`，`protocol_config` 不存引脚字段）
 - `board/netlist.json`（功能针脚连接，唯一接线真相；成员只存实例引用，写入合同 cli-core `BoardNetlistWriteSchema` 拒收 `part_model`/`part_pins`）
-- `src/main.ino`（固件）
+- `src/main.ino` 是起步工程的唯一固件入口。操作方式为 `editMode: code_driven`，编程阶段直接绑定这个文件，类型为 `code`。
 - `build/receipt.json`（构建回执：boardId, fqbn, sourceSha256, artifacts[{path,sha256}], createdAt, toolchain）
 - `sim/*.plan.json`（SimScenarioPlan，`iterx sim run --plan`；旧 `sim/*.yaml` 场景经转换运行）
 - `design/constraints.json`（version 2：引脚分配 `pinAssignment.signals[] = {id, net:{componentRef, partPinId}（网络上任一已绑定非主控针脚作锚点，也收 "REF.PIN"）, controllerRef, function, candidatePinIds?, fixedPinId?, preferredPinId?, firmwareSymbol?, …}`、`routing[] = {net, …}`，不存 networkId/endpointId 与当前绑定，主控实际用脚只从网表读；`digitalInputs`/`digitalOutputs` 意图、`simulationNetwork`；仿真按键控件来自 `digitalInputs`）
@@ -146,7 +146,7 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 ## 桌面端桥接协议（bridge）
 - 桌面端运行时写连接文件 `~/.iterx/bridge/desktop.json`：`{ version:1, pid, port, token, appVersion, startedAt }`，权限 0600。
 - CLI 发 `POST http://127.0.0.1:<port>/v1/<action>`，Header `Authorization: Bearer <token>`，body JSON；响应即上面的信封。
-- `project.open` 回执 `data.generatedFiles = {created[], pending[]}`：`created` 是打开本身写入的文件（`simulation/*`、首次打开迁移出的 `design/constraints.json` 与 `选型/<part>/part.json` 引脚绑定快照等），`pending` 是编程页稍后写的 Blockly 缓存（`src/main.blocks.json`）。它们都不是构建输入，不影响回执；脚手架无需预先生成。
+- `project.open` 回执 `data.generatedFiles = {created[], pending[]}`：`created` 是打开本身写入的文件（`simulation/*`、首次打开迁移出的 `design/constraints.json` 与 `选型/<part>/part.json` 引脚绑定快照等），`pending` 为空数组。它们都不是构建输入，不影响回执；脚手架无需预先生成。
 - action：`ping`、`project.open {path}`、`project.mutate {path, requestId?, files?, patches?, deletes?, pin_assignment?}`（见命令树 project）、`project.verify-report {path, target, requireSimulationChange?}`（见命令树 verify）、`build {path}`、`flash {path, port}`（带 `artifact` 时见下方 flash.artifact）、`sim.scenario {path, plan}`、`devices`、`sim.run {path, durationMs, scenario}`（0.9 起 CLI 不再调用）、`tool.list`、`tool.run {name, args, projectPath}`、`ui.control {action, args, windowId?, timeoutMs?}`（见下节）、`ui.serve {path, stage}`（→ `{url, stage}`：桌面端按需启动本机网页宿主，URL 携带一次性令牌，页面即桌面端同一套 renderer；桌面端缺少此 action 时 CLI 报 `DESKTOP_TOO_OLD`）、`record.start {path?, windowId?, outputPath?, fps?, crf?, bitrate?, width?, height?, cropSelector?}`、`record.stop {}`、`record.status {}`。
 - `ping` data：`{app:"iterx-desktop", appVersion, actions[], features[]}`。features（桌面端 shared `ITERX_CLI_BRIDGE_FEATURES`，合同 `packages/shared/src/ipc/iterx-cli-bridge-contract.ts`）：`tool.run.threadless`（白名单工具可脱离聊天线程运行）、`project.mutate`（主进程直接执行项目事务）、`project.verify-report`（主进程无窗口统一验收，回执 `{path,target,run,changedFiles}`）、`flash.artifact`（`flash {path, port, boardId, fqbn, artifact:{path,sha256}, artifacts[], receipt:{path,sha256,sourceSha256?}}` 按 sha256 烧录回执产物、不重新编译；可选字段缺失时省略，不发 null）、`sim.scenario`（无窗口受控时钟场景）、`window.record`（无系统弹窗录制桌面窗口画面为高清 MP4/WebM）、`ui.control`（操控应用窗口并查询开关状态）、`project.wiring-v2`（桌面端按“网表是唯一接线真相”读写项目：constraints version 2 的针脚锚点，打开项目时做同一迁移）。CLI 只在对端声明时使用对应行为；接线 v2 闸门在 `bridge/client.mjs` 的 `call` 一处：请求体带项目路径（`path`/`projectPath`）的动作（project.open/mutate/verify-report、build、flash、sim.scenario、tool.run、ui.serve、record.start）只发给声明 `project.wiring-v2` 的桌面端，否则 `DESKTOP_TOO_OLD`（退出码 3，动作不发出；能力取自本进程对同一连接最近一次 ping）——本地 build 沿用既有策略降级为本地编译并以 `DESKTOP_BUILD_FAILED` 告警；`test/project-mutation.test.mjs`、`test/bridge.test.mjs`、`test/record.test.mjs` 与 `test/board.test.mjs` 在 `ITERX_DESKTOP_REPO` 下用桌面端真实 zod Schema 校验 CLI 发出的每个请求体。
 - CLI 登录在社区网站完成。桌面端另行验证本机桥接令牌和桌面操控开关。
@@ -243,7 +243,7 @@ export async function run(ctx) // ctx = { argv: string[], flags: object, cwd, en
 
 ## 构建回执与源码摘要
 - 源码摘要规则在 `src/project/sources.mjs`，与桌面端构建回执一致：主摘要覆盖 `src/main.ino` 字节与 `iterx.json` 的 firmware 段（`sourceSha256`/`sourceDigest` + `firmwareDigest`）；当 `src/` 下存在本地头文件或附属源码时附加 `companionDigest`，防止修改本地头文件后误烧旧产物。
-- 桌面端派生文件（`src/main.blocks.*`、`src/main.blockly.*`、`src/project.blocks.json` 等）、`docs/`、`board/` 与 `iterx.json` 其它字段都不影响摘要，所以桌面端打开项目不会让回执过期。
+- `simulation/`、`docs/`、`board/` 与 `iterx.json` 其它字段都不影响摘要，所以桌面端打开项目不会让回执过期。
 - 旧回执（`iterx.json + src/**` 摘要）在规则切换后判为过期，重新 `iterx build` 即可。
 - 本地编译将 `src/main.ino` 与 `src/` 下本地头文件/附属源码（`*.h/*.hh/*.hpp/*.hxx/*.tpp/*.ipp/*.c/*.cc/*.cpp/*.cxx/*.S/*.s`）一并暂存为 sketch 参与编译（指向 `src/` 本地头文件的双引号 `#include "..."` 在进入第三方依赖闸门前剥离）；除 `src/main.ino` 外的其它 `.ino`/`.pde` 文件不参与编译并以 `SOURCE_FILES_IGNORED` 警告列出。
 

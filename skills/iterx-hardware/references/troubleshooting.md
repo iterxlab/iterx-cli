@@ -41,7 +41,7 @@
 | 码 | 处理 |
 |---|---|
 | `BAD_REQUEST` | 载荷不符合宿主的条目合同（退出码 2）：按 `error.message` 里的字段路径改 JSON（write `{files:[{path,content}]}`、patch `{patches:[{path,json_edits}]}` 或 `{patches:[{path,oldText,newText}]}`、delete `{paths:[...]}`），整批重交 |
-| `AI_EDIT_POLICY_BLOCKED` | 项目 `iterx.json` 还不是 `editMode: blockly_driven`：在桌面端打开一次项目（`iterx open <dir>`）完成归一后重试 |
+| `AI_EDIT_POLICY_BLOCKED` | 项目 `iterx.json` 还不是 `editMode: code_driven`：在桌面端打开一次项目（`iterx open <dir>`）完成归一后重试 |
 | `SELECTION_EXCEPTION_REFUSED_BY_USER`、`PRODUCT_CANDIDATE_INCREMENTAL_REQUIRED`、`PROJECT_PART_RECEIPT_*` | 写入前处理拒绝（`details.stage: preprocess`）：照 `error.fix` 改（去掉用户拒绝的分立器件；外壳候选按 id 增量改；CLI 不支持回执占位符，写完整 `project_part`） |
 | 事务失败码（`SELECTION_SCHEMA_INVALID`、`PATCH_*`、`JSON_EDIT_*` 等）、`PROJECT_MUTATION_FAILED` | `details.stage: transaction`，整批未提交：按 `details.path`/`details.failure` 修那一处后整批重交。`details.failure.transaction.state = rollback_incomplete` 时不要重试，先按 `recoveryDirectory` 人工恢复并告诉用户 |
 | `DESKTOP_TOO_OLD` | 正在运行的桌面端没有声明桥接能力 `project.mutate`：请用户更新桌面端，或退出桌面端让 iterx 改用 IterxAI 运行时 |

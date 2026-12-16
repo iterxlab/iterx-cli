@@ -1,4 +1,9 @@
 /**
+ * [INPUT]: 桌面端固件解析器、序列化器、工程模型与 CLI 配方。
+ * [OUTPUT]: 生成各板型的 main.ino，或逐字节核对工程文件。
+ * [POS]: 模板维护工具，仅从桌面端读入工程规则。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ *
  * Desktop parity tool for `iterx create` templates. Runs the IterxAI desktop's own TypeScript sources
  * (read-only) through tsx; it never starts the desktop app.
  *
@@ -6,12 +11,11 @@
  *     templates/_desktop/generate.mts [--verify]
  *
  * generate: templates/<recipe>/main.ino (+ recipe.json boards[*].vars) → desktop parseArduinoMainIno →
- *   renderArduinoProgram → templates/<recipe>/generated/<board>/main.ino, and
- *   projectArduinoProgramToBlocklyXml → generated/<board>/main.blocks.xml (same as ProjectService.create).
+ *   renderArduinoProgram → templates/<recipe>/generated/<board>/main.ino.
  * --verify: builds every recipe × board with the CLI's src/project/scaffold.mjs and checks each file is a
  *   fixed point of the desktop schema/serializer that owns it (ProjectManifestSchema, SelectionDocumentSchema,
  *   serializeNetworkDesignDocument + selectionConnectionSourceDigest, BoardIntentSchema, BoardSchema,
- *   renderArduinoProgram, Blockly projection, defaultProjectStageBindings).
+ *   renderArduinoProgram, defaultProjectStageBindings).
  */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -24,7 +28,6 @@ const T = new URL('../', import.meta.url);
 const desktop = (rel: string) => import(pathToFileURL(join(D, rel)).href);
 const codegen = await desktop('apps/desktop/src/features/codegen/arduino-codegen.ts');
 const parser = await desktop('apps/desktop/src/features/codegen/arduino-parser.ts');
-const projection = await desktop('apps/desktop/src/features/codegen/arduino-blockly-projection.ts');
 
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in v ? v[k] : m));
 const recipes = readdirSync(T).filter((d) => !d.startsWith('_') && existsSync(new URL(`${d}/recipe.json`, T)));
@@ -37,7 +40,7 @@ function canonicalFirmware(src: string, where: string) {
   const ino = codegen.renderArduinoProgram(program);
   const again = codegen.renderArduinoProgram(parser.parseArduinoMainIno(ino));
   if (again !== ino) fail(`${where}: render is not idempotent`);
-  return { ino, xml: `${projection.projectArduinoProgramToBlocklyXml(parser.parseArduinoMainIno(ino)).xml}\n` };
+  return ino;
 }
 
 if (!process.argv.includes('--verify')) {
@@ -47,12 +50,11 @@ if (!process.argv.includes('--verify')) {
     for (const [boardId, variant] of Object.entries<any>(spec.boards)) {
       const filled = fill(tpl, variant.vars ?? {});
       if (/\{\{/.test(filled)) fail(`${recipe}/${boardId}: unfilled placeholder`);
-      const { ino, xml } = canonicalFirmware(filled, `${recipe}/${boardId}`);
+      const ino = canonicalFirmware(filled, `${recipe}/${boardId}`);
       if (ino !== filled) console.warn(`note ${recipe}/${boardId}: template normalized by desktop renderer`);
       const out = new URL(`${recipe}/generated/${boardId}/`, T);
       mkdirSync(out, { recursive: true });
       writeFileSync(new URL('main.ino', out), ino);
-      writeFileSync(new URL('main.blocks.xml', out), xml);
       console.log(`generated ${recipe}/${boardId}`);
     }
   }
@@ -85,9 +87,7 @@ if (!process.argv.includes('--verify')) {
       if (!netlist.nets.length) fail(`${at} has no nets`);
       same(`${at} intent`, files['board/intent.json'], j(boardModel.BoardIntentSchema.parse(JSON.parse(files['board/intent.json']))));
       same(`${at} board`, files['board/board.json'], j(boardModel.BoardSchema.parse(JSON.parse(files['board/board.json']))));
-      const fw = canonicalFirmware(files['src/main.ino'], at);
-      same(`${at} main.ino`, files['src/main.ino'], fw.ino);
-      same(`${at} main.blocks.xml`, files['src/main.blocks.xml'], fw.xml);
+      same(`${at} main.ino`, files['src/main.ino'], canonicalFirmware(files['src/main.ino'], at));
       for (const k of ['board/cam/.gitkeep', 'board/gerber/.gitkeep', 'board/jlc/.gitkeep', 'simulation/.gitkeep', 'simulation/firmware/.gitkeep']) if (files[k] !== '') fail(`${at} missing ${k}`);
       console.log(`verified ${at}`);
     }

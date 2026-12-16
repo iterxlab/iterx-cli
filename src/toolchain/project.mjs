@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 node:fs/crypto、按需懒加载的 core/boards 板卡解析、project/sources 的固件源码摘要与附属源码收集、core/fsx 的原子写与 project/load 的项目根定位。
- * [OUTPUT]: 对外提供 RECEIPT_PATH、DEVICE_BUILD_PATH、DESKTOP_DERIVED_SOURCES、readManifest、boardIdOf、sha256File、resolveProjectRoot、
+ * [OUTPUT]: 对外提供 RECEIPT_PATH、DEVICE_BUILD_PATH、readManifest、boardIdOf、sha256File、resolveProjectRoot、
  *           realPathOf、sourceSha256、receiptSourceState、collectArtifacts、writeReceipt、readReceipt、verifyReceipt、
  *           writeDeviceBuild、readDeviceBuild 与 stageSketch（固定暂存目录 .iterx/stage/main + 字节比对增量写盘与旧文件清理）。
  * [POS]: toolchain 的项目文件与草图暂存边界：把 src/main.ino 与 src/ 下的本地头文件/附属 C·C++·汇编文件增量暂存为固定目录 .iterx/stage/main（CLI-058），
@@ -17,14 +17,13 @@ import {
   sourceFacts,
   collectCompanionSources,
   FIRMWARE_SOURCE_ENTRY,
-  DESKTOP_DERIVED_SOURCES,
 } from '../project/sources.mjs';
 import { writeAtomic } from '../core/fsx.mjs';
 import { findProjectRoot } from '../project/load.mjs';
 
 const fqbnBase = (fqbn) => String(fqbn ?? '').split(':').slice(0, 3).join(':');
 
-export { DESKTOP_DERIVED_SOURCES, collectCompanionSources };
+export { collectCompanionSources };
 
 export const RECEIPT_PATH = 'build/receipt.json';
 export const DEVICE_BUILD_PATH = '.iterx/device-build.json';
@@ -75,7 +74,7 @@ export async function realPathOf(p) {
 
 /**
  * 源码摘要（共享规则，见 src/project/sources.mjs）：sha256 = src/main.ino 字节摘要；另含 firmwareDigest。
- * src/main.blocks.* 等桌面端派生文件、docs/、board/ 与 iterx.json 非 firmware 字段都不影响摘要。
+ * simulation/、docs/、board/ 与 iterx.json 非 firmware 字段都不影响摘要。
  * @param {string} cwd 项目根 @returns {Promise<{ sha256:string|null, sourceDigest:string|null, firmwareDigest:string|null, files:string[] }>}
  */
 export async function sourceSha256(cwd) {

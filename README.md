@@ -200,7 +200,7 @@ IterxAI 桌面端运行时会写 `~/.iterx/bridge/desktop.json`（端口 + 随�
 
 | 命令 | 桌面端在线时 |
 |---|---|
-| `open` | 桌面端为项目打开独立窗口（`/blockly?project=…`）；`data.desktop.generatedFiles` 列出桌面端打开时写入的文件（`created`：`design/constraints.json`、`选型/<part>/part.json`、`simulation/*`；`pending`：编程页随后写的 `src/main.blocks.json`），这些都不影响构建回执。不在线时拉起桌面端（`ITERX_DESKTOP_LAUNCH_CMD` 可自定义启动命令） |
+| `open` | 桌面端为项目打开独立窗口（`/stage/code?path=…`）；`data.desktop.generatedFiles` 列出桌面端打开时写入的文件（`created`：`design/constraints.json`、`选型/<part>/part.json`、`simulation/*`；`pending`：空数组），这些都不影响构建回执。不在线时拉起桌面端（`ITERX_DESKTOP_LAUNCH_CMD` 可自定义启动命令） |
 | `record` | 桌面端声明 `window.record` 时无系统弹窗直接采集目标窗口合成帧编码为 MP4/WebM（`record.start` / `record.status` / `record.stop`）；未在线时 `start` 默认按需拉起桌面端并等待桥接，旧桌面端返回 `DESKTOP_TOO_OLD` |
 | `check` | 桥接 `project.verify-report target=project`（与 `iterx verify` 同一路由与判定） |
 | `build` | 优先复用有效回执。桌面端编译成功但没有可用回执时，本地补编一次。旧版本明确拒绝或桌面端明确报告普通编译失败时，转本地编译并附 `DESKTOP_BUILD_FAILED` 警告。 |

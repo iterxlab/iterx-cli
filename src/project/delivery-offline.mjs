@@ -84,7 +84,6 @@ const CATALOG_JSON_FIELDS = [
   'part_model',
   'part_pins',
   'simulation_pin_map',
-  'blocks',
   'driver',
   'compatibility',
   'tags',

@@ -130,7 +130,7 @@ export function mergeDesktopAndLocal(desktop, local) {
 
 /**
  * 桥接 build 结果补充：via、项目根、桌面端声称生成的文件，以及按共享源码摘要规则计算的本地回执状态。
- * 桌面端写入 src/main.blocks.* 等派生文件不会让回执过期（只绑定 src/main.ino + iterx.json firmware）。
+ * 构建回执绑定 src/main.ino、附属源码和 iterx.json 的 firmware 字段，仿真派生文件不影响回执。
  */
 export async function annotateBridged(bridged, root) {
   const out = { ...bridged, warnings: [...(bridged.warnings ?? [])] };

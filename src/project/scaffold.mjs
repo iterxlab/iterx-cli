@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 cli-core 的选型连接摘要 selectionConnectionSourceDigest 与 declareRegisteredFirmwareDependencies、./network.mjs 的网表写边界 serializeNetlist，
+ * [INPUT]: 依赖 cli-core 的选型连接摘要 selectionConnectionSourceDigest 与 declareRegisteredFirmwareDependencies、./sources.mjs 的主源码路径、./network.mjs 的网表写边界 serializeNetlist，
  *          以及 templates/ 下的预生成固件、配方定义、冒烟计划与 harness 模板（并接收 create 注入的目录采用结果 adopted）。
- * [OUTPUT]: 对外提供 HARNESSES、RECIPES、HARNESS_FILES、harnessFiles、starterProjectSummary、starterBuildGuide、starterTemplateRequirements、projectFiles 等脚手架文件组装函数（网表成员只存连接实例引用，针脚与身份在 选型/ 采用快照；选型不存模块关系；iterx.json.description、docs/02-build-guide.md 与 README.md 默认使用基于项目名与主控板型的中性文案，不泄漏 Blink 点灯占位词）。
+ * [OUTPUT]: 对外提供 HARNESSES、RECIPES、HARNESS_FILES、harnessFiles、generatedFirmware、starterProjectSummary、starterBuildGuide、starterTemplateRequirements、projectFiles 等脚手架文件组装函数（网表成员只存连接实例引用，针脚与身份在 选型/ 采用快照；选型不存模块关系；iterx.json.description、docs/02-build-guide.md 与 README.md 默认使用基于项目名与主控板型的中性文案，不泄漏 Blink 点灯占位词）。
  * [POS]: project 的起步工程生成层：逐文件复刻桌面端 ProjectService.create 输出格式，供 commands/create、init、setup 消费；同时向 commands/publish 提供起步模板占位文案识别与项目摘要格式。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,13 +19,11 @@
  * | docs/02-build-guide.md | communityProjectTemplateFiles | `# 搭建与验收\n\n…\n` |
  * | docs/project-origin.json | communityProjectTemplateFiles（starter 来源记录） | {schemaVersion 1, source, projectId, profileId, projectVersion, generatedAt} |
  * | src/main.ino | renderArduinoProgram(IR) | 固定 7 分区；模板经 templates/_desktop/generate.mts 用桌面端 parser/codegen 规范化 |
- * | src/main.blocks.xml | projectArduinoProgramToBlocklyXml(IR).xml + '\n' | 由同一 generate.mts 预生成，与 main.ino 同源 |
  * | board/netlist.json | serializeNetworkDesignDocument（network-design.ts） | v2：source.selectionDigest + endpoints/binding，成员不含 part_model/part_pins |
  * | board/intent.json | project.ts defaultBoardIntentJson | BoardIntent 1.0.0 空占位（无 connections） |
  * | board/board.json | project.ts defaultBoardJson | Board 1.0.0，100×100 mm 空板 |
  * | board/{cam,gerber,jlc}/.gitkeep, simulation/.gitkeep, simulation/firmware/.gitkeep | project.ts create 第 3 步 | 空文件 |
  *
- * 桌面端不在创建时写 src/main.blocks.json（Blockly 编辑器缓存）与 simulation/* 派生物，这里同样不写。
  * CLI 额外文件：sim/smoke.plan.json（iterx sim run --plan 的 SimScenarioPlan，模板变量与主控位号 U1 已填好）与 .gitignore。
  * iterx.json firmware.dependencies：按 src/main.ino 的 #include 用桌面端 declareRegisteredFirmwareDependencies（cli-core）写入 registry 精确锁与依赖闭包，
  * 与桌面写项目时的自动补锁同一规则，新项目不必先 sync 就能过依赖闸门。
@@ -33,6 +31,7 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { serializeNetlist } from './network.mjs';
+import { FIRMWARE_SOURCE_ENTRY } from './sources.mjs';
 import { declareRegisteredFirmwareDependencies, selectionConnectionSourceDigest } from '../generated/cli-core.generated.js';
 
 const TEMPLATES = new URL('../../templates/', import.meta.url);
@@ -45,7 +44,7 @@ export function defaultProjectStageBindings() {
   return [
     { id: 'need', order: 0, title: '需求', file: 'docs/00-requirement.md', kind: 'markdown' },
     { id: 'select', order: 1, title: '方案', file: 'docs/01-selection.json', kind: 'json' },
-    { id: 'code', order: 2, title: '行为编程', file: 'src/main.blocks.xml', kind: 'blockly' },
+    { id: 'code', order: 2, title: '行为编程', file: FIRMWARE_SOURCE_ENTRY, kind: 'code' },
     {
       id: 'connection', order: 3, title: '连接', file: 'board/netlist.json',
       files: [
@@ -109,12 +108,10 @@ export function fillVars(text, vars) {
   return text.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 
-/** templates/<recipe>/generated/<boardId>/{main.ino,main.blocks.xml}（generate.mts 产物）。 */
+/** templates/<recipe>/generated/<boardId>/main.ino（generate.mts 产物）。 */
 export function generatedFirmware(recipe, boardId) {
-  const dir = new URL(`${recipe}/generated/${boardId}/`, TEMPLATES);
-  const ino = new URL('main.ino', dir), xml = new URL('main.blocks.xml', dir);
-  if (!existsSync(ino) || !existsSync(xml)) return null;
-  return { ino: readFileSync(ino, 'utf8'), xml: readFileSync(xml, 'utf8') };
+  const ino = new URL(`${recipe}/generated/${boardId}/main.ino`, TEMPLATES);
+  return existsSync(ino) ? readFileSync(ino, 'utf8') : null;
 }
 
 export function generatedBoards(recipe) {
@@ -168,13 +165,13 @@ function sampleReadme(name, boardId) {
 - 需求说明、模块方案与连接阶段成员
 - 按真实 Part 针脚 id 写好的连接网络（board/netlist.json）
 - 与固件目标 ${boardId} 绑定的可编译行为源码
-- 同源 Blockly 投影和搭建验收指引
+- 搭建与验收指引
 
 ## 开始使用
 
 1. 先在“方案”检查模块型号与采购变体（\`iterx parts get <id> --facts pins\`）。
 2. 在“连接”按手头模块丝印确认每根针脚，未确认前不要接电。
-3. 在“行为”阅读并调整 \`src/main.ino\` 的引脚常量。
+3. 在“编程”阅读并调整 \`src/main.ino\` 的引脚常量。
 4. \`iterx check\` 与 \`iterx build\` 通过后再连接实物，并按 \`docs/02-build-guide.md\` 验收。
 `;
 }
@@ -196,9 +193,9 @@ export function projectFiles({ name, boardId, board, recipe, spec, now = new Dat
   const manifest = {
     schemaVersion: 2, id, name, version: '0.1.0', description: description ?? starterProjectSummary(name, boardId),
     createdAt: now.getTime(), updatedAt: now.getTime(), stages: defaultProjectStageBindings(),
-    editMode: 'blockly_driven', minAppVersion: PROJECT_MIN_APP_VERSION, firmware: board.firmware, firmwareData: null,
+    editMode: 'code_driven', minAppVersion: PROJECT_MIN_APP_VERSION, firmware: board.firmware, firmwareData: null,
   };
-  const declared = declareRegisteredFirmwareDependencies(firmware.ino, manifest);
+  const declared = declareRegisteredFirmwareDependencies(firmware, manifest);
   if (declared) manifest.firmware = declared.manifest.firmware;
   // 键序与 SelectionDocumentSchema.parse 输出一致（桌面端 createSelection 落盘的就是解析结果）：version/updated_at 在最后。
   const usable = new Map();
@@ -245,8 +242,7 @@ export function projectFiles({ name, boardId, board, recipe, spec, now = new Dat
     'docs/01-selection.json': j(selection),
     'docs/02-build-guide.md': buildGuide ?? starterBuildGuide(name, boardId, board),
     'docs/project-origin.json': j({ schemaVersion: 1, source: 'iterx-cli-recipe', projectId: recipe, profileId: boardId, projectVersion: '1.0.0', generatedAt: iso }),
-    'src/main.ino': firmware.ino,
-    'src/main.blocks.xml': firmware.xml,
+    [FIRMWARE_SOURCE_ENTRY]: firmware,
     'board/netlist.json': netlist,
     'board/intent.json': defaultBoardIntentJson(),
     'board/board.json': defaultBoardJson(name, iso),

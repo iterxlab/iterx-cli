@@ -76,7 +76,7 @@ export function applyToolMutationRequest(root, r) {
  * ------------------------------------------------------------------ */
 
 function refusalFix(code) {
-  if (code === 'AI_EDIT_POLICY_BLOCKED') return 'open the project once in the IterxAI desktop app (iterx open <project>) so iterx.json is normalized to editMode blockly_driven, then retry';
+  if (code === 'AI_EDIT_POLICY_BLOCKED') return 'open the project once in the IterxAI desktop app (iterx open <project>) so iterx.json is normalized to editMode code_driven, then retry';
   if (code === 'SELECTION_EXCEPTION_REFUSED_BY_USER') return 'the user declined this discrete part: remove it from docs/01-selection.json or ask the user again, then retry';
   if (code === 'PRODUCT_CANDIDATE_INCREMENTAL_REQUIRED') return 'edit design/enclosure-candidates.json incrementally (candidates with id; do not delete or rewrite the whole file)';
   if (String(code).startsWith('PROJECT_PART_RECEIPT_')) return 'receipt placeholders only exist inside a desktop AI session; submit the full project_part in docs/01-selection.json';
