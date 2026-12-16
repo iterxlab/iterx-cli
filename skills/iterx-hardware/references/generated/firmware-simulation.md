@@ -21,7 +21,7 @@ description: 编写固件、选目标、编译、做软件仿真验收、诊断�
 
 统一仿真验收会在编译前返回 preflight 缺口：`SIM_POWER_INPUT_INVALID` 按真实模块补齐供电；`SIM_MODEL_UNAVAILABLE` 不换件、列无法验证；`SIM_BEHAVIOR_PLAN_REQUIRED` 从需求生成 `simulationTests`；`SIM_PLAN_WORKLOAD_EXCEEDED` 用 `fromBaseline` 或缩减无依据等待。输出有效电平写 `digitalOutputs`（低电平触发写 `"low"`，与 `digitalInputs` 并列），遇 `scenario-output-active-level-undeclared` 补声明。断言 path 相对原生 props 不带 `props.`/`pins.` 前缀，虚拟件写 `pwm_in`/`analog_out`；区域颜色同一步确认开屏。每次输入按住→松开→等 settleMs→判定，独立脉冲写 `"fromBaseline":true`，多键用 `before`，仅全输出不变写 `effect:"none"`，断电保持按 `inputContract.power` 在同一场景验。
 
-仅值来自联网数据的断言写 `"source":"network"`（未碰网络边界时 `source` 不起作用；本地行为不得写 `source`）。需求覆盖：每条检查写 `covers`（`Fn`），每项功能要么覆盖要么进 `unverifiableRequirements` 附 `reasonCode`，不得略过。固件随机数本身不是无法验证理由：`inputContract.scenario.random.seeded=true` 时各组同种子可复现，用 `observe`+`differsFromControl`；只有真实外部不确定（真实网络、真实时间、`reproducible.timing=false` 的墙钟时序）才写 `NONDETERMINISTIC`。输入不可注入写 `INPUT_NOT_INJECTABLE`；不对无模型件写断言；最终回复逐条列出 uncovered 与 unverifiable 功能项及原因。
+仅值来自联网数据的断言写 `"source":"network"`（未碰网络边界时 `source` 不起作用；本地行为不得写 `source`）。需求覆盖：每条检查写 `covers`（`Fn`），每项功能要么覆盖要么进 `unverifiableRequirements` 附 `reasonCode`，不得略过。`unverifiableRequirements` 仅用于真引擎/模型缺口（`COMPONENT_MODEL_UNAVAILABLE`/`INPUT_NOT_INJECTABLE`）；仿真已验的电气/固件行为只放 `covers`，不重复标 `PHYSICAL_PROPERTY`，也不在需求自造用户未提且无法仿真的硬件断线故障。固件随机数本身不是无法验证理由：`inputContract.scenario.random.seeded=true` 时各组同种子可复现，用 `observe`+`differsFromControl`；只有真实外部不确定（真实网络、真实时间、`reproducible.timing=false` 的墙钟时序）才写 `NONDETERMINISTIC`。不对无模型件写断言；最终回复逐条列出 uncovered 与 unverifiable 功能项及原因。
 
 ## 验证、排障与指定时序
 
