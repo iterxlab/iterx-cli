@@ -9,9 +9,9 @@ description: 硬件方案、BOM、Catalog 选型、电气闭环、引脚连接�
 
 ## 方案边界与 BOM
 
-选型与网表主线见 `project-delivery.md` 第 2、3 步。字段与写法以命令参数说明与结构化错误为准；`runtime_owned_fields` 由宿主填写，不自己写。
-- 可佩戴/手持/嵌入式选型同时考虑尺寸、接触面、传感方向与供电空间；装不下先按改动最小的可行做法继续并说明代价。BOM 建议恰好包含一个核心或开发板，保留电池、喇叭、开关、电机等必需实体。未要求分立电路不拼装阻容/裸 LED，优先自带上拉/限流/驱动模块。`warnings` 表已受理、不是执行门禁；编辑沿用已有决定，“用户点名”分立例外须有效 `decision_ref`。
-- 在方案阶段同时想好安装范围：装到载板上的件省略 `board_mounting`；外接的件写 `"off_board"` 或 `{"mode":"off_board","reason"?,"detail"?}`（原因可选，一句话即可）。不存在合法的 `on_board` 值。默认倾向：用户说的优先，其次按项目情况，电池默认外接。向用户说明哪些上板、哪些外接及原因。
+主线见 `project-delivery.md` 第 2、3 步；字段以参数说明与报错为准，`runtime_owned_fields` 归宿主。
+- 统筹尺寸、接触面、传感方向与供电空间；装不下取最小改动并说明代价。BOM 含一主控板，保留电池、喇叭、开关、电机；未要求分立电路优先成品模块。`warnings` 非门禁；“用户点名”分立例外须 `decision_ref`。
+- 定上板（省 `board_mounting`，无 `on_board`）或外接（`"off_board"` 或 `{"mode":"off_board","reason"?,"detail"?}`，电池外接）并告知用户；上板查 `pin_mounting`（`below_mm`/`warnings`）优先 `vertical_down`/`bare_hole`，禁将 `horizontal_out`/`vertical_up`/`wire_lead` 直插板内。
 
 ## 电气闭环
 
@@ -21,7 +21,7 @@ description: 硬件方案、BOM、Catalog 选型、电气闭环、引脚连接�
 ## 身份、检索与有效电平
 
 - 新项目未指定主控且要编程/仿真时按硬条件、形态与 `recommendation` 选，同等再比 `toolchain.status`；不为复用环境换点名实物。方案不写 `connections`（引脚偏好写 `preferredPinId`）。条目 `id` 只取 `catalog_ref`，仅非空 `sku_id` 逐字复制。
-- 每类先检索少量候选；条目无歧义、`auto_selectable=true` 且字段齐全直接用，不再 `iterx parts get` 重复读；`auto_selectable=false` 角色接口匹配照选。不要提前读取 `connection`、`purchase` 或仿真详情。主控引脚由事务按 `function` 选择，不为选脚读主控 connection 或凭记忆指定 GPIO。`pin_capability=verified` 求解最顺；选型行不提供仿真能力；绝不为缺仿真模型建虚拟件。
+- 每类先检索少量候选；同等优先 `board_ready=true`（免缺实拍/封装/SKU 拦截）；条目无歧义、`auto_selectable=true` 且字段齐全直接用，不再 `iterx parts get` 重复读；`auto_selectable=false` 角色接口匹配照选。不要提前读取 `connection`、`purchase` 或仿真详情。主控引脚由事务按 `function` 选择，不为选脚读主控 connection 或凭记忆指定 GPIO。`pin_capability=verified` 求解最顺；选型行不提供仿真能力；绝不为缺仿真模型建虚拟件。
 
 数字输入与输出有效电平按数据手册写入 `design/constraints.json`：按键等输入写 `digitalInputs`，蜂鸣器/继电器/灯等输出模块写 `digitalOutputs`；低电平触发必写 `"low"`（未声明仿真不猜）。蜂鸣器按 `buzzer_type` 区分有源/无源。
 

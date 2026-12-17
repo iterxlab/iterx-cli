@@ -11,7 +11,7 @@ description: 成板交付：PCB 初版、自动布局布线、焊盘资料落地
 
 成板主线见 `project-delivery.md` 第 6 步；完整交付默认做到 PCB 初版与自动布线，Gerber/JLC 按用户请求生成。生成、重新摆放与布线一律用 `iterx board generate`（prototype 摆放，layout 布线）；禁手写 `board/board.json` 坐标/焊盘/走线或整份改写，仅用户明确改某孔位/元件位置时用 `iterx project patch` 精确修改那一处。紧凑新板先 `iterx board generate --mode plan`→写 `boardOutline`→`prototype`。
 
-- 外露件交 `productForm.exposed`，用户描述摆放才写 `placement`；优先紧凑顶面（`F.Cu`）布局、USB 靠边、四角 M2.5/M3 `mountingHoles`。禁手写走线/过孔；XIAO ESP32-S3、DOIT ESP32 DevKit V1 30 针与 Arduino UNO R3 标准排针已内置；资料补不到且默认排针布不通时可改焊线直连或外接并说明。省略 `board_mounting` 即上板，外接写 `"off_board"`（无 `on_board` 值），上板件默认直焊（可拆换插座仅桌面端设置）。
+- 外露件交 `productForm.exposed`，用户描述摆放才写 `placement`；优先顶面 `F.Cu`、USB 靠边、四角 M2.5/M3 `mountingHoles`。侧插弯针/端子靠边针朝外留侧凸净空。禁手写走线/过孔；XIAO ESP32-S3、DOIT ESP32 DevKit V1 30 针与 UNO R3 排针内置；资料缺且排针布不通可改焊线或外接并说明。省 `board_mounting` 即上板，外接 `"off_board"`，默认直焊。
 
 ## 修改已有板与焊盘落地
 

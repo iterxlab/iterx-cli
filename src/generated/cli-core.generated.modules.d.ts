@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 3d444ce19f69267f58176639aaee3bec23d25347d5b9a2522f276895b22c2f17.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 78003422b14fdccf50710da72d8a4c1ad6245338b99954cb3b218da306217f4d.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -89,9 +89,11 @@ export const LEGACY_SKU_VERSION: "3.0.0";
  * 29：只按明确的表头选款保留板载互感器量程、电流倍率与双量程寄存器身份。
  * 30：参数模型独立触发机械快照，保留项目采用时的标准件规格。
  * 31：裸孔高包络警告（bare_hole_tall_envelope_mismatch）扩展覆盖 DISPLAY / POWER / ACTUATOR 类高件。
+ * 32：扩展目录排针朝向交叉矛盾预警（pin_group_form_direction_mismatch / title_pin_direction_mismatch /
+ *     bare_hole_below_mm_mismatch / vertical_down_low_below_mm_mismatch），型号行补齐默认件警告/below_mm 及多 SKU 朝向映射。
  * 投影内容改变时加一，客户端据此在元件包未变时也重新导入。
  */
-export const CATALOG_V5_PROJECTION_REV: 31;
+export const CATALOG_V5_PROJECTION_REV: 32;
 export type V5AssetPurpose = 'image' | 'doc';
 export interface LegacyProjectionOptions {
     /**
@@ -3980,9 +3982,20 @@ export interface PartView {
     specs: unknown;
     power: unknown;
     pin_groups: unknown;
+    meta_ext?: unknown;
 }
 /** 选型只读这些字段；目录行的 kind 写入时已归一，这里只做大写。tags/power/pin_groups 在检索构建时按原值透传，避免先 JSON.parse 再 JSON.stringify 的冷加载开销。 */
 export function partView(raw: Record<string, unknown>): PartView;
+/** 安全提取目录行（型号行或商品行）的排针物理朝向与安装方式元数据，不改变默认文本检索打分。 */
+export function extractRowPinMountingMeta(raw: {
+    meta_ext?: unknown;
+    pin_groups?: unknown;
+}): {
+    pinDirections: readonly string[];
+    availablePinDirections: readonly string[];
+    pinOrientation: string | null;
+    mount: string | null;
+};
 export interface AiCatalogMatch {
     query: string;
     similarity: number;
@@ -4011,6 +4024,12 @@ export interface DocFacets {
     control: string | null;
     /** 名字（商品行含款式）里写明的数量：灯珠数（16位/16灯/16颗）与路数（4路/单路）。 */
     counts: CountFacets;
+    /** 可选：目录行声明的物理排针朝向（只作元数据透传，不改动默认文本打分）。 */
+    pinDirections?: readonly string[];
+    /** 可选：型号下全部在售 SKU 可选的物理排针朝向。 */
+    availablePinDirections?: readonly string[];
+    /** 可选：款式排针朝向枚举（vertical/horizontal/mixed/unpopulated/soldered_wire）。 */
+    pinOrientation?: string | null;
 }
 /** 软总线匹配分（A100 4,800-config 70/30 Val-optimal 权重：命中 +3.0，明确声明其他总线且不支持查询总线 -2.5，未声明总线 0 分不惩罚）。 */
 export function interfaceFit(docMask: number, queryMask: number): number;
@@ -15124,8 +15143,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -15135,8 +15154,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -15153,8 +15172,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -15221,8 +15240,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -15298,8 +15317,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -15405,8 +15424,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -15515,8 +15534,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -15625,8 +15644,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16029,8 +16048,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16040,8 +16059,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16058,8 +16077,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16126,8 +16145,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16203,8 +16222,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16310,8 +16329,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16422,8 +16441,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16534,8 +16553,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16960,8 +16979,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16971,8 +16990,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -16989,8 +17008,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -17057,8 +17076,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -17134,8 +17153,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -17241,8 +17260,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -17351,8 +17370,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -17461,8 +17480,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -17707,8 +17726,8 @@ const _ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -17718,8 +17737,8 @@ const _ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -17949,8 +17968,8 @@ const _ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -18037,8 +18056,8 @@ const _ProjectPrepareDeliveryVerificationResSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -18723,8 +18742,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -18734,8 +18753,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -18752,8 +18771,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -18820,8 +18839,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -18897,8 +18916,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19004,8 +19023,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19151,8 +19170,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19298,8 +19317,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19702,8 +19721,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19713,8 +19732,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19731,8 +19750,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19799,8 +19818,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19876,8 +19895,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -19983,8 +20002,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -20095,8 +20114,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -20207,8 +20226,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
                 message: string;
                 severity: "error" | "info" | "warn";
                 ref?: string | undefined;
-                skuId?: string | undefined;
                 suggestedAction?: string | undefined;
+                skuId?: string | undefined;
                 fieldPath?: string | undefined;
                 simulationKind?: string | undefined;
                 targetIds?: string[] | undefined;
@@ -43972,8 +43991,8 @@ export const DeliveryChecklistFindingSchema: z.ZodObject<{
     message: string;
     severity: "error" | "info" | "warn";
     ref?: string | undefined;
-    skuId?: string | undefined;
     suggestedAction?: string | undefined;
+    skuId?: string | undefined;
     fieldPath?: string | undefined;
     simulationKind?: string | undefined;
     targetIds?: string[] | undefined;
@@ -43983,8 +44002,8 @@ export const DeliveryChecklistFindingSchema: z.ZodObject<{
     message: string;
     severity: "error" | "info" | "warn";
     ref?: string | undefined;
-    skuId?: string | undefined;
     suggestedAction?: string | undefined;
+    skuId?: string | undefined;
     fieldPath?: string | undefined;
     simulationKind?: string | undefined;
     targetIds?: string[] | undefined;
@@ -44682,8 +44701,8 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -44693,8 +44712,8 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -44711,8 +44730,8 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -44779,8 +44798,8 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
         message: string;
         severity: "error" | "info" | "warn";
         ref?: string | undefined;
-        skuId?: string | undefined;
         suggestedAction?: string | undefined;
+        skuId?: string | undefined;
         fieldPath?: string | undefined;
         simulationKind?: string | undefined;
         targetIds?: string[] | undefined;
@@ -45157,8 +45176,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             message: string;
             severity: "error" | "info" | "warn";
             ref?: string | undefined;
-            skuId?: string | undefined;
             suggestedAction?: string | undefined;
+            skuId?: string | undefined;
             fieldPath?: string | undefined;
             simulationKind?: string | undefined;
             targetIds?: string[] | undefined;
@@ -45168,8 +45187,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             message: string;
             severity: "error" | "info" | "warn";
             ref?: string | undefined;
-            skuId?: string | undefined;
             suggestedAction?: string | undefined;
+            skuId?: string | undefined;
             fieldPath?: string | undefined;
             simulationKind?: string | undefined;
             targetIds?: string[] | undefined;
@@ -45186,8 +45205,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             message: string;
             severity: "error" | "info" | "warn";
             ref?: string | undefined;
-            skuId?: string | undefined;
             suggestedAction?: string | undefined;
+            skuId?: string | undefined;
             fieldPath?: string | undefined;
             simulationKind?: string | undefined;
             targetIds?: string[] | undefined;
@@ -45254,8 +45273,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             message: string;
             severity: "error" | "info" | "warn";
             ref?: string | undefined;
-            skuId?: string | undefined;
             suggestedAction?: string | undefined;
+            skuId?: string | undefined;
             fieldPath?: string | undefined;
             simulationKind?: string | undefined;
             targetIds?: string[] | undefined;
@@ -45331,8 +45350,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             message: string;
             severity: "error" | "info" | "warn";
             ref?: string | undefined;
-            skuId?: string | undefined;
             suggestedAction?: string | undefined;
+            skuId?: string | undefined;
             fieldPath?: string | undefined;
             simulationKind?: string | undefined;
             targetIds?: string[] | undefined;
@@ -45438,8 +45457,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
             message: string;
             severity: "error" | "info" | "warn";
             ref?: string | undefined;
-            skuId?: string | undefined;
             suggestedAction?: string | undefined;
+            skuId?: string | undefined;
             fieldPath?: string | undefined;
             simulationKind?: string | undefined;
             targetIds?: string[] | undefined;
@@ -70088,15 +70107,15 @@ export const ResourceGapSchema: z.ZodObject<{
     reason: string;
     resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
     field: string;
+    suggestedAction: string;
     instanceRef: string;
     affectedChecks: string[];
-    suggestedAction: string;
 }, {
     reason: string;
     resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
     field: string;
-    instanceRef: string;
     suggestedAction: string;
+    instanceRef: string;
     affectedChecks?: string[] | undefined;
 }>;
 export type ResourceGap = z.infer<typeof ResourceGapSchema>;
@@ -70367,15 +70386,15 @@ export const EffectiveResourceEntrySchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }>, "many">>;
     evidenceRefs: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
@@ -70399,9 +70418,9 @@ export const EffectiveResourceEntrySchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }[];
     evidenceRefs: string[];
     instanceRef: string;
@@ -70457,8 +70476,8 @@ export const EffectiveResourceEntrySchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }[] | undefined;
     evidenceRefs?: string[] | undefined;
@@ -70650,15 +70669,15 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }, {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }>, "many">>;
         evidenceRefs: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
@@ -70682,9 +70701,9 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }[];
         evidenceRefs: string[];
         instanceRef: string;
@@ -70740,8 +70759,8 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }[] | undefined;
         evidenceRefs?: string[] | undefined;
@@ -70783,15 +70802,15 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }>, "many">>;
     conflicts: z.ZodArray<z.ZodObject<{
@@ -71025,9 +71044,9 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }[];
         evidenceRefs: string[];
         instanceRef: string;
@@ -71065,9 +71084,9 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }[];
     instanceRef: string;
     conflicts: {
@@ -71150,8 +71169,8 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }[] | undefined;
         evidenceRefs?: string[] | undefined;
@@ -71240,8 +71259,8 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }[] | undefined;
     partRef?: string | undefined;
@@ -71411,15 +71430,15 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
+                suggestedAction: string;
                 instanceRef: string;
                 affectedChecks: string[];
-                suggestedAction: string;
             }, {
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
-                instanceRef: string;
                 suggestedAction: string;
+                instanceRef: string;
                 affectedChecks?: string[] | undefined;
             }>, "many">>;
             evidenceRefs: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
@@ -71443,9 +71462,9 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
+                suggestedAction: string;
                 instanceRef: string;
                 affectedChecks: string[];
-                suggestedAction: string;
             }[];
             evidenceRefs: string[];
             instanceRef: string;
@@ -71501,8 +71520,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
-                instanceRef: string;
                 suggestedAction: string;
+                instanceRef: string;
                 affectedChecks?: string[] | undefined;
             }[] | undefined;
             evidenceRefs?: string[] | undefined;
@@ -71544,15 +71563,15 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }, {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }>, "many">>;
         conflicts: z.ZodArray<z.ZodObject<{
@@ -71786,9 +71805,9 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
+                suggestedAction: string;
                 instanceRef: string;
                 affectedChecks: string[];
-                suggestedAction: string;
             }[];
             evidenceRefs: string[];
             instanceRef: string;
@@ -71826,9 +71845,9 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }[];
         instanceRef: string;
         conflicts: {
@@ -71911,8 +71930,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
-                instanceRef: string;
                 suggestedAction: string;
+                instanceRef: string;
                 affectedChecks?: string[] | undefined;
             }[] | undefined;
             evidenceRefs?: string[] | undefined;
@@ -72001,8 +72020,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }[] | undefined;
         partRef?: string | undefined;
@@ -72020,15 +72039,15 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }>, "many">>;
     conflicts: z.ZodArray<z.ZodObject<{
@@ -72247,9 +72266,9 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }[];
     conflicts: {
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
@@ -72325,9 +72344,9 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
+                suggestedAction: string;
                 instanceRef: string;
                 affectedChecks: string[];
-                suggestedAction: string;
             }[];
             evidenceRefs: string[];
             instanceRef: string;
@@ -72365,9 +72384,9 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }[];
         instanceRef: string;
         conflicts: {
@@ -72506,8 +72525,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 reason: string;
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
                 field: string;
-                instanceRef: string;
                 suggestedAction: string;
+                instanceRef: string;
                 affectedChecks?: string[] | undefined;
             }[] | undefined;
             evidenceRefs?: string[] | undefined;
@@ -72596,8 +72615,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }[] | undefined;
         partRef?: string | undefined;
@@ -72607,8 +72626,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }[] | undefined;
 }>;
@@ -79955,15 +79974,15 @@ export const PcbaGroupProjectionSchema: z.ZodObject<{
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }, {
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
@@ -79972,8 +79991,8 @@ export const PcbaGroupProjectionSchema: z.ZodObject<{
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }[];
     moduleInstanceRef: string;
@@ -79990,8 +80009,8 @@ export const PcbaGroupProjectionSchema: z.ZodObject<{
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }[];
     moduleInstanceRef: string;
@@ -80155,15 +80174,15 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             code: string;
             message: string;
             severity: "error" | "info" | "warn";
-            instanceRef?: string | undefined;
             suggestedAction?: string | undefined;
+            instanceRef?: string | undefined;
             fieldPath?: string | undefined;
         }, {
             code: string;
             message: string;
             severity: "error" | "info" | "warn";
-            instanceRef?: string | undefined;
             suggestedAction?: string | undefined;
+            instanceRef?: string | undefined;
             fieldPath?: string | undefined;
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
@@ -80172,8 +80191,8 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             code: string;
             message: string;
             severity: "error" | "info" | "warn";
-            instanceRef?: string | undefined;
             suggestedAction?: string | undefined;
+            instanceRef?: string | undefined;
             fieldPath?: string | undefined;
         }[];
         moduleInstanceRef: string;
@@ -80190,8 +80209,8 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             code: string;
             message: string;
             severity: "error" | "info" | "warn";
-            instanceRef?: string | undefined;
             suggestedAction?: string | undefined;
+            instanceRef?: string | undefined;
             fieldPath?: string | undefined;
         }[];
         moduleInstanceRef: string;
@@ -80265,15 +80284,15 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
@@ -80296,8 +80315,8 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             code: string;
             message: string;
             severity: "error" | "info" | "warn";
-            instanceRef?: string | undefined;
             suggestedAction?: string | undefined;
+            instanceRef?: string | undefined;
             fieldPath?: string | undefined;
         }[];
         moduleInstanceRef: string;
@@ -80313,9 +80332,9 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }[];
     method: "unknown" | "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
     sources: string[];
@@ -80379,8 +80398,8 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             code: string;
             message: string;
             severity: "error" | "info" | "warn";
-            instanceRef?: string | undefined;
             suggestedAction?: string | undefined;
+            instanceRef?: string | undefined;
             fieldPath?: string | undefined;
         }[];
         moduleInstanceRef: string;
@@ -80396,8 +80415,8 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }[];
     method: "unknown" | "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
@@ -80712,15 +80731,15 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }, {
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
@@ -80729,8 +80748,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
             moduleInstanceRef: string;
@@ -80747,8 +80766,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
             moduleInstanceRef: string;
@@ -80822,15 +80841,15 @@ export const PcbaProjectionSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }, {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
@@ -80853,8 +80872,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
             moduleInstanceRef: string;
@@ -80870,9 +80889,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }[];
         method: "unknown" | "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
         sources: string[];
@@ -80936,8 +80955,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
             moduleInstanceRef: string;
@@ -80953,8 +80972,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }[];
         method: "unknown" | "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
@@ -81078,15 +81097,15 @@ export const PcbaProjectionSchema: z.ZodObject<{
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }, {
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }>, "many">;
     gaps: z.ZodArray<z.ZodObject<{
@@ -81100,15 +81119,15 @@ export const PcbaProjectionSchema: z.ZodObject<{
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }>, "many">;
     pending: z.ZodArray<z.ZodString, "many">;
@@ -81135,8 +81154,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
             moduleInstanceRef: string;
@@ -81152,9 +81171,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
+            suggestedAction: string;
             instanceRef: string;
             affectedChecks: string[];
-            suggestedAction: string;
         }[];
         method: "unknown" | "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
         sources: string[];
@@ -81221,17 +81240,17 @@ export const PcbaProjectionSchema: z.ZodObject<{
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }[];
     gaps: {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
+        suggestedAction: string;
         instanceRef: string;
         affectedChecks: string[];
-        suggestedAction: string;
     }[];
     stale: boolean;
     previewOnly: boolean;
@@ -81269,8 +81288,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 code: string;
                 message: string;
                 severity: "error" | "info" | "warn";
-                instanceRef?: string | undefined;
                 suggestedAction?: string | undefined;
+                instanceRef?: string | undefined;
                 fieldPath?: string | undefined;
             }[];
             moduleInstanceRef: string;
@@ -81286,8 +81305,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
             field: string;
-            instanceRef: string;
             suggestedAction: string;
+            instanceRef: string;
             affectedChecks?: string[] | undefined;
         }[];
         method: "unknown" | "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
@@ -81355,16 +81374,16 @@ export const PcbaProjectionSchema: z.ZodObject<{
         code: string;
         message: string;
         severity: "error" | "info" | "warn";
-        instanceRef?: string | undefined;
         suggestedAction?: string | undefined;
+        instanceRef?: string | undefined;
         fieldPath?: string | undefined;
     }[];
     gaps: {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
         field: string;
-        instanceRef: string;
         suggestedAction: string;
+        instanceRef: string;
         affectedChecks?: string[] | undefined;
     }[];
     stale: boolean;
@@ -82228,6 +82247,17 @@ const _ProductModelProfileSchema: z.ZodObject<{
     sizeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
     /** 有明确名称且只伸出一侧板边的接口，用于预览和让位检查，不作为标定证据。 */
     modelAccess: z.ZodOptional<z.ZodArray<z.ZodType<ProductAccessSurfaceRecord, z.ZodTypeDef, ProductAccessSurfaceRecordInput>, "many">>;
+    /** 模型内唯一 board/pcb 基板网格在模块坐标中的包围盒；用于无锚点居中与 Z 底面基准，忽略外伸接口。 */
+    boardBoundsMm: z.ZodOptional<z.ZodObject<{
+        minMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        maxMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    }, "strict", z.ZodTypeAny, {
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    }, {
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    }>>;
     meshBounds: z.ZodOptional<z.ZodArray<z.ZodObject<{
         minMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
         maxMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
@@ -82301,16 +82331,25 @@ const _ProductModelProfileSchema: z.ZodObject<{
         group: z.ZodString;
         label: z.ZodString;
         centerMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>;
+        centerZMm: z.ZodOptional<z.ZodNumber>;
     }, "strict", z.ZodTypeAny, {
         label: string;
         group: string;
         centerMm: [number, number];
+        centerZMm?: number | undefined;
     }, {
         label: string;
         group: string;
         centerMm: [number, number];
+        centerZMm?: number | undefined;
     }>, "many">>;
     padCheck: z.ZodOptional<z.ZodType<ProductModelPadCheck, z.ZodTypeDef, ProductModelPadCheck>>;
+    /** 仅记录同名核对和外接端点核对，不等价于穿板焊盘的位置结论。 */
+    padNameCheck: z.ZodOptional<z.ZodType<ProductModelPadCheck, z.ZodTypeDef, ProductModelPadCheck>>;
+    pinTipCheck: z.ZodOptional<z.ZodType<ProductModelPadCheck, z.ZodTypeDef, ProductModelPadCheck>>;
+    terminalCheck: z.ZodOptional<z.ZodType<ProductModelPadCheck, z.ZodTypeDef, ProductModelPadCheck>>;
+    surfaceCheck: z.ZodOptional<z.ZodType<ProductModelPadCheck, z.ZodTypeDef, ProductModelPadCheck>>;
+    terminalCenters: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>>;
 }, "strict", z.ZodTypeAny, {
     sha256: string;
     pins: Record<string, [number, number, number]>;
@@ -82345,12 +82384,22 @@ const _ProductModelProfileSchema: z.ZodObject<{
     }[] | undefined;
     modelToProductMm?: number[] | undefined;
     modelAccess?: ProductAccessSurfaceRecord[] | undefined;
+    boardBoundsMm?: {
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    } | undefined;
     padMarks?: {
         label: string;
         group: string;
         centerMm: [number, number];
+        centerZMm?: number | undefined;
     }[] | undefined;
     padCheck?: ProductModelPadCheck | undefined;
+    padNameCheck?: ProductModelPadCheck | undefined;
+    pinTipCheck?: ProductModelPadCheck | undefined;
+    terminalCheck?: ProductModelPadCheck | undefined;
+    surfaceCheck?: ProductModelPadCheck | undefined;
+    terminalCenters?: Record<string, [number, number, number]> | undefined;
 }, {
     sha256: string;
     originMm: [number, number, number];
@@ -82385,12 +82434,22 @@ const _ProductModelProfileSchema: z.ZodObject<{
     scaleToMm?: number | undefined;
     modelToProductMm?: number[] | undefined;
     modelAccess?: ProductAccessSurfaceRecordInput[] | undefined;
+    boardBoundsMm?: {
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    } | undefined;
     padMarks?: {
         label: string;
         group: string;
         centerMm: [number, number];
+        centerZMm?: number | undefined;
     }[] | undefined;
     padCheck?: ProductModelPadCheck | undefined;
+    padNameCheck?: ProductModelPadCheck | undefined;
+    pinTipCheck?: ProductModelPadCheck | undefined;
+    terminalCheck?: ProductModelPadCheck | undefined;
+    surfaceCheck?: ProductModelPadCheck | undefined;
+    terminalCenters?: Record<string, [number, number, number]> | undefined;
 }>;
 type ProductModelProfileShape = z.infer<typeof _ProductModelProfileSchema>;
 type ProductModelProfileInputShape = z.input<typeof _ProductModelProfileSchema>;
@@ -82405,12 +82464,25 @@ export const STANDARD_HEADER_BODY_MM = 2.5;
  * 排针安装：
  * - pre-soldered：模块出厂已焊朝下排针（元件库针朝向 vertical_down），塑料座垫在模块与载板之间；
  * - loose：模块是裸孔（bare_hole、2.54mm 成排），需另配公排针焊在模块与载板之间。
- * standOffMm 是模块板底面离载板面的高度；source=standard-header 表示按标准排针估算（元件库缺 mounting 资料）。
+ * standOffMm 是模块板底面离载板面的高度。标准值和模型推算均为名义预览，不签发实体安装通过。
  */
 const _ProductCarrierMountSchema: z.ZodObject<{
     header: z.ZodEnum<["pre-soldered", "loose"]>;
     standOffMm: z.ZodNumber;
-    source: z.ZodEnum<["mounting", "standard-header"]>;
+    source: z.ZodEnum<["mounting", "standard-header", "model-header", "model-clearance"]>;
+    /** 同一模型安装平面下方，孔外最深实体与穿孔短针末端的深度。 */
+    geometry: z.ZodOptional<z.ZodObject<{
+        bodyDepthMm: z.ZodNumber;
+        pinDepthMm: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        bodyDepthMm: number;
+        pinDepthMm: number;
+    }, {
+        bodyDepthMm: number;
+        pinDepthMm: number;
+    }>>;
+    /** 旧版按针尖避让生成的高度；只纠正派生预览，不改项目文件。 */
+    previousStandOffMm: z.ZodOptional<z.ZodNumber>;
     /** loose：需另配的排针（每条 1×N，按模块针组）；供物料清单展开。 */
     headerStrips: z.ZodDefault<z.ZodArray<z.ZodObject<{
         groupId: z.ZodString;
@@ -82426,7 +82498,7 @@ const _ProductCarrierMountSchema: z.ZodObject<{
         groupId: string;
     }>, "many">>;
 }, "strict", z.ZodTypeAny, {
-    source: "mounting" | "standard-header";
+    source: "mounting" | "standard-header" | "model-header" | "model-clearance";
     header: "loose" | "pre-soldered";
     standOffMm: number;
     headerStrips: {
@@ -82434,10 +82506,20 @@ const _ProductCarrierMountSchema: z.ZodObject<{
         pitchMm: number;
         groupId: string;
     }[];
+    geometry?: {
+        bodyDepthMm: number;
+        pinDepthMm: number;
+    } | undefined;
+    previousStandOffMm?: number | undefined;
 }, {
-    source: "mounting" | "standard-header";
+    source: "mounting" | "standard-header" | "model-header" | "model-clearance";
     header: "loose" | "pre-soldered";
     standOffMm: number;
+    geometry?: {
+        bodyDepthMm: number;
+        pinDepthMm: number;
+    } | undefined;
+    previousStandOffMm?: number | undefined;
     headerStrips?: {
         pins: number;
         pitchMm: number;
@@ -84113,15 +84195,15 @@ const _ProductMountingDiagnosticSchema: z.ZodObject<{
     code: string;
     message: string;
     fieldPath: string;
-    instanceRef?: string | undefined;
     suggestedAction?: string | undefined;
+    instanceRef?: string | undefined;
     mateId?: string | undefined;
 }, {
     code: string;
     message: string;
     fieldPath: string;
-    instanceRef?: string | undefined;
     suggestedAction?: string | undefined;
+    instanceRef?: string | undefined;
     mateId?: string | undefined;
 }>;
 type ProductMountingDiagnosticShape = z.infer<typeof _ProductMountingDiagnosticSchema>;
