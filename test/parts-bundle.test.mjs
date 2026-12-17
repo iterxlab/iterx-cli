@@ -286,6 +286,14 @@ test('writeCacheWithRowOffsets newline framing + scanJsonRowsOffsets fast path, 
       assert.equal(fromV8.prebuiltIndex._lazyV8, true);
       assert.equal(fromV8.prebuiltIndex.allDocsHaveRecord, true);
       assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.canWire), [true, false, null]);
+      assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.identityId), fromJson.prebuiltIndex.docs.map((d) => d.identityId));
+      assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.sharedKeywordId), fromJson.prebuiltIndex.docs.map((d) => d.sharedKeywordId));
+      assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.sharedDetailId), fromJson.prebuiltIndex.docs.map((d) => d.sharedDetailId));
+      assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.info.sharedKeyword ?? null), fromJson.prebuiltIndex.docs.map((d) => d.info.sharedKeyword ?? null));
+      assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.info.sharedDetail ?? null), fromJson.prebuiltIndex.docs.map((d) => d.info.sharedDetail ?? null));
+      assert.equal(fromV8.prebuiltIndex.sharedKeywordCount, fromJson.prebuiltIndex.sharedKeywordCount);
+      assert.equal(fromV8.prebuiltIndex.sharedDetailCount, fromJson.prebuiltIndex.sharedDetailCount);
+      assert.deepEqual([...fromV8.prebuiltIndex.powerDocIds], [...fromJson.prebuiltIndex.powerDocIds]);
       if (withNul) assert.equal(fromV8.prebuiltIndex.docs[0].name, 'Temp\0Sensor A');
 
       const sJson = createSearcher(fromJson);

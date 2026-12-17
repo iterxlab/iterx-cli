@@ -24,7 +24,8 @@ description: 完整硬件项目交付（“做一个X”：需求→选型→网
 - selection 为唯一身份源：`selection.instance_id` 与 `netlist.component.ref` 逐字一致，Catalog `id` 与非空 `sku_id` 逐字复制；`project_part` 条目 `qty=1`，netlist 不复制 `project_part`。外设逐字绑正式 Part Pin，主控侧声明功能由事务选脚并同步宏（不手写保留脚，受限脚在终答转述），无针脚成员不进网表，共地且电平转换进网表。方案确认后对用户说下一步是“编程”。
 
 ### 4. 固件
-- 固件目标以 `iterx.json` 的 `firmware.boardId` 为准；`src/main.ino` 保留七分区不删改序。驱动优先推荐清单现成库（见 `firmware-simulation.md`）；联网项目默认 WiFiManager 配网。编译随 `iterx verify` 一并完成。
+- 固件目标以 `iterx.json` 的 `firmware.boardId` 为准；`src/main.ino` 保留七分区不删改序（可配 `src/*.h/.hpp/.c/.cpp` 与 `data/**`）。驱动优先推荐清单现成库（见 `firmware-simulation.md`）；联网项目默认 WiFiManager 配网。编译随 `iterx verify` 一并完成。
+- **多代码子项目与免设计上位机**：需求含数据查看/曲线/调参/模式切换/远程或电脑手机控制、或板载屏键不足以承载交互时，同周期在 `iterx.json.codeProjects` 注册配套上位机，写 `code/<id>/panel.json`（默认声明式，85% 场景）或 `code/<id>/index.html`（定制画面/ESP32 板载网页）与 `design/protocol.json`，不把软件设计抛给用户，也不多问要不要界面；纯独立硬件保持单一主控固件。
 
 ### 5. 仿真验收
 - 从需求推断言：确定值 `equals`，变化 `differsFromControl`，方向与强度分开，每条标 `covers`。器件缺仿真模型时照常保留、列无法验证；供电无效按真实模块补齐。失败先区分固件缺陷与表达限制：前者修固件重验至通过，后者列无法验证（诊断读 `firmware-simulation.md`）。仿真不阻断成板。
@@ -40,6 +41,6 @@ description: 完整硬件项目交付（“做一个X”：需求→选型→网
 
 ## 事务、验收与交付强阻断层
 
-- **事务与验收**：一次性交付用 `iterx project write` 原子提交五文件；小改 `iterx project patch`，删除 `iterx project delete`；不手写事务派生字段，不手改派生仿真文件或制造交接产物。Warn 表已执行，勿抄到 `/tmp` 重建。写完直调 `iterx verify`（需求到仿真只验 `simulation`，成板后验 `board`），恢复看 `owner`/`missing_facts`/`fingerprint`。
+- **事务与验收**：一次性交付用 `iterx project write` 原子提交项目文件（含按需生成的 `code/**` 与 `design/protocol.json`）；小改 `iterx project patch`，删除 `iterx project delete`；不手写事务派生字段，不手改派生仿真文件或制造交接产物。Warn 表已执行，勿抄到 `/tmp` 重建。写完直调 `iterx verify`（需求到仿真只验 `simulation`，成板后验 `board`），恢复看 `owner`/`missing_facts`/`fingerprint`。
 
 - **S0–S6 与交付双轨**：交付/发布过 S0–S6 原始图核验与 `community-preview.json`。最终下单/采购/导出 ZIP 前运行 `iterx deliver check --json` 核对 7 项双轨清单（`human` 与 `ai` 独立），任一硬失败或未确认均阻断交付。AI 禁改 `design/delivery-checklist.json` 或伪造 `iterx deliver confirm`；硬失败先修设计，人工确认归用户，AI 查证后经 `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）提交带证据与指纹的判定。

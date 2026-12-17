@@ -299,7 +299,7 @@ const COMPACT_MODEL_KEYS = [
 ];
 const SELECTION_INDEX_FIELDS = [
   'part_id', 'category', 'subcategory', 'subcategory_name', 'name',
-  'subcategory_name_en', 'aliases', 'chip', 'search_text', 'star_specs',
+  'subcategory_name_en', 'aliases', 'chip', 'buses', 'search_text', 'star_specs',
   'input_v', 'logic_v', 'sku_count', 'can_wire', 'can_flash',
   'can_simulate', 'has_3d', 'can_board', 'usage_users', 'board_src',
 ];
@@ -518,14 +518,23 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   const n = s.n;
   const piCount = s.piCount;
   const recCount = s.recCount;
+  const skCount = s.sharedKeywordCount;
+  const sdCount = s.sharedDetailCount;
   if (!Number.isInteger(n) || n < 0 || !Number.isInteger(piCount) || piCount < 0 || !Number.isInteger(recCount) || recCount < 0) return null;
+  if (!Number.isInteger(skCount) || skCount < 0 || !Number.isInteger(sdCount) || sdCount < 0) return null;
   if (!(s.flags instanceof Uint8Array) || !(s.qualities instanceof Float64Array) || !Array.isArray(s.kindList) || !(s.kindIds instanceof Uint16Array) || !Array.isArray(s.facetList) || !(s.facetIds instanceof Uint32Array)) return null;
+  if (!(s.identityIds instanceof Int32Array) || s.identityIds.length !== n || !(s.sharedKeywordIds instanceof Int32Array) || s.sharedKeywordIds.length !== n || !(s.sharedDetailIds instanceof Int32Array) || s.sharedDetailIds.length !== n) return null;
+  if (!(s.powerDocIds instanceof Int32Array)) return null;
   if (!(s.rawOffs instanceof Uint32Array) || !(s.partIndexOffs instanceof Uint32Array) || !(s.recOffs instanceof Uint32Array)) return null;
-  const totalStrs = n * 8 + piCount + recCount;
+  const totalStrs = n * 8 + piCount + recCount + skCount + sdCount;
   const strs = s.strBlob ? (totalStrs === 0 ? [] : s.strBlob.toString('utf8').split('\0')) : s.strArr;
   if (!Array.isArray(strs) || strs.length !== totalStrs) return null;
 
-  const { flags, qualities, kindList, kindIds, facetList, facetIds } = s;
+  const { flags, qualities, kindList, kindIds, facetList, facetIds, identityIds, sharedKeywordIds, sharedDetailIds } = s;
+  const piBase = n * 8;
+  const recBase = piBase + piCount;
+  const skBase = recBase + recCount;
+  const sdBase = skBase + skCount;
   const docs = new Array(n);
   const o1 = n;
   const o2 = n * 2;
@@ -537,26 +546,32 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   for (let i = 0; i < n; i++) {
     const id = strs[i];
     const f = flags[i];
-    const iname = strs[o3 + i];
-    const ikw = strs[o4 + i];
-    const idet = strs[o5 + i];
+    const skId = sharedKeywordIds[i];
+    const sdId = sharedDetailIds[i];
+    const sk = skId >= 0 && skId < skCount ? strs[skBase + skId] : '';
+    const sd = sdId >= 0 && sdId < sdCount ? strs[sdBase + sdId] : '';
+    const info = {
+      name: strs[o3 + i],
+      keyword: strs[o4 + i],
+      detail: strs[o5 + i],
+      primary: strs[o6 + i],
+      displayName: strs[o7 + i],
+      facets: facetList[facetIds[i]],
+    };
+    if (sk) info.sharedKeyword = sk;
+    if (sd) info.sharedDetail = sd;
     docs[i] = {
       identity: id,
+      identityId: identityIds[i],
+      sharedKeywordId: skId,
+      sharedDetailId: sdId,
       slug: strs[o1 + i] || id,
       kind: kindList[kindIds[i]],
       canWire: CAN_WIRE_DEC[f & 3],
       verified: (f & 4) !== 0,
       quality: qualities[i],
       name: strs[o2 + i],
-      info: {
-        name: iname,
-        keyword: ikw,
-        detail: idet,
-        primary: strs[o6 + i],
-        all: `${iname} ${ikw} ${idet}`,
-        displayName: strs[o7 + i],
-        facets: facetList[facetIds[i]],
-      },
+      info,
       _i: i,
     };
   }
@@ -566,16 +581,8 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
       docs[pair[0]]._rk = pair[1];
     }
   }
-  if (Array.isArray(s.customAllEntries)) {
-    for (let i = 0; i < s.customAllEntries.length; i++) {
-      const pair = s.customAllEntries[i];
-      docs[pair[0]].info.all = pair[1];
-    }
-  }
 
   const tailBase = 8 + lightLen;
-  const piBase = n * 8;
-  const recBase = piBase + piCount;
   let partIdxPos = null;
   const getPartIdxPos = () => {
     if (!partIdxPos) {
@@ -647,6 +654,9 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
     subcategoryTerms: s.subcategoryTerms,
     segmentTerms: s.segmentTerms,
     identityCount: s.identityCount,
+    sharedKeywordCount: skCount,
+    sharedDetailCount: sdCount,
+    powerDocIds: s.powerDocIds,
     openSession,
     closeSession,
     resolveRaw(doc) {
@@ -690,6 +700,9 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const n = docs.length;
     const piCount = index.partIndex.size;
     const recCount = records.length;
+    const skCount = index.sharedKeywordCount ?? 0;
+    const sdCount = index.sharedDetailCount ?? 0;
+    const powerDocIds = index.powerDocIds instanceof Int32Array ? index.powerDocIds : new Int32Array(0);
     const chunks = [];
     let tailOff = 0;
     const appendChunk = (val) => {
@@ -703,6 +716,9 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const rawOffs = new Uint32Array(n * 2);
     const flags = new Uint8Array(n);
     const qualities = new Float64Array(n);
+    const identityIds = new Int32Array(n);
+    const sharedKeywordIds = new Int32Array(n);
+    const sharedDetailIds = new Int32Array(n);
     const kindList = [];
     const kindMap = new Map();
     const kindIds = new Uint16Array(n);
@@ -710,8 +726,7 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const facetMap = new Map();
     const facetIds = new Uint32Array(n);
     const rkEntries = [];
-    const customAllEntries = [];
-    const strCols = new Array(n * 8 + piCount + recCount);
+    const strCols = new Array(n * 8 + piCount + recCount + skCount + sdCount);
     const o1 = n;
     const o2 = n * 2;
     const o3 = n * 3;
@@ -719,6 +734,10 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const o5 = n * 5;
     const o6 = n * 6;
     const o7 = n * 7;
+    const piBase = n * 8;
+    const recBase = piBase + piCount;
+    const skBase = recBase + recCount;
+    const sdBase = skBase + skCount;
     let hasNul = false;
     const putStr = (idx, val) => {
       const s = typeof val === 'string' ? val : '';
@@ -735,6 +754,11 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       const cwBits = d.canWire === true ? 2 : (d.canWire === false ? 1 : 0);
       flags[i] = cwBits | (d.verified ? 4 : 0);
       qualities[i] = d.quality;
+      identityIds[i] = d.identityId ?? 0;
+      const skId = d.sharedKeywordId ?? -1;
+      const sdId = d.sharedDetailId ?? -1;
+      sharedKeywordIds[i] = skId;
+      sharedDetailIds[i] = sdId;
 
       const k = d.kind;
       let kid = kindMap.get(k);
@@ -765,12 +789,23 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       putStr(o6 + i, info.primary);
       putStr(o7 + i, info.displayName);
 
+      if (skId >= 0 && skId < skCount && strCols[skBase + skId] === undefined) {
+        putStr(skBase + skId, info.sharedKeyword);
+      }
+      if (sdId >= 0 && sdId < sdCount && strCols[sdBase + sdId] === undefined) {
+        putStr(sdBase + sdId, info.sharedDetail);
+      }
+
       const rawKey = d.raw.part_id || d.raw.slug;
       if (rawKey !== d.identity) rkEntries.push([i, rawKey]);
-      if (info.all !== `${info.name} ${info.keyword} ${info.detail}`) customAllEntries.push([i, info.all]);
+    }
+    for (let i = 0; i < skCount; i++) {
+      if (strCols[skBase + i] === undefined) strCols[skBase + i] = '';
+    }
+    for (let i = 0; i < sdCount; i++) {
+      if (strCols[sdBase + i] === undefined) strCols[sdBase + i] = '';
     }
 
-    const piBase = n * 8;
     const partIndexOffs = new Uint32Array(piCount * 2);
     let pi = 0;
     for (const [k, v] of index.partIndex) {
@@ -781,7 +816,6 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       pi++;
     }
 
-    const recBase = piBase + piCount;
     const recOffs = new Uint32Array(recCount * 2);
     const recKeySet = new Set();
     const fqbnByIdentity = new Map();
@@ -825,15 +859,20 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       strArr: hasNul ? strCols : null,
       flags,
       qualities,
+      identityIds,
+      sharedKeywordIds,
+      sharedDetailIds,
       kindList,
       kindIds,
       facetList,
       facetIds,
       rkEntries: rkEntries.length ? rkEntries : null,
-      customAllEntries: customAllEntries.length ? customAllEntries : null,
       subcategoryTerms: index.subcategoryTerms,
       segmentTerms: index.segmentTerms,
       identityCount: index.identityCount,
+      sharedKeywordCount: skCount,
+      sharedDetailCount: sdCount,
+      powerDocIds,
       rawOffs,
       partIndexOffs,
       recOffs,
