@@ -194,6 +194,31 @@
           "uploadBaudRate": 1200
         }
       }
+    },
+    "stm32f103-bluepill-c8": {
+      "aliases": [
+        "stm32",
+        "stm32f103",
+        "bluepill",
+        "bluepill-f103c8",
+        "STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8"
+      ],
+      "displayName": "STM32F103C8/CB Blue Pill",
+      "mcuPartId": "stm32f103c8t6-blue-pill-35gpio",
+      "mcuModel": "STM32F103C8T6 Blue Pill",
+      "firmware": {
+        "schemaVersion": 1,
+        "boardId": "stm32f103-bluepill-c8",
+        "framework": "arduino",
+        "backend": "arduino-cli",
+        "fqbn": "STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8",
+        "dependencies": [],
+        "transport": {
+          "kind": "serial",
+          "protocol": "stm32-serial",
+          "uploadBaudRate": 115200
+        }
+      }
     }
   }
 }

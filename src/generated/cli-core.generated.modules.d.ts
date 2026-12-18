@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 78003422b14fdccf50710da72d8a4c1ad6245338b99954cb3b218da306217f4d.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 afe140db2071458c37eb7a6cfad37b2c409bdd2352b798acaf2f52ee637192f9.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -5374,9 +5374,10 @@ export {};
 
 declare module 'cli-core:shared/firmware/catalog-board-match' {
 /**
- * [INPUT]: 依赖固件注册表 firmwareBoards 的 catalogMatch 与目录记录的 part_id/slug/display_name/meta_ext.firmware_board。
- * [OUTPUT]: 对外提供目录 Part 与固件板型的唯一匹配规则：自动匹配、显式匹配与候选清单（含编译默认板），以及同一实体板判定 sameFirmwareBoard。
+ * [INPUT]: 依赖固件注册表 firmwareBoards 的 catalogMatch 与目录记录的 part_id/slug/display_name/meta_ext.firmware_board/chip/kind。
+ * [OUTPUT]: 对外提供目录 Part 与固件板型的唯一匹配规则：自动匹配（含正牌 STM32F103 按芯片子系自动分档，严格排除国产仿制）、显式匹配与候选清单（含编译默认板），以及同一实体板判定 sameFirmwareBoard。
  * [POS]: firmware 的目录身份边界；主进程选型提交与 renderer 选型检索共用同一规则，不在调用方各写一份。
+ * [UPDATE 2026-12-18]: 补全正牌 STM32F103 全系芯片匹配（C6/C8/CB/RB/RC/VE/ZE），即使历史 V5 目录仍标 programming.board.status=unsupported 也能精确解析对应板型，同时拒绝 CH32/CKS32/GD32/APM32 等仿制芯片。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { firmwareBoards } from 'cli-core:shared/firmware/registry';
@@ -5387,8 +5388,19 @@ export type CatalogBoardIdentity = {
     displayName: string;
     /** 软件元件库 v5 programming.board 投影的板型（meta_ext.firmware_board，status=supported 时）。 */
     catalogBoardId: string;
+    /** 目录登记的芯片型号（part_model.chip / meta_ext.catalog_v5.index.chip / meta_ext.firmware_board.mcu）。 */
+    chip?: string;
+    /** 目录记录的元件类别（MCU / SENSOR / ADAPTER 等）；缺省时按未声明处理。 */
+    kind?: string;
 };
 export function catalogDeclaredFirmwareBoardId(metaExt: unknown): string;
+/**
+ * 正牌 STM32F103 按芯片子系自动分档（C6 / C8·CB / RB·RC / VE / ZE）：
+ * - 历史 V5 元件库写入时注册表尚无 STM32 条目，因此正牌 STM32F103 的 programming.board 仍标 unsupported；
+ * - 仅接受主控（kind 为 MCU 或未声明）且芯片明确为 STM32F103*（或无 chip 字段但 partId/slug 明确含 stm32f103）的记录；
+ * - 严格拒绝国产仿制/未确认芯片（CH32/CKS32/GD32/APM32/凤凰等）。
+ */
+export function inferredStm32F103BoardId(part: CatalogBoardIdentity): string | null;
 /** 从目录原始记录取匹配所需的身份；缺 part_id 或 slug 的记录不参与板型匹配。 */
 export function catalogBoardIdentity(raw: unknown): CatalogBoardIdentity | null;
 /**
@@ -5526,7 +5538,7 @@ export const FirmwareChipProfileSchema: z.ZodObject<{
         }[];
     }>;
     boards: z.ZodArray<z.ZodEffects<z.ZodObject<{
-        id: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>;
+        id: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>;
         label: z.ZodString;
         fqbn: z.ZodString;
         backend: z.ZodEnum<["arduino-cli", "platformio"]>;
@@ -5560,7 +5572,7 @@ export const FirmwareChipProfileSchema: z.ZodObject<{
             displayName: string;
         }>;
     }, "strict", z.ZodTypeAny, {
-        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
         label: string;
         backend: "platformio" | "arduino-cli";
         fqbn: string;
@@ -5576,7 +5588,7 @@ export const FirmwareChipProfileSchema: z.ZodObject<{
             environment: string;
         } | undefined;
     }, {
-        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
         label: string;
         backend: "platformio" | "arduino-cli";
         fqbn: string;
@@ -5592,7 +5604,7 @@ export const FirmwareChipProfileSchema: z.ZodObject<{
             environment: string;
         } | undefined;
     }>, {
-        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
         label: string;
         backend: "platformio" | "arduino-cli";
         fqbn: string;
@@ -5608,7 +5620,7 @@ export const FirmwareChipProfileSchema: z.ZodObject<{
             environment: string;
         } | undefined;
     }, {
-        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
         label: string;
         backend: "platformio" | "arduino-cli";
         fqbn: string;
@@ -5731,7 +5743,7 @@ export const FirmwareChipProfileSchema: z.ZodObject<{
     family: "espressif";
     schemaVersion: 1;
     boards: {
-        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
         label: string;
         backend: "platformio" | "arduino-cli";
         fqbn: string;
@@ -5801,7 +5813,7 @@ export const FirmwareChipProfileSchema: z.ZodObject<{
     family: "espressif";
     schemaVersion: 1;
     boards: {
-        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+        id: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
         label: string;
         backend: "platformio" | "arduino-cli";
         fqbn: string;
@@ -6049,9 +6061,9 @@ export const FIRMWARE_COMPANION_SOURCE_EXTENSIONS: readonly [".h", ".hpp", ".c",
 export function isValidFirmwareCompanionRelativePath(relativePath: string): boolean;
 /** 项目根相对路径是否为可写的 `src/*.h/*.hpp/*.c/*.cpp`（含合法子目录）伴随固件源码。 */
 export function isWritableFirmwareCompanionPath(projectRelativePath: string): boolean;
-export const FirmwareBoardIdSchema: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>;
+export const FirmwareBoardIdSchema: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>;
 export type FirmwareBoardId = z.infer<typeof FirmwareBoardIdSchema>;
-export const FirmwareCapabilityIdSchema: z.ZodEnum<["arduino-cli.compile-upload", "platformio.compile-upload", "arduino-esp32.compile-upload", "arduino-rp2040.compile-upload"]>;
+export const FirmwareCapabilityIdSchema: z.ZodEnum<["arduino-cli.compile-upload", "platformio.compile-upload", "arduino-esp32.compile-upload", "arduino-rp2040.compile-upload", "arduino-stm32.compile-upload"]>;
 export type FirmwareCapabilityId = z.infer<typeof FirmwareCapabilityIdSchema>;
 export const FirmwareTargetModeSchema: z.ZodEnum<["compile-and-flash", "compile-only"]>;
 export type FirmwareTargetMode = z.infer<typeof FirmwareTargetModeSchema>;
@@ -7961,7 +7973,7 @@ export const FirmwareDependencyLockBaseSchema: z.ZodObject<{
 }>;
 export const FirmwareSpecBaseSchema: z.ZodObject<{
     schemaVersion: z.ZodLiteral<1>;
-    boardId: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>;
+    boardId: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>;
     framework: z.ZodLiteral<"arduino">;
     backend: z.ZodEnum<["arduino-cli", "platformio"]>;
     fqbn: z.ZodOptional<z.ZodString>;
@@ -8031,7 +8043,7 @@ export const FirmwareSpecBaseSchema: z.ZodObject<{
     };
     backend: "platformio" | "arduino-cli";
     framework: "arduino";
-    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
     platformio?: {
         board: string;
         platform: string;
@@ -8056,7 +8068,7 @@ export const FirmwareSpecBaseSchema: z.ZodObject<{
     };
     backend: "platformio" | "arduino-cli";
     framework: "arduino";
-    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
     platformio?: {
         board: string;
         platform: string;
@@ -8323,13 +8335,13 @@ declare module 'cli-core:shared/firmware/generated' {
  * [POS]: shared/src/firmware 的生成投影，禁止手工编辑；registry.json 是唯一手写源。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-export const FIRMWARE_BOARD_IDS: readonly ["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"];
-export const FIRMWARE_CAPABILITY_IDS: readonly ["arduino-cli.compile-upload", "platformio.compile-upload", "arduino-esp32.compile-upload", "arduino-rp2040.compile-upload"];
+export const FIRMWARE_BOARD_IDS: readonly ["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"];
+export const FIRMWARE_CAPABILITY_IDS: readonly ["arduino-cli.compile-upload", "platformio.compile-upload", "arduino-esp32.compile-upload", "arduino-rp2040.compile-upload", "arduino-stm32.compile-upload"];
 export const FIRMWARE_DATA_STORAGE_PROFILE_IDS: readonly ["esp32-arduino-flash-fs", "esp8266-arduino-flash-fs"];
 export const FIRMWARE_BUILTIN_DEPENDENCY_IDS: readonly ["arduino-core", "arduino-wire", "arduino-spi", "arduino-eeprom", "arduino-software-serial", "arduino-hid", "avr-libc", "esp32-arduino-ota", "esp32-async-udp", "esp32-ble", "esp32-bluetooth-serial", "esp32-camera", "esp32-dns-server", "esp32-mdns", "esp32-ethernet", "esp32-ffat", "esp32-fs", "esp32-http-client", "esp32-http-update", "esp32-http-update-server", "esp32-i2s", "esp32-rmt", "esp32-insights", "esp32-littlefs", "esp32-netbios", "esp32-preferences", "esp32-rainmaker", "esp32-sd", "esp32-sd-mmc", "esp32-spiffs", "esp32-simple-ble", "esp32-ticker", "esp32-update", "esp32-web-server", "esp32-wifi", "esp32-wifi-client-secure", "esp32-wifi-prov", "esp8266-software-serial", "esp8266-dns-server", "esp8266-http-client", "esp8266-http-update", "esp8266-http-update-server", "esp8266-web-server", "esp8266-wifi", "esp8266-mdns", "esp8266-i2s", "esp8266-littlefs", "esp8266-spiffs", "esp8266-sd", "esp8266-sdfs", "esp8266-servo", "esp8266-spi-slave", "esp8266-ticker"];
 export const FIRMWARE_LIBRARY_IDS: readonly ["fastled", "accelstepper", "acs712", "adafruit-adxl345", "adafruit-ahtx0", "adafruit-bme280-library", "adafruit-bme680-library", "adafruit-bmp280-library", "adafruit-bmp3xx-library", "adafruit-bno055", "adafruit-bno08x", "adafruit-busio", "adafruit-gc9a01a", "adafruit-gfx", "adafruit-ili9341", "adafruit-ina219", "adafruit-ina3221-library", "adafruit-led-backpack-library", "adafruit-lis3dh", "adafruit-lsm6ds", "adafruit-mpr121", "adafruit-mpu6050", "adafruit-neopixel", "adafruit-pwm-servo-driver-library", "adafruit-sh110x", "adafruit-sht31-library", "adafruit-sht4x-library", "adafruit-ssd1306", "adafruit-st7735-st7789", "adafruit-tsl2591-library", "adafruit-unified-sensor", "adafruit-veml7700-library", "arduinojson", "bh1750", "bounce2", "dallastemperature", "dfrobotdfplayermini", "dht-sensor-library", "esp32-audioi2s-master", "esp32encoder", "esp32servo", "gxepd2", "hd44780", "hx711-adc", "hx711-arduino-library", "i2c-eeprom", "icm42670p", "icm42688", "ina226", "keypad", "ld2410", "ledcontrol", "liquidcrystal", "lora", "md-max72xx", "md-parola", "mh-z19", "mpu6050-light", "mqunifiedsensor", "myld2410", "onebutton", "onewire", "pms-library", "pubsubclient", "pulsesensor-playground", "pzem004tv30", "qmc5883lcompass", "radiolib", "rc-switch", "rf24", "rotaryencoder", "rtclib", "s8-uart", "sd", "sdfat", "sensirion-core", "sensirion-gas-index-algorithm", "sensirion-i2c-scd4x", "sensirion-i2c-sen5x", "sensirion-i2c-sgp41", "sensirion-i2c-sht4x", "sensirion-i2c-sps30", "sensorlib", "servo", "sparkfun-bmi270-arduino-library", "sparkfun-bmp581-arduino-library", "sparkfun-indoor-air-quality-sensor-ens160", "sparkfun-lsm6ds3-breakout", "sparkfun-max1704x-fuel-gauge-arduino-library", "sparkfun-max3010x-pulse-and-proximity-sensor-library", "sparkfun-qwiic-scale-nau7802-arduino-library", "sparkfun-scd30-arduino-library", "sparkfun-u-blox-gnss-v3", "spimemory", "stepper", "tinygpsplus", "tm1637", "tm1637tinydisplay", "tmcstepper", "u8g2", "vl53l0x", "vl53l1x", "wifiesp", "wifimanager"];
-export const FIRMWARE_RESOURCE_IDS: readonly ["arduino-cli", "arduino-avr-core", "arduino-esp32-core", "arduino-esp8266-core", "arduino-rp2040-core", "avr-gcc", "arduino-ctags", "avrdude", "platformio-runtime", "platformio-espressif32", "platformio-espressif8266", "firmware-libraries"];
-export const FIRMWARE_REGISTRY_SHA256: "12f0cf847419838640d9e33c348defd902c8a9f77a17030d811fd59fbd0ec26d";
+export const FIRMWARE_RESOURCE_IDS: readonly ["arduino-cli", "arduino-avr-core", "arduino-esp32-core", "arduino-esp8266-core", "arduino-rp2040-core", "arduino-stm32-core", "avr-gcc", "arduino-ctags", "avrdude", "platformio-runtime", "platformio-espressif32", "platformio-espressif8266", "firmware-libraries"];
+export const FIRMWARE_REGISTRY_SHA256: "9ebe3d143897c1561183d630b172c645cc10a4914963405c1baa589bc56ff114";
 }
 
 declare module 'cli-core:shared/firmware/index' {
@@ -9798,7 +9810,7 @@ export const firmwareBoards: Readonly<Record<string, {
  */
 export const firmwareIterbOnDemandCapabilityIds: ReadonlySet<string>;
 export const firmwareIterbOnDemandBoardIds: ReadonlySet<string>;
-export const firmwareRegistryDigest: "12f0cf847419838640d9e33c348defd902c8a9f77a17030d811fd59fbd0ec26d";
+export const firmwareRegistryDigest: "9ebe3d143897c1561183d630b172c645cc10a4914963405c1baa589bc56ff114";
 /**
  * 一次构建实际编进固件的库（iterb build 结果的 libraries：库发现选中、参与编译链接的平台库与外部库）里，
  * 有没有这块板的 radio 协议栈 builtin（registry builtin.radio，按 identities 认库名）。
@@ -9871,7 +9883,7 @@ export const FirmwareDependencyLockSchema: z.ZodEffects<z.ZodObject<{
 }>;
 export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     schemaVersion: z.ZodLiteral<1>;
-    boardId: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>;
+    boardId: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>;
     framework: z.ZodLiteral<"arduino">;
     backend: z.ZodEnum<["arduino-cli", "platformio"]>;
     fqbn: z.ZodOptional<z.ZodString>;
@@ -9956,7 +9968,7 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     };
     backend: "platformio" | "arduino-cli";
     framework: "arduino";
-    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
     platformio?: {
         board: string;
         platform: string;
@@ -9981,7 +9993,7 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     };
     backend: "platformio" | "arduino-cli";
     framework: "arduino";
-    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
     platformio?: {
         board: string;
         platform: string;
@@ -10006,7 +10018,7 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     };
     backend: "platformio" | "arduino-cli";
     framework: "arduino";
-    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
     platformio?: {
         board: string;
         platform: string;
@@ -10031,7 +10043,7 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     };
     backend: "platformio" | "arduino-cli";
     framework: "arduino";
-    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+    boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
     platformio?: {
         board: string;
         platform: string;
@@ -10184,7 +10196,7 @@ export const FirmwareJobErrorSchema: z.ZodEffects<z.ZodObject<{
     kind: z.ZodEnum<["TARGET_REQUIRED", "FLASH_TARGET_REQUIRED", "DEPENDENCY_UNDECLARED", "DATA_STORAGE_UNDECLARED", "DATA_STORAGE_UNSUPPORTED", "DATA_SOURCE_INVALID", "DATA_PARTITION_INVALID", "DATA_IMAGE_TOO_LARGE", "PROJECT_MANIFEST_INVALID", "RUNTIME_MISSING", "RUNTIME_DOWNLOAD_FAILED", "RUNTIME_ASSET_UNPUBLISHED", "RUNTIME_UNHEALTHY", "RUNTIME_COMPONENT_MISSING", "RUNTIME_STORAGE_INSUFFICIENT", "RUNTIME_STORAGE_UNAVAILABLE", "RUNTIME_STORAGE_PERMISSION_DENIED", "RUNTIME_STORAGE_WRITE_FAILED", "RUNTIME_STORAGE_BUSY", "PORT_SELECTION_REQUIRED", "PORT_IDENTITY_AMBIGUOUS", "PORT_NOT_FOUND", "PORT_BUSY", "DRIVER_OR_DEVICE_MISSING", "PROCESS_SPAWN", "PROCESS_EXIT", "TIMEOUT", "SOURCE_SAVE_FAILED", "PROJECT_BUSY"]>;
     recoverable: z.ZodBoolean;
     toolId: z.ZodOptional<z.ZodString>;
-    boardId: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
+    boardId: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>>;
     transport: z.ZodOptional<z.ZodEnum<["serial", "swd", "dfu", "uf2", "ota"]>>;
     failedPhase: z.ZodOptional<z.ZodEnum<["compile", "data-image", "upload"]>>;
     exitCode: z.ZodOptional<z.ZodNumber>;
@@ -10205,7 +10217,7 @@ export const FirmwareJobErrorSchema: z.ZodEffects<z.ZodObject<{
     kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
     recoverable: boolean;
     transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     toolId?: string | undefined;
     failedPhase?: "compile" | "data-image" | "upload" | undefined;
     exitCode?: number | undefined;
@@ -10225,7 +10237,7 @@ export const FirmwareJobErrorSchema: z.ZodEffects<z.ZodObject<{
     kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
     recoverable: boolean;
     transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     toolId?: string | undefined;
     failedPhase?: "compile" | "data-image" | "upload" | undefined;
     exitCode?: number | undefined;
@@ -10245,7 +10257,7 @@ export const FirmwareJobErrorSchema: z.ZodEffects<z.ZodObject<{
     kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
     recoverable: boolean;
     transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     toolId?: string | undefined;
     failedPhase?: "compile" | "data-image" | "upload" | undefined;
     exitCode?: number | undefined;
@@ -10265,7 +10277,7 @@ export const FirmwareJobErrorSchema: z.ZodEffects<z.ZodObject<{
     kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
     recoverable: boolean;
     transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     toolId?: string | undefined;
     failedPhase?: "compile" | "data-image" | "upload" | undefined;
     exitCode?: number | undefined;
@@ -10310,7 +10322,7 @@ export function firmwareIpcEnvelopeSchema<TSchema extends z.ZodTypeAny>(dataSche
         kind: z.ZodEnum<["TARGET_REQUIRED", "FLASH_TARGET_REQUIRED", "DEPENDENCY_UNDECLARED", "DATA_STORAGE_UNDECLARED", "DATA_STORAGE_UNSUPPORTED", "DATA_SOURCE_INVALID", "DATA_PARTITION_INVALID", "DATA_IMAGE_TOO_LARGE", "PROJECT_MANIFEST_INVALID", "RUNTIME_MISSING", "RUNTIME_DOWNLOAD_FAILED", "RUNTIME_ASSET_UNPUBLISHED", "RUNTIME_UNHEALTHY", "RUNTIME_COMPONENT_MISSING", "RUNTIME_STORAGE_INSUFFICIENT", "RUNTIME_STORAGE_UNAVAILABLE", "RUNTIME_STORAGE_PERMISSION_DENIED", "RUNTIME_STORAGE_WRITE_FAILED", "RUNTIME_STORAGE_BUSY", "PORT_SELECTION_REQUIRED", "PORT_IDENTITY_AMBIGUOUS", "PORT_NOT_FOUND", "PORT_BUSY", "DRIVER_OR_DEVICE_MISSING", "PROCESS_SPAWN", "PROCESS_EXIT", "TIMEOUT", "SOURCE_SAVE_FAILED", "PROJECT_BUSY"]>;
         recoverable: z.ZodBoolean;
         toolId: z.ZodOptional<z.ZodString>;
-        boardId: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
+        boardId: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>>;
         transport: z.ZodOptional<z.ZodEnum<["serial", "swd", "dfu", "uf2", "ota"]>>;
         failedPhase: z.ZodOptional<z.ZodEnum<["compile", "data-image", "upload"]>>;
         exitCode: z.ZodOptional<z.ZodNumber>;
@@ -10331,7 +10343,7 @@ export function firmwareIpcEnvelopeSchema<TSchema extends z.ZodTypeAny>(dataSche
         kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
         recoverable: boolean;
         transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
         toolId?: string | undefined;
         failedPhase?: "compile" | "data-image" | "upload" | undefined;
         exitCode?: number | undefined;
@@ -10351,7 +10363,7 @@ export function firmwareIpcEnvelopeSchema<TSchema extends z.ZodTypeAny>(dataSche
         kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
         recoverable: boolean;
         transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
         toolId?: string | undefined;
         failedPhase?: "compile" | "data-image" | "upload" | undefined;
         exitCode?: number | undefined;
@@ -10371,7 +10383,7 @@ export function firmwareIpcEnvelopeSchema<TSchema extends z.ZodTypeAny>(dataSche
         kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
         recoverable: boolean;
         transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
         toolId?: string | undefined;
         failedPhase?: "compile" | "data-image" | "upload" | undefined;
         exitCode?: number | undefined;
@@ -10391,7 +10403,7 @@ export function firmwareIpcEnvelopeSchema<TSchema extends z.ZodTypeAny>(dataSche
         kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
         recoverable: boolean;
         transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
         toolId?: string | undefined;
         failedPhase?: "compile" | "data-image" | "upload" | undefined;
         exitCode?: number | undefined;
@@ -10414,7 +10426,7 @@ export function firmwareIpcEnvelopeSchema<TSchema extends z.ZodTypeAny>(dataSche
         kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
         recoverable: boolean;
         transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
         toolId?: string | undefined;
         failedPhase?: "compile" | "data-image" | "upload" | undefined;
         exitCode?: number | undefined;
@@ -10437,7 +10449,7 @@ export function firmwareIpcEnvelopeSchema<TSchema extends z.ZodTypeAny>(dataSche
         kind: "TARGET_REQUIRED" | "FLASH_TARGET_REQUIRED" | "DEPENDENCY_UNDECLARED" | "DATA_STORAGE_UNDECLARED" | "DATA_STORAGE_UNSUPPORTED" | "DATA_SOURCE_INVALID" | "DATA_PARTITION_INVALID" | "DATA_IMAGE_TOO_LARGE" | "PROJECT_MANIFEST_INVALID" | "RUNTIME_MISSING" | "RUNTIME_DOWNLOAD_FAILED" | "RUNTIME_ASSET_UNPUBLISHED" | "RUNTIME_UNHEALTHY" | "RUNTIME_COMPONENT_MISSING" | "RUNTIME_STORAGE_INSUFFICIENT" | "RUNTIME_STORAGE_UNAVAILABLE" | "RUNTIME_STORAGE_PERMISSION_DENIED" | "RUNTIME_STORAGE_WRITE_FAILED" | "RUNTIME_STORAGE_BUSY" | "PORT_SELECTION_REQUIRED" | "PORT_IDENTITY_AMBIGUOUS" | "PORT_NOT_FOUND" | "PORT_BUSY" | "DRIVER_OR_DEVICE_MISSING" | "PROCESS_SPAWN" | "PROCESS_EXIT" | "TIMEOUT" | "SOURCE_SAVE_FAILED" | "PROJECT_BUSY";
         recoverable: boolean;
         transport?: "swd" | "serial" | "dfu" | "uf2" | "ota" | undefined;
-        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+        boardId?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
         toolId?: string | undefined;
         failedPhase?: "compile" | "data-image" | "upload" | undefined;
         exitCode?: number | undefined;
@@ -12605,7 +12617,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         minAppVersion: z.ZodString;
         firmware: z.ZodNullable<z.ZodEffects<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
-            boardId: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>;
+            boardId: z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>;
             framework: z.ZodLiteral<"arduino">;
             backend: z.ZodEnum<["arduino-cli", "platformio"]>;
             fqbn: z.ZodOptional<z.ZodString>;
@@ -12690,7 +12702,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -12715,7 +12727,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -12740,7 +12752,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -12765,7 +12777,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -12887,7 +12899,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -12953,7 +12965,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -13075,7 +13087,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -13163,7 +13175,7 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             };
             backend: "platformio" | "arduino-cli";
             framework: "arduino";
-            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico";
+            boardId: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze";
             platformio?: {
                 board: string;
                 platform: string;
@@ -20620,11 +20632,12 @@ export {};
 declare module 'cli-core:shared/ipc/project-evidence' {
 /**
  * [INPUT]: zod；宿主生成的大型领域证据。
- * [OUTPUT]: 内容寻址证据写入及可核对文件引用合同；默认工具回执不携完整像素/几何。
+ * [OUTPUT]: 内容寻址证据写入及文件引用合同。序列化与落盘共用 UTF-8 字节上限，通信入口先按字符串长度筛除超限请求。
  * [POS]: 项目诊断证据 IPC 叶子，不修改 canonical 设计输入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { z } from 'cli-core:zod/index';
+export const PROJECT_EVIDENCE_MAX_BYTES: number;
 export const ProjectEvidenceKindSchema: z.ZodEnum<["verification", "assembly-prepare", "simulation-trial"]>;
 export const ProjectEvidenceStoreReqSchema: z.ZodObject<{
     projectPath: z.ZodString;
@@ -54745,7 +54758,7 @@ const _CatalogSelectionItemSchema: z.ZodObject<{
         }[] | undefined;
         delay_ms?: number | undefined;
     }>>;
-    firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
+    firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>>;
     attachment_role: z.ZodOptional<z.ZodEnum<["functional", "interconnect", "mechanical"]>>;
     source: z.ZodOptional<z.ZodLiteral<"catalog">>;
     /** 兼容 v1.3 持久化：catalog identity；项目内业务身份不得复用此字段。 */
@@ -54862,7 +54875,7 @@ const _CatalogSelectionItemSchema: z.ZodObject<{
     driver_library?: SelectionDriverLibrary | undefined;
     protocol_config?: SelectionProtocolConfig | undefined;
     instance_id?: string | undefined;
-    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
     attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
 }, {
@@ -54960,7 +54973,7 @@ const _CatalogSelectionItemSchema: z.ZodObject<{
     protocol_config?: SelectionProtocolConfig | undefined;
     instance_id?: string | undefined;
     qty?: number | undefined;
-    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
     attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
 }>;
@@ -55836,7 +55849,7 @@ const _VirtualSelectionItemSchema: z.ZodObject<{
     }, z.ZodUnknown, "strip">>>;
     image: z.ZodOptional<z.ZodString>;
     driver_hint: z.ZodOptional<z.ZodString>;
-    firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico"]>>;
+    firmware_board_id: z.ZodOptional<z.ZodEnum<["arduino-uno", "arduino-nano-old", "arduino-nano-new", "arduino-mega-2560", "arduino-leonardo", "arduino-micro", "esp32-devkit", "esp32-s2-generic", "esp32-s3-generic", "esp32-c3-generic", "esp32-c6-generic", "esp32-c5-generic", "esp32-h2-generic", "esp32-p4-generic", "esp8266-nodemcu", "esp8266-d1-mini", "rp2040-pico", "stm32f103-bluepill-c8", "stm32f103-bluepill-c6", "stm32f103-generic-rc", "stm32f103-generic-ve", "stm32f103-generic-ze"]>>;
     attachment_role: z.ZodOptional<z.ZodEnum<["functional", "interconnect", "mechanical"]>>;
     source: z.ZodLiteral<"virtual_design">;
     instance_id: z.ZodOptional<z.ZodString>;
@@ -55958,7 +55971,7 @@ const _VirtualSelectionItemSchema: z.ZodObject<{
     driver_library?: SelectionDriverLibrary | undefined;
     protocol_config?: SelectionProtocolConfig | undefined;
     instance_id?: string | undefined;
-    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
     attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
     driver_hint?: string | undefined;
@@ -56066,7 +56079,7 @@ const _VirtualSelectionItemSchema: z.ZodObject<{
     protocol_config?: SelectionProtocolConfig | undefined;
     instance_id?: string | undefined;
     qty?: number | undefined;
-    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | undefined;
+    firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
     attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
     driver_hint?: string | undefined;
@@ -86874,7 +86887,15 @@ export function projectFileLockContent(record: ProjectFileLockRecord): string;
 }
 
 declare module 'cli-core:shared/project-verification/evidence-summary' {
-import type { ProjectEvidenceReference, ProjectEvidenceStoreRequest } from 'cli-core:shared/ipc/project-evidence';
+/**
+ * [INPUT]: 完整领域结果、授权项目、默认回执预算、完整证据保存端口与共享存储上限。超限时仅移除 JSON 排版空白。
+ * [OUTPUT]: 结论/精确问题/输入版本摘要及可原生读取的完整 JSON 证据；装配各验收分项独立保留，不被重复物理缺口淹没；产品空间规划保留对象/提案引用；像素只保留帧摘要；EvidenceSummaryPlan 声明必留字段与分项摘要。
+ * [POS]: 模型可见结果投影（2026-11-09 W4b 从 renderer 下沉 shared，renderer 工具与主进程验收共用）；不截断 JSON，不修改验收结论或设计约束；超预算只按计划降级，实际省略项如实写入 payloadDetail.omitted，必留字段（如 CAD 运行时状态与事实摘要）超预算报错而不静默丢弃。
+ * [UPDATE 2026-11-11]: 验收回执的各检查证据被 details 指针替代时，没通过的仿真检查附 assertion_results（simulation-assertion-results：本次因果对照
+ *   各断言的位置、期望、处理值、对照值与判定）；按剩余字节预算收行并写明总条数，通过的检查不附，表放不下时回执保持原样。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type ProjectEvidenceReference, type ProjectEvidenceStoreRequest } from 'cli-core:shared/ipc/project-evidence';
 /**
  * 超预算时的降级计划：required 必须内联（单独超预算即报错），priority 先于其余字段尝试内联，
  * summarize 给出分项的内联摘要（完整值仍在证据中）。没有列入的字段按原顺序尽量内联，放不下就写入 omitted。
@@ -89130,43 +89151,41 @@ export function bidirectionalShifter(component: NetlistComponent): Bidirectional
 }
 
 declare module 'cli-core:shared/simulation/iterb/board-pins' {
-/**
- * [INPUT]: 依赖主控 FQBN 与主板 Part Pin 声明（id、name）。
- * [OUTPUT]: 对外提供 iterbBoardFamily(fqbn)、iterbLogicVolts(family)、iterbBoardPin(family, pinId, boardPins) → iterb 认识的引脚名或 null，
- *           isIterbCanonicalPin(family, name)：该名字是否就是 iterb 事件/结果里的规范名（variant 角色名不是）。
- * [POS]: shared/simulation/iterb 的主控引脚命名叶子；只做“桌面主板针 id → iterb 引脚名”的书写换算，
- *        丝印名到 GPIO 的板级对应（NodeMCU D1=GPIO5、XIAO D6=GP0）归 iterb 读 variant 完成；电源/地/使能针与写法不明的针返回 null，调用方报错，不猜。
- * [UPDATE 2026-12-05 Phase 5 CP4]: 扩展 IterbBoardFamily 与规范针名解析覆盖 samd/nrf52/renesas/sam，并在 boardPinBase 中保留 nRF52 P0.xx/P1.xx 端口脚名。
- * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
- */
 export type IterbBoardFamily = 'avr' | 'esp32' | 'esp8266' | 'rp2040' | 'stm32' | 'samd' | 'nrf52' | 'renesas' | 'sam' | 'other';
 export function iterbBoardFamily(fqbn: string): IterbBoardFamily;
 /** 模拟激励的满量程参考电压：AVR 板 5V，其余 3.3V。 */
 export function iterbLogicVolts(family: IterbBoardFamily): number;
-type BoardPinRecord = {
+export type BoardPinRecord = {
     id: string;
     name?: string;
+    type?: string;
 };
 export function boardPinRecords(partPins: unknown): BoardPinRecord[];
 /** 去掉重复排针后缀（A4.2 → A4；保留 nRF52 端口脚名 P0.26 / P1.15）并大写。 */
 export function boardPinBase(pin: string): string;
-export function isNonSignalBoardPin(pin: string): boolean;
+export function isNonSignalBoardPin(pin: string, boardPins?: readonly BoardPinRecord[]): boolean;
+/**
+ * 主控是否声明了至少 1 根可用信号针（非供电/地/NC/控制调试针）：
+ * - 未附带 `part_pins.pins` 数组（如摘要行或极简夹具）返回 true（不按缺字段误杀）；
+ * - 显式声明了 `part_pins.pins` 且为空数组、或全为供电/地/NC/非信号针（如仅有 GND+3V3 的 esp32-c3-pro-mini 或仅 BAT_P+BAT_N 的闭合板）返回 false。
+ */
+export function hasControllerSignalPins(partPins: unknown): boolean;
 /**
  * 主板针 → iterb 引脚名。候选为针 id 与其目录 name；按家族的书写规则取第一条命中：
- * - AVR：目录声明的模拟别名 An 优先（Uno 的 D18 即 A4），其次 Dn、端口名 PB5，再次 variant 角色名（LED_BUILTIN、SDA）原样交 iterb；
- * - ESP32/ESP8266：GPIOn/IOn/纯数字 → GPIOn，丝印与角色名（D1、A0、SDA）原样交 variant；
+ * - AVR：目录声明的模拟别名 An 优先（Uno 的 D18 即 A4），其次 Dn、Nano TX1/RX0 别名、端口名 PB5，再次 variant 角色名（LED_BUILTIN、SDA）原样交 iterb；
+ * - ESP32：GPIOn/IOn/纯数字 → GPIOn，其次 ESP32 常见丝印别名（U0T/U0R/TX0/RX0/TXD/RXD/TX2/RX2/VP/VN/CLK/SD0-SD3/CMD），再次 variant 角色名；
+ * - ESP8266：GPIOn/IOn/纯数字 → GPIOn，其次 NodeMCU D0..D8（复用 ESP8266_NODEMCU_D_PIN_TO_GPIO）与 ESP-01/D1 Mini 别名（TXD/RXD/ADC→A0），再次 variant 角色名；
  * - RP2040：GPn/GPIOn/纯数字 → GPn，丝印名原样；
- * - STM32：芯片引脚名 PA5 原样，丝印名原样；
+ * - STM32：芯片引脚名 PA5 原样，其次 U1TX/U1RX 等串口别名，再次丝印名原样；
  * - 其他：只认丝印名。
  */
 export function iterbBoardPin(family: IterbBoardFamily, pinId: string, boardPins?: readonly BoardPinRecord[]): string | null;
 /**
- * iterb 对外的规范引脚名（`pin` 事件与引脚断言结果里的名字，HOST_CONTRACT §9）：AVR 为 Arduino 名 Dn/An，ESP 为 GPIOn，
- * RP2040 为 GPn，STM32 为端口名 Pxn。variant 角色名（LED_BUILTIN、SDA、NodeMCU 的 D1）由 iterb 读 variant 换成规范名，
+ * iterb 对外的规范引脚名（`pin` 事件与引脚断言结果里的名字，HOST_CONTRACT §9）：AVR 为 Arduino 名 Dn/An，ESP32 为 GPIOn，
+ * ESP8266 为 GPIOn 与 A0，RP2040 为 GPn，STM32 为端口名 Pxn。variant 角色名（LED_BUILTIN、SDA 等）由 iterb 读 variant 换成规范名，
  * 桌面端不知道换算结果，所以它们不是规范名；“其他”板族没有已知规范写法。
  */
 export function isIterbCanonicalPin(family: IterbBoardFamily, name: string): boolean;
-export {};
 }
 
 declare module 'cli-core:shared/simulation/iterb/catalog-chips' {
@@ -90687,7 +90706,7 @@ export type IterbObservation = z.infer<typeof IterbObservationSchema>;
 }
 
 declare module 'cli-core:shared/simulation/iterb/device-types.generated' {
-export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "acs712", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "cst816d", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1312", "ssd1312-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33", "mlx90614", "sgp41", "bmi160", "qmi8658", "pcf8575", "pcf8563", "sd3078", "mcp3421", "ads1110", "bma250e", "sths34pf80", "tsl2584", "rm3100", "si5351", "sc7a20h", "bmi160-spi", "qmi8658-spi", "rm3100-spi", "mt6826s", "mt6835", "sc7a20h-spi", "tpl0501", "ms5803-01ba-spi", "ms5803-14ba-spi", "manual-dc-driver", "manual-dc-reverser", "i80", "contact-relay", "limit-relay", "audio-line", "hu-servo", "tm1638", "hc164-display", "parallel-segment", "ydlidar", "sh1107", "sh1107-spi", "ascii-probe", "serial-contact-bank", "power-timer-relay", "key-latch-relay", "servo-tester", "panel-voltmeter", "ir-tracker-analog", "hcsr04-uart", "hcsr04-i2c", "bus-servo", "tf-luna", "pmw3901", "quadrature-encoder", "pwm-esc", "bldc-3pwm", "bldc-hall-driver", "linear-actuator", "pwm-fan", "serial-servo-board", "ov2640", "ov5640"];
+export const ITERB_DEVICE_TYPES: readonly ["button", "analog", "acs712", "digital-sensor", "touch-key", "pir", "keypad", "rotary-encoder", "xpt2046", "ft6236", "gt911", "cst816d", "dht", "hcsr04", "hx711", "hx710a", "hx710b", "tcs3200", "tcs34725", "tsl2561", "ap3216c", "apds9900", "apds9930", "as5600", "at24cxx", "mt6701", "mt6701-ssi", "i2c-regs", "i2c-monitor", "spi-monitor", "i2c-sensor", "spi-sensor", "sht3x", "aht", "am2320", "ds18b20", "lm75", "lm75a", "lm75b", "tmp75", "tmp275", "tmp102", "bmp180", "bmp388", "bmp280", "bme280", "bmp280-spi", "bme280-spi", "bme680", "bme680-spi", "bme688", "bme688-spi", "bmp580-spi", "lps25h-spi", "scd30", "scd40", "scd41", "sgp30", "ens160", "ccs811", "bh1750", "tsl2591", "vl53l0x", "vl53l1x", "vl6180x", "ina219", "ina226", "ina231", "ds1307", "ds3231", "max30100", "max30102", "max30105", "lis3dh", "sc7a20", "mpu6050", "mpu6500", "mpu9250", "icm20689", "adxl362", "l3g4200d-spi", "hmc5883l", "qmc5883l", "pcf8574", "mcp23017", "pca9685", "mcp4725", "sht4x", "sht2x", "htu21d", "hdc1080", "ads1115", "ads1015", "ina3221", "adxl345", "adxl345-spi", "sgp40", "max31865", "mcp9808", "shtc3", "max17043", "max17044", "ms5611", "ms5803-01ba", "ms5803-14ba", "ms5837-30ba", "ms5837-02ba", "lsm6ds3", "lsm6ds3-spi", "lsm6dso", "lsm6dso-spi", "l3g4200d", "mma8451", "mma8452", "veml7700", "opt3001", "opt3002", "max31856", "mcp9600", "mpl3115a2", "bmp580", "lps25h", "lps35hw", "lps35hw-spi", "xl9535", "xl9555", "htu31d", "qmc5883p", "ak09911", "amg8833", "bma400", "itg3205", "icm20602", "icm20602-spi", "adxl346", "adxl346-spi", "lsm303dlhc-accel", "lsm303dlhc-mag", "mt6816", "ad7793", "nsht30", "icm20948", "icm20948-spi", "bmp388-spi", "ens160-spi", "lis3dh-spi", "mpu6500-spi", "ms5611-spi", "ads1118", "ads1256", "vc0706", "gnss", "mhz19", "winsen-gas", "pms5003", "pms7003", "pms3003", "pms5003st", "ld2410", "ld2450", "ir-receiver", "rf-receiver", "uart-peer", "mfrc522", "pn532", "paj7620", "max6675", "max31855", "w25qxx", "sd-card", "led", "servo", "ws2812", "74hc595", "buffer", "bus-gate", "h-bridge", "dc-motor", "low-side-switch", "stepper-driver", "uln2003-stepper", "switch-actuator", "timing-relay", "rf-transmitter", "ir-transmitter", "ad9833", "ssd1306", "ssd1306-spi", "ssd1312", "ssd1312-spi", "ssd1315", "ssd1315-spi", "ssd1309", "ssd1309-spi", "sh1106", "sh1106-spi", "st7789", "ili9341", "st7735", "st7735s", "gc9a01", "ili9486", "ili9488", "max7219", "tm1637", "tm1650", "ssd1680", "hd44780", "hd44780-i2c", "ht1621b", "st7796s", "ili9225", "ssd1327", "ssd1327-spi", "ssd1331", "ssd1322", "ch1115", "ch1115-spi", "uc8151", "jd79667", "st7920", "uc1701", "speaker", "i2s-amp", "i2s-mic", "audio-amp", "wm8960", "dfplayer-mini", "yx5300", "jq-dy-player", "trigger-player", "syn6288", "wifi-ap", "wifi-client", "ble-central", "ble-peripheral", "mcp2515", "nrf24l01", "w5500", "enc28j60", "at-modem", "esp-at", "serial-hmi", "rs485", "rs232", "uart-bridge", "uart-event", "fingerprint", "uart-sensor", "modbus-meter", "ndir-gas", "mmwave-radar", "dy-player", "opto-coupler", "analog-conditioner", "can-transceiver", "sx127x", "tca9548a", "hc165", "mcp3008", "pcf8591", "hlw8012", "bl0942", "ht16k33", "mlx90614", "sgp41", "bmi160", "qmi8658", "pcf8575", "pcf8563", "sd3078", "mcp3421", "ads1110", "bma250e", "sths34pf80", "tsl2584", "rm3100", "si5351", "sc7a20h", "bmi160-spi", "qmi8658-spi", "rm3100-spi", "mt6826s", "mt6835", "sc7a20h-spi", "tpl0501", "ms5803-01ba-spi", "ms5803-14ba-spi", "manual-dc-driver", "manual-dc-reverser", "i80", "contact-relay", "limit-relay", "audio-line", "hu-servo", "tm1638", "hc164-display", "parallel-segment", "ydlidar", "sh1107", "sh1107-spi", "ascii-probe", "serial-contact-bank", "power-timer-relay", "key-latch-relay", "servo-tester", "panel-voltmeter", "ir-tracker-analog", "hcsr04-uart", "hcsr04-i2c", "bus-servo", "tf-luna", "pmw3901", "quadrature-encoder", "pwm-esc", "bldc-3pwm", "bldc-hall-driver", "linear-actuator", "pwm-fan", "serial-servo-board", "ov2640", "ov5640", "ov3660", "gc2145"];
 }
 
 declare module 'cli-core:shared/simulation/iterb/devices' {
@@ -91189,7 +91208,7 @@ declare module 'cli-core:shared/simulation/iterb/index' {
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 export * from 'cli-core:shared/simulation/iterb/types';
-export { iterbBoardFamily, iterbBoardPin, isIterbCanonicalPin, iterbLogicVolts, type IterbBoardFamily, } from 'cli-core:shared/simulation/iterb/board-pins';
+export { hasControllerSignalPins, isNonSignalBoardPin, iterbBoardFamily, iterbBoardPin, isIterbCanonicalPin, iterbLogicVolts, type BoardPinRecord, type IterbBoardFamily, } from 'cli-core:shared/simulation/iterb/board-pins';
 export * from 'cli-core:shared/simulation/iterb/circuit';
 export * from 'cli-core:shared/simulation/iterb/session';
 export * from 'cli-core:shared/simulation/iterb/project-run';

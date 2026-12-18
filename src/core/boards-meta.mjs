@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 零 cli-core 依赖；内联桌面 firmware registry 17 块板卡的只读摘要与核心平台钉住版本（由 test/usage-hints.test.mjs 守卫与 core/boards.mjs BOARDS/FIRMWARE_BOARDS 逐项一致）。
+ * [INPUT]: 零 cli-core 依赖；内联桌面 firmware registry 22 块板卡的只读摘要与核心平台钉住版本（由 test/usage-hints.test.mjs 守卫与 core/boards.mjs BOARDS/FIRMWARE_BOARDS 逐项一致）。
  * [OUTPUT]: 对外提供 BOARD_META、BOARD_IDS_SET、BOARD_PART_IDS_SET、firmwareBoardMeta(id)、resolveBoardMeta(key)、boardMetaIds()。
  * [POS]: core 的轻量板卡摘要叶子；供 parts/maturity.mjs、commands/status.mjs、commands/doctor.mjs 与 toolchain/common.mjs 避免为查板名、FQBN、core/coreVersion 或主控登记表而提前解析 2 MB cli-core.generated.js。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -202,6 +202,61 @@ export const BOARD_META = Object.freeze([
     aliases: Object.freeze(['rp2040-pico', 'rpipico', 'raspberry-pi-pico', 'rp2040:rp2040:rpipico']),
     cliAliases: Object.freeze(['rpipico', 'raspberry-pi-pico', 'rp2040:rp2040:rpipico', 'rp2040', 'pico']),
     partIds: Object.freeze(['rp2040-ce0b8cd8']),
+  }),
+  Object.freeze({
+    id: 'stm32f103-bluepill-c8',
+    displayName: 'STM32F103C8/CB Blue Pill',
+    fqbn: 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8',
+    cliFqbn: 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8',
+    core: 'STMicroelectronics:stm32',
+    coreVersion: '3.1.0',
+    aliases: Object.freeze(['stm32f103-bluepill-c8', 'bluepill', 'bluepill-f103c8', 'stm32f103c8t6', 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8']),
+    cliAliases: Object.freeze(['bluepill', 'bluepill-f103c8', 'stm32f103c8t6', 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8', 'stm32', 'stm32f103', 'stm32f103c8']),
+    partIds: Object.freeze(['stm32f103c8t6-blue-pill-35gpio']),
+  }),
+  Object.freeze({
+    id: 'stm32f103-bluepill-c6',
+    displayName: 'STM32F103C6 Blue Pill',
+    fqbn: 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C6',
+    cliFqbn: 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C6',
+    core: 'STMicroelectronics:stm32',
+    coreVersion: '3.1.0',
+    aliases: Object.freeze(['stm32f103-bluepill-c6', 'bluepill-f103c6', 'stm32f103c6t6', 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C6']),
+    cliAliases: Object.freeze(['bluepill-f103c6', 'stm32f103c6t6', 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C6', 'stm32f103c6']),
+    partIds: Object.freeze(['stm32f103c6t6-blue-pill-34io']),
+  }),
+  Object.freeze({
+    id: 'stm32f103-generic-rc',
+    displayName: 'STM32F103RB/RC 通用开发板',
+    fqbn: 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103RCTX',
+    cliFqbn: 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103RCTX',
+    core: 'STMicroelectronics:stm32',
+    coreVersion: '3.1.0',
+    aliases: Object.freeze(['stm32f103-generic-rc', 'stm32f103rct6', 'stm32f103rbt6', 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103RCTX']),
+    cliAliases: Object.freeze(['stm32f103rct6', 'stm32f103rbt6', 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103RCTX', 'stm32f103rc', 'stm32f103rb']),
+    partIds: Object.freeze(['stm32f103rc-mini64-core', 'stm32f103rc-devbox-d2v-49gpio']),
+  }),
+  Object.freeze({
+    id: 'stm32f103-generic-ve',
+    displayName: 'STM32F103VE 通用开发板',
+    fqbn: 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103VETX',
+    cliFqbn: 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103VETX',
+    core: 'STMicroelectronics:stm32',
+    coreVersion: '3.1.0',
+    aliases: Object.freeze(['stm32f103-generic-ve', 'stm32f103vet6', 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103VETX']),
+    cliAliases: Object.freeze(['stm32f103vet6', 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103VETX', 'stm32f103ve']),
+    partIds: Object.freeze(['stm32f103vet6-typec-tft20-core']),
+  }),
+  Object.freeze({
+    id: 'stm32f103-generic-ze',
+    displayName: 'STM32F103ZE 通用开发板',
+    fqbn: 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103ZETX',
+    cliFqbn: 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103ZETX',
+    core: 'STMicroelectronics:stm32',
+    coreVersion: '3.1.0',
+    aliases: Object.freeze(['stm32f103-generic-ze', 'stm32f103zet6', 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103ZETX']),
+    cliAliases: Object.freeze(['stm32f103zet6', 'STMicroelectronics:stm32:GenF1:pnum=GENERIC_F103ZETX', 'stm32f103ze']),
+    partIds: Object.freeze(['stm32f103ze-newtft-110gpio']),
   }),
 ]);
 
