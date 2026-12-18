@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 afe140db2071458c37eb7a6cfad37b2c409bdd2352b798acaf2f52ee637192f9.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 d44ecc60fce703ead69aa746302b85ba9d13eb4618d3fc8f9f6d6ffac412046d.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -3894,6 +3894,13 @@ export interface CatalogSearchDoc {
     canSimulate?: boolean;
     /** 真实使用：近 180 天 AI 选型时看过它详情的不同用户数（后端聚合，≥ 2 人才有）。 */
     usageUsers?: number;
+    /** 选型与建板准入可选信号（省略时保持中性，不改变未传准入信号的旧调用行为）。 */
+    boardReady?: boolean;
+    hasRealPhoto?: boolean;
+    hasFootprint?: boolean;
+    hasSku?: boolean;
+    selectionPhotoBlocked?: boolean;
+    bundledReferenceOnly?: boolean;
 }
 /** 能当型号身份的键（去分隔符小写）；与 /^(?=.*[a-z])(?=.*\d)/u 等价且排除总线与数值单位。 */
 export function isCatalogModelKey(key: string): boolean;
@@ -3950,10 +3957,14 @@ export interface CatalogRanking {
     /** 至少命中一个词的文档，按 覆盖 → 相关 → 常用 → 名字短 排好。 */
     hits: CatalogSearchHit[];
 }
+export interface CatalogRankOptions {
+    /** 是否保留纯合成图或随包固件参考板等选型阻断条目；默认 false（精确 id/货号查找仍放行，目录浏览可显式传 true）。 */
+    includeUnverified?: boolean;
+}
 export interface CatalogRanker {
-    rank(query: string): CatalogRanking;
-    /** 无查询时的推荐次序：常用度高者在前。 */
-    byCommonness(): number[];
+    rank(query: string, options?: CatalogRankOptions): CatalogRanking;
+    /** 无查询时的推荐次序：常用度高者在前；默认排除选型阻断条目，传入 includeUnverified: true 保留全量。 */
+    byCommonness(options?: CatalogRankOptions): number[];
 }
 export type RankableCatalogSearchDoc = CatalogSearchDoc & {
     /** 同型号多 SKU 共享的父索引搜索文本（按引用去重小写化并按词缓存命中，避免 4,890 条 SKU 重复持有父文本副本）。 */
@@ -4211,6 +4222,24 @@ export {};
 declare module 'cli-core:shared/catalog-v5/search/select-index' {
 import { type AiCatalogMatch, type DocInfo } from 'cli-core:shared/catalog-v5/search/select-doc';
 import { type QueryPlan } from 'cli-core:shared/catalog-v5/search/select-plan';
+import { type CatalogSelectionAdmission } from 'cli-core:shared/catalog-v5/search/select-projection';
+/** 建索引与两段排序共用的已解析准入摘要（已合并 Part → default_sku_slug 与 SKU → Part 事实）。 */
+export interface ResolvedCatalogSelectionAdmission {
+    hasRealPhoto: boolean;
+    selectionPhotoBlocked: boolean;
+    hasFootprint: boolean;
+    hasSku: boolean;
+    bundledReferenceOnly: boolean;
+    deprecated: boolean;
+    selectionReady: boolean;
+    boardReady: boolean;
+    blocked: boolean;
+    penalty: number;
+}
+export interface CatalogSelectOptions {
+    /** 是否保留纯合成图、显式空实拍数组、随包固件参考板或已下架等未过选型准入的候选；默认 false（精确 id/slug 点名不受限）。 */
+    includeUnverified?: boolean;
+}
 export interface IndexedDoc {
     raw: Record<string, unknown>;
     identity: string;
@@ -4228,6 +4257,8 @@ export interface IndexedDoc {
     verified: boolean;
     quality: number;
     name: string;
+    /** Stage-1 合并后的选型/建板准入摘要；无准入证据的极简桩行为 null（保持中性）。 */
+    admission: ResolvedCatalogSelectionAdmission | null;
 }
 export interface SearchIndex {
     docs: IndexedDoc[];
@@ -4241,7 +4272,13 @@ export interface SearchIndex {
     sharedDetailCount: number;
     /** 带结构化电压规格（outputV/inputV）的 POWER 电源文档下标（~754 条），供含电压电源查询精确剪枝。 */
     powerDocIds?: Int32Array;
+    /** sku slug / sku_id → SKU 行紧凑准入摘要，供 Part 第一段与第二段 O(1) 继承默认 SKU 实拍与封装状态。 */
+    skuAdmissionBySlug?: Map<string, CatalogSelectionAdmission>;
+    /** part_id / slug → Part 行紧凑准入摘要，供 SKU 行继承父型号下架/随包/实拍事实。 */
+    partAdmissionByPartId?: Map<string, CatalogSelectionAdmission>;
 }
+/** 判定第二段水合行（或原始目录行）是否触发选型硬阻断（纯合成图、显式空实拍数组、随包参考板或下架）。 */
+export function isCatalogSelectionRowBlocked(raw: Record<string, unknown>, index?: SearchIndex): boolean;
 export function buildSearchIndex(rows: Record<string, unknown>[]): SearchIndex;
 /**
  * 词频加权：“模块”“传感器”这类全库都有的词几乎不算分，“降压”“WS2812”“灯环”这类区分度高的词分量重。
@@ -4277,15 +4314,17 @@ export interface CatalogSelection {
     ordered: CatalogSelectionCandidate[];
     /** 全库没有任何型号以它为名称/别名/芯片/子类/规格的查询词。 */
     missing: string[];
+    /** 未经短语改写的原始小写查询词，供第二段精确 slug/id 点名放行使用。 */
+    rawQuery?: string;
 }
 /**
  * 选型的大类提示：调用方原样传入（桌面 AI 工具的 kind、iterx CLI 的 --kind），按目录 kind 同一归一
  * （大小写、旧别名；认不出的归 OTHER）；空白表示不限定。有查询词时它只参与第一段与复核打分，空查询时才按大类筛选。
  */
 export function catalogSelectionKind(kind: string | undefined): string | undefined;
-/** 第一段：整库打分，同一型号只留排得最前的一行（按货号搜时商品行在前）。kind 由 catalogSelectionKind 归一。 */
-export function selectCatalogCandidates(index: SearchIndex, query: string | undefined, requestedKind?: string): CatalogSelection;
-/** 第二段：用全量行（针脚、part_model、项目采用定义）复核打分，结果挂在 ai_match 上；商品行缺少自身索引时补挂所属型号的 v5 索引行。 */
+/** 第一段：整库打分，同一型号只留排得最前的一行（按货号搜时商品行在前）。kind 由 catalogSelectionKind 归一；默认排除纯合成图/随包固件参考板/下架件（精确点名或 includeUnverified=true 时放行）。 */
+export function selectCatalogCandidates(index: SearchIndex, query: string | undefined, requestedKind?: string, options?: CatalogSelectOptions): CatalogSelection;
+/** 第二段：用全量行（针脚、part_model、项目采用定义）复核打分，结果挂在 ai_match 上；商品行缺少自身索引时补挂所属型号的 v5 索引行，并继承 default_sku 准入真相。 */
 export function matchCatalogRow(index: SearchIndex, raw: Record<string, unknown>, selection: CatalogSelection): Record<string, unknown>;
 /** 第二段复核每批取回的候选数。 */
 export const CATALOG_RESCORE_BATCH = 8;
@@ -4397,6 +4436,42 @@ export interface QueryPlan {
     identityTokens: string[];
 }
 export function buildQueryPlan(query: string, tokens: string[], subcategoryTerms: ReadonlyMap<string, ReadonlySet<string>>, kind?: string): QueryPlan;
+}
+
+declare module 'cli-core:shared/catalog-v5/search/select-projection' {
+type Row = Record<string, unknown>;
+/** 第一段检索使用的紧凑准入摘要（仅 6 个布尔值，不携带图片数组或原始 footprint 对象），与 catalog-admission SSOT 同源。 */
+export interface CatalogSelectionAdmission {
+    has_real_photo: boolean;
+    selection_photo_blocked: boolean;
+    has_footprint: boolean;
+    has_sku: boolean;
+    bundled_reference_only: boolean;
+    deprecated: boolean;
+}
+/**
+ * 提取单行的 Stage-1 紧凑准入摘要：
+ * - 若行自带原始图片/封装/来源证据，直接走 catalog-admission SSOT（evaluateCatalogPartAdmission）计算；
+ * - 若行是已投影过的 Stage-1 行且携带 meta_ext.admission，幂等复用；
+ * - 若行是 SQL 轻量投影（带 meta_ext.sql_admission / has_footprint_body），按同一 SSOT 封装规则合并为标准 6 布尔摘要；
+ * - 极简无证据单测桩行（无任何图片/封装/下架/随包标记字段）返回 null（保持中性，不改写旧单测语义）。
+ */
+export function extractRowSelectionAdmission(raw: Row): CatalogSelectionAdmission | null;
+/** 第一段排序需要的原始事实；完整详情仍由调用方按 slug 取回。 */
+export function catalogSelectionRow(raw: Row): Row;
+/** 类目计数只需要身份、类别与 v5 类目；不保留搜索文本、针脚或来源资料。 */
+export function catalogCategoryRow(raw: Row): Row;
+/**
+ * 与 catalogCategoryMapOf(buildSearchIndex(rows)) 同形：先建立父型号类目，再按首个非 SKU 行计数。
+ * 类目相同数量时保留输入首次出现次序，避免类目投影改变现有规则文字。
+ */
+export function catalogCategoryMapFromRows(rows: readonly Row[]): string[];
+/** 类目行与已构建索引各自聚合，只共用降序稳定排列与展示格式。 */
+export function formatCatalogCategoryMap(categories: ReadonlyMap<string, {
+    total: number;
+    subs: ReadonlyMap<string, number>;
+}>): string[];
+export {};
 }
 
 declare module 'cli-core:shared/catalog-v5/search/usage' {
@@ -5267,6 +5342,8 @@ export * from 'cli-core:shared/models/wiring-resolution';
 export * from 'cli-core:shared/models/wiring-v2-migration';
 export { ProjectMutationError } from 'cli-core:shared/models/project-mutation-error';
 export * from 'cli-core:shared/models/catalog-part-binding';
+export * from 'cli-core:shared/models/catalog-real-photo';
+export * from 'cli-core:shared/models/catalog-admission';
 export { readAdoptedProjectPins, readProjectFirmwareBindingFacts, type CatalogPartReader, type ProjectFileReader, type ProjectFirmwareBindingInput, } from 'cli-core:shared/models/project-firmware-bindings';
 export { assembleRuntimeNetlist, type RuntimeNetlistInput } from 'cli-core:shared/simulation/runtime-netlist';
 export { hydrateNetlistAdoptedIdentity } from 'cli-core:shared/models/selection-netlist-projection';
@@ -13643,15 +13720,15 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -13715,7 +13792,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -13730,7 +13807,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -13794,15 +13871,15 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -13866,7 +13943,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -13881,7 +13958,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -13948,15 +14025,15 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -14020,7 +14097,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -14035,7 +14112,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -14102,15 +14179,15 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -14174,7 +14251,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -14189,7 +14266,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -14286,15 +14363,15 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -14358,7 +14435,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -14373,7 +14450,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -14451,15 +14528,15 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -14523,7 +14600,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -14538,7 +14615,7 @@ const _IterxCliBridgeProjectVerifyReportDataSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -14868,15 +14945,15 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }>;
         pinOrientationAudit: z.ZodArray<z.ZodObject<{
@@ -15176,7 +15253,7 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             requiredAction: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -15244,7 +15321,7 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             } | undefined;
         }, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -15314,14 +15391,14 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -15389,7 +15466,7 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -15421,14 +15498,14 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
     }, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -15496,7 +15573,7 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -15531,14 +15608,14 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
     report: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -15606,7 +15683,7 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -15641,14 +15718,14 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
     report: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -15716,7 +15793,7 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -15773,15 +15850,15 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }>;
         pinOrientationAudit: z.ZodArray<z.ZodObject<{
@@ -16081,7 +16158,7 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             requiredAction: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -16149,7 +16226,7 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             } | undefined;
         }, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -16219,14 +16296,14 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -16294,7 +16371,7 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -16326,14 +16403,14 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
     }, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -16401,7 +16478,7 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -16438,14 +16515,14 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
     report: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -16513,7 +16590,7 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -16550,14 +16627,14 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
     report: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -16625,7 +16702,7 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -16704,15 +16781,15 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }>;
         pinOrientationAudit: z.ZodArray<z.ZodObject<{
@@ -17012,7 +17089,7 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             requiredAction: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -17080,7 +17157,7 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             } | undefined;
         }, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -17150,14 +17227,14 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -17225,7 +17302,7 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -17257,14 +17334,14 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
     }, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -17332,7 +17409,7 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -17367,14 +17444,14 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
     report: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -17442,7 +17519,7 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -17477,14 +17554,14 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
     report: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -17552,7 +17629,7 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -17608,8 +17685,8 @@ const _DeliveryVerificationAvailableAssetSchema: z.ZodObject<{
     sha256?: string | undefined;
     url?: string | undefined;
     title?: string | undefined;
-    sizeBytes?: number | undefined;
     synthetic?: boolean | undefined;
+    sizeBytes?: number | undefined;
     sourcePath?: string | undefined;
     imageRef?: string | undefined;
     forbiddenForPhysicalPhotoAudit?: boolean | undefined;
@@ -17619,8 +17696,8 @@ const _DeliveryVerificationAvailableAssetSchema: z.ZodObject<{
     sha256?: string | undefined;
     url?: string | undefined;
     title?: string | undefined;
-    sizeBytes?: number | undefined;
     synthetic?: boolean | undefined;
+    sizeBytes?: number | undefined;
     sourcePath?: string | undefined;
     imageRef?: string | undefined;
     forbiddenForPhysicalPhotoAudit?: boolean | undefined;
@@ -18467,15 +18544,15 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }>;
         pinOrientationAudit: z.ZodArray<z.ZodObject<{
@@ -18775,7 +18852,7 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             requiredAction: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -18843,7 +18920,7 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             } | undefined;
         }, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -18913,14 +18990,14 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -18988,7 +19065,7 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -19020,14 +19097,14 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
     }, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -19095,7 +19172,7 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -19167,14 +19244,14 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
     checklistReport: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -19242,7 +19319,7 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -19314,14 +19391,14 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
     checklistReport: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -19389,7 +19466,7 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -19446,15 +19523,15 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }, {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         }>;
         pinOrientationAudit: z.ZodArray<z.ZodObject<{
@@ -19754,7 +19831,7 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             requiredAction: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -19822,7 +19899,7 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             } | undefined;
         }, {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -19892,14 +19969,14 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -19967,7 +20044,7 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -19999,14 +20076,14 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
     }, {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -20074,7 +20151,7 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -20111,14 +20188,14 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
     checklistReport?: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -20186,7 +20263,7 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -20223,14 +20300,14 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
     checklistReport?: {
         summary: {
             total: number;
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             needsConfirmation: number;
         };
         items: {
             id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-            status: "passed" | "failed" | "blocked" | "needs_confirmation";
+            status: "blocked" | "passed" | "failed" | "needs_confirmation";
             title: string;
             summary: string;
             findings: {
@@ -20298,7 +20375,7 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             } | undefined;
         }[];
         schemaVersion: 1;
-        verdict: "failed" | "blocked" | "ready";
+        verdict: "blocked" | "failed" | "ready";
         ready: boolean;
         deliveryFingerprint: string;
         staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -21974,7 +22051,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
     }>>;
 }, "strict", z.ZodTypeAny, {
     id: string;
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     summary: string;
     paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
     fingerprint?: string | undefined;
@@ -21996,7 +22073,7 @@ export const ProjectTruthCheckSchema: z.ZodObject<{
     details?: unknown;
 }, {
     id: string;
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     summary: string;
     paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
     fingerprint?: string | undefined;
@@ -22115,7 +22192,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         }>>;
     }, "strict", z.ZodTypeAny, {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         summary: string;
         paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
@@ -22137,7 +22214,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         details?: unknown;
     }, {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         summary: string;
         paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
@@ -22169,7 +22246,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     }[];
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         summary: string;
         paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
@@ -22190,7 +22267,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         details?: unknown;
     }[];
-    verdict: "passed" | "failed" | "blocked";
+    verdict: "blocked" | "passed" | "failed";
     snapshot_id: string | null;
     captured_at: string;
     input_digest?: string | undefined;
@@ -22205,7 +22282,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     }[];
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         summary: string;
         paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
@@ -22226,7 +22303,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         details?: unknown;
     }[];
-    verdict: "passed" | "failed" | "blocked";
+    verdict: "blocked" | "passed" | "failed";
     snapshot_id: string | null;
     captured_at: string;
     input_digest?: string | undefined;
@@ -22241,7 +22318,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     }[];
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         summary: string;
         paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
@@ -22262,7 +22339,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         details?: unknown;
     }[];
-    verdict: "passed" | "failed" | "blocked";
+    verdict: "blocked" | "passed" | "failed";
     snapshot_id: string | null;
     captured_at: string;
     input_digest?: string | undefined;
@@ -22277,7 +22354,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
     }[];
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         summary: string;
         paths: ("src/main.ino" | "docs/00-requirement.md" | "design/prototype-receipt.json" | "design/constraints.json" | "docs/01-selection.json" | "board/netlist.json" | "board/board.json" | "board/manufacturing-settings.json" | "iterx.json" | ".iterx/migrations/wiring-v2/unresolved-signals.json" | "design/mounting.json" | "design/assembly-components.json" | "design/structure/assembly.json")[];
         fingerprint?: string | undefined;
@@ -22298,7 +22375,7 @@ export const ProjectTruthInspectionResultSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         details?: unknown;
     }[];
-    verdict: "passed" | "failed" | "blocked";
+    verdict: "blocked" | "passed" | "failed";
     snapshot_id: string | null;
     captured_at: string;
     input_digest?: string | undefined;
@@ -22576,15 +22653,15 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -22648,7 +22725,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -22663,7 +22740,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -22727,15 +22804,15 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -22799,7 +22876,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -22814,7 +22891,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -22881,15 +22958,15 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -22953,7 +23030,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -22968,7 +23045,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -23035,15 +23112,15 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -23107,7 +23184,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -23122,7 +23199,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -23219,15 +23296,15 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -23291,7 +23368,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -23306,7 +23383,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -23383,15 +23460,15 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 statement: string;
             };
             summary: {
+                blocked: number;
                 passed: number;
                 failed: number;
-                blocked: number;
                 partial: number;
                 unverifiable?: number | undefined;
             };
             target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
             checks: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 summary: string;
                 check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
                 evidence?: unknown;
@@ -23455,7 +23532,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                     };
                 } | undefined;
             }[];
-            verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             project_path: string | null;
             input_digest: string | null;
             requested_require_simulation_change: boolean | null;
@@ -23470,7 +23547,7 @@ export const ProjectVerifyResSchema: z.ZodObject<{
                 check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
             }, z.ZodTypeAny, "passthrough">[] | undefined;
             functional_acceptance?: {
-                status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+                status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
                 scope: string;
                 verified: string[];
                 total: number;
@@ -23586,11 +23663,11 @@ export const ProjectToolEnvelopeSchema: z.ZodObject<{
         code: z.ZodOptional<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
         code?: string | undefined;
     }, {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
         code?: string | undefined;
     }>, z.ZodObject<{
         status: z.ZodLiteral<"unknown">;
@@ -23638,7 +23715,7 @@ export const ProjectToolEnvelopeSchema: z.ZodObject<{
         code?: string | undefined;
     } | {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
         code?: string | undefined;
     } | {
         status: "unknown";
@@ -23669,7 +23746,7 @@ export const ProjectToolEnvelopeSchema: z.ZodObject<{
         code?: string | undefined;
     } | {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
         code?: string | undefined;
     } | {
         status: "unknown";
@@ -23753,11 +23830,11 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
             code?: string | undefined;
         }, {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
             code?: string | undefined;
         }>, z.ZodObject<{
             status: z.ZodLiteral<"unknown">;
@@ -23805,7 +23882,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -23836,7 +23913,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -23869,7 +23946,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -23903,7 +23980,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "blocked" | "cancelled" | "invalid_args" | "skipped" | "unrouted";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -24154,13 +24231,13 @@ export const ProjectVerifyProgressEventSchema: z.ZodObject<{
     projectPath: string;
     check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
     requestId: string;
-    status?: "passed" | "failed" | "blocked" | "partial" | "unverifiable" | undefined;
+    status?: "blocked" | "passed" | "failed" | "partial" | "unverifiable" | undefined;
 }, {
     phase: "finished" | "started";
     projectPath: string;
     check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
     requestId: string;
-    status?: "passed" | "failed" | "blocked" | "partial" | "unverifiable" | undefined;
+    status?: "blocked" | "passed" | "failed" | "partial" | "unverifiable" | undefined;
 }>;
 export type ProjectVerifyProgressEvent = z.infer<typeof ProjectVerifyProgressEventSchema>;
 export const ProjectCancelVerifyReqSchema: z.ZodObject<{
@@ -31265,7 +31342,7 @@ export const SimEventSchema: z.ZodObject<{
         } | null | undefined;
     }>>;
 }, "strip", z.ZodTypeAny, {
-    kind: "i2c" | "spi" | "ground" | "gpio" | "bus" | "power" | "engine" | "ble" | "done" | "serial" | "runtime" | "error" | "blocked" | "warn" | "audio" | "artifact" | "exchange" | "log";
+    kind: "i2c" | "spi" | "ground" | "gpio" | "bus" | "power" | "engine" | "ble" | "done" | "serial" | "blocked" | "runtime" | "error" | "warn" | "audio" | "artifact" | "exchange" | "log";
     text: string;
     sessionId: string;
     t: number;
@@ -31343,7 +31420,7 @@ export const SimEventSchema: z.ZodObject<{
         peer?: string | undefined;
     } | undefined;
 }, {
-    kind: "i2c" | "spi" | "ground" | "gpio" | "bus" | "power" | "engine" | "ble" | "done" | "serial" | "runtime" | "error" | "blocked" | "warn" | "audio" | "artifact" | "exchange" | "log";
+    kind: "i2c" | "spi" | "ground" | "gpio" | "bus" | "power" | "engine" | "ble" | "done" | "serial" | "blocked" | "runtime" | "error" | "warn" | "audio" | "artifact" | "exchange" | "log";
     text: string;
     sessionId: string;
     t: number;
@@ -41865,6 +41942,52 @@ export const BoardResetWebGeometryResSchema: z.ZodObject<{
 export type BoardResetWebGeometryRes = z.infer<typeof BoardResetWebGeometryResSchema>;
 }
 
+declare module 'cli-core:shared/models/catalog-admission' {
+/**
+ * [INPUT]: 依赖 catalog-real-photo 的实拍图、下架状态与物理封装完整度纯函数，无任何 Node/Electron 外部依赖。
+ * [OUTPUT]: 对外提供目录准入唯一真相源（SSOT）：
+ *           - CatalogAdmissionMissingEvidence / CatalogAdmissionAttachmentRole / CatalogPartAdmissionInput / CatalogPartAdmission 类型；
+ *           - isBundledReferenceOnlyCatalogRow（精准识别 16 条随包固件参考板 local-iterx-board-*，绝不误伤官方 local-current/voltage-*）；
+ *           - evaluateCatalogPartAdmission（选型核验、采购审计、检索与详情工具共用的统一准入判定）。
+ * [POS]: packages/shared/src/models 的选型与建板准入纯叶子，消除 verify_iterx_project(selection|board|procurement) 与 search_catalog_parts / get_catalog_part 间的规则漂移。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { type CatalogRealPhotoEvidence, type CatalogSkuPhysicalCompleteness } from 'cli-core:shared/models/catalog-real-photo';
+export type CatalogAdmissionMissingEvidence = 'real_photo' | 'footprint' | 'sku' | 'deprecated';
+export type CatalogAdmissionAttachmentRole = 'functional' | 'interconnect' | 'mechanical';
+export interface CatalogPartAdmissionInput {
+    part: unknown;
+    sku?: unknown;
+    attachmentRole?: CatalogAdmissionAttachmentRole;
+    defaultSkuSlug?: string | null;
+}
+export interface CatalogPartAdmission {
+    selection_ready: boolean;
+    board_ready: boolean;
+    has_real_photo: boolean;
+    selection_photo_blocked: boolean;
+    has_footprint: boolean;
+    has_sku: boolean;
+    deprecated: boolean;
+    bundled_reference_only: boolean;
+    missing_evidence: CatalogAdmissionMissingEvidence[];
+    photo_evidence: CatalogRealPhotoEvidence;
+    physical_completeness: CatalogSkuPhysicalCompleteness;
+}
+/**
+ * 精准识别随包内置固件参考板（local-iterx-board-* / source_note=local-bundled-firmware-board / meta_ext.bundled_reference_only=true）。
+ * 严禁按通用 `local-` 前缀匹配：官方 v5 目录含真品 `local-current-dc-signal-generator`、`local-voltage-dc-signal-generator`。
+ */
+export function isBundledReferenceOnlyCatalogRow(row: unknown): boolean;
+/**
+ * 目录器件选型与建板准入单一真相源（SSOT）：
+ * - 统一评估 `(part, sku)` 的下架状态、真实商品实拍图、显式空图/合成图阻断、SKU 物理封装完整性与具体 SKU 锁定状态；
+ * - 严禁用内置板型 profile 伪造 `has_footprint = true`；
+ * - 非功能附件（interconnect / mechanical）在 `board_ready` 与 `missing_evidence` 中豁免 `footprint`，但不豁免实拍图。
+ */
+export function evaluateCatalogPartAdmission(input: CatalogPartAdmissionInput): CatalogPartAdmission;
+}
+
 declare module 'cli-core:shared/models/catalog-part' {
 /**
  * [INPUT]: 依赖 zod 与 catalog-v5 的来源枚举 V5SrcSchema 构建独立的 Parts v2.5 与 SKU v3/兼容 v2.5 共享传输 schema，并接收唯一物理坐标、安装孔位、compatibility、electrical 与 part_pin_id。
@@ -43467,6 +43590,37 @@ export function resolveCatalogPartBinding(catalogRef: string, lookup: (catalogRe
 export function resolveCatalogComponentBinding(catalogRef: string, selectedRef: string | undefined, lookup: (catalogRef: string) => Promise<CatalogPartRaw | null>): Promise<CatalogPartBinding | null>;
 }
 
+declare module 'cli-core:shared/models/catalog-real-photo' {
+export interface CatalogRealPhotoEvidence {
+    hasRealPhoto: boolean;
+    realPhotos: string[];
+    syntheticOnly: boolean;
+    syntheticRefs: string[];
+    hasExplicitEmptyPhotoArray: boolean;
+    selectionPhotoBlocked: boolean;
+}
+export interface CatalogSkuPhysicalCompleteness {
+    complete: boolean;
+    missingFacts: Array<'body_dimensions' | 'pad_geometry' | 'pad_to_part_pin_mapping'>;
+    contactCount: number;
+}
+/** 判定目录记录是否显式声明了空的商品实拍图数组（sku_images / taobao_image_urls 为 [] 或 "[]"）。 */
+export function explicitlyEmptyRealPhotoArray(value: unknown): boolean;
+/**
+ * 零信任核验 Catalog Part/SKU 是否具备真实商品实拍图（或本地实拍佐证）。
+ * 严禁把 assets/virtual.png、大小写/百分号变形、placeholder/generated_preview 或 simulation_image_url 冒充实拍图。
+ */
+export function inspectCatalogPartRealPhotoEvidence(primary: unknown, secondary?: unknown): CatalogRealPhotoEvidence;
+/** 判定 Catalog 记录是否已下架（同时识别布尔 true 与字符串 "true"，防止脏 JSON 绕过）。 */
+export function isCatalogPartDeprecated(primary: unknown, secondary?: unknown): boolean;
+/** 区分完整的 CatalogPartRaw 实体记录与仅含 { purchase_urls } 的精简历史单测价格桩对象。 */
+export function looksLikeFullCatalogRecord(value: unknown): boolean;
+/**
+ * 核验 SKU 物理封装尺寸与焊盘坐标完整性（兼容 v2.5/v3 pin_groups+size_mm 与本地平铺 pins+width_mm/height_mm 两种形态）。
+ */
+export function inspectCatalogSkuPhysicalCompleteness(skuRaw: unknown, partRaw?: unknown): CatalogSkuPhysicalCompleteness;
+}
+
 declare module 'cli-core:shared/models/component-kind' {
 /**
  * [INPUT]: 依赖 zod 的 schema 构建
@@ -44735,7 +44889,7 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
     requiredAction: z.ZodString;
 }, "strict", z.ZodTypeAny, {
     id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-    status: "passed" | "failed" | "blocked" | "needs_confirmation";
+    status: "blocked" | "passed" | "failed" | "needs_confirmation";
     title: string;
     summary: string;
     findings: {
@@ -44803,7 +44957,7 @@ export const DeliveryChecklistItemResultSchema: z.ZodObject<{
     } | undefined;
 }, {
     id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-    status: "passed" | "failed" | "blocked" | "needs_confirmation";
+    status: "blocked" | "passed" | "failed" | "needs_confirmation";
     title: string;
     summary: string;
     findings: {
@@ -44889,15 +45043,15 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         needsConfirmation: z.ZodNumber;
     }, "strict", z.ZodTypeAny, {
         total: number;
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         needsConfirmation: number;
     }, {
         total: number;
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         needsConfirmation: number;
     }>;
     pinOrientationAudit: z.ZodArray<z.ZodObject<{
@@ -45210,7 +45364,7 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         requiredAction: z.ZodString;
     }, "strict", z.ZodTypeAny, {
         id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-        status: "passed" | "failed" | "blocked" | "needs_confirmation";
+        status: "blocked" | "passed" | "failed" | "needs_confirmation";
         title: string;
         summary: string;
         findings: {
@@ -45278,7 +45432,7 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         } | undefined;
     }, {
         id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-        status: "passed" | "failed" | "blocked" | "needs_confirmation";
+        status: "blocked" | "passed" | "failed" | "needs_confirmation";
         title: string;
         summary: string;
         findings: {
@@ -45348,14 +45502,14 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     summary: {
         total: number;
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         needsConfirmation: number;
     };
     items: {
         id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-        status: "passed" | "failed" | "blocked" | "needs_confirmation";
+        status: "blocked" | "passed" | "failed" | "needs_confirmation";
         title: string;
         summary: string;
         findings: {
@@ -45423,7 +45577,7 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         } | undefined;
     }[];
     schemaVersion: 1;
-    verdict: "failed" | "blocked" | "ready";
+    verdict: "blocked" | "failed" | "ready";
     ready: boolean;
     deliveryFingerprint: string;
     staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -45455,14 +45609,14 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
 }, {
     summary: {
         total: number;
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         needsConfirmation: number;
     };
     items: {
         id: "pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity";
-        status: "passed" | "failed" | "blocked" | "needs_confirmation";
+        status: "blocked" | "passed" | "failed" | "needs_confirmation";
         title: string;
         summary: string;
         findings: {
@@ -45530,7 +45684,7 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         } | undefined;
     }[];
     schemaVersion: 1;
-    verdict: "failed" | "blocked" | "ready";
+    verdict: "blocked" | "failed" | "ready";
     ready: boolean;
     deliveryFingerprint: string;
     staleConfirmationIds: ("pin-orientation" | "pin-connections" | "board-manufacturing" | "model-structure" | "physical-simulation" | "assembleability" | "structural-integrity")[];
@@ -50207,7 +50361,7 @@ export const MountingContactResultSchema: z.ZodObject<{
     residualMm: z.ZodOptional<z.ZodNumber>;
     evidenceRefs: z.ZodArray<z.ZodString, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     partPinId: string;
     moduleContactId: string;
     connectorPinId: string;
@@ -50216,7 +50370,7 @@ export const MountingContactResultSchema: z.ZodObject<{
     carrierPositionMm?: [number, number, number] | undefined;
     residualMm?: number | undefined;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     partPinId: string;
     moduleContactId: string;
     connectorPinId: string;
@@ -62562,13 +62716,13 @@ export const EnclosureAppearanceReviewSchema: z.ZodEffects<z.ZodObject<{
         views: z.ZodArray<z.ZodEnum<["home", "front", "side", "back", "open", "exploded"]>, "many">;
         observation: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         views: ("side" | "front" | "back" | "open" | "home" | "exploded")[];
         partIds: string[];
         observation: string;
         criterion: "interaction" | "construction" | "proportion" | "surfaceHierarchy" | "materialConsistency" | "multiView";
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         views: ("side" | "front" | "back" | "open" | "home" | "exploded")[];
         partIds: string[];
         observation: string;
@@ -62598,7 +62752,7 @@ export const EnclosureAppearanceReviewSchema: z.ZodEffects<z.ZodObject<{
     limitations: string[];
     reviewedAt?: string | undefined;
     craftReview?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         views: ("side" | "front" | "back" | "open" | "home" | "exploded")[];
         partIds: string[];
         observation: string;
@@ -62628,7 +62782,7 @@ export const EnclosureAppearanceReviewSchema: z.ZodEffects<z.ZodObject<{
     reviewedAt?: string | undefined;
     limitations?: string[] | undefined;
     craftReview?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         views: ("side" | "front" | "back" | "open" | "home" | "exploded")[];
         partIds: string[];
         observation: string;
@@ -62658,7 +62812,7 @@ export const EnclosureAppearanceReviewSchema: z.ZodEffects<z.ZodObject<{
     limitations: string[];
     reviewedAt?: string | undefined;
     craftReview?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         views: ("side" | "front" | "back" | "open" | "home" | "exploded")[];
         partIds: string[];
         observation: string;
@@ -62688,7 +62842,7 @@ export const EnclosureAppearanceReviewSchema: z.ZodEffects<z.ZodObject<{
     reviewedAt?: string | undefined;
     limitations?: string[] | undefined;
     craftReview?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         views: ("side" | "front" | "back" | "open" | "home" | "exploded")[];
         partIds: string[];
         observation: string;
@@ -62720,7 +62874,7 @@ export const EnclosureAppearanceReviewReadSchema: z.ZodType<{
     limitations: string[];
     reviewedAt?: string | undefined;
     craftReview?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         views: ("side" | "front" | "back" | "open" | "home" | "exploded")[];
         partIds: string[];
         observation: string;
@@ -62859,7 +63013,7 @@ export const AppearanceQualitySchema: z.ZodObject<{
         message: string;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     diagnostics: {
         code: string;
         message: string;
@@ -62890,7 +63044,7 @@ export const AppearanceQualitySchema: z.ZodObject<{
     } | null;
     openIssues: number;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     diagnostics: {
         code: string;
         message: string;
@@ -63077,14 +63231,14 @@ export const AssemblySimulationIssueSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     code: string;
     message: string;
-    severity: "warning" | "failed" | "blocked";
+    severity: "blocked" | "warning" | "failed";
     suggestedAction: string;
     objectIds: string[];
     metrics?: Record<string, number> | undefined;
 }, {
     code: string;
     message: string;
-    severity: "warning" | "failed" | "blocked";
+    severity: "blocked" | "warning" | "failed";
     suggestedAction: string;
     objectIds: string[];
     metrics?: Record<string, number> | undefined;
@@ -63106,14 +63260,14 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         code: string;
         message: string;
-        severity: "warning" | "failed" | "blocked";
+        severity: "blocked" | "warning" | "failed";
         suggestedAction: string;
         objectIds: string[];
         metrics?: Record<string, number> | undefined;
     }, {
         code: string;
         message: string;
-        severity: "warning" | "failed" | "blocked";
+        severity: "blocked" | "warning" | "failed";
         suggestedAction: string;
         objectIds: string[];
         metrics?: Record<string, number> | undefined;
@@ -63135,14 +63289,14 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
         }, "strict", z.ZodTypeAny, {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }, {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
@@ -63152,12 +63306,12 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         label: string;
         metrics: Record<string, string | number | boolean>;
     }, {
@@ -63165,12 +63319,12 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         label: string;
         metrics: Record<string, string | number | boolean>;
     }>, "many">>;
@@ -63178,12 +63332,12 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
     issues: {
         code: string;
         message: string;
-        severity: "warning" | "failed" | "blocked";
+        severity: "blocked" | "warning" | "failed";
         suggestedAction: string;
         objectIds: string[];
         metrics?: Record<string, number> | undefined;
     }[];
-    status: "passed" | "failed" | "blocked" | "unverified";
+    status: "blocked" | "passed" | "failed" | "unverified";
     kind: string;
     title: string;
     summary: string;
@@ -63196,12 +63350,12 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         label: string;
         metrics: Record<string, string | number | boolean>;
     }[] | undefined;
@@ -63209,12 +63363,12 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
     issues: {
         code: string;
         message: string;
-        severity: "warning" | "failed" | "blocked";
+        severity: "blocked" | "warning" | "failed";
         suggestedAction: string;
         objectIds: string[];
         metrics?: Record<string, number> | undefined;
     }[];
-    status: "passed" | "failed" | "blocked" | "unverified";
+    status: "blocked" | "passed" | "failed" | "unverified";
     kind: string;
     title: string;
     summary: string;
@@ -63227,12 +63381,12 @@ export const AssemblySimulationReportSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         label: string;
         metrics: Record<string, string | number | boolean>;
     }[] | undefined;
@@ -63286,14 +63440,14 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
         }, "strict", z.ZodTypeAny, {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }, {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
@@ -63315,14 +63469,14 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
             }, "strict", z.ZodTypeAny, {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
             }, {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
@@ -63332,12 +63486,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
             issues: {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
             }[];
-            status: "passed" | "failed" | "blocked" | "unverified";
+            status: "blocked" | "passed" | "failed" | "unverified";
             label: string;
             metrics: Record<string, string | number | boolean>;
         }, {
@@ -63345,12 +63499,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
             issues: {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
             }[];
-            status: "passed" | "failed" | "blocked" | "unverified";
+            status: "blocked" | "passed" | "failed" | "unverified";
             label: string;
             metrics: Record<string, string | number | boolean>;
         }>, "many">>;
@@ -63358,12 +63512,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         kind: string;
         title: string;
         summary: string;
@@ -63376,12 +63530,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
             issues: {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
             }[];
-            status: "passed" | "failed" | "blocked" | "unverified";
+            status: "blocked" | "passed" | "failed" | "unverified";
             label: string;
             metrics: Record<string, string | number | boolean>;
         }[] | undefined;
@@ -63389,12 +63543,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         kind: string;
         title: string;
         summary: string;
@@ -63407,12 +63561,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
             issues: {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
             }[];
-            status: "passed" | "failed" | "blocked" | "unverified";
+            status: "blocked" | "passed" | "failed" | "unverified";
             label: string;
             metrics: Record<string, string | number | boolean>;
         }[] | undefined;
@@ -63439,12 +63593,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         kind: string;
         title: string;
         summary: string;
@@ -63457,12 +63611,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
             issues: {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
             }[];
-            status: "passed" | "failed" | "blocked" | "unverified";
+            status: "blocked" | "passed" | "failed" | "unverified";
             label: string;
             metrics: Record<string, string | number | boolean>;
         }[] | undefined;
@@ -63481,12 +63635,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
         issues: {
             code: string;
             message: string;
-            severity: "warning" | "failed" | "blocked";
+            severity: "blocked" | "warning" | "failed";
             suggestedAction: string;
             objectIds: string[];
             metrics?: Record<string, number> | undefined;
         }[];
-        status: "passed" | "failed" | "blocked" | "unverified";
+        status: "blocked" | "passed" | "failed" | "unverified";
         kind: string;
         title: string;
         summary: string;
@@ -63499,12 +63653,12 @@ export const ProductAssemblySimulateResSchema: z.ZodObject<{
             issues: {
                 code: string;
                 message: string;
-                severity: "warning" | "failed" | "blocked";
+                severity: "blocked" | "warning" | "failed";
                 suggestedAction: string;
                 objectIds: string[];
                 metrics?: Record<string, number> | undefined;
             }[];
-            status: "passed" | "failed" | "blocked" | "unverified";
+            status: "blocked" | "passed" | "failed" | "unverified";
             label: string;
             metrics: Record<string, string | number | boolean>;
         }[] | undefined;
@@ -63635,7 +63789,7 @@ export const CadCheckSchema: z.ZodObject<{
     coverage: z.ZodString;
 }, "strict", z.ZodTypeAny, {
     id: string;
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     scope: Record<string, unknown>;
     method: string;
     coverage: string;
@@ -63644,7 +63798,7 @@ export const CadCheckSchema: z.ZodObject<{
     expectedValue?: number | undefined;
 }, {
     id: string;
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     scope: Record<string, unknown>;
     method: string;
     coverage: string;
@@ -63804,7 +63958,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         coverage: z.ZodString;
     }, "strict", z.ZodTypeAny, {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: Record<string, unknown>;
         method: string;
         coverage: string;
@@ -63813,7 +63967,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         expectedValue?: number | undefined;
     }, {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: Record<string, unknown>;
         method: string;
         coverage: string;
@@ -63896,7 +64050,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
             coverage: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -63905,7 +64059,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
             expectedValue?: number | undefined;
         }, {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -63933,7 +64087,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         method: "brep-symmetric-difference-and-feature-witnesses";
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -63960,7 +64114,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         method: "brep-symmetric-difference-and-feature-witnesses";
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64014,7 +64168,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
     };
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: Record<string, unknown>;
         method: string;
         coverage: string;
@@ -64063,7 +64217,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         method: "brep-symmetric-difference-and-feature-witnesses";
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64111,7 +64265,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
     };
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: Record<string, unknown>;
         method: string;
         coverage: string;
@@ -64160,7 +64314,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         method: "brep-symmetric-difference-and-feature-witnesses";
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64208,7 +64362,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
     };
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: Record<string, unknown>;
         method: string;
         coverage: string;
@@ -64257,7 +64411,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         method: "brep-symmetric-difference-and-feature-witnesses";
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64305,7 +64459,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
     };
     checks: {
         id: string;
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: Record<string, unknown>;
         method: string;
         coverage: string;
@@ -64354,7 +64508,7 @@ export const CadKernelManifestSchema: z.ZodEffects<z.ZodObject<{
         method: "brep-symmetric-difference-and-feature-witnesses";
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64559,7 +64713,7 @@ export const CadJobSchema: z.ZodObject<{
             coverage: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64568,7 +64722,7 @@ export const CadJobSchema: z.ZodObject<{
             expectedValue?: number | undefined;
         }, {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64651,7 +64805,7 @@ export const CadJobSchema: z.ZodObject<{
                 coverage: z.ZodString;
             }, "strict", z.ZodTypeAny, {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -64660,7 +64814,7 @@ export const CadJobSchema: z.ZodObject<{
                 expectedValue?: number | undefined;
             }, {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -64688,7 +64842,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -64715,7 +64869,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -64769,7 +64923,7 @@ export const CadJobSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64818,7 +64972,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -64866,7 +65020,7 @@ export const CadJobSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -64915,7 +65069,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -64963,7 +65117,7 @@ export const CadJobSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -65012,7 +65166,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -65060,7 +65214,7 @@ export const CadJobSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -65109,7 +65263,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -65171,7 +65325,7 @@ export const CadJobSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -65220,7 +65374,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -65290,7 +65444,7 @@ export const CadJobSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -65339,7 +65493,7 @@ export const CadJobSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -65949,7 +66103,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             coverage: z.ZodString;
         }, "strict", z.ZodTypeAny, {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -65958,7 +66112,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             expectedValue?: number | undefined;
         }, {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -66041,7 +66195,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
                 coverage: z.ZodString;
             }, "strict", z.ZodTypeAny, {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66050,7 +66204,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
                 expectedValue?: number | undefined;
             }, {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66078,7 +66232,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66105,7 +66259,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66159,7 +66313,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -66208,7 +66362,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66256,7 +66410,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -66305,7 +66459,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66353,7 +66507,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -66402,7 +66556,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66450,7 +66604,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -66499,7 +66653,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66568,7 +66722,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -66617,7 +66771,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66679,7 +66833,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
         };
         checks: {
             id: string;
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: Record<string, unknown>;
             method: string;
             coverage: string;
@@ -66728,7 +66882,7 @@ export const CadPartArtifactSchema: z.ZodObject<{
             method: "brep-symmetric-difference-and-feature-witnesses";
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -66993,7 +67147,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     coverage: z.ZodString;
                 }, "strict", z.ZodTypeAny, {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67002,7 +67156,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     expectedValue?: number | undefined;
                 }, {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67085,7 +67239,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                         coverage: z.ZodString;
                     }, "strict", z.ZodTypeAny, {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67094,7 +67248,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                         expectedValue?: number | undefined;
                     }, {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67122,7 +67276,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67149,7 +67303,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67203,7 +67357,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67252,7 +67406,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67300,7 +67454,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67349,7 +67503,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67397,7 +67551,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67446,7 +67600,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67494,7 +67648,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67543,7 +67697,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67612,7 +67766,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67661,7 +67815,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67723,7 +67877,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67772,7 +67926,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67840,7 +67994,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -67889,7 +68043,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -67958,7 +68112,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -68007,7 +68161,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68087,7 +68241,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -68136,7 +68290,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68225,7 +68379,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -68274,7 +68428,7 @@ const CadResolvedPartDefinition: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68557,7 +68711,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     coverage: z.ZodString;
                 }, "strict", z.ZodTypeAny, {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -68566,7 +68720,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     expectedValue?: number | undefined;
                 }, {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -68649,7 +68803,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                         coverage: z.ZodString;
                     }, "strict", z.ZodTypeAny, {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68658,7 +68812,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                         expectedValue?: number | undefined;
                     }, {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68686,7 +68840,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68713,7 +68867,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68767,7 +68921,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -68816,7 +68970,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68864,7 +69018,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -68913,7 +69067,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -68961,7 +69115,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69010,7 +69164,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -69058,7 +69212,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69107,7 +69261,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -69176,7 +69330,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69225,7 +69379,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -69287,7 +69441,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69336,7 +69490,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -69404,7 +69558,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69453,7 +69607,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -69522,7 +69676,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69571,7 +69725,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -69651,7 +69805,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69700,7 +69854,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -69789,7 +69943,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                 };
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -69838,7 +69992,7 @@ export const CadResolvedPartSchema: z.ZodObject<Omit<{
                     method: "brep-symmetric-difference-and-feature-witnesses";
                     checks: {
                         id: string;
-                        status: "passed" | "failed" | "blocked";
+                        status: "blocked" | "passed" | "failed";
                         scope: Record<string, unknown>;
                         method: string;
                         coverage: string;
@@ -72812,7 +72966,7 @@ export const InterferenceIssueSchema: z.ZodObject<{
     code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
     message: string;
     rule: string;
-    severity: "failed" | "blocked";
+    severity: "blocked" | "failed";
     objects: {
         id: string;
         kind: "module" | "carrier" | "part";
@@ -72835,7 +72989,7 @@ export const InterferenceIssueSchema: z.ZodObject<{
     code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
     message: string;
     rule: string;
-    severity: "failed" | "blocked";
+    severity: "blocked" | "failed";
     objects: {
         id: string;
         kind: "module" | "carrier" | "part";
@@ -73182,7 +73336,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             penetrationMm: z.ZodOptional<z.ZodNumber>;
             limitation: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             relation: "overlap" | "touching" | "separated";
             gapMm: number;
             objects: [{
@@ -73223,7 +73377,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             penetrationMm?: number | undefined;
             limitation?: string | undefined;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             relation: "overlap" | "touching" | "separated";
             gapMm: number;
             objects: [{
@@ -73344,7 +73498,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             axis: [number, number, number] | null;
             fastener: string;
@@ -73371,7 +73525,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             axis: [number, number, number] | null;
             fastener: string;
@@ -73448,7 +73602,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -73464,7 +73618,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -73483,14 +73637,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             targets: {
                 object: {
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -73517,14 +73671,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             targets: {
                 object: {
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -73573,7 +73727,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             samples: number;
             thresholdMm: 1.2;
             minThicknessMm: number | null;
@@ -73588,7 +73742,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             samples: number;
             thresholdMm: 1.2;
             minThicknessMm: number | null;
@@ -73713,7 +73867,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             }>, "many">;
             reason: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             order: number | null;
             group: number;
             direction: [number, number, number] | null;
@@ -73740,7 +73894,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             reason?: string | undefined;
             motionKind?: "linear" | "helical" | "rotational" | undefined;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             order: number | null;
             group: number;
             direction: [number, number, number] | null;
@@ -73807,7 +73961,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             issueCode: z.ZodOptional<z.ZodEnum<["JOINT_NOT_ENGAGED", "JOINT_NOT_INTERLOCKED", "JOINT_PATH_BLOCKED"]>>;
             reason: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             kind: string;
             relationId: string;
             minDistanceMm: number | null;
@@ -73828,7 +73982,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             issueCode?: "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | undefined;
             blockedDirections?: ("-z" | "+x" | "-x" | "+y" | "-y" | "+z")[] | undefined;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             kind: string;
             relationId: string;
             minDistanceMm: number | null;
@@ -73851,7 +74005,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         }>, "many">>;
         notCovered: z.ZodArray<z.ZodString, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         units: "mm";
         key: string;
         schemaVersion: 1;
@@ -73863,7 +74017,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             axis: [number, number, number] | null;
             fastener: string;
@@ -73892,7 +74046,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         adapterDigest: string;
         volumeToleranceMm3: 0.00001;
         pairs: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             relation: "overlap" | "touching" | "separated";
             gapMm: number;
             objects: [{
@@ -73938,14 +74092,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             targets: {
                 object: {
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -73973,7 +74127,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             samples: number;
             thresholdMm: 1.2;
             minThicknessMm: number | null;
@@ -73985,7 +74139,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             reason?: string | undefined;
         }[];
         assemblyPath: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             order: number | null;
             group: number;
             direction: [number, number, number] | null;
@@ -74013,7 +74167,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             motionKind?: "linear" | "helical" | "rotational" | undefined;
         }[];
         jointMotion: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             kind: string;
             relationId: string;
             minDistanceMm: number | null;
@@ -74043,7 +74197,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             captured: boolean;
         } | undefined;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         units: "mm";
         key: string;
         schemaVersion: 1;
@@ -74055,7 +74209,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             axis: [number, number, number] | null;
             fastener: string;
@@ -74084,7 +74238,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         adapterDigest: string;
         volumeToleranceMm3: 0.00001;
         pairs: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             relation: "overlap" | "touching" | "separated";
             gapMm: number;
             objects: [{
@@ -74130,7 +74284,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             samples: number;
             thresholdMm: 1.2;
             minThicknessMm: number | null;
@@ -74146,14 +74300,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             targets: {
                 object: {
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -74185,7 +74339,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             captured: boolean;
         } | undefined;
         assemblyPath?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             order: number | null;
             group: number;
             direction: [number, number, number] | null;
@@ -74213,7 +74367,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             motionKind?: "linear" | "helical" | "rotational" | undefined;
         }[] | undefined;
         jointMotion?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             kind: string;
             relationId: string;
             minDistanceMm: number | null;
@@ -74287,7 +74441,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -74310,7 +74464,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -74336,7 +74490,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -74356,14 +74510,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }[];
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: "current-digital-geometry";
     }, {
         issues: {
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -74383,7 +74537,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }[];
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: "current-digital-geometry";
     }>>;
     checker: z.ZodObject<{
@@ -74452,7 +74606,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
         message: string;
         rule: string;
-        severity: "failed" | "blocked";
+        severity: "blocked" | "failed";
         objects: {
             id: string;
             kind: "module" | "carrier" | "part";
@@ -74475,7 +74629,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
         message: string;
         rule: string;
-        severity: "failed" | "blocked";
+        severity: "blocked" | "failed";
         objects: {
             id: string;
             kind: "module" | "carrier" | "part";
@@ -74712,7 +74866,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
         message: string;
         rule: string;
-        severity: "failed" | "blocked";
+        severity: "blocked" | "failed";
         objects: {
             id: string;
             kind: "module" | "carrier" | "part";
@@ -74732,7 +74886,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             max: [number, number, number];
         } | undefined;
     }[];
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     coverage: {
         surfaces: number;
         parts: number;
@@ -74778,7 +74932,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -74798,11 +74952,11 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }[];
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: "current-digital-geometry";
     } | undefined;
     cad?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         units: "mm";
         key: string;
         schemaVersion: 1;
@@ -74814,7 +74968,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             axis: [number, number, number] | null;
             fastener: string;
@@ -74843,7 +74997,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         adapterDigest: string;
         volumeToleranceMm3: 0.00001;
         pairs: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             relation: "overlap" | "touching" | "separated";
             gapMm: number;
             objects: [{
@@ -74889,14 +75043,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             targets: {
                 object: {
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -74924,7 +75078,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             samples: number;
             thresholdMm: 1.2;
             minThicknessMm: number | null;
@@ -74936,7 +75090,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             reason?: string | undefined;
         }[];
         assemblyPath: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             order: number | null;
             group: number;
             direction: [number, number, number] | null;
@@ -74964,7 +75118,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             motionKind?: "linear" | "helical" | "rotational" | undefined;
         }[];
         jointMotion: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             kind: string;
             relationId: string;
             minDistanceMm: number | null;
@@ -75023,7 +75177,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
         message: string;
         rule: string;
-        severity: "failed" | "blocked";
+        severity: "blocked" | "failed";
         objects: {
             id: string;
             kind: "module" | "carrier" | "part";
@@ -75043,7 +75197,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             max: [number, number, number];
         } | undefined;
     }[];
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     coverage: {
         surfaces: number;
         parts: number;
@@ -75089,7 +75243,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -75109,11 +75263,11 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }[];
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         scope: "current-digital-geometry";
     } | undefined;
     cad?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         units: "mm";
         key: string;
         schemaVersion: 1;
@@ -75125,7 +75279,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             axis: [number, number, number] | null;
             fastener: string;
@@ -75154,7 +75308,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         adapterDigest: string;
         volumeToleranceMm3: 0.00001;
         pairs: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             relation: "overlap" | "touching" | "separated";
             gapMm: number;
             objects: [{
@@ -75200,7 +75354,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             samples: number;
             thresholdMm: 1.2;
             minThicknessMm: number | null;
@@ -75216,14 +75370,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "module" | "carrier" | "part";
             };
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             shape: string;
             targets: {
                 object: {
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 role: "clearance" | "threaded" | "backed-by-hardware";
                 axialOverlapMm: number;
                 coreSolidVolumeMm3: number;
@@ -75255,7 +75409,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             captured: boolean;
         } | undefined;
         assemblyPath?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             order: number | null;
             group: number;
             direction: [number, number, number] | null;
@@ -75283,7 +75437,7 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             motionKind?: "linear" | "helical" | "rotational" | undefined;
         }[] | undefined;
         jointMotion?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             kind: string;
             relationId: string;
             minDistanceMm: number | null;
@@ -79128,14 +79282,14 @@ const _MechanicalRunResultSchema: z.ZodObject<{
         coverage: z.ZodString;
         gaps: z.ZodArray<z.ZodString, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked" | "not-requested";
+        status: "blocked" | "passed" | "failed" | "not-requested";
         target: "force" | "motion" | "geometry" | "collision" | "elasticity" | "fatigue";
         relationId: string;
         gaps: string[];
         method: string;
         coverage: string;
     }, {
-        status: "passed" | "failed" | "blocked" | "not-requested";
+        status: "blocked" | "passed" | "failed" | "not-requested";
         target: "force" | "motion" | "geometry" | "collision" | "elasticity" | "fatigue";
         relationId: string;
         gaps: string[];
@@ -79154,7 +79308,7 @@ const _MechanicalRunResultSchema: z.ZodObject<{
         instanceId: string;
     }[];
     checks: {
-        status: "passed" | "failed" | "blocked" | "not-requested";
+        status: "blocked" | "passed" | "failed" | "not-requested";
         target: "force" | "motion" | "geometry" | "collision" | "elasticity" | "fatigue";
         relationId: string;
         gaps: string[];
@@ -79173,7 +79327,7 @@ const _MechanicalRunResultSchema: z.ZodObject<{
         instanceId: string;
     }[];
     checks: {
-        status: "passed" | "failed" | "blocked" | "not-requested";
+        status: "blocked" | "passed" | "failed" | "not-requested";
         target: "force" | "motion" | "geometry" | "collision" | "elasticity" | "fatigue";
         relationId: string;
         gaps: string[];
@@ -79844,7 +79998,7 @@ export const PcbaContactProjectionSchema: z.ZodObject<{
     status: z.ZodEnum<["passed", "failed", "blocked"]>;
     sources: z.ZodArray<z.ZodString, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     partPinId: string;
     sources: string[];
     connectorPinId: string;
@@ -79855,7 +80009,7 @@ export const PcbaContactProjectionSchema: z.ZodObject<{
     residualMm?: number | undefined;
     boardPadId?: string | undefined;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     partPinId: string;
     sources: string[];
     connectorPinId: string;
@@ -79890,7 +80044,7 @@ export const PcbaMateProjectionSchema: z.ZodObject<{
         status: z.ZodEnum<["passed", "failed", "blocked"]>;
         sources: z.ZodArray<z.ZodString, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -79901,7 +80055,7 @@ export const PcbaMateProjectionSchema: z.ZodObject<{
         residualMm?: number | undefined;
         boardPadId?: string | undefined;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -79914,9 +80068,9 @@ export const PcbaMateProjectionSchema: z.ZodObject<{
     }>, "many">;
     residualMm: z.ZodOptional<z.ZodNumber>;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     contacts: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -79935,9 +80089,9 @@ export const PcbaMateProjectionSchema: z.ZodObject<{
     mateId: string;
     residualMm?: number | undefined;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     contacts: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -79999,7 +80153,7 @@ export const PcbaGroupProjectionSchema: z.ZodObject<{
         fieldPath?: string | undefined;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     diagnostics: {
         code: string;
         message: string;
@@ -80017,7 +80171,7 @@ export const PcbaGroupProjectionSchema: z.ZodObject<{
         residualMm?: number | undefined;
     }[];
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     diagnostics: {
         code: string;
         message: string;
@@ -80058,12 +80212,12 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         maxResidualMm: z.ZodNumber;
         diagnostics: z.ZodArray<z.ZodString, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: string[];
         matchedContacts: number;
         maxResidualMm: number;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: string[];
         matchedContacts: number;
         maxResidualMm: number;
@@ -80091,7 +80245,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             status: z.ZodEnum<["passed", "failed", "blocked"]>;
             sources: z.ZodArray<z.ZodString, "many">;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80102,7 +80256,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             residualMm?: number | undefined;
             boardPadId?: string | undefined;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80115,9 +80269,9 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         }>, "many">;
         residualMm: z.ZodOptional<z.ZodNumber>;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80136,9 +80290,9 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         mateId: string;
         residualMm?: number | undefined;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80199,7 +80353,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             fieldPath?: string | undefined;
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: {
             code: string;
             message: string;
@@ -80217,7 +80371,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
             residualMm?: number | undefined;
         }[];
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: {
             code: string;
             message: string;
@@ -80250,7 +80404,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         status: z.ZodEnum<["passed", "failed", "blocked"]>;
         sources: z.ZodArray<z.ZodString, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -80261,7 +80415,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         residualMm?: number | undefined;
         boardPadId?: string | undefined;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -80309,9 +80463,9 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         affectedChecks?: string[] | undefined;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     contacts: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -80323,7 +80477,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         boardPadId?: string | undefined;
     }[];
     groups: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: {
             code: string;
             message: string;
@@ -80353,9 +80507,9 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
     sources: string[];
     instanceRef: string;
     mates: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80386,15 +80540,15 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
     positionMm?: [number, number, number] | undefined;
     heightMm?: number | undefined;
     contactRegistration?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: string[];
         matchedContacts: number;
         maxResidualMm: number;
     } | undefined;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     contacts: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         partPinId: string;
         sources: string[];
         connectorPinId: string;
@@ -80406,7 +80560,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
         boardPadId?: string | undefined;
     }[];
     groups: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: {
             code: string;
             message: string;
@@ -80436,9 +80590,9 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
     sources: string[];
     instanceRef: string;
     mates: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80469,7 +80623,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
     positionMm?: [number, number, number] | undefined;
     heightMm?: number | undefined;
     contactRegistration?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         diagnostics: string[];
         matchedContacts: number;
         maxResidualMm: number;
@@ -80531,7 +80685,7 @@ export const PcbaConnectorProjectionSchema: z.ZodObject<{
     }>>;
     sources: z.ZodArray<z.ZodString, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     rotation: [number, number, number];
     positionMm: [number, number, number];
     sources: string[];
@@ -80548,7 +80702,7 @@ export const PcbaConnectorProjectionSchema: z.ZodObject<{
     mountingGroupId?: string | undefined;
     boardThicknessMm?: number | undefined;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     rotation: [number, number, number];
     positionMm: [number, number, number];
     sources: string[];
@@ -80615,12 +80769,12 @@ export const PcbaProjectionSchema: z.ZodObject<{
             maxResidualMm: z.ZodNumber;
             diagnostics: z.ZodArray<z.ZodString, "many">;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: string[];
             matchedContacts: number;
             maxResidualMm: number;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: string[];
             matchedContacts: number;
             maxResidualMm: number;
@@ -80648,7 +80802,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 status: z.ZodEnum<["passed", "failed", "blocked"]>;
                 sources: z.ZodArray<z.ZodString, "many">;
             }, "strict", z.ZodTypeAny, {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -80659,7 +80813,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 residualMm?: number | undefined;
                 boardPadId?: string | undefined;
             }, {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -80672,9 +80826,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
             }>, "many">;
             residualMm: z.ZodOptional<z.ZodNumber>;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             contacts: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -80693,9 +80847,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
             mateId: string;
             residualMm?: number | undefined;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             contacts: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -80756,7 +80910,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 fieldPath?: string | undefined;
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: {
                 code: string;
                 message: string;
@@ -80774,7 +80928,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
                 residualMm?: number | undefined;
             }[];
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: {
                 code: string;
                 message: string;
@@ -80807,7 +80961,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
             status: z.ZodEnum<["passed", "failed", "blocked"]>;
             sources: z.ZodArray<z.ZodString, "many">;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80818,7 +80972,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
             residualMm?: number | undefined;
             boardPadId?: string | undefined;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80866,9 +81020,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
             affectedChecks?: string[] | undefined;
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80880,7 +81034,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
             boardPadId?: string | undefined;
         }[];
         groups: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: {
                 code: string;
                 message: string;
@@ -80910,9 +81064,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
         sources: string[];
         instanceRef: string;
         mates: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             contacts: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -80943,15 +81097,15 @@ export const PcbaProjectionSchema: z.ZodObject<{
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
         contactRegistration?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: string[];
             matchedContacts: number;
             maxResidualMm: number;
         } | undefined;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -80963,7 +81117,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
             boardPadId?: string | undefined;
         }[];
         groups: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: {
                 code: string;
                 message: string;
@@ -80993,9 +81147,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
         sources: string[];
         instanceRef: string;
         mates: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             contacts: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -81026,7 +81180,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
         contactRegistration?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: string[];
             matchedContacts: number;
             maxResidualMm: number;
@@ -81065,7 +81219,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
         }>>;
         sources: z.ZodArray<z.ZodString, "many">;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         rotation: [number, number, number];
         positionMm: [number, number, number];
         sources: string[];
@@ -81082,7 +81236,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
         mountingGroupId?: string | undefined;
         boardThicknessMm?: number | undefined;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         rotation: [number, number, number];
         positionMm: [number, number, number];
         sources: string[];
@@ -81145,12 +81299,12 @@ export const PcbaProjectionSchema: z.ZodObject<{
     }>, "many">;
     pending: z.ZodArray<z.ZodString, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     pending: string[];
     modules: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -81162,7 +81316,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
             boardPadId?: string | undefined;
         }[];
         groups: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: {
                 code: string;
                 message: string;
@@ -81192,9 +81346,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
         sources: string[];
         instanceRef: string;
         mates: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             contacts: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -81225,14 +81379,14 @@ export const PcbaProjectionSchema: z.ZodObject<{
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
         contactRegistration?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: string[];
             matchedContacts: number;
             maxResidualMm: number;
         } | undefined;
     }[];
     connectors: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         rotation: [number, number, number];
         positionMm: [number, number, number];
         sources: string[];
@@ -81279,12 +81433,12 @@ export const PcbaProjectionSchema: z.ZodObject<{
         thickness?: string | undefined;
     } | undefined;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     pending: string[];
     modules: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         contacts: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             sources: string[];
             connectorPinId: string;
@@ -81296,7 +81450,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
             boardPadId?: string | undefined;
         }[];
         groups: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: {
                 code: string;
                 message: string;
@@ -81326,9 +81480,9 @@ export const PcbaProjectionSchema: z.ZodObject<{
         sources: string[];
         instanceRef: string;
         mates: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             contacts: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 partPinId: string;
                 sources: string[];
                 connectorPinId: string;
@@ -81359,14 +81513,14 @@ export const PcbaProjectionSchema: z.ZodObject<{
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
         contactRegistration?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             diagnostics: string[];
             matchedContacts: number;
             maxResidualMm: number;
         } | undefined;
     }[];
     connectors: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         rotation: [number, number, number];
         positionMm: [number, number, number];
         sources: string[];
@@ -84260,7 +84414,7 @@ const _ProductMountingFactsSchema: z.ZodObject<{
             residualMm: z.ZodOptional<z.ZodNumber>;
             evidenceRefs: z.ZodArray<z.ZodString, "many">;
         }, "strict", z.ZodTypeAny, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             moduleContactId: string;
             connectorPinId: string;
@@ -84269,7 +84423,7 @@ const _ProductMountingFactsSchema: z.ZodObject<{
             carrierPositionMm?: [number, number, number] | undefined;
             residualMm?: number | undefined;
         }, {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             moduleContactId: string;
             connectorPinId: string;
@@ -84279,11 +84433,11 @@ const _ProductMountingFactsSchema: z.ZodObject<{
             residualMm?: number | undefined;
         }>, "many">>;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         moduleInstanceRef: string;
         mateId: string;
         contacts?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             moduleContactId: string;
             connectorPinId: string;
@@ -84296,11 +84450,11 @@ const _ProductMountingFactsSchema: z.ZodObject<{
         mappedPads?: number | undefined;
         wiredPads?: number | undefined;
     }, {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         moduleInstanceRef: string;
         mateId: string;
         contacts?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             moduleContactId: string;
             connectorPinId: string;
@@ -84337,7 +84491,7 @@ const _ProductMountingFactsSchema: z.ZodObject<{
     }, z.ZodTypeDef, unknown>, "many">>;
     diagnostics: z.ZodDefault<z.ZodArray<z.ZodType<ProductMountingDiagnostic, z.ZodTypeDef, ProductMountingDiagnostic>, "many">>;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     modules: {
         rotation: [number, number, number];
         ref: string;
@@ -84346,11 +84500,11 @@ const _ProductMountingFactsSchema: z.ZodObject<{
     diagnostics: ProductMountingDiagnostic[];
     present: boolean;
     mates: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         moduleInstanceRef: string;
         mateId: string;
         contacts?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             moduleContactId: string;
             connectorPinId: string;
@@ -84386,7 +84540,7 @@ const _ProductMountingFactsSchema: z.ZodObject<{
         }[];
     }[] | undefined;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     present: boolean;
     modules?: {
         rotation: [number, number, number];
@@ -84395,11 +84549,11 @@ const _ProductMountingFactsSchema: z.ZodObject<{
     }[] | undefined;
     diagnostics?: ProductMountingDiagnostic[] | undefined;
     mates?: {
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         moduleInstanceRef: string;
         mateId: string;
         contacts?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             partPinId: string;
             moduleContactId: string;
             connectorPinId: string;
@@ -84529,7 +84683,7 @@ const _EnclosureCandidatesQualitySchema: z.ZodObject<{
         message: string;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     diagnostics: {
         code: string;
         message: string;
@@ -84540,7 +84694,7 @@ const _EnclosureCandidatesQualitySchema: z.ZodObject<{
     candidateCount: number;
     chosenMatchesSaved: boolean | null;
 }, {
-    status: "passed" | "failed" | "blocked";
+    status: "blocked" | "passed" | "failed";
     diagnostics: {
         code: string;
         message: string;
@@ -84867,7 +85021,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -84887,7 +85041,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }[];
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         coverage: {
             surfaces: number;
             parts: number;
@@ -84933,7 +85087,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
                 message: string;
                 rule: string;
-                severity: "failed" | "blocked";
+                severity: "blocked" | "failed";
                 objects: {
                     id: string;
                     kind: "module" | "carrier" | "part";
@@ -84953,11 +85107,11 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     max: [number, number, number];
                 } | undefined;
             }[];
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: "current-digital-geometry";
         } | undefined;
         cad?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             units: "mm";
             key: string;
             schemaVersion: 1;
@@ -84969,7 +85123,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 shape: string;
                 axis: [number, number, number] | null;
                 fastener: string;
@@ -84998,7 +85152,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             adapterDigest: string;
             volumeToleranceMm3: 0.00001;
             pairs: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 relation: "overlap" | "touching" | "separated";
                 gapMm: number;
                 objects: [{
@@ -85044,14 +85198,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 shape: string;
                 targets: {
                     object: {
                         id: string;
                         kind: "module" | "carrier" | "part";
                     };
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     role: "clearance" | "threaded" | "backed-by-hardware";
                     axialOverlapMm: number;
                     coreSolidVolumeMm3: number;
@@ -85079,7 +85233,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 samples: number;
                 thresholdMm: 1.2;
                 minThicknessMm: number | null;
@@ -85091,7 +85245,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 reason?: string | undefined;
             }[];
             assemblyPath: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 order: number | null;
                 group: number;
                 direction: [number, number, number] | null;
@@ -85119,7 +85273,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 motionKind?: "linear" | "helical" | "rotational" | undefined;
             }[];
             jointMotion: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 kind: string;
                 relationId: string;
                 minDistanceMm: number | null;
@@ -85190,7 +85344,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
             message: string;
             rule: string;
-            severity: "failed" | "blocked";
+            severity: "blocked" | "failed";
             objects: {
                 id: string;
                 kind: "module" | "carrier" | "part";
@@ -85210,7 +85364,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 max: [number, number, number];
             } | undefined;
         }[];
-        status: "passed" | "failed" | "blocked";
+        status: "blocked" | "passed" | "failed";
         coverage: {
             surfaces: number;
             parts: number;
@@ -85256,7 +85410,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 code: "FASTENER_MISSING_CLEARANCE_HOLE" | "FASTENER_MISSING_PILOT_HOLE" | "FASTENER_NO_THREAD_ENGAGEMENT" | "FASTENER_WALL_TOO_THIN" | "FASTENER_HEAD_BURIED" | "FASTENER_SEAT_UNSUPPORTED" | "JOINT_NOT_ENGAGED" | "JOINT_NOT_INTERLOCKED" | "JOINT_PATH_BLOCKED" | "INTERFERENCE_PART_MODULE" | "INTERFERENCE_PART_CARRIER" | "INTERFERENCE_PART_PART" | "CLEARANCE_BELOW_MINIMUM" | "DISPLAY_OCCLUDED" | "DISPLAY_NOT_COVERED" | "DISPLAY_SURFACE_MISSING" | "CONTROL_BLOCKED" | "CONTROL_CAP_MISALIGNED" | "CONTROL_SURFACE_MISSING" | "ACCESS_BLOCKED" | "ACCESS_SURFACE_MISSING" | "ACCESS_PLUG_RECESSED" | "STANDARD_FASTENER_NOT_ENGAGED" | "SHELL_PARTS_NOT_RETAINED" | "CARRIER_NOT_RETAINED" | "ASSEMBLY_PATH_BLOCKED" | "MODULE_INSERTION_BLOCKED" | "INSERTION_MESH_MISSING" | "FASTENER_TOOL_ACCESS_BLOCKED" | "WALL_TOO_THIN" | "CAD_GEOMETRY_CHECK_REQUIRED" | "MODULE_GEOMETRY_UNVERIFIED" | "MODULE_OUTSIDE_ENCLOSURE" | "MODULE_OVERLAP" | "CARRIER_OUTSIDE_ENCLOSURE" | "PART_OUTSIDE_ENCLOSURE" | "CARRIER_CONTACT_MISALIGNED" | "MECHANICAL_CONSTRAINT_VIOLATED" | "CAD_PART_PREVIEW_DEGRADED" | "CAD_PART_BUILD_FAILED";
                 message: string;
                 rule: string;
-                severity: "failed" | "blocked";
+                severity: "blocked" | "failed";
                 objects: {
                     id: string;
                     kind: "module" | "carrier" | "part";
@@ -85276,11 +85430,11 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     max: [number, number, number];
                 } | undefined;
             }[];
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             scope: "current-digital-geometry";
         } | undefined;
         cad?: {
-            status: "passed" | "failed" | "blocked";
+            status: "blocked" | "passed" | "failed";
             units: "mm";
             key: string;
             schemaVersion: 1;
@@ -85292,7 +85446,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 shape: string;
                 axis: [number, number, number] | null;
                 fastener: string;
@@ -85321,7 +85475,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             adapterDigest: string;
             volumeToleranceMm3: 0.00001;
             pairs: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 relation: "overlap" | "touching" | "separated";
                 gapMm: number;
                 objects: [{
@@ -85367,14 +85521,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 shape: string;
                 targets: {
                     object: {
                         id: string;
                         kind: "module" | "carrier" | "part";
                     };
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     role: "clearance" | "threaded" | "backed-by-hardware";
                     axialOverlapMm: number;
                     coreSolidVolumeMm3: number;
@@ -85402,7 +85556,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "module" | "carrier" | "part";
                 };
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 samples: number;
                 thresholdMm: 1.2;
                 minThicknessMm: number | null;
@@ -85414,7 +85568,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 reason?: string | undefined;
             }[];
             assemblyPath: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 order: number | null;
                 group: number;
                 direction: [number, number, number] | null;
@@ -85442,7 +85596,7 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 motionKind?: "linear" | "helical" | "rotational" | undefined;
             }[];
             jointMotion: {
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 kind: string;
                 relationId: string;
                 minDistanceMm: number | null;
@@ -86314,7 +86468,7 @@ const _StructurePartFileNodeV3Schema: z.ZodEffects<z.ZodObject<{
             };
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -86363,7 +86517,7 @@ const _StructurePartFileNodeV3Schema: z.ZodEffects<z.ZodObject<{
                 method: "brep-symmetric-difference-and-feature-witnesses";
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -86429,7 +86583,7 @@ const _StructurePartFileNodeV3Schema: z.ZodEffects<z.ZodObject<{
             };
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -86478,7 +86632,7 @@ const _StructurePartFileNodeV3Schema: z.ZodEffects<z.ZodObject<{
                 method: "brep-symmetric-difference-and-feature-witnesses";
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -86548,7 +86702,7 @@ const _StructurePartFileNodeV3Schema: z.ZodEffects<z.ZodObject<{
             };
             checks: {
                 id: string;
-                status: "passed" | "failed" | "blocked";
+                status: "blocked" | "passed" | "failed";
                 scope: Record<string, unknown>;
                 method: string;
                 coverage: string;
@@ -86597,7 +86751,7 @@ const _StructurePartFileNodeV3Schema: z.ZodEffects<z.ZodObject<{
                 method: "brep-symmetric-difference-and-feature-witnesses";
                 checks: {
                     id: string;
-                    status: "passed" | "failed" | "blocked";
+                    status: "blocked" | "passed" | "failed";
                     scope: Record<string, unknown>;
                     method: string;
                     coverage: string;
@@ -87112,7 +87266,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
     }>>;
     coverageIssue: z.ZodOptional<z.ZodEnum<["NO_REQUIREMENT_FEATURE_COVERED", "UNVERIFIABLE_DECLARATION_CONTRADICTED", "REQUIREMENT_FEATURES_MISSING", "REQUIREMENT_FEATURES_INCOMPLETE", "REQUIREMENT_FEATURES_UNVERIFIABLE", "REQUIREMENT_FEATURES_INTERFACE_ONLY"]>>;
 }, "strict", z.ZodTypeAny, {
-    status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+    status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
     summary: string;
     check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
     evidence?: unknown;
@@ -87176,7 +87330,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
         };
     } | undefined;
 }, {
-    status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+    status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
     summary: string;
     check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
     evidence?: unknown;
@@ -87240,7 +87394,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
         };
     } | undefined;
 }>, {
-    status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+    status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
     summary: string;
     check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
     evidence?: unknown;
@@ -87304,7 +87458,7 @@ const CheckShape: z.ZodEffects<z.ZodObject<{
         };
     } | undefined;
 }, {
-    status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+    status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
     summary: string;
     check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
     evidence?: unknown;
@@ -87402,7 +87556,7 @@ const ReportShape: z.ZodObject<{
         unverifiable: z.ZodArray<z.ZodString, "many">;
         scope: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         scope: string;
         verified: string[];
         total: number;
@@ -87410,7 +87564,7 @@ const ReportShape: z.ZodObject<{
         unconfirmed: string[];
         interface_only: string[];
     }, {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         scope: string;
         verified: string[];
         total: number;
@@ -87425,15 +87579,15 @@ const ReportShape: z.ZodObject<{
         partial: z.ZodNumber;
         unverifiable: z.ZodOptional<z.ZodNumber>;
     }, "strict", z.ZodTypeAny, {
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         partial: number;
         unverifiable?: number | undefined;
     }, {
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         partial: number;
         unverifiable?: number | undefined;
     }>;
@@ -87686,7 +87840,7 @@ const ReportShape: z.ZodObject<{
         }>>;
         coverageIssue: z.ZodOptional<z.ZodEnum<["NO_REQUIREMENT_FEATURE_COVERED", "UNVERIFIABLE_DECLARATION_CONTRADICTED", "REQUIREMENT_FEATURES_MISSING", "REQUIREMENT_FEATURES_INCOMPLETE", "REQUIREMENT_FEATURES_UNVERIFIABLE", "REQUIREMENT_FEATURES_INTERFACE_ONLY"]>>;
     }, "strict", z.ZodTypeAny, {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         summary: string;
         check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
         evidence?: unknown;
@@ -87750,7 +87904,7 @@ const ReportShape: z.ZodObject<{
             };
         } | undefined;
     }, {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         summary: string;
         check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
         evidence?: unknown;
@@ -87814,7 +87968,7 @@ const ReportShape: z.ZodObject<{
             };
         } | undefined;
     }>, {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         summary: string;
         check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
         evidence?: unknown;
@@ -87878,7 +88032,7 @@ const ReportShape: z.ZodObject<{
             };
         } | undefined;
     }, {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         summary: string;
         check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
         evidence?: unknown;
@@ -87953,15 +88107,15 @@ const ReportShape: z.ZodObject<{
         statement: string;
     };
     summary: {
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         partial: number;
         unverifiable?: number | undefined;
     };
     target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
     checks: {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         summary: string;
         check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
         evidence?: unknown;
@@ -88025,7 +88179,7 @@ const ReportShape: z.ZodObject<{
             };
         } | undefined;
     }[];
-    verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+    verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
     project_path: string | null;
     input_digest: string | null;
     requested_require_simulation_change: boolean | null;
@@ -88040,7 +88194,7 @@ const ReportShape: z.ZodObject<{
         check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
     }, z.ZodTypeAny, "passthrough">[] | undefined;
     functional_acceptance?: {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         scope: string;
         verified: string[];
         total: number;
@@ -88104,15 +88258,15 @@ const ReportShape: z.ZodObject<{
         statement: string;
     };
     summary: {
+        blocked: number;
         passed: number;
         failed: number;
-        blocked: number;
         partial: number;
         unverifiable?: number | undefined;
     };
     target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
     checks: {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         summary: string;
         check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
         evidence?: unknown;
@@ -88176,7 +88330,7 @@ const ReportShape: z.ZodObject<{
             };
         } | undefined;
     }[];
-    verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+    verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
     project_path: string | null;
     input_digest: string | null;
     requested_require_simulation_change: boolean | null;
@@ -88191,7 +88345,7 @@ const ReportShape: z.ZodObject<{
         check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
     }, z.ZodTypeAny, "passthrough">[] | undefined;
     functional_acceptance?: {
-        status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         scope: string;
         verified: string[];
         total: number;
@@ -88280,15 +88434,15 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             statement: string;
         };
         summary: {
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             partial: number;
             unverifiable?: number | undefined;
         };
         target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
         checks: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             summary: string;
             check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
             evidence?: unknown;
@@ -88352,7 +88506,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                 };
             } | undefined;
         }[];
-        verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         project_path: string | null;
         input_digest: string | null;
         requested_require_simulation_change: boolean | null;
@@ -88367,7 +88521,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
         functional_acceptance?: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             scope: string;
             verified: string[];
             total: number;
@@ -88431,15 +88585,15 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             statement: string;
         };
         summary: {
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             partial: number;
             unverifiable?: number | undefined;
         };
         target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
         checks: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             summary: string;
             check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
             evidence?: unknown;
@@ -88503,7 +88657,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                 };
             } | undefined;
         }[];
-        verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         project_path: string | null;
         input_digest: string | null;
         requested_require_simulation_change: boolean | null;
@@ -88518,7 +88672,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
         functional_acceptance?: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             scope: string;
             verified: string[];
             total: number;
@@ -88585,15 +88739,15 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             statement: string;
         };
         summary: {
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             partial: number;
             unverifiable?: number | undefined;
         };
         target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
         checks: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             summary: string;
             check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
             evidence?: unknown;
@@ -88657,7 +88811,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                 };
             } | undefined;
         }[];
-        verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         project_path: string | null;
         input_digest: string | null;
         requested_require_simulation_change: boolean | null;
@@ -88672,7 +88826,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
         functional_acceptance?: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             scope: string;
             verified: string[];
             total: number;
@@ -88739,15 +88893,15 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             statement: string;
         };
         summary: {
+            blocked: number;
             passed: number;
             failed: number;
-            blocked: number;
             partial: number;
             unverifiable?: number | undefined;
         };
         target: "board" | "simulation" | "selection" | "prototype" | "connection" | "firmware" | "project" | "requirements" | "procurement" | "pin-consistency" | "assembly";
         checks: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             summary: string;
             check: "board" | "simulation" | "compile" | "consistency" | "cost" | "drc";
             evidence?: unknown;
@@ -88811,7 +88965,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
                 };
             } | undefined;
         }[];
-        verdict: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+        verdict: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
         project_path: string | null;
         input_digest: string | null;
         requested_require_simulation_change: boolean | null;
@@ -88826,7 +88980,7 @@ export const ProjectVerificationRunSchema: z.ZodUnion<[z.ZodObject<{
             check: z.ZodEnum<["consistency", "compile", "simulation", "board", "cost", "drc"]>;
         }, z.ZodTypeAny, "passthrough">[] | undefined;
         functional_acceptance?: {
-            status: "passed" | "failed" | "blocked" | "partial" | "unverifiable";
+            status: "blocked" | "passed" | "failed" | "partial" | "unverifiable";
             scope: string;
             verified: string[];
             total: number;
