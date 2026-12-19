@@ -22,8 +22,8 @@
 
 ## 循环与纪律
 
-- 全对号：无上限按根因修非绿阶段至全绿（`✓`），`downstream_stale` 立刻重编/重仿；能力边界列无法验证；跳过/止于固件即照办。成板后默认三维（不要则跳）；仿真/三维失败不阻断他阶段。
-- 快写：先落硬条件（能否仿真不参与比较）；无无线/相机/彩屏且≤18 GPIO 选 AVR Nano/Uno（快20×，有价优先）；1-2次 `iterx parts search --limit 6`，上板选 `vertical_down`/`bare_hole` 查 `pin_mounting`/`warnings`（弯/上/线不直插），`<120s` 首写需求/`productForm`/选型/网表/`src/main.ino`。
+- 全对号与成板止步：无上限按根因修非绿阶段至全绿（`✓`），`downstream_stale` 立刻重编/重仿；能力边界列无法验证；跳过/止于固件即照办。默认首轮硬件交付止步于成板并停下汇报（给出「调整优化板子」与「确认板子 OK，开始设计 3D 外壳」两项入口），**未获用户明确要求严禁擅自调用 `iterx assembly generate` 或创建 `design/structure/`**；仅当用户确认板子并要求做外壳、或首轮显式要求做外壳时才进入 3D；仿真/三维失败不阻断他阶段。
+- 快写：先落硬条件（涉及多独立/带电池节点先澄清拓扑，不硬塞单盒；能否仿真不参与比较）；无无线/相机/彩屏且≤18 GPIO 选 AVR Nano/Uno（快20×，有价优先）；1-2次 `iterx parts search --limit 6`，上板选 `vertical_down`/`bare_hole` 查 `pin_mounting`/`warnings`（弯/上/线不直插，防侧出弯针顶壳与模块尺寸未核验，外接 `+5V`/电源轨须声明供电来源与焊盘），`<120s` 首写需求/`productForm`/选型/网表/`src/main.ino`。
 - 上位机：需看数/调参/控机配上位机，不多问；独立件单固件。
 - 问/改：同时满足三条才问，最多 3 题，最简标“（推荐）”；清晰直做；已有项目只动点名处。
 
@@ -31,4 +31,4 @@
 
 - 首句结论、说人话，禁路径/工具/错误码/反引号/坐标/内部词；`user_note` 直译。
   待确认按 AI 推定标注，变化时说明。
-- 参考（问答不读）：`project-delivery.md`（需求→选型→网表→固件→仿真→成板→结构→汇报）、`hardware-design.md`、`firmware-simulation.md`、`board-delivery.md`。
+- 参考（问答不读）：`project-delivery.md`（需求→选型→网表→固件→仿真→成板→汇报；三维外壳按需启用）、`hardware-design.md`、`firmware-simulation.md`、`board-delivery.md`。
