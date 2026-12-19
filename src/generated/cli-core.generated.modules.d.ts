@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 d44ecc60fce703ead69aa746302b85ba9d13eb4618d3fc8f9f6d6ffac412046d.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 d593ec478b775febd4a3c1b0d7da7c96ae86e89cf0646b80cd1140e6714e2f13.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -38,6 +38,8 @@ export interface CatalogV5Data {
     index: V5IndexRow[];
     vocab: V5Vocab;
 }
+/** 包本身不合规（格式、签名、哈希、条数、记录合同）的结构化错误码；宿主据此归类，不靠匹配报错文字。 */
+export const CATALOG_PACKAGE_INVALID = "CATALOG_PACKAGE_INVALID";
 /**
  * 签名判定：没有签名、钥匙不在官方表、或属于别的环境都算非官方（可作个人元件导入）；
  * 钥匙是官方的但签名对不上，说明包被改过，整包拒收。
@@ -45,12 +47,12 @@ export interface CatalogV5Data {
 export function judgeCatalogSignature(raw: Uint8Array | undefined, manifestSha256: string, lane: CatalogLane, primitives: Pick<CatalogClientPrimitives, 'verifyEd25519'>, keys?: Readonly<Record<string, string>>): CatalogPackageTrust;
 /**
  * 读整包数据：清单逐文件核 sha256，记录逐条按 v5 合同校验，条数与清单一致；
- * 任何一处不符就整包拒收，不导入半个包。readFile 只管取字节（目录或包内条目由调用方决定）。
+ * 任何一处不符就整包拒收（错误带 CATALOG_PACKAGE_INVALID），不导入半个包。readFile 只管取字节（目录或包内条目由调用方决定）。
  */
 export function parseCatalogBundle(manifestBytes: Uint8Array, readFile: (name: CatalogPackageDataFile) => Uint8Array, sha256: CatalogClientPrimitives['sha256']): CatalogV5Data;
 /**
  * 在内存里打开一个 .iterxlib：条目白名单、STORE、CRC 由 readCatalogPackage 核；
- * 再判签名、解压并按清单核数据、校验全部记录。随包资产只列名字，不在这里读写。
+ * 再判签名、解压并按清单核数据、校验全部记录。随包资产只列名字，不在这里读写。任何拒收都带 CATALOG_PACKAGE_INVALID。
  */
 export function openCatalogPackage(bytes: Uint8Array, opts: {
     lane: CatalogLane;
@@ -555,10 +557,10 @@ const _V5LogicalPinSchema: z.ZodObject<{
         level: z.ZodEnum<["high", "low", "float"]>;
         note: z.ZodOptional<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
-        level: "high" | "low" | "float";
+        level: "float" | "high" | "low";
         note?: string | undefined;
     }, {
-        level: "high" | "low" | "float";
+        level: "float" | "high" | "low";
         note?: string | undefined;
     }>>;
     used_by: z.ZodOptional<z.ZodEnum<["led", "button", "flash", "psram", "usb", "sensor", "display", "other_onboard"]>>;
@@ -580,7 +582,7 @@ const _V5LogicalPinSchema: z.ZodObject<{
     } | undefined;
     note?: string | undefined;
     boot?: {
-        level: "high" | "low" | "float";
+        level: "float" | "high" | "low";
         note?: string | undefined;
     } | undefined;
     used_by?: "led" | "button" | "flash" | "psram" | "usb" | "sensor" | "display" | "other_onboard" | undefined;
@@ -601,7 +603,7 @@ const _V5LogicalPinSchema: z.ZodObject<{
     } | undefined;
     note?: string | undefined;
     boot?: {
-        level: "high" | "low" | "float";
+        level: "float" | "high" | "low";
         note?: string | undefined;
     } | undefined;
     used_by?: "led" | "button" | "flash" | "psram" | "usb" | "sensor" | "display" | "other_onboard" | undefined;
@@ -2185,11 +2187,11 @@ const _V5MountingInterfaceSchema: z.ZodObject<{
         refs: z.ZodArray<z.ZodString, "many">;
         uncertaintyMm: z.ZodOptional<z.ZodNumber>;
     }, "strict", z.ZodTypeAny, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }>>;
@@ -2216,7 +2218,7 @@ const _V5MountingInterfaceSchema: z.ZodObject<{
     };
     evidence_refs: string[];
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -2247,7 +2249,7 @@ const _V5MountingInterfaceSchema: z.ZodObject<{
     };
     evidence_refs: string[];
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -2292,11 +2294,11 @@ const _V5MatingRuleSchema: z.ZodObject<{
         refs: z.ZodArray<z.ZodString, "many">;
         uncertaintyMm: z.ZodOptional<z.ZodNumber>;
     }, "strict", z.ZodTypeAny, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }>>;
@@ -2315,7 +2317,7 @@ const _V5MatingRuleSchema: z.ZodObject<{
     pitch_mm?: number | undefined;
     rows?: number | undefined;
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -2334,7 +2336,7 @@ const _V5MatingRuleSchema: z.ZodObject<{
     pitch_mm?: number | undefined;
     rows?: number | undefined;
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -6371,8 +6373,8 @@ export const FirmwareLibrarySchema: z.ZodObject<{
     /** 上游许可证（SPDX 表达式），写进第三方声明。 */
     license: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     dependencies: string[];
     license: string;
@@ -6385,8 +6387,8 @@ export const FirmwareLibrarySchema: z.ZodObject<{
     archiveSize: number;
     architectures: string[];
 }, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     dependencies: string[];
     license: string;
@@ -6455,8 +6457,8 @@ export const FirmwareBuiltinDependencySchema: z.ZodObject<{
         }[];
     }>>;
 }, "strict", z.ZodTypeAny, {
-    id: string;
     includes: string[];
+    id: string;
     identities: string[];
     radio?: "wifi" | undefined;
     apiContract?: {
@@ -6472,8 +6474,8 @@ export const FirmwareBuiltinDependencySchema: z.ZodObject<{
         }[];
     } | undefined;
 }, {
-    id: string;
     includes: string[];
+    id: string;
     identities: string[];
     radio?: "wifi" | undefined;
     apiContract?: {
@@ -7154,8 +7156,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
             }[];
         }>>;
     }, "strict", z.ZodTypeAny, {
-        id: string;
         includes: string[];
+        id: string;
         identities: string[];
         radio?: "wifi" | undefined;
         apiContract?: {
@@ -7171,8 +7173,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
             }[];
         } | undefined;
     }, {
-        id: string;
         includes: string[];
+        id: string;
         identities: string[];
         radio?: "wifi" | undefined;
         apiContract?: {
@@ -7207,8 +7209,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
         /** 上游许可证（SPDX 表达式），写进第三方声明。 */
         license: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         dependencies: string[];
         license: string;
@@ -7221,8 +7223,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
         archiveSize: number;
         architectures: string[];
     }, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         dependencies: string[];
         license: string;
@@ -7758,8 +7760,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
         resources: string[];
     }[];
     builtins: {
-        id: string;
         includes: string[];
+        id: string;
         identities: string[];
         radio?: "wifi" | undefined;
         apiContract?: {
@@ -7776,8 +7778,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
         } | undefined;
     }[];
     libraries: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         dependencies: string[];
         license: string;
@@ -7911,8 +7913,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
         resources: string[];
     }[];
     builtins: {
-        id: string;
         includes: string[];
+        id: string;
         identities: string[];
         radio?: "wifi" | undefined;
         apiContract?: {
@@ -7929,8 +7931,8 @@ export const FirmwareRegistrySchema: z.ZodObject<{
         } | undefined;
     }[];
     libraries: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         dependencies: string[];
         license: string;
@@ -8034,15 +8036,15 @@ export const FirmwareDependencyLockBaseSchema: z.ZodObject<{
     platformioPackage: z.ZodString;
     bundleFolder: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     arduinoLibrary: string;
     platformioPackage: string;
     bundleFolder: string;
 }, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     arduinoLibrary: string;
     platformioPackage: string;
@@ -8076,15 +8078,15 @@ export const FirmwareSpecBaseSchema: z.ZodObject<{
         platformioPackage: z.ZodString;
         bundleFolder: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
         bundleFolder: string;
     }, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -8105,8 +8107,8 @@ export const FirmwareSpecBaseSchema: z.ZodObject<{
     }>;
 }, "strict", z.ZodTypeAny, {
     dependencies: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -8130,8 +8132,8 @@ export const FirmwareSpecBaseSchema: z.ZodObject<{
     targetMode?: "compile-and-flash" | "compile-only" | undefined;
 }, {
     dependencies: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -9617,8 +9619,8 @@ export const firmwareRegistry: {
         readonly resources: readonly string[];
     }[];
     readonly builtins: readonly {
-        readonly id: string;
         readonly includes: readonly string[];
+        readonly id: string;
         readonly identities: readonly string[];
         readonly radio?: "wifi" | undefined;
         readonly apiContract?: {
@@ -9635,8 +9637,8 @@ export const firmwareRegistry: {
         } | undefined;
     }[];
     readonly libraries: readonly {
-        readonly id: string;
         readonly includes: readonly string[];
+        readonly id: string;
         readonly version: string;
         readonly dependencies: readonly string[];
         readonly license: string;
@@ -9769,8 +9771,8 @@ export const firmwareCapabilities: Readonly<Record<string, {
     readonly resources: readonly string[];
 }>>;
 export const firmwareBuiltinDependencies: Readonly<Record<string, {
-    readonly id: string;
     readonly includes: readonly string[];
+    readonly id: string;
     readonly identities: readonly string[];
     readonly radio?: "wifi" | undefined;
     readonly apiContract?: {
@@ -9787,8 +9789,8 @@ export const firmwareBuiltinDependencies: Readonly<Record<string, {
     } | undefined;
 }>>;
 export const firmwareLibraries: Readonly<Record<string, {
-    readonly id: string;
     readonly includes: readonly string[];
+    readonly id: string;
     readonly version: string;
     readonly dependencies: readonly string[];
     readonly license: string;
@@ -9930,29 +9932,29 @@ export const FirmwareDependencyLockSchema: z.ZodEffects<z.ZodObject<{
     platformioPackage: z.ZodString;
     bundleFolder: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     arduinoLibrary: string;
     platformioPackage: string;
     bundleFolder: string;
 }, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     arduinoLibrary: string;
     platformioPackage: string;
     bundleFolder: string;
 }>, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     arduinoLibrary: string;
     platformioPackage: string;
     bundleFolder: string;
 }, {
-    id: string;
     includes: string[];
+    id: string;
     version: string;
     arduinoLibrary: string;
     platformioPackage: string;
@@ -10000,29 +10002,29 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
         platformioPackage: z.ZodString;
         bundleFolder: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
         bundleFolder: string;
     }, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
         bundleFolder: string;
     }>, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
         bundleFolder: string;
     }, {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -10030,8 +10032,8 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
     dependencies: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -10055,8 +10057,8 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     targetMode?: "compile-and-flash" | "compile-only" | undefined;
 }, {
     dependencies: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -10080,8 +10082,8 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     targetMode?: "compile-and-flash" | "compile-only" | undefined;
 }>, {
     dependencies: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -10105,8 +10107,8 @@ export const FirmwareSpecSchema: z.ZodEffects<z.ZodObject<{
     targetMode?: "compile-and-flash" | "compile-only" | undefined;
 }, {
     dependencies: {
-        id: string;
         includes: string[];
+        id: string;
         version: string;
         arduinoLibrary: string;
         platformioPackage: string;
@@ -12734,29 +12736,29 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
                 platformioPackage: z.ZodString;
                 bundleFolder: z.ZodString;
             }, "strict", z.ZodTypeAny, {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
                 bundleFolder: string;
             }, {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
                 bundleFolder: string;
             }>, {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
                 bundleFolder: string;
             }, {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -12764,8 +12766,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -12789,8 +12791,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             targetMode?: "compile-and-flash" | "compile-only" | undefined;
         }, {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -12814,8 +12816,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             targetMode?: "compile-and-flash" | "compile-only" | undefined;
         }>, {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -12839,8 +12841,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
             targetMode?: "compile-and-flash" | "compile-only" | undefined;
         }, {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -12961,8 +12963,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         updatedAt: number;
         firmware: {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -13027,8 +13029,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         updatedAt: number;
         firmware: {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -13149,8 +13151,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         updatedAt: number;
         firmware: {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -13237,8 +13239,8 @@ const _IterxCliBridgeProjectMutateDataSchema: z.ZodObject<{
         updatedAt: number;
         firmware: {
             dependencies: {
-                id: string;
                 includes: string[];
+                id: string;
                 version: string;
                 arduinoLibrary: string;
                 platformioPackage: string;
@@ -24742,25 +24744,25 @@ export const SimMqttPublishStimulusSchema: z.ZodEffects<z.ZodObject<{
     topic: string;
     base64?: string | undefined;
     payload?: string | undefined;
-    qos?: 0 | 2 | 1 | undefined;
+    qos?: 0 | 1 | 2 | undefined;
     retain?: boolean | undefined;
 }, {
     topic: string;
     base64?: string | undefined;
     payload?: string | undefined;
-    qos?: 0 | 2 | 1 | undefined;
+    qos?: 0 | 1 | 2 | undefined;
     retain?: boolean | undefined;
 }>, {
     topic: string;
     base64?: string | undefined;
     payload?: string | undefined;
-    qos?: 0 | 2 | 1 | undefined;
+    qos?: 0 | 1 | 2 | undefined;
     retain?: boolean | undefined;
 }, {
     topic: string;
     base64?: string | undefined;
     payload?: string | undefined;
-    qos?: 0 | 2 | 1 | undefined;
+    qos?: 0 | 1 | 2 | undefined;
     retain?: boolean | undefined;
 }>;
 export type SimMqttPublishStimulus = z.infer<typeof SimMqttPublishStimulusSchema>;
@@ -24849,25 +24851,25 @@ export const SimChannelStimulusSchema: z.ZodEffects<z.ZodObject<{
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     }, {
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     }>, {
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     }, {
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     }>>;
     device: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -24985,7 +24987,7 @@ export const SimChannelStimulusSchema: z.ZodEffects<z.ZodObject<{
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     } | undefined;
     device?: {
@@ -25031,7 +25033,7 @@ export const SimChannelStimulusSchema: z.ZodEffects<z.ZodObject<{
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     } | undefined;
     device?: {
@@ -25077,7 +25079,7 @@ export const SimChannelStimulusSchema: z.ZodEffects<z.ZodObject<{
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     } | undefined;
     device?: {
@@ -25123,7 +25125,7 @@ export const SimChannelStimulusSchema: z.ZodEffects<z.ZodObject<{
         topic: string;
         base64?: string | undefined;
         payload?: string | undefined;
-        qos?: 0 | 2 | 1 | undefined;
+        qos?: 0 | 1 | 2 | undefined;
         retain?: boolean | undefined;
     } | undefined;
     device?: {
@@ -26441,8 +26443,8 @@ const _SimHttpRequestSchema: z.ZodObject<{
         password: string;
     }>>;
 }, "strict", z.ZodTypeAny, {
-    id?: string | undefined;
     path?: string | undefined;
+    id?: string | undefined;
     body?: string | undefined;
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
     port?: number | undefined;
@@ -26453,8 +26455,8 @@ const _SimHttpRequestSchema: z.ZodObject<{
     headers?: Record<string, string> | undefined;
     timeout_ms?: number | undefined;
 }, {
-    id?: string | undefined;
     path?: string | undefined;
+    id?: string | undefined;
     body?: string | undefined;
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | undefined;
     port?: number | undefined;
@@ -26858,8 +26860,8 @@ const _SimScenarioRepeatBodyStepSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     action: "set" | "serial" | "wait" | "press" | "release" | "http-request";
     duration_ms: number;
-    value?: string | number | boolean | null | undefined;
     values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
     bytes?: number[] | undefined;
     unit?: string | undefined;
     component_ref?: string | undefined;
@@ -26868,8 +26870,8 @@ const _SimScenarioRepeatBodyStepSchema: z.ZodObject<{
 }, {
     action: "set" | "serial" | "wait" | "press" | "release" | "http-request";
     duration_ms: number;
-    value?: string | number | boolean | null | undefined;
     values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
     bytes?: number[] | undefined;
     unit?: string | undefined;
     component_ref?: string | undefined;
@@ -26970,25 +26972,25 @@ const _SimScenarioStepSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }>, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }>>;
         device: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -27106,7 +27108,7 @@ const _SimScenarioStepSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -27152,7 +27154,7 @@ const _SimScenarioStepSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -27198,7 +27200,7 @@ const _SimScenarioStepSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -27244,7 +27246,7 @@ const _SimScenarioStepSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -27306,8 +27308,8 @@ const _SimScenarioStepSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     action: "set" | "channel" | "serial" | "wait" | "repeat" | "press" | "release" | "http-request" | "power-off" | "power-on";
     duration_ms: number;
-    value?: string | number | boolean | null | undefined;
     values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
     bytes?: number[] | undefined;
     unit?: string | undefined;
     channel?: {
@@ -27342,7 +27344,7 @@ const _SimScenarioStepSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -27381,8 +27383,8 @@ const _SimScenarioStepSchema: z.ZodObject<{
 }, {
     action: "set" | "channel" | "serial" | "wait" | "repeat" | "press" | "release" | "http-request" | "power-off" | "power-on";
     duration_ms: number;
-    value?: string | number | boolean | null | undefined;
     values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
     bytes?: number[] | undefined;
     unit?: string | undefined;
     channel?: {
@@ -27417,7 +27419,7 @@ const _SimScenarioStepSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -29166,31 +29168,31 @@ export const SimRuntimeInputChannelsSchema: z.ZodObject<{
         values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
     }, "strict", z.ZodTypeAny, {
         controlId: string;
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
         unit?: string | undefined;
     }, {
         controlId: string;
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
         unit?: string | undefined;
     }>, {
         controlId: string;
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
         unit?: string | undefined;
     }, {
         controlId: string;
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
         unit?: string | undefined;
     }>>;
     sensor: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodNullable<z.ZodNumber>>, Record<string, number | null>, Record<string, number | null>>>;
 }, "strict", z.ZodTypeAny, {
     set?: {
         controlId: string;
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
         unit?: string | undefined;
     } | undefined;
     sensor?: Record<string, number | null> | undefined;
@@ -29270,8 +29272,8 @@ export const SimRuntimeInputChannelsSchema: z.ZodObject<{
 }, {
     set?: {
         controlId: string;
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
         unit?: string | undefined;
     } | undefined;
     sensor?: Record<string, number | null> | undefined;
@@ -29596,31 +29598,31 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
             values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
         }, "strict", z.ZodTypeAny, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }>, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }>>;
         sensor: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodNullable<z.ZodNumber>>, Record<string, number | null>, Record<string, number | null>>>;
     }, "strict", z.ZodTypeAny, {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -29700,8 +29702,8 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
     }, {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -29790,8 +29792,8 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -29876,8 +29878,8 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -29962,8 +29964,8 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -30048,8 +30050,8 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -30376,31 +30378,31 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
             values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
         }, "strict", z.ZodTypeAny, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }>, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }, {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         }>>;
         sensor: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodNullable<z.ZodNumber>>, Record<string, number | null>, Record<string, number | null>>>;
     }, "strict", z.ZodTypeAny, {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -30480,8 +30482,8 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
     }, {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -30571,8 +30573,8 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -30658,8 +30660,8 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -30745,8 +30747,8 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -30832,8 +30834,8 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
     channels?: {
         set?: {
             controlId: string;
-            value?: string | number | boolean | null | undefined;
             values?: Record<string, string | number | boolean | null> | undefined;
+            value?: string | number | boolean | null | undefined;
             unit?: string | undefined;
         } | undefined;
         sensor?: Record<string, number | null> | undefined;
@@ -31634,29 +31636,29 @@ const _BoardDesignRulesObjectSchema: z.ZodObject<{
         sourceRevision: z.ZodLiteral<"2026-10-29">;
     }, "strict", z.ZodTypeAny, {
         manufacturer: "jlcpcb";
-        layers: 2 | 1;
-        copperWeightOz: 2 | 1;
+        layers: 1 | 2;
+        copperWeightOz: 1 | 2;
         edgeProcess: "routed" | "v-cut";
         designMargin: "minimum" | "recommended";
         sourceRevision: "2026-10-29";
     }, {
         manufacturer: "jlcpcb";
-        layers: 2 | 1;
-        copperWeightOz: 2 | 1;
+        layers: 1 | 2;
+        copperWeightOz: 1 | 2;
         edgeProcess: "routed" | "v-cut";
         designMargin: "minimum" | "recommended";
         sourceRevision: "2026-10-29";
     }>, {
         manufacturer: "jlcpcb";
-        layers: 2 | 1;
-        copperWeightOz: 2 | 1;
+        layers: 1 | 2;
+        copperWeightOz: 1 | 2;
         edgeProcess: "routed" | "v-cut";
         designMargin: "minimum" | "recommended";
         sourceRevision: "2026-10-29";
     }, {
         manufacturer: "jlcpcb";
-        layers: 2 | 1;
-        copperWeightOz: 2 | 1;
+        layers: 1 | 2;
+        copperWeightOz: 1 | 2;
         edgeProcess: "routed" | "v-cut";
         designMargin: "minimum" | "recommended";
         sourceRevision: "2026-10-29";
@@ -31721,8 +31723,8 @@ const _BoardDesignRulesObjectSchema: z.ZodObject<{
     profileId?: "jlc" | "xpcb" | undefined;
     fabrication?: {
         manufacturer: "jlcpcb";
-        layers: 2 | 1;
-        copperWeightOz: 2 | 1;
+        layers: 1 | 2;
+        copperWeightOz: 1 | 2;
         edgeProcess: "routed" | "v-cut";
         designMargin: "minimum" | "recommended";
         sourceRevision: "2026-10-29";
@@ -31760,8 +31762,8 @@ const _BoardDesignRulesObjectSchema: z.ZodObject<{
     profileId?: "jlc" | "xpcb" | undefined;
     fabrication?: {
         manufacturer: "jlcpcb";
-        layers: 2 | 1;
-        copperWeightOz: 2 | 1;
+        layers: 1 | 2;
+        copperWeightOz: 1 | 2;
         edgeProcess: "routed" | "v-cut";
         designMargin: "minimum" | "recommended";
         sourceRevision: "2026-10-29";
@@ -47187,13 +47189,13 @@ const _DesignCheckExceptionSubjectSchema: z.ZodObject<{
     /** 为什么不适用（替代做法、器件自带的保护等），给用户看的一句话。 */
     rationale: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    id: string;
     code: "ERC_FLYBACK_DIODE_MISSING" | "ERC_FLYBACK_UNVERIFIED" | "ERC_INDUCTIVE_LOAD_GPIO_DRIVE" | "ERC_BULK_CAPACITANCE_MISSING" | "ERC_BATTERY_BYPASSES_PROTECTION" | "ERC_LITHIUM_BATTERY_UNPROTECTED";
+    id: string;
     refs: string[];
     rationale: string;
 }, {
-    id: string;
     code: "ERC_FLYBACK_DIODE_MISSING" | "ERC_FLYBACK_UNVERIFIED" | "ERC_INDUCTIVE_LOAD_GPIO_DRIVE" | "ERC_BULK_CAPACITANCE_MISSING" | "ERC_BATTERY_BYPASSES_PROTECTION" | "ERC_LITHIUM_BATTERY_UNPROTECTED";
+    id: string;
     refs: string[];
     rationale: string;
 }>;
@@ -47213,14 +47215,14 @@ const _DesignCheckExceptionSchema: z.ZodObject<{
     /** 可核对依据：需求原文 / 用户决定 / 安装关系，用户决定还须与本例外内容对应。 */
     basis: z.ZodOptional<z.ZodType<PlacementHardBasis, z.ZodTypeDef, PlacementHardBasis>>;
 }, "strict", z.ZodTypeAny, {
-    id: string;
     code: "ERC_FLYBACK_DIODE_MISSING" | "ERC_FLYBACK_UNVERIFIED" | "ERC_INDUCTIVE_LOAD_GPIO_DRIVE" | "ERC_BULK_CAPACITANCE_MISSING" | "ERC_BATTERY_BYPASSES_PROTECTION" | "ERC_LITHIUM_BATTERY_UNPROTECTED";
+    id: string;
     refs: string[];
     rationale: string;
     basis?: PlacementHardBasis | undefined;
 }, {
-    id: string;
     code: "ERC_FLYBACK_DIODE_MISSING" | "ERC_FLYBACK_UNVERIFIED" | "ERC_INDUCTIVE_LOAD_GPIO_DRIVE" | "ERC_BULK_CAPACITANCE_MISSING" | "ERC_BATTERY_BYPASSES_PROTECTION" | "ERC_LITHIUM_BATTERY_UNPROTECTED";
+    id: string;
     refs: string[];
     rationale: string;
     basis?: PlacementHardBasis | undefined;
@@ -50342,11 +50344,11 @@ export const MountingProvenanceSchema: z.ZodObject<{
     refs: z.ZodArray<z.ZodString, "many">;
     uncertaintyMm: z.ZodOptional<z.ZodNumber>;
 }, "strict", z.ZodTypeAny, {
-    source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+    source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
     refs: string[];
     uncertaintyMm?: number | undefined;
 }, {
-    source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+    source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
     refs: string[];
     uncertaintyMm?: number | undefined;
 }>;
@@ -50511,11 +50513,11 @@ export const MountingInterfaceFactsSchema: z.ZodObject<{
         refs: z.ZodArray<z.ZodString, "many">;
         uncertaintyMm: z.ZodOptional<z.ZodNumber>;
     }, "strict", z.ZodTypeAny, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }>>;
@@ -50538,7 +50540,7 @@ export const MountingInterfaceFactsSchema: z.ZodObject<{
     pitchMm: number;
     evidenceRefs: string[];
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -50563,7 +50565,7 @@ export const MountingInterfaceFactsSchema: z.ZodObject<{
     side: "module" | "carrier";
     pitchMm: number;
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -50618,11 +50620,11 @@ export const MountingMatingRuleSchema: z.ZodObject<{
         refs: z.ZodArray<z.ZodString, "many">;
         uncertaintyMm: z.ZodOptional<z.ZodNumber>;
     }, "strict", z.ZodTypeAny, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }, {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     }>>;
@@ -50640,7 +50642,7 @@ export const MountingMatingRuleSchema: z.ZodObject<{
     pins?: number | undefined;
     rows?: number | undefined;
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -50657,7 +50659,7 @@ export const MountingMatingRuleSchema: z.ZodObject<{
     pins?: number | undefined;
     rows?: number | undefined;
     provenance?: {
-        source: "measured" | "photo" | "unknown" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
+        source: "unknown" | "measured" | "photo" | "supplier-cad" | "inferred" | "supplier-drawing" | "placeholder";
         refs: string[];
         uncertaintyMm?: number | undefined;
     } | undefined;
@@ -53350,7 +53352,7 @@ export const PrototypeReceiptSchema: z.ZodObject<{
     /** 已采用摆放的来源；adjust = 修改请求以原板为参照保持板形与布局，后续布局布线缺省同样保持。 */
     placement: z.ZodOptional<z.ZodEnum<["preserve", "search", "adjust"]>>;
 }, "strict", z.ZodTypeAny, {
-    version: 2 | 1;
+    version: 1 | 2;
     inputDigest: string;
     adoptedAt: string;
     routing: "not-certified";
@@ -53358,7 +53360,7 @@ export const PrototypeReceiptSchema: z.ZodObject<{
     physicalChecks: "passed";
     placement?: "search" | "preserve" | "adjust" | undefined;
 }, {
-    version: 2 | 1;
+    version: 1 | 2;
     inputDigest: string;
     adoptedAt: string;
     routing: "not-certified";
@@ -53480,7 +53482,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
     dynamicOutputObserved: z.ZodLiteral<true>;
     cleanupStopped: z.ZodLiteral<true>;
 }, "strict", z.ZodTypeAny, {
-    version: 2 | 1 | 3 | 5 | 4;
+    version: 1 | 2 | 3 | 5 | 4;
     engine: string;
     inputDigest: string;
     buildDigest: string;
@@ -53515,7 +53517,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
     observedLevels?: Record<string, "library" | "interface" | "device" | "unverifiable"> | undefined;
     engineVersion?: string | undefined;
 }, {
-    version: 2 | 1 | 3 | 5 | 4;
+    version: 1 | 2 | 3 | 5 | 4;
     engine: string;
     inputDigest: string;
     buildDigest: string;
@@ -53550,7 +53552,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
     observedLevels?: Record<string, "library" | "interface" | "device" | "unverifiable"> | undefined;
     engineVersion?: string | undefined;
 }>, {
-    version: 2 | 1 | 3 | 5 | 4;
+    version: 1 | 2 | 3 | 5 | 4;
     engine: string;
     inputDigest: string;
     buildDigest: string;
@@ -53585,7 +53587,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
     observedLevels?: Record<string, "library" | "interface" | "device" | "unverifiable"> | undefined;
     engineVersion?: string | undefined;
 }, {
-    version: 2 | 1 | 3 | 5 | 4;
+    version: 1 | 2 | 3 | 5 | 4;
     engine: string;
     inputDigest: string;
     buildDigest: string;
@@ -53989,7 +53991,7 @@ const _SelectionProtocolConfigObjectSchema: z.ZodObject<{
     baud_rate: z.ZodOptional<z.ZodNumber>;
     parameters: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
 }, "strict", z.ZodTypeAny, {
-    protocol: "i2c" | "spi" | "custom" | "usb" | "gpio" | "ethernet" | "pwm" | "i2s" | "uart" | "can" | "onewire";
+    protocol: "custom" | "i2c" | "spi" | "usb" | "gpio" | "ethernet" | "pwm" | "i2s" | "uart" | "can" | "onewire";
     clock_hz?: number | undefined;
     bus?: string | undefined;
     i2c_address?: string | number | undefined;
@@ -53997,7 +53999,7 @@ const _SelectionProtocolConfigObjectSchema: z.ZodObject<{
     baud_rate?: number | undefined;
     parameters?: Record<string, string | number | boolean> | undefined;
 }, {
-    protocol: "i2c" | "spi" | "custom" | "usb" | "gpio" | "ethernet" | "pwm" | "i2s" | "uart" | "can" | "onewire";
+    protocol: "custom" | "i2c" | "spi" | "usb" | "gpio" | "ethernet" | "pwm" | "i2s" | "uart" | "can" | "onewire";
     clock_hz?: number | undefined;
     bus?: string | undefined;
     i2c_address?: string | number | undefined;
@@ -57035,25 +57037,25 @@ const _sequenceChannelSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }>, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }>>;
         device: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -57171,7 +57173,7 @@ const _sequenceChannelSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -57217,7 +57219,7 @@ const _sequenceChannelSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -57263,7 +57265,7 @@ const _sequenceChannelSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -57309,7 +57311,7 @@ const _sequenceChannelSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -57359,7 +57361,7 @@ const _sequenceChannelSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -57409,7 +57411,7 @@ const _sequenceChannelSchema: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -57649,25 +57651,25 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }, {
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }>, {
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }, {
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }>>;
             device: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -57785,7 +57787,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -57831,7 +57833,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -57877,7 +57879,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -57923,7 +57925,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -57966,9 +57968,9 @@ const causalPlanShape: z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -58005,7 +58007,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58034,9 +58036,9 @@ const causalPlanShape: z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -58073,7 +58075,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58221,9 +58223,9 @@ const causalPlanShape: z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -58260,7 +58262,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58325,9 +58327,9 @@ const causalPlanShape: z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -58364,7 +58366,7 @@ const causalPlanShape: z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58510,25 +58512,25 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }, {
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }>, {
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }, {
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             }>>;
             device: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -58646,7 +58648,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58692,7 +58694,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58738,7 +58740,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58784,7 +58786,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58827,9 +58829,9 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -58866,7 +58868,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -58895,9 +58897,9 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -58934,7 +58936,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -59082,9 +59084,9 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -59121,7 +59123,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -59186,9 +59188,9 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -59225,7 +59227,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -59290,9 +59292,9 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -59329,7 +59331,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -59394,9 +59396,9 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
         settleMs: number;
         holdMs: number;
         expect: SimulationCausalPulseExpectation[];
-        value?: string | number | boolean | null | undefined;
         values?: Record<string, string | number | boolean | null> | undefined;
         at?: "released" | "held" | undefined;
+        value?: string | number | boolean | null | undefined;
         kind?: "input" | "channel" | "serial" | "http-request" | "device-power" | "power-cycle" | undefined;
         bytes?: number[] | undefined;
         effect?: "none" | "change" | undefined;
@@ -59433,7 +59435,7 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
                 topic: string;
                 base64?: string | undefined;
                 payload?: string | undefined;
-                qos?: 0 | 2 | 1 | undefined;
+                qos?: 0 | 1 | 2 | undefined;
                 retain?: boolean | undefined;
             } | undefined;
             device?: {
@@ -60012,14 +60014,14 @@ const setInput: z.ZodObject<{
     unit: z.ZodOptional<z.ZodString>;
     holdMs: z.ZodOptional<z.ZodNumber>;
 }, "strict", z.ZodTypeAny, {
-    value: string | number | boolean | null;
     set: string;
+    value: string | number | boolean | null;
     unit?: string | undefined;
     control?: string | undefined;
     holdMs?: number | undefined;
 }, {
-    value: string | number | boolean | null;
     set: string;
+    value: string | number | boolean | null;
     unit?: string | undefined;
     control?: string | undefined;
     holdMs?: number | undefined;
@@ -60188,25 +60190,25 @@ const channelInput: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }>, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }, {
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         }>>;
         device: z.ZodOptional<z.ZodEffects<z.ZodObject<{
@@ -60324,7 +60326,7 @@ const channelInput: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -60370,7 +60372,7 @@ const channelInput: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -60416,7 +60418,7 @@ const channelInput: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -60462,7 +60464,7 @@ const channelInput: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -60510,7 +60512,7 @@ const channelInput: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -60558,7 +60560,7 @@ const channelInput: z.ZodObject<{
             topic: string;
             base64?: string | undefined;
             payload?: string | undefined;
-            qos?: 0 | 2 | 1 | undefined;
+            qos?: 0 | 1 | 2 | undefined;
             retain?: boolean | undefined;
         } | undefined;
         device?: {
@@ -61595,11 +61597,11 @@ export const RepeatCauseEntrySchema: z.ZodObject<{
     source: "run_project_simulation_scenario" | "verify_iterx_project";
     key: string;
     count: number;
-    gates: string[];
     cause: {
         reason: string;
         refs: string[];
     };
+    gates: string[];
     firstAt: string;
     lastAt: string;
     scope?: string | undefined;
@@ -61608,11 +61610,11 @@ export const RepeatCauseEntrySchema: z.ZodObject<{
     source: "run_project_simulation_scenario" | "verify_iterx_project";
     key: string;
     count: number;
-    gates: string[];
     cause: {
         reason: string;
         refs: string[];
     };
+    gates: string[];
     firstAt: string;
     lastAt: string;
     scope?: string | undefined;
@@ -61819,11 +61821,11 @@ export const RepeatFailureRecordSchema: z.ZodObject<{
         source: "run_project_simulation_scenario" | "verify_iterx_project";
         key: string;
         count: number;
-        gates: string[];
         cause: {
             reason: string;
             refs: string[];
         };
+        gates: string[];
         firstAt: string;
         lastAt: string;
         scope?: string | undefined;
@@ -61832,11 +61834,11 @@ export const RepeatFailureRecordSchema: z.ZodObject<{
         source: "run_project_simulation_scenario" | "verify_iterx_project";
         key: string;
         count: number;
-        gates: string[];
         cause: {
             reason: string;
             refs: string[];
         };
+        gates: string[];
         firstAt: string;
         lastAt: string;
         scope?: string | undefined;
@@ -62045,11 +62047,11 @@ export const RepeatFailureRecordSchema: z.ZodObject<{
         source: "run_project_simulation_scenario" | "verify_iterx_project";
         key: string;
         count: number;
-        gates: string[];
         cause: {
             reason: string;
             refs: string[];
         };
+        gates: string[];
         firstAt: string;
         lastAt: string;
         scope?: string | undefined;
@@ -62128,11 +62130,11 @@ export const RepeatFailureRecordSchema: z.ZodObject<{
         source: "run_project_simulation_scenario" | "verify_iterx_project";
         key: string;
         count: number;
-        gates: string[];
         cause: {
             reason: string;
             refs: string[];
         };
+        gates: string[];
         firstAt: string;
         lastAt: string;
         scope?: string | undefined;
@@ -90284,9 +90286,9 @@ export const iterbDeviceCatalog: {
             name: string;
             description: string;
             values?: [string, ...string[]] | undefined;
+            integer?: true | undefined;
             min?: number | undefined;
             max?: number | undefined;
-            integer?: true | undefined;
             required?: true | undefined;
             pattern?: string | undefined;
             format?: "local" | "utc" | undefined;
@@ -90425,9 +90427,9 @@ export const iterbDeviceDescription: Map<string, {
         name: string;
         description: string;
         values?: [string, ...string[]] | undefined;
+        integer?: true | undefined;
         min?: number | undefined;
         max?: number | undefined;
-        integer?: true | undefined;
         required?: true | undefined;
         pattern?: string | undefined;
         format?: "local" | "utc" | undefined;
@@ -90633,9 +90635,9 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
     name: string;
     description: string;
     values?: [string, ...string[]] | undefined;
+    integer?: true | undefined;
     min?: number | undefined;
     max?: number | undefined;
-    integer?: true | undefined;
     required?: true | undefined;
     pattern?: string | undefined;
     format?: "local" | "utc" | undefined;
@@ -90675,9 +90677,9 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
     name: string;
     description: string;
     values?: [string, ...string[]] | undefined;
+    integer?: true | undefined;
     min?: number | undefined;
     max?: number | undefined;
-    integer?: true | undefined;
     required?: true | undefined;
     pattern?: string | undefined;
     format?: "local" | "utc" | undefined;
@@ -90717,9 +90719,9 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
     name: string;
     description: string;
     values?: [string, ...string[]] | undefined;
+    integer?: true | undefined;
     min?: number | undefined;
     max?: number | undefined;
-    integer?: true | undefined;
     required?: true | undefined;
     pattern?: string | undefined;
     format?: "local" | "utc" | undefined;
@@ -90759,9 +90761,9 @@ export const IterbSetParamSchema: z.ZodEffects<z.ZodObject<{
     name: string;
     description: string;
     values?: [string, ...string[]] | undefined;
+    integer?: true | undefined;
     min?: number | undefined;
     max?: number | undefined;
-    integer?: true | undefined;
     required?: true | undefined;
     pattern?: string | undefined;
     format?: "local" | "utc" | undefined;
@@ -91998,11 +92000,19 @@ export function buildIterbScenario(input: {
      */
     firmwareStartMs?: number;
 }): IterbScenarioBuild;
-/** 属性不存在的拒绝原因：`code: L1.value, L1.brightness；L1 可断言属性：…`（按位号各列一次）。 */
+/**
+ * 属性不存在的拒绝原因：`code: L1.value, L1.brightness；L1 可断言属性：…`（按位号各列一次）。
+ * 传入电路时同时写明该位号本次实际建成的设备类型与接口级降级来源（iterbBuiltDeviceNote），属性对不上是建模身份问题时一次就能改对。
+ */
 export function outputPathUnknownReason(unknown: ReadonlyMap<string, {
     ref: string;
     properties: IterbOutputProperty[];
-}>): string;
+}>, circuit?: Pick<ProjectIterbCircuit, 'bindings'>): string;
+/**
+ * 位号本次建成的 iterb 设备类型与接口级降级来源（以“（…）”结尾，空串表示本次没有建成设备）：
+ * 按驱动针电平建成的引脚执行器（pin-actuator，digitalOutputs 声明或缺少器件身份）、兜底总线监视（i2c/spi-monitor）或其他接口级设备。
+ */
+export function iterbBuiltDeviceNote(circuit: Pick<ProjectIterbCircuit, 'bindings'>, ref: string): string;
 /** 本次电路里可经 channel 注入的外设（串口字节通道、红外接收头、有 channel.device 动作的器件模型）；与三个目标判定同一规则。 */
 export function iterbChannelInputTargets(circuit: ProjectIterbCircuit): SimChannelFact[];
 /**
