@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 bba735fe81b04cc6a4f48037ca5ef8486185519657c5391559130ad3dfd8932e.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 9005788e14f671a8538643dc1eaad0a3990326b944c4a44112ffa6bfc9010a70.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -16,6 +16,7 @@ export type { CatalogRanker, CatalogRanking, CatalogSearchHit } from 'cli-core:s
 export { catalogCommonness, catalogIdentityKeys, type CatalogSearchDoc, } from 'cli-core:shared/catalog-v5/search/commonness';
 export { buildSearchIndex as buildCatalogSelectionIndex, CATALOG_RESCORE_BATCH, CATALOG_RESCORE_MAX, matchCatalogRow, nextCatalogRescoreBatch, orderCatalogSelection, selectCatalogCandidates, withCatalogIndexRow, } from 'cli-core:shared/catalog-v5/search/select-index';
 export { CatalogPopularitySchema, catalogUsageByPart, withCatalogUsage, type CatalogPopularity, } from 'cli-core:shared/catalog-v5/search/usage';
+export { countSharedSalesPages, effectiveSalesValue, extractSalesPageKey, salesCommonnessBonus, salesHeatTier, salesScoreBoost, salesSignalFromIndexRow, skuEffectiveSales, summarizePartSales, type CatalogSalesHeat, type PartSalesSummary, } from 'cli-core:shared/catalog-v5/sales';
 /** 宿主提供的底层能力：Node 用 node:crypto 与 node:zlib，其他运行时换成等价实现。 */
 export interface CatalogClientPrimitives {
     sha256(bytes: Uint8Array): string;
@@ -93,9 +94,10 @@ export const LEGACY_SKU_VERSION: "3.0.0";
  * 31：裸孔高包络警告（bare_hole_tall_envelope_mismatch）扩展覆盖 DISPLAY / POWER / ACTUATOR 类高件。
  * 32：扩展目录排针朝向交叉矛盾预警（pin_group_form_direction_mismatch / title_pin_direction_mismatch /
  *     bare_hole_below_mm_mismatch / vertical_down_low_below_mm_mismatch），型号行补齐默认件警告/below_mm 及多 SKU 朝向映射。
+ * 33：默认商品排序接入同商品页去污染有效销量（官方→物理完整度→有效入口→有效销量高→单价低→ID），商品采购入口保留可选销量元数据。
  * 投影内容改变时加一，客户端据此在元件包未变时也重新导入。
  */
-export const CATALOG_V5_PROJECTION_REV: 32;
+export const CATALOG_V5_PROJECTION_REV: 33;
 export type V5AssetPurpose = 'image' | 'doc';
 export interface LegacyProjectionOptions {
     /**
@@ -247,6 +249,66 @@ export function writeCatalogPackage(entries: ReadonlyArray<{
  * 大的完整包由桌面端按文件流式读取，这里服务精简包与管理端浏览器。
  */
 export function readCatalogPackage(bytes: Uint8Array): Map<string, Uint8Array>;
+}
+
+declare module 'cli-core:shared/catalog-v5/sales' {
+/**
+ * [INPUT]: 依赖 schema.ts 的 V5Offer / V5SkuRecord 类型定义（不依赖 search/ 或宿主环境）。
+ * [OUTPUT]: 对外提供元件库采购销量信号的唯一真相源（SSOT）：同淘宝商品页跨 Part 计数与温和平滑衰减（N<=3 不衰减，N>=4 按 sales/sqrt(N) 衰减）、默认 SKU 有效销量、型号索引销量汇总、抽象采购热度档位（hot/popular/normal/low，不暴露原始抓取数）、以及完整度门控的 AI 选型加分与列表常用度加分（缺数据按中性基线 35 处理，核实 0 销略低于缺数据，不完整件永不获得正向销量加分）。
+ * [POS]: catalog-v5 的销量计算叶子模块；被 index-row.ts、validation.ts、legacy-projection.ts、search/commonness.ts、search/select-index.ts、桌面 UI 与 AI 投影共用，并与 A100 catalog_v5_export.py 保持逐位一致。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import type { V5SkuRecord } from 'cli-core:shared/catalog-v5/schema';
+/** 面向 AI 回执与桌面 UI 的抽象采购热度档位（绝不直接暴露抓取原始销量数字）。 */
+export type CatalogSalesHeat = 'hot' | 'popular' | 'normal' | 'low';
+/** 共享同一淘宝/1688 商品页的不同 Part 数达到此阈值时启动 sqrt(N) 温和平滑衰减。 */
+export const SALES_SHARED_DECAY_THRESHOLD = 4;
+/** 销量缺失（未采集/无链接）的中性等价基线：既不误杀缺数据新品，也低于热销/常用件、高于核实 0 销件。 */
+export const SALES_MISSING_BASELINE = 35;
+/** AI 选型有效销量对数加分的封顶销量（约 20,000+ 封顶）。 */
+export const SALES_CAP_EFFECTIVE = 20000;
+/** AI 选型完整件的销量有界加分上限（严格小于 +3.0 子类意图边界，确保不跨子类或强相关性边界）。 */
+export const SALES_BOOST_MAX = 2.5;
+/** 核实 0 销完整件相对缺数据中性基线的微调差值（小于不完整/非一级件降权，保证完整度始终胜过销量）。 */
+export const SALES_ZERO_PENALTY = 0.4;
+/** 元件库列表常用度的销量加分上限。 */
+export const SALES_COMMONNESS_MAX = 8;
+/** 元件库列表常用度中核实 0 销件相对缺数据基线的微调差值。 */
+export const SALES_COMMONNESS_ZERO_PENALTY = 1;
+export interface PartSalesSummary {
+    sales_min: number;
+    sales_effective: number;
+    sales_shared_parts?: number;
+    sales_checked_at?: string;
+}
+/** 从采购链接提取规范商品页标识（用于统计跨不同 Part 共用同一多选框链接的数量 N）。 */
+export function extractSalesPageKey(url: string | null | undefined): string | null;
+/**
+ * 同商品页温和平滑衰减（与 Python catalog_v5_export.py 完全一致）：
+ * - N <= 3：不衰减（常见 2–3 个相近板型合卖链接不受伤）；
+ * - N >= 4：Math.floor(salesMin / Math.sqrt(N) + 0.5)（使用 half-up 避免 JS Math.round 与 Python round 奇偶舍入漂移）。
+ */
+export function effectiveSalesValue(salesMin: number, sharedParts?: number): number;
+/** 统计整库启用商品中，每个商品页链接被多少个不同 Part 共用（同一 Part 下多款 SKU 共用一页不累加）。 */
+export function countSharedSalesPages(skus: readonly V5SkuRecord[]): Map<string, number>;
+/** 单个 SKU 的最大有效销量（跨所有未失效 offer；没有任何有效销量记录时返回 null）。 */
+export function skuEffectiveSales(sku: V5SkuRecord, sharedPageCounts?: ReadonlyMap<string, number>): number | null;
+/** 汇总某 Part 下全部启用 SKU 的销量信号，用于写入 V5IndexRow；无任何销量数据时返回 null。 */
+export function summarizePartSales(activeSkus: readonly V5SkuRecord[], sharedPageCounts?: ReadonlyMap<string, number>): PartSalesSummary | null;
+/** 从 V5 索引行（或投影后的普通对象）读取有效销量；优先 sales_effective，缺失时退回 sales_min。 */
+export function salesSignalFromIndexRow(index: Record<string, unknown> | null | undefined): number | null;
+/** 将有效销量映射为抽象采购热度档位：hot(>=1000) / popular(>=200) / normal(>=30) / low(<30) / null(缺数据)。 */
+export function salesHeatTier(salesEffective: number | null | undefined): CatalogSalesHeat | null;
+/**
+ * AI 选型引擎的完整度门控销量加分（范围 [-0.4, +2.5]，缺数据时精确为 0 保持旧包完全兼容）：
+ * - 不完整/未核验/不可编译主控：恒返回 0（绝不允许高销量盖过完整度）；
+ * - 完整件缺销量数据（null/undefined）：0（中性等价基线 SALES_MISSING_BASELINE=35）；
+ * - 完整件核实 0 销：-0.4（略低于缺数据中性件，但仍高于非一级/不完整件降权）；
+ * - 完整件有效销量 >= 35：平滑对数增至上限 +2.5（不跨越 +3.0 子类意图边界）。
+ */
+export function salesScoreBoost(salesEffective: number | null | undefined, isComplete: boolean): number;
+/** 元件库列表常用度的完整度门控销量加分（范围 [-1, +8]，缺数据时精确为 0）。 */
+export function salesCommonnessBonus(salesEffective: number | null | undefined, isComplete: boolean): number;
 }
 
 declare module 'cli-core:shared/catalog-v5/schema' {
@@ -1279,6 +1341,9 @@ const _V5OfferSchema: z.ZodObject<{
     checked_at: z.ZodOptional<z.ZodString>;
     status: z.ZodOptional<z.ZodEnum<["ok", "dead"]>>;
     note: z.ZodOptional<z.ZodString>;
+    sales_min: z.ZodOptional<z.ZodNumber>;
+    sales_period: z.ZodOptional<z.ZodEnum<["year", "month"]>>;
+    sales_checked_at: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
     code: string;
     vendor: string;
@@ -1289,6 +1354,9 @@ const _V5OfferSchema: z.ZodObject<{
     price_cny?: number | undefined;
     pack_qty?: number | undefined;
     checked_at?: string | undefined;
+    sales_min?: number | undefined;
+    sales_period?: "year" | "month" | undefined;
+    sales_checked_at?: string | undefined;
 }, {
     code: string;
     vendor: string;
@@ -1299,6 +1367,9 @@ const _V5OfferSchema: z.ZodObject<{
     price_cny?: number | undefined;
     pack_qty?: number | undefined;
     checked_at?: string | undefined;
+    sales_min?: number | undefined;
+    sales_period?: "year" | "month" | undefined;
+    sales_checked_at?: string | undefined;
 }>;
 type V5OfferShape = z.infer<typeof _V5OfferSchema>;
 export interface V5Offer extends V5OfferShape {
@@ -3685,6 +3756,10 @@ export const V5IndexRowSchema: z.ZodObject<{
     sku_count: z.ZodNumber;
     default_sku: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     min_unit_price_cny: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    sales_min: z.ZodOptional<z.ZodNumber>;
+    sales_effective: z.ZodOptional<z.ZodNumber>;
+    sales_shared_parts: z.ZodOptional<z.ZodNumber>;
+    sales_checked_at: z.ZodOptional<z.ZodString>;
     can_wire: z.ZodBoolean;
     can_flash: z.ZodBoolean;
     can_simulate: z.ZodBoolean;
@@ -3725,6 +3800,8 @@ export const V5IndexRowSchema: z.ZodObject<{
     pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     fab_readiness?: "FAB_READY" | "WIRE_SOLDER" | "CHECK_PITCH" | undefined;
     fab_note?: string | undefined;
+    sales_min?: number | undefined;
+    sales_checked_at?: string | undefined;
     modules?: Record<string, number> | undefined;
     subcategory_name?: string | undefined;
     subcategory_name_en?: string | undefined;
@@ -3732,6 +3809,8 @@ export const V5IndexRowSchema: z.ZodObject<{
     star_specs?: Record<string, unknown> | undefined;
     default_sku?: string | null | undefined;
     min_unit_price_cny?: number | null | undefined;
+    sales_effective?: number | undefined;
+    sales_shared_parts?: number | undefined;
     board_src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
     outline_src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
     has_svg?: boolean | undefined;
@@ -3763,6 +3842,8 @@ export const V5IndexRowSchema: z.ZodObject<{
     pool_grade?: "1" | "3" | "4" | "2A" | "2B" | undefined;
     fab_readiness?: "FAB_READY" | "WIRE_SOLDER" | "CHECK_PITCH" | undefined;
     fab_note?: string | undefined;
+    sales_min?: number | undefined;
+    sales_checked_at?: string | undefined;
     modules?: Record<string, number> | undefined;
     subcategory_name?: string | undefined;
     subcategory_name_en?: string | undefined;
@@ -3770,6 +3851,8 @@ export const V5IndexRowSchema: z.ZodObject<{
     star_specs?: Record<string, unknown> | undefined;
     default_sku?: string | null | undefined;
     min_unit_price_cny?: number | null | undefined;
+    sales_effective?: number | undefined;
+    sales_shared_parts?: number | undefined;
     board_src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
     outline_src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
     has_svg?: boolean | undefined;
@@ -3875,6 +3958,7 @@ declare module 'cli-core:shared/catalog-v5/search/commonness' {
  *        常用型号表是选型经验（教程与开源项目里的首选件），不是目录事实；目录事实（商品数、能力）与它相加，谁都不单独说了算。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import type { V5PoolGrade } from 'cli-core:shared/catalog-v5/schema';
 /** 搜索与排序只需要的字段；桌面型号行、商品行与 CLI 记录都归一成它。 */
 export interface CatalogSearchDoc {
     id: string;
@@ -3896,6 +3980,11 @@ export interface CatalogSearchDoc {
     canSimulate?: boolean;
     /** 真实使用：近 180 天 AI 选型时看过它详情的不同用户数（后端聚合，≥ 2 人才有）。 */
     usageUsers?: number;
+    /** 外部采购销量信号（经同页去污染后的有效销量优先，缺数据时为 null/undefined）。 */
+    salesMin?: number | null;
+    salesEffective?: number | null;
+    /** 发布正式分级（1/2A/2B/3/4）；用于完整度优先的常用度排序与销量加分门控。 */
+    poolGrade?: V5PoolGrade | null;
     /** 选型与建板准入可选信号（省略时保持中性，不改变未传准入信号的旧调用行为）。 */
     boardReady?: boolean;
     hasRealPhoto?: boolean;
@@ -3974,13 +4063,14 @@ export type RankableCatalogSearchDoc = CatalogSearchDoc & {
 };
 export function createCatalogRanker(docs: readonly RankableCatalogSearchDoc[]): CatalogRanker;
 /** v5 索引行 → 搜索文档；extra 补调用方独有的字段（查找码、型号编号、描述文字）。 */
-export function catalogSearchDocFromIndexRow(row: Pick<V5IndexRow, 'part_id' | 'name' | 'category' | 'subcategory_name' | 'sku_count' | 'can_wire' | 'can_flash' | 'can_simulate'> & Partial<Pick<V5IndexRow, 'subcategory_name_en' | 'chip' | 'aliases' | 'search_text'>> & {
+export function catalogSearchDocFromIndexRow(row: Pick<V5IndexRow, 'part_id' | 'name' | 'category' | 'subcategory_name' | 'sku_count' | 'can_wire' | 'can_flash' | 'can_simulate'> & Partial<Pick<V5IndexRow, 'subcategory_name_en' | 'chip' | 'aliases' | 'search_text' | 'pool_grade' | 'sales_min' | 'sales_effective'>> & {
     usage_users?: number;
 }, extra?: Partial<RankableCatalogSearchDoc>): RankableCatalogSearchDoc;
 }
 
 declare module 'cli-core:shared/catalog-v5/search/select-doc' {
 import { type CountFacets, type QueryPlan, type QueryVoltages, type Range } from 'cli-core:shared/catalog-v5/search/select-plan';
+import type { V5PoolGrade } from 'cli-core:shared/catalog-v5/schema';
 export interface PartView {
     slug: string;
     kind: string;
@@ -4218,6 +4308,24 @@ export function qualityScore(raw: unknown, parentIndex?: Record<string, unknown>
  */
 export function wiringPenalty(raw: unknown): number;
 export function catalogPartIdentity(part: unknown): string;
+/** 提取目录行显式发布的正式分级（优先商品版本卡/型号投影，再退回索引行）。 */
+export function rowExplicitPoolGrade(raw: Record<string, unknown>, index: Record<string, unknown> | null): V5PoolGrade | null;
+/** 判定目录行是否满足“完整可用”门槛，只有完整可用件才能获得正向采购销量加分。 */
+export function isRowCompleteForSales(raw: Record<string, unknown>, index: Record<string, unknown> | null, adm: {
+    blocked: boolean;
+    boardReady: boolean;
+} | null, kind?: string): boolean;
+/**
+ * AI 选型 Stage-1 与 Stage-2 共用的“完整度优先 + 完整件强销量驱动”净调分：
+ * - 完整度绝对优先：非一级件与无编译环境主控施加有界完整度降权且永不获得正向销量加分；
+ * - 完整件强销量驱动：有效销量按对数进入 [-0.4, +2.5] 有界调分（缺数据精确为 0，不跨 +3.0 子类边界）；
+ * - 精确 ID/slug 点名（exactLookup）时不施加降权，保证点名件可检出。
+ */
+export function catalogSelectionCompletenessAndSalesDelta(raw: Record<string, unknown>, index: Record<string, unknown> | null, adm: {
+    blocked: boolean;
+    boardReady: boolean;
+    penalty: number;
+} | null, kind: string | undefined, exactLookup: boolean): number;
 export {};
 }
 
@@ -4261,6 +4369,10 @@ export interface IndexedDoc {
     name: string;
     /** Stage-1 合并后的选型/建板准入摘要；无准入证据的极简桩行为 null（保持中性）。 */
     admission: ResolvedCatalogSelectionAdmission | null;
+    /** 建索引预计算的完整度与销量净调分（普通查询用）；与 Stage-2 严格同公式，热路径零分配。 */
+    salesCompletenessDelta: number;
+    /** 精确 ID/slug 点名时的销量调分（不施加完整度降权）。 */
+    exactLookupSalesBoost: number;
 }
 export interface SearchIndex {
     docs: IndexedDoc[];
@@ -5323,7 +5435,7 @@ declare module 'cli-core:shared/cli-core/index' {
  * [INPUT]: 依赖 shared 的元件库客户端核心、固件 registry 与依赖闸门、选型推荐、项目固件绑定与运行网表组装、iterb 仿真翻译层、
  *          场景计划合同（含 scenarioPlanJudges / simScenarioStepMs / simRhythmSpecText）、需求原文区间引用校验与因果对照判定，以及场景运行宿主所需的运行控件、理想供电网络、时长预算、能力合同、iterb 运行身份与项目快照合同；
  *          2026-11-09 集成：场景执行编排 runIterbScenario、iterb 库规格、项目快照读取规则与选型依赖匹配（经 firmware/catalog 入口）、
- *          验收重复失败账本、项目写锁协议、接线真相（网表文档与纯变更、约束 v2 针脚锚点、wiring-resolution 锚点解析与换件、wiring-v2 一次性迁移）、桌面桥接合同与 project:verify / project:trial-simulation / project:preview-simulation-tests / project:simulation-facts 合同、验收报告与派生结论（project-verification/report）；本地制作验证包来源判定与读包投影（catalog-v5/local-bundle）。
+ *          验收重复失败账本、项目写锁协议、接线真相（网表文档与纯变更、约束 v2 针脚锚点、wiring-resolution 锚点解析与换件、wiring-v2 一次性迁移）、桌面桥接合同与 project:verify / project:trial-simulation / project:preview-simulation-tests / project:simulation-facts 合同、验收报告与派生结论（project-verification/report）；本地制作验证包来源判定与读包投影（catalog-v5/local-bundle）、第一段准入摘要提取（catalog-v5/search/select-projection）以及标准件库/执行器/电机纯选型引擎（standard-parts + STANDARD_GEOMETRY）。
  * [OUTPUT]: iterx CLI 的唯一生成入口：scripts/export-contracts.mjs --contracts=cli-core 把本文件打成单个 cli-core.generated.js
  *           （中性 ESM，只含一份 zod）与自洽的声明文件，CLI 不再手抄板卡表、库清单、闸门规则、搜索排序或仿真翻译。
  * [POS]: shared 的跨仓导出面；只做再导出，不写逻辑。这里出现的每个名字都是 CLI 可依赖的合同——删改名字要同步 CLI 并重新导出，
@@ -5332,6 +5444,7 @@ declare module 'cli-core:shared/cli-core/index' {
  */
 export * from 'cli-core:shared/catalog-v5/client';
 export * from 'cli-core:shared/catalog-v5/local-bundle';
+export { extractRowSelectionAdmission, type CatalogSelectionAdmission, } from 'cli-core:shared/catalog-v5/search/select-projection';
 export * from 'cli-core:shared/firmware/index';
 export * from 'cli-core:shared/catalog/index';
 export { BoardNetlistSchema, networkDesignDocumentFromBoardNetlist, type BoardNetlist, } from 'cli-core:shared/models/board-netlist';
@@ -5386,6 +5499,8 @@ export { BoardSchema, type Board } from 'cli-core:shared/models/board';
 export { MechanicalRelationsDocumentSchema } from 'cli-core:shared/product-assembly/mechanical-relations';
 export { ProductAssemblySchema } from 'cli-core:shared/product-assembly/schema';
 export { joinStructureFiles } from 'cli-core:shared/product-assembly/structure-files';
+export * from 'cli-core:shared/standard-parts/index';
+export { STANDARD_GEOMETRY } from 'cli-core:shared/product-assembly/standard/expand';
 }
 
 declare module 'cli-core:shared/codex-exec-policy' {
@@ -14946,14 +15061,14 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
             blocked: z.ZodNumber;
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
         }, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -15392,8 +15507,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -15499,8 +15614,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
         pendingAssembly?: true | undefined;
     }, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -15609,8 +15724,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
     ok: true;
     report: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -15719,8 +15834,8 @@ const _ProjectConfirmDeliveryChecklistOkResSchema: z.ZodObject<{
     ok: true;
     report: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -15851,14 +15966,14 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
             blocked: z.ZodNumber;
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
         }, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -16297,8 +16412,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -16404,8 +16519,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
         pendingAssembly?: true | undefined;
     }, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -16516,8 +16631,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
     ok: false;
     report: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -16628,8 +16743,8 @@ const _ProjectConfirmDeliveryChecklistErrorResSchema: z.ZodObject<{
     ok: false;
     report: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -16782,14 +16897,14 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
             blocked: z.ZodNumber;
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
         }, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -17228,8 +17343,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -17335,8 +17450,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
         pendingAssembly?: true | undefined;
     }, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -17445,8 +17560,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
     ok: true;
     report: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -17555,8 +17670,8 @@ const _ProjectResetDeliveryChecklistResSchema: z.ZodObject<{
     ok: true;
     report: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -18545,14 +18660,14 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
             blocked: z.ZodNumber;
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
         }, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -18991,8 +19106,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -19098,8 +19213,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
         pendingAssembly?: true | undefined;
     }, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -19245,8 +19360,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
     };
     checklistReport: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -19392,8 +19507,8 @@ const _ProjectSubmitDeliveryAiVerificationOkResSchema: z.ZodObject<{
     };
     checklistReport: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -19524,14 +19639,14 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
             blocked: z.ZodNumber;
             needsConfirmation: z.ZodNumber;
         }, "strict", z.ZodTypeAny, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
         }, {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -19970,8 +20085,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -20077,8 +20192,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
         pendingAssembly?: true | undefined;
     }, {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -20189,8 +20304,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
     ok: false;
     checklistReport?: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -20301,8 +20416,8 @@ const _ProjectSubmitDeliveryAiVerificationErrorResSchema: z.ZodObject<{
     ok: false;
     checklistReport?: {
         summary: {
-            total: number;
             blocked: number;
+            total: number;
             passed: number;
             failed: number;
             needsConfirmation: number;
@@ -45044,14 +45159,14 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
         blocked: z.ZodNumber;
         needsConfirmation: z.ZodNumber;
     }, "strict", z.ZodTypeAny, {
-        total: number;
         blocked: number;
+        total: number;
         passed: number;
         failed: number;
         needsConfirmation: number;
     }, {
-        total: number;
         blocked: number;
+        total: number;
         passed: number;
         failed: number;
         needsConfirmation: number;
@@ -45503,8 +45618,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
     summary: {
-        total: number;
         blocked: number;
+        total: number;
         passed: number;
         failed: number;
         needsConfirmation: number;
@@ -45610,8 +45725,8 @@ export const DeliveryChecklistReportSchema: z.ZodObject<{
     pendingAssembly?: true | undefined;
 }, {
     summary: {
-        total: number;
         blocked: number;
+        total: number;
         passed: number;
         failed: number;
         needsConfirmation: number;
@@ -73260,17 +73375,17 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                     sizeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>;
                     lengthMm: z.ZodNumber;
                 }, "strict", z.ZodTypeAny, {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 }, {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 }>;
@@ -73288,10 +73403,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -73305,10 +73420,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -73355,10 +73470,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -73396,10 +73511,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -74065,10 +74180,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -74257,10 +74372,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -75016,10 +75131,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -75327,10 +75442,10 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 id: string;
                 kind: "display" | "access" | "control";
                 channel: {
+                    normal: [number, number, number];
                     originMm: [number, number, number];
                     lengthMm: number;
                     sizeMm: [number, number];
-                    normal: [number, number, number];
                     uAxis: [number, number, number];
                     vAxis: [number, number, number];
                 };
@@ -82991,7 +83106,7 @@ export const ProductExtrudedPartSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         text: string;
         color: string;
-        weight: "bold" | "normal";
+        weight: "normal" | "bold";
         sizeMm: number;
         font: "mono" | "sans";
     }, {
@@ -82999,7 +83114,7 @@ export const ProductExtrudedPartSchema: z.ZodObject<{
         color: string;
         sizeMm: number;
         font: "mono" | "sans";
-        weight?: "bold" | "normal" | undefined;
+        weight?: "normal" | "bold" | undefined;
     }>>;
     binding: z.ZodOptional<z.ZodObject<{
         kind: z.ZodEnum<["display", "control"]>;
@@ -83047,7 +83162,7 @@ export const ProductExtrudedPartSchema: z.ZodObject<{
     marking?: {
         text: string;
         color: string;
-        weight: "bold" | "normal";
+        weight: "normal" | "bold";
         sizeMm: number;
         font: "mono" | "sans";
     } | undefined;
@@ -83095,7 +83210,7 @@ export const ProductExtrudedPartSchema: z.ZodObject<{
         color: string;
         sizeMm: number;
         font: "mono" | "sans";
-        weight?: "bold" | "normal" | undefined;
+        weight?: "normal" | "bold" | undefined;
     } | undefined;
     description?: string | undefined;
     holes?: ProductContour[] | undefined;
@@ -83165,7 +83280,7 @@ const _RelativeExtrudedPartSchema: z.ZodObject<Omit<{
     }, "strict", z.ZodTypeAny, {
         text: string;
         color: string;
-        weight: "bold" | "normal";
+        weight: "normal" | "bold";
         sizeMm: number;
         font: "mono" | "sans";
     }, {
@@ -83173,7 +83288,7 @@ const _RelativeExtrudedPartSchema: z.ZodObject<Omit<{
         color: string;
         sizeMm: number;
         font: "mono" | "sans";
-        weight?: "bold" | "normal" | undefined;
+        weight?: "normal" | "bold" | undefined;
     }>>;
     binding: z.ZodOptional<z.ZodObject<{
         kind: z.ZodEnum<["display", "control"]>;
@@ -83219,7 +83334,7 @@ const _RelativeExtrudedPartSchema: z.ZodObject<Omit<{
     marking?: {
         text: string;
         color: string;
-        weight: "bold" | "normal";
+        weight: "normal" | "bold";
         sizeMm: number;
         font: "mono" | "sans";
     } | undefined;
@@ -83265,7 +83380,7 @@ const _RelativeExtrudedPartSchema: z.ZodObject<Omit<{
         color: string;
         sizeMm: number;
         font: "mono" | "sans";
-        weight?: "bold" | "normal" | undefined;
+        weight?: "normal" | "bold" | undefined;
     } | undefined;
     description?: string | undefined;
     holes?: ProductContour[] | undefined;
@@ -85171,10 +85286,10 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "display" | "access" | "control";
                     channel: {
+                        normal: [number, number, number];
                         originMm: [number, number, number];
                         lengthMm: number;
                         sizeMm: [number, number];
-                        normal: [number, number, number];
                         uAxis: [number, number, number];
                         vAxis: [number, number, number];
                     };
@@ -85494,10 +85609,10 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     id: string;
                     kind: "display" | "access" | "control";
                     channel: {
+                        normal: [number, number, number];
                         originMm: [number, number, number];
                         lengthMm: number;
                         sizeMm: [number, number];
-                        normal: [number, number, number];
                         uAxis: [number, number, number];
                         vAxis: [number, number, number];
                     };
@@ -85989,6 +86104,206 @@ export type ProductExtrudedConstructionNode = (Omit<Extract<ProductConstructionN
 });
 /** 节点 id：标准件节点自带 id，其余节点用其零件 id。 */
 export const constructionNodeId: (node: ProductConstructionNode) => string;
+}
+
+declare module 'cli-core:shared/product-assembly/standard/expand' {
+/**
+ * [INPUT]: 构造源里的标准件节点与其 bound（标准件库尺寸快照：形状 + 规范尺寸）。
+ * [OUTPUT]: expandStandardNode（按形状展开成普通构造节点，子零件共享 standard.ref，主件带 detail 尺寸快照）、standardShapeParts（形状构造表入口）、standardPartsBom（标准件清单）、STANDARD_GEOMETRY（给 AI 的坐标约定）。
+ * [POS]: product-assembly/standard 的几何层；construction.ts 在求解前调用，渲染/干涉/分文件都只看到普通零件。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type StandardShape } from 'cli-core:shared/standard-parts/schema';
+import type { StandardBinding } from 'cli-core:shared/standard-parts/query';
+import type { BoundParametricModel, ProductConstructionNode, ProductPart, ProductExtrudedConstructionNode, ProductVector } from 'cli-core:shared/product-assembly/schema';
+import type { StandardTerminalGroup } from 'cli-core:shared/product-assembly/standard/terminals';
+type StandardNode = Extract<ProductConstructionNode, {
+    kind: 'standard';
+}>;
+type OrdinaryNode = ProductExtrudedConstructionNode;
+export function expandStandardNode(node: StandardNode, bound: StandardBinding): OrdinaryNode[];
+/** 形状构造表入口：局部截面与相对高度；精细显示复用同一截面与外包络。 */
+export function standardShapeParts(shape: StandardShape, dims: Record<string, number>, lengthMm?: number): import("cli-core:shared/product-assembly/standard/shapes/primitives").SubPart[];
+export interface StandardShapeBounds {
+    minMm: ProductVector;
+    maxMm: ProductVector;
+    sizeMm: ProductVector;
+}
+/**
+ * 计算标准件在支承面局部坐标（施加可选 rotationDeg 之后）下的三维外包络。
+ * 与 productRotatedPoint（ZYX 欧拉顺序）严格同源，供 service-prepare 与 product-scene 共用。
+ */
+export function standardShapeBounds(shape: StandardShape, dims: Readonly<Record<string, number>>, lengthMm?: number, rotationDeg?: readonly [number, number, number]): StandardShapeBounds;
+/**
+ * 将参数化标准件的支承面坐标系对齐到模块局部包络 [0, sizeMm] 内的刚体变换（先按 ZYX 旋转再平移）。
+ * service-prepare 投影 contacts[] 与 product-scene 放置 buildStandardPartMesh 调用同一函数，保证出线锚点与三维几何零偏差。
+ */
+export function standardParametricLocalPlacement(model: Pick<BoundParametricModel, 'shape' | 'dims' | 'lengthMm' | 'originZ' | 'offsetMm' | 'rotationDeg'>, bounds?: StandardShapeBounds): {
+    positionMm: ProductVector;
+    rotationRad: ProductVector;
+    bounds: StandardShapeBounds;
+};
+export interface ProjectedParametricContact {
+    id: string;
+    partPinId: string;
+    label?: string;
+    positionMm: ProductVector;
+    matingDir: ProductVector;
+    wireColor?: string;
+    wireRadiusMm?: number;
+    source: string;
+    identitySource: 'declared';
+    evidenceRefs: string[];
+}
+/** 将标准件局部出线端子投影到模块局部坐标系，直接喂给 module.contacts[] 与 buildJumperWires。 */
+export function projectStandardTerminalsToModule(terminals: readonly StandardTerminalGroup[], model: Pick<BoundParametricModel, 'family' | 'size' | 'shape' | 'dims' | 'lengthMm' | 'originZ' | 'offsetMm' | 'rotationDeg'>, bounds?: StandardShapeBounds): ProjectedParametricContact[];
+export interface StandardBomLine {
+    designation: string;
+    family: string;
+    size: string;
+    lengthMm?: number;
+    count: number;
+    refs: string[];
+}
+/** 按标记汇总标准件（只数主件，一件螺钉的头和杆算一件）。 */
+export function standardPartsBom(parts: readonly Pick<ProductPart, 'standard'>[]): StandardBomLine[];
+/** 给 AI 的坐标约定（英文，进入工具说明）。 */
+export const STANDARD_GEOMETRY = "Standard part local frame: z=0 is the seating/mounting face. Screw heads, nuts, washers, standoffs, pins, bearings, pulleys, gears, V-pulleys, handwheels, universal joints, flanges, valves, pipe clamps, sensors, suction cups, optical mounts, prismatic cells, busbar insulators, heavy connectors, fans, DIN rails, strut channels, gear racks, drawer slides, heatsinks, springs, enclosures, hinges, handles, casters and extrusions extend toward +Z from z=0; screw shanks, threaded rods, headed/split pin legs, heat-set inserts, rotary motor/cylinder bodies, plunger/lever threads, panel-mount rear sections and servo lower bodies extend toward -Z (countersunk heads sit below z=0 with their top flush; motor shafts and cylinder rods extend toward +Z). With surface placement the seating face lies on the parent face, so -Z features go into the parent: give the parent a clearance hole/cutout, or list it in fastens when a thread engages it (boss, insert, nut). fastens must be physically true: every listed part (or \"carrier\" for the PCB) has to touch or overlap the fastener, otherwise apply fails with STANDARD_FASTENER_NOT_ENGAGED and the gap; a screw passes the PCB only through real Board drills. Plain pins, shaft keys, tubes, profiles, linear/DIN rails, strut channels, gear racks, heatsinks, coil springs and standoffs use lengthMm along +Z; pneumatic-cylinder lengthMm is stroke (body extends -Z by baseLength+lengthMm); headed/split pins use lengthMm below the seating face; standoff length is the body length, with explicit topThread extending above the body and bottomThread below z=0; corner bracket legs lie along +X and +Y.";
+export {};
+}
+
+declare module 'cli-core:shared/product-assembly/standard/shapes/primitives' {
+/**
+ * [INPUT]: 标准件绑定快照的毫米尺寸与 ProductContour 合同。
+ * [OUTPUT]: 截面、子零件与几何构造类型。
+ * [POS]: standard/shapes 的共享构造原语；只生成局部截面与相对高度。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import type { ProductContour, ProductExtrudedPart as ProductPart } from 'cli-core:shared/product-assembly/schema';
+export type Point = [number, number];
+export type Shape = Pick<ProductPart, 'outline' | 'holes' | 'depthMm'> & {
+    materialId: string;
+};
+/** 子零件：主件放在节点位姿上，其余相对主件局部原点沿 Z 偏移 offsetZ（底面所在高度）。 */
+export interface SubPart {
+    suffix: string;
+    shape: Shape;
+    offsetZ: number;
+}
+export type Dims = Record<string, number>;
+export const circle: (r: number, x?: number, y?: number) => ProductContour;
+export const rect: (w: number, h: number) => ProductContour;
+/** 对边 s 的正六边形。 */
+export function hexagon(s: number): ProductContour;
+export const part: (suffix: string, offsetZ: number, shape: Shape) => SubPart;
+export const body: (outline: ProductContour, holes: ProductContour[], depthMm: number, materialId: string) => Shape;
+export const shank: (d: Dims, length: number, below?: number, material?: string) => SubPart;
+export type Builder = (d: Dims, length: number) => SubPart[];
+}
+
+declare module 'cli-core:shared/product-assembly/standard/terminals' {
+/**
+ * [INPUT]: 标准件形状名、规范毫米尺寸与可选族/规格/长度上下文。
+ * [OUTPUT]: StandardTerminalContactSchema / StandardTerminalGroupSchema（与对应 TypeScript 类型）及 standardShapeTerminals：
+ *           为 16 类机电标准件形状在支承面局部坐标系中产出精确的 3D 出线/端子锚点，纯机械与无源件严格返回空数组。
+ * [POS]: product-assembly/standard 的机电端子语义层；独立于 schema.ts（避免循环依赖），供 service-prepare、3D 线束路由与三维出线预览共用。
+ */
+import { z } from 'cli-core:zod/index';
+import type { StandardShape } from 'cli-core:shared/standard-parts/schema';
+export const StandardTerminalContactSchema: z.ZodObject<{
+    id: z.ZodString;
+    label: z.ZodOptional<z.ZodString>;
+    positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    exitDir: z.ZodEffects<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>, [number, number, number], [number, number, number]>;
+    wireColor: z.ZodOptional<z.ZodString>;
+    wireRadiusMm: z.ZodOptional<z.ZodNumber>;
+}, "strict", z.ZodTypeAny, {
+    id: string;
+    positionMm: [number, number, number];
+    exitDir: [number, number, number];
+    label?: string | undefined;
+    wireColor?: string | undefined;
+    wireRadiusMm?: number | undefined;
+}, {
+    id: string;
+    positionMm: [number, number, number];
+    exitDir: [number, number, number];
+    label?: string | undefined;
+    wireColor?: string | undefined;
+    wireRadiusMm?: number | undefined;
+}>;
+export type StandardTerminalContact = z.infer<typeof StandardTerminalContactSchema>;
+export const StandardTerminalGroupSchema: z.ZodObject<{
+    id: z.ZodString;
+    label: z.ZodOptional<z.ZodString>;
+    interfaceKind: z.ZodEnum<["wire-terminal", "pin-header", "pin-socket", "solder"]>;
+    defaultCableEnd: z.ZodEnum<["soldered", "terminal", "female", "male"]>;
+    strainRelief: z.ZodOptional<z.ZodEnum<["grommet", "connector-boss", "terminal-block", "tab"]>>;
+    contacts: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        label: z.ZodOptional<z.ZodString>;
+        positionMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        exitDir: z.ZodEffects<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>, [number, number, number], [number, number, number]>;
+        wireColor: z.ZodOptional<z.ZodString>;
+        wireRadiusMm: z.ZodOptional<z.ZodNumber>;
+    }, "strict", z.ZodTypeAny, {
+        id: string;
+        positionMm: [number, number, number];
+        exitDir: [number, number, number];
+        label?: string | undefined;
+        wireColor?: string | undefined;
+        wireRadiusMm?: number | undefined;
+    }, {
+        id: string;
+        positionMm: [number, number, number];
+        exitDir: [number, number, number];
+        label?: string | undefined;
+        wireColor?: string | undefined;
+        wireRadiusMm?: number | undefined;
+    }>, "many">;
+}, "strict", z.ZodTypeAny, {
+    id: string;
+    contacts: {
+        id: string;
+        positionMm: [number, number, number];
+        exitDir: [number, number, number];
+        label?: string | undefined;
+        wireColor?: string | undefined;
+        wireRadiusMm?: number | undefined;
+    }[];
+    interfaceKind: "pin-header" | "pin-socket" | "wire-terminal" | "solder";
+    defaultCableEnd: "terminal" | "female" | "male" | "soldered";
+    label?: string | undefined;
+    strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
+}, {
+    id: string;
+    contacts: {
+        id: string;
+        positionMm: [number, number, number];
+        exitDir: [number, number, number];
+        label?: string | undefined;
+        wireColor?: string | undefined;
+        wireRadiusMm?: number | undefined;
+    }[];
+    interfaceKind: "pin-header" | "pin-socket" | "wire-terminal" | "solder";
+    defaultCableEnd: "terminal" | "female" | "male" | "soldered";
+    label?: string | undefined;
+    strainRelief?: "terminal-block" | "grommet" | "connector-boss" | "tab" | undefined;
+}>;
+export type StandardTerminalGroup = z.infer<typeof StandardTerminalGroupSchema>;
+export interface StandardTerminalOptions {
+    lengthMm?: number;
+    family?: string;
+    size?: string;
+}
+type Dims = Readonly<Record<string, number>>;
+/**
+ * 返回标准件在支承面局部坐标下的机电出线/端子锚点组。
+ * - 覆盖全部 16 类机电形状；无源机械件（电缆接头、手动阀、机箱、缓冲器、行星减速箱等）与其余纯机械形状返回空数组。
+ * - 保证所有坐标有限、所有 exitDir 为单位向量。
+ */
+export function standardShapeTerminals(shape: StandardShape, dims: Dims, options?: StandardTerminalOptions): StandardTerminalGroup[];
+export {};
 }
 
 declare module 'cli-core:shared/product-assembly/static-loads' {
@@ -93925,6 +94240,1710 @@ export function simulationOutputCoverage(outputs: readonly SimulationRequirement
     unobservable: string[];
     modelless: string[];
 };
+}
+
+declare module 'cli-core:shared/standard-parts/actuator-ratings' {
+/**
+ * [INPUT]: 厂家规格表、内置标准件完整料号和商品资料原件摘要。
+ * [OUTPUT]: 按族、规格、料号或按商品、型号、原件查厂家标称值。
+ * [POS]: packages/shared/src/standard-parts 的执行器厂家物性只读真源，供桌面端、标准件门禁测试与 iterx-cli 共用。装配只取已核对商品的单件质量。
+ */
+import type { StandardFamilyEntry } from 'cli-core:shared/standard-parts/schema';
+export interface ActuatorPoint {
+    voltageV: number | null;
+    stall?: number;
+    stallMax?: number;
+    theoreticalStall?: number;
+    rated?: number;
+    outputTorque?: number;
+    noLoadRpm?: number;
+    operatingRpm?: number;
+    noLoadSPer60Deg?: number;
+    operatingSPer60Deg?: number;
+    speedTolerancePercent?: number;
+}
+export interface ActuatorRatings {
+    family: string;
+    size: string;
+    partNumber: string;
+    skuId?: string;
+    partId?: string;
+    source: string;
+    url?: string;
+    sha256?: string;
+    massG: number;
+    approximateMass?: boolean;
+    massToleranceG?: number;
+    /** 输入转数 / 输出转数。花键齿数不表示减速比。 */
+    reductionRatio?: number;
+    torqueUnit: 'kgf·cm' | 'N·m' | 'mN·m';
+    points: ActuatorPoint[];
+    /** 厂家只给区间，端点不绑定到特定电压。 */
+    ranges?: {
+        operatingVoltageV: [number, number];
+        maxTorqueRange: [number, number];
+        secondsPer60DegRange: [number, number];
+    };
+}
+export function standardRatings(entry: StandardFamilyEntry, size: {
+    size: string;
+    partNumber?: string;
+}): ActuatorRatings | undefined;
+export function documentedRatings(skuId: string, partId: string, sha256: string): ActuatorRatings | undefined;
+export const actuatorRatings: readonly ActuatorRatings[];
+}
+
+declare module 'cli-core:shared/standard-parts/cloud' {
+/**
+ * [INPUT]: zod、catalog-v5/package 的 OFFICIAL_CATALOG_SIGNING_KEYS 与 CatalogLane、standard-parts/schema 的族/来源/孔表合同。
+ * [OUTPUT]: 标准件云端热更新的共享常量、指针/签名/同步 IPC schema、Ed25519 域分离验签与前向兼容（逐族校验、跳过未知新形状、零有效族即失败关闭）的云端包解析器。
+ * [POS]: packages/shared/src/standard-parts 的云端分发单一真相源；不含 node:/electron 依赖，供桌面主进程、预加载桥与渲染端共用。
+ */
+import { z } from 'cli-core:zod/index';
+import { type CatalogLane } from 'cli-core:shared/catalog-v5/package';
+import { StandardLibraryCloudStatusSchema, type StandardFamily, type StandardHoles, type StandardLibraryCloudStatus, type StandardSource } from 'cli-core:shared/standard-parts/schema';
+export { StandardLibraryCloudStatusSchema, type StandardLibraryCloudStatus };
+export const STANDARD_PARTS_BUNDLE_SCHEMA: "iterx.standard-parts-bundle/1";
+export const STANDARD_PARTS_RELEASE_SCHEMA: "iterx.standard-parts-release/1";
+export const STANDARD_PARTS_SIGNATURE_SCHEMA: "iterx.standard-parts-signature/1";
+export const STANDARD_PARTS_POINTER_FILE: "latest-1.json";
+export const STANDARD_PARTS_BUNDLE_FILE: "standard-parts.bundle.json.gz";
+export const STANDARD_PARTS_SIGNATURE_FILE: "manifest.sig.json";
+export const STANDARD_PARTS_CLOUD_RELEASE_ENDPOINT: "api/v1/standard-parts-cloud/release";
+export const STANDARD_PARTS_MAX_BUNDLE_BYTES: number;
+export const STANDARD_PARTS_MAX_UNCOMPRESSED_BYTES: number;
+export const StandardPartsLaneSchema: z.ZodEnum<["dev", "product"]>;
+export const StandardPartsSignatureSchema: z.ZodObject<{
+    schema: z.ZodLiteral<"iterx.standard-parts-signature/1">;
+    alg: z.ZodLiteral<"ed25519">;
+    key_id: z.ZodString;
+    lane: z.ZodEnum<["dev", "product"]>;
+    bundle_sha256: z.ZodString;
+    signature: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    schema: "iterx.standard-parts-signature/1";
+    key_id: string;
+    lane: "dev" | "product";
+    alg: "ed25519";
+    signature: string;
+    bundle_sha256: string;
+}, {
+    schema: "iterx.standard-parts-signature/1";
+    key_id: string;
+    lane: "dev" | "product";
+    alg: "ed25519";
+    signature: string;
+    bundle_sha256: string;
+}>;
+export type StandardPartsSignature = z.infer<typeof StandardPartsSignatureSchema>;
+export const StandardPartsReleasePointerSchema: z.ZodEffects<z.ZodObject<{
+    schema: z.ZodLiteral<"iterx.standard-parts-release/1">;
+    lane: z.ZodEnum<["dev", "product"]>;
+    version: z.ZodOptional<z.ZodString>;
+    bundle_schema: z.ZodLiteral<"iterx.standard-parts-bundle/1">;
+    bundle_sha256: z.ZodString;
+    content_sha256: z.ZodString;
+    generated_at: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    published_at: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    counts: z.ZodObject<{
+        families: z.ZodNumber;
+        specs: z.ZodNumber;
+        shapes: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        specs: number;
+        families: number;
+        shapes: number;
+    }, {
+        specs: number;
+        families: number;
+        shapes: number;
+    }>;
+    signature: z.ZodObject<{
+        path: z.ZodEffects<z.ZodString, string, string>;
+        key_id: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        path: string;
+        key_id: string;
+    }, {
+        path: string;
+        key_id: string;
+    }>;
+    bundle: z.ZodObject<{
+        path: z.ZodEffects<z.ZodString, string, string>;
+        sha256: z.ZodString;
+        bytes: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        path: string;
+        sha256: string;
+        bytes: number;
+    }, {
+        path: string;
+        sha256: string;
+        bytes: number;
+    }>;
+}, "strip", z.ZodTypeAny, {
+    schema: "iterx.standard-parts-release/1";
+    counts: {
+        specs: number;
+        families: number;
+        shapes: number;
+    };
+    bundle: {
+        path: string;
+        sha256: string;
+        bytes: number;
+    };
+    lane: "dev" | "product";
+    signature: {
+        path: string;
+        key_id: string;
+    };
+    bundle_sha256: string;
+    bundle_schema: "iterx.standard-parts-bundle/1";
+    content_sha256: string;
+    version?: string | undefined;
+    generated_at?: string | null | undefined;
+    published_at?: string | null | undefined;
+}, {
+    schema: "iterx.standard-parts-release/1";
+    counts: {
+        specs: number;
+        families: number;
+        shapes: number;
+    };
+    bundle: {
+        path: string;
+        sha256: string;
+        bytes: number;
+    };
+    lane: "dev" | "product";
+    signature: {
+        path: string;
+        key_id: string;
+    };
+    bundle_sha256: string;
+    bundle_schema: "iterx.standard-parts-bundle/1";
+    content_sha256: string;
+    version?: string | undefined;
+    generated_at?: string | null | undefined;
+    published_at?: string | null | undefined;
+}>, {
+    schema: "iterx.standard-parts-release/1";
+    counts: {
+        specs: number;
+        families: number;
+        shapes: number;
+    };
+    bundle: {
+        path: string;
+        sha256: string;
+        bytes: number;
+    };
+    lane: "dev" | "product";
+    signature: {
+        path: string;
+        key_id: string;
+    };
+    bundle_sha256: string;
+    bundle_schema: "iterx.standard-parts-bundle/1";
+    content_sha256: string;
+    version?: string | undefined;
+    generated_at?: string | null | undefined;
+    published_at?: string | null | undefined;
+}, {
+    schema: "iterx.standard-parts-release/1";
+    counts: {
+        specs: number;
+        families: number;
+        shapes: number;
+    };
+    bundle: {
+        path: string;
+        sha256: string;
+        bytes: number;
+    };
+    lane: "dev" | "product";
+    signature: {
+        path: string;
+        key_id: string;
+    };
+    bundle_sha256: string;
+    bundle_schema: "iterx.standard-parts-bundle/1";
+    content_sha256: string;
+    version?: string | undefined;
+    generated_at?: string | null | undefined;
+    published_at?: string | null | undefined;
+}>;
+export type StandardPartsReleasePointer = z.infer<typeof StandardPartsReleasePointerSchema>;
+export const StandardPartsCloudReleaseSchema: z.ZodObject<{
+    lane: z.ZodEnum<["dev", "product"]>;
+    pointer: z.ZodEffects<z.ZodObject<{
+        schema: z.ZodLiteral<"iterx.standard-parts-release/1">;
+        lane: z.ZodEnum<["dev", "product"]>;
+        version: z.ZodOptional<z.ZodString>;
+        bundle_schema: z.ZodLiteral<"iterx.standard-parts-bundle/1">;
+        bundle_sha256: z.ZodString;
+        content_sha256: z.ZodString;
+        generated_at: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        published_at: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        counts: z.ZodObject<{
+            families: z.ZodNumber;
+            specs: z.ZodNumber;
+            shapes: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            specs: number;
+            families: number;
+            shapes: number;
+        }, {
+            specs: number;
+            families: number;
+            shapes: number;
+        }>;
+        signature: z.ZodObject<{
+            path: z.ZodEffects<z.ZodString, string, string>;
+            key_id: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            path: string;
+            key_id: string;
+        }, {
+            path: string;
+            key_id: string;
+        }>;
+        bundle: z.ZodObject<{
+            path: z.ZodEffects<z.ZodString, string, string>;
+            sha256: z.ZodString;
+            bytes: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            path: string;
+            sha256: string;
+            bytes: number;
+        }, {
+            path: string;
+            sha256: string;
+            bytes: number;
+        }>;
+    }, "strip", z.ZodTypeAny, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }>, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }>;
+    bundle_url: z.ZodString;
+    signature_url: z.ZodString;
+    expires_in: z.ZodNumber;
+}, "strip", z.ZodTypeAny, {
+    lane: "dev" | "product";
+    pointer: {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    };
+    bundle_url: string;
+    signature_url: string;
+    expires_in: number;
+}, {
+    lane: "dev" | "product";
+    pointer: {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    };
+    bundle_url: string;
+    signature_url: string;
+    expires_in: number;
+}>;
+export type StandardPartsCloudRelease = z.infer<typeof StandardPartsCloudReleaseSchema>;
+/** 落盘在 <cloudDir>/<lane>/meta.json 的已验签元数据，绑定同步时的内置库摘要以防版本降级。 */
+export const StandardPartsCloudMetaSchema: z.ZodObject<{
+    lane: z.ZodEnum<["dev", "product"]>;
+    pointer: z.ZodEffects<z.ZodObject<{
+        schema: z.ZodLiteral<"iterx.standard-parts-release/1">;
+        lane: z.ZodEnum<["dev", "product"]>;
+        version: z.ZodOptional<z.ZodString>;
+        bundle_schema: z.ZodLiteral<"iterx.standard-parts-bundle/1">;
+        bundle_sha256: z.ZodString;
+        content_sha256: z.ZodString;
+        generated_at: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        published_at: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        counts: z.ZodObject<{
+            families: z.ZodNumber;
+            specs: z.ZodNumber;
+            shapes: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            specs: number;
+            families: number;
+            shapes: number;
+        }, {
+            specs: number;
+            families: number;
+            shapes: number;
+        }>;
+        signature: z.ZodObject<{
+            path: z.ZodEffects<z.ZodString, string, string>;
+            key_id: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            path: string;
+            key_id: string;
+        }, {
+            path: string;
+            key_id: string;
+        }>;
+        bundle: z.ZodObject<{
+            path: z.ZodEffects<z.ZodString, string, string>;
+            sha256: z.ZodString;
+            bytes: z.ZodNumber;
+        }, "strip", z.ZodTypeAny, {
+            path: string;
+            sha256: string;
+            bytes: number;
+        }, {
+            path: string;
+            sha256: string;
+            bytes: number;
+        }>;
+    }, "strip", z.ZodTypeAny, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }>, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }, {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    }>;
+    syncedAt: z.ZodString;
+    syncedForBuiltinDigest: z.ZodString;
+    skippedIncompatible: z.ZodNumber;
+    familyCount: z.ZodNumber;
+}, "strict", z.ZodTypeAny, {
+    lane: "dev" | "product";
+    pointer: {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    };
+    syncedAt: string;
+    familyCount: number;
+    skippedIncompatible: number;
+    syncedForBuiltinDigest: string;
+}, {
+    lane: "dev" | "product";
+    pointer: {
+        schema: "iterx.standard-parts-release/1";
+        counts: {
+            specs: number;
+            families: number;
+            shapes: number;
+        };
+        bundle: {
+            path: string;
+            sha256: string;
+            bytes: number;
+        };
+        lane: "dev" | "product";
+        signature: {
+            path: string;
+            key_id: string;
+        };
+        bundle_sha256: string;
+        bundle_schema: "iterx.standard-parts-bundle/1";
+        content_sha256: string;
+        version?: string | undefined;
+        generated_at?: string | null | undefined;
+        published_at?: string | null | undefined;
+    };
+    syncedAt: string;
+    familyCount: number;
+    skippedIncompatible: number;
+    syncedForBuiltinDigest: string;
+}>;
+export type StandardPartsCloudMeta = z.infer<typeof StandardPartsCloudMetaSchema>;
+export const StandardPartsSyncReqSchema: z.ZodOptional<z.ZodObject<{
+    force: z.ZodOptional<z.ZodBoolean>;
+}, "strict", z.ZodTypeAny, {
+    force?: boolean | undefined;
+}, {
+    force?: boolean | undefined;
+}>>;
+export type StandardPartsSyncReq = z.infer<typeof StandardPartsSyncReqSchema>;
+export const StandardPartsSyncResSchema: z.ZodObject<{
+    status: z.ZodEnum<["updated", "up-to-date", "skipped", "error"]>;
+    source: z.ZodEnum<["builtin", "cloud"]>;
+    lane: z.ZodOptional<z.ZodEnum<["dev", "product"]>>;
+    version: z.ZodOptional<z.ZodString>;
+    previousVersion: z.ZodOptional<z.ZodString>;
+    bundleSha256: z.ZodOptional<z.ZodString>;
+    familyCount: z.ZodNumber;
+    skippedIncompatible: z.ZodOptional<z.ZodNumber>;
+    syncedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    code: z.ZodOptional<z.ZodString>;
+    error: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    status: "error" | "skipped" | "updated" | "up-to-date";
+    source: "builtin" | "cloud";
+    familyCount: number;
+    code?: string | undefined;
+    version?: string | undefined;
+    lane?: "dev" | "product" | undefined;
+    error?: string | undefined;
+    bundleSha256?: string | undefined;
+    syncedAt?: string | null | undefined;
+    skippedIncompatible?: number | undefined;
+    previousVersion?: string | undefined;
+}, {
+    status: "error" | "skipped" | "updated" | "up-to-date";
+    source: "builtin" | "cloud";
+    familyCount: number;
+    code?: string | undefined;
+    version?: string | undefined;
+    lane?: "dev" | "product" | undefined;
+    error?: string | undefined;
+    bundleSha256?: string | undefined;
+    syncedAt?: string | null | undefined;
+    skippedIncompatible?: number | undefined;
+    previousVersion?: string | undefined;
+}>;
+export type StandardPartsSyncRes = z.infer<typeof StandardPartsSyncResSchema>;
+export const StandardPartsUpdatedEventSchema: z.ZodObject<{
+    source: z.ZodEnum<["builtin", "cloud"]>;
+    version: z.ZodOptional<z.ZodString>;
+    previousVersion: z.ZodOptional<z.ZodString>;
+    bundleSha256: z.ZodOptional<z.ZodString>;
+    familyCount: z.ZodNumber;
+    skippedIncompatible: z.ZodOptional<z.ZodNumber>;
+}, "strict", z.ZodTypeAny, {
+    source: "builtin" | "cloud";
+    familyCount: number;
+    version?: string | undefined;
+    bundleSha256?: string | undefined;
+    skippedIncompatible?: number | undefined;
+    previousVersion?: string | undefined;
+}, {
+    source: "builtin" | "cloud";
+    familyCount: number;
+    version?: string | undefined;
+    bundleSha256?: string | undefined;
+    skippedIncompatible?: number | undefined;
+    previousVersion?: string | undefined;
+}>;
+export type StandardPartsUpdatedEvent = z.infer<typeof StandardPartsUpdatedEventSchema>;
+export interface StandardPartsCloudBundle {
+    schema: typeof STANDARD_PARTS_BUNDLE_SCHEMA;
+    version: string | null;
+    generated_at: string | null;
+    shapes: string[];
+    sources: StandardSource[];
+    holes: StandardHoles | null;
+    families: StandardFamily[];
+}
+export interface ParsedStandardPartsCloudBundle {
+    bundle: StandardPartsCloudBundle;
+    skippedIncompatible: number;
+    skippedIds: string[];
+}
+export type VerifyEd25519Fn = (message: Uint8Array, signature: Uint8Array, publicKey: Uint8Array) => boolean;
+/** 域分离的 Ed25519 被签消息：schema / key_id / lane / bundle_sha256 各占一行并以换行结尾。 */
+export function standardPartsSignatureMessage(signature: Pick<StandardPartsSignature, 'key_id' | 'lane' | 'bundle_sha256'>): Uint8Array;
+/**
+ * 核验 manifest.sig.json：失败关闭（格式不对、环境不符、包哈希不符、未知公钥或 Ed25519 验签失败一律抛出）。
+ */
+export function verifyStandardPartsSignatureEnvelope(rawBytes: Uint8Array, expected: {
+    lane: CatalogLane;
+    bundleSha256: string;
+}, verifyEd25519: VerifyEd25519Fn, keys?: Readonly<Record<string, string>>): StandardPartsSignature;
+/**
+ * 失败关闭 + 前向兼容的标准件云端包解析器：
+ * 1) 校验未压缩 UTF-8 字节的 SHA256 与指针 content_sha256 一致；
+ * 2) 校验顶层 schema/sources/holes 结构；
+ * 3) 逐族校验 StandardFamilySchema：含未来新形状或本版本尚不支持字段的单个族被跳过并计入 skippedIncompatible；
+ * 4) 拒绝重复族 id；若最终有效族数为 0，直接抛出（失败关闭）。
+ */
+export function parseStandardPartsCloudBundle(jsonText: string, expectedContentSha256: string, sha256: (bytes: Uint8Array) => string): ParsedStandardPartsCloudBundle;
+}
+
+declare module 'cli-core:shared/standard-parts/fastener-holes' {
+/**
+ * [INPUT]: 依赖 schema.ts 的 StandardCategory/StandardFamily/StandardHoles/StandardShape 类型定义。
+ * [OUTPUT]: 对外提供 FastenerRoleHint、FastenerHoleSpec 类型，以及 getFastenerHoleSpec（紧固件全套配孔真相源：通孔/金属攻丝/塑料自攻底孔/嵌件孔/沉头孔/最小凸台外径/工具通道/用途角色，严格隔离英制英寸数据）。
+ * [POS]: standard-parts 的紧固件配孔规格计算层；被标准件 AI 查询工具与结构设计孔径校验共用，纯函数不读盘。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import type { StandardFamily, StandardHoles } from 'cli-core:shared/standard-parts/schema';
+export type FastenerRoleHint = 'enclosure-screw' | 'set-screw' | 'insert' | 'nut' | 'washer' | 'standoff';
+export interface FastenerHoleSpec {
+    nominalDiameterMm: number;
+    clearanceMm: {
+        close: number;
+        normal: number;
+        loose: number;
+    };
+    metalTapMm: {
+        soft: number;
+        hard: number;
+    };
+    plasticPilotMm: {
+        min: number;
+        recommended: number;
+        max: number;
+    };
+    insertHoleMm?: number;
+    counterboreMm?: number;
+    counterboreDepthMm?: number;
+    minBossOdMm: number;
+    toolAccessDiameterMm: number;
+    roleHint: FastenerRoleHint;
+}
+export type FastenerHoleFamilyInput = Pick<StandardFamily, 'category' | 'shape'> & Partial<Pick<StandardFamily, 'id' | 'standard' | 'title'>>;
+/**
+ * 紧固件全套配孔真相源。
+ * 仅当规格为公制 M* 时从 holesSnapshot 的公制表取 mm；英制规格绝不误读 holes.json 的英寸数值。
+ */
+export function getFastenerHoleSpec(family: FastenerHoleFamilyInput, size: string, dims: Readonly<Record<string, number>>, holesSnapshot?: StandardHoles | null): FastenerHoleSpec | null;
+}
+
+declare module 'cli-core:shared/standard-parts/gearmotor-references' {
+/**
+ * [INPUT]: 新永泰、ASLONG 和 NFP 的减速电机性能表。按型号、绕组、电压与工况区分容差。
+ * [OUTPUT]: gearmotorReference 返回内置族的只读分档。列单位与数据一起传给 AI。
+ * [POS]: packages/shared/src/standard-parts 的减速电机厂家分档只读真源，供桌面端、选型引擎与 iterx-cli 共用。分档没有装配规格键，禁止当成商品质量或驱动标定。
+ */
+import type { StandardFamilyEntry } from 'cli-core:shared/standard-parts/schema';
+export interface GearmotorReferenceSeries {
+    family: string;
+    maker: 'XYT' | 'ASLONG' | 'NFP';
+    model: string;
+    variant: 'encoder' | 'spur' | 'unspecified';
+    voltageV: number;
+    seriesUnitMassG?: number;
+    condition: 'rated' | 'onLoad' | 'maxEfficiency';
+    speedTolerancePercent?: number;
+    noLoadTolerancePercent?: number;
+    url: string;
+    rows: [
+        ratio: number,
+        noLoadRpm: number,
+        loadRpm: number,
+        loadTorque: number | null,
+        stallTorque: number | null
+    ][];
+}
+export function gearmotorReference(entry: StandardFamilyEntry): {
+    referenceOnly: boolean;
+    usage: string;
+    columns: string[];
+    series: GearmotorReferenceSeries[];
+} | undefined;
+}
+
+declare module 'cli-core:shared/standard-parts/index' {
+/** [INPUT]: schema/query/fastener-holes/cloud/actuator-ratings/gearmotor-references/motor-fit/motor-transmission/motor-selection。[OUTPUT]: 标准件库公开接口（含紧固件配孔真相源、中文展示名、云端热更新合同、执行器厂家物性与减速电机分档选型引擎）。[POS]: shared/standard-parts barrel。 */
+export * from 'cli-core:shared/standard-parts/schema';
+export * from 'cli-core:shared/standard-parts/query';
+export * from 'cli-core:shared/standard-parts/fastener-holes';
+export * from 'cli-core:shared/standard-parts/cloud';
+export * from 'cli-core:shared/standard-parts/actuator-ratings';
+export * from 'cli-core:shared/standard-parts/gearmotor-references';
+export * from 'cli-core:shared/standard-parts/motor-fit';
+export * from 'cli-core:shared/standard-parts/motor-transmission';
+export * from 'cli-core:shared/standard-parts/motor-selection';
+}
+
+declare module 'cli-core:shared/standard-parts/motor-fit' {
+/**
+ * [INPUT]: 实际入表的厂家档位、对应安装图和折算到首级轮毂的需求。
+ * [OUTPUT]: 分开判断名义空间、轴端、孔位和直连传动。拒绝明确冲突，保留缺项。
+ * [POS]: packages/shared/src/standard-parts 的减速电机安装适配核对纯模块，供桌面端与 iterx-cli 共用，不能从通用模型推导厂家配合或签发实体验收。
+ */
+import { z } from 'cli-core:zod/index';
+export const motorMountSchema: z.ZodObject<{
+    reference: z.ZodString;
+    spaceMm: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
+    holes: z.ZodOptional<z.ZodObject<{
+        thread: z.ZodString;
+        centersMm: z.ZodArray<z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>, "many">;
+        toleranceMm: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        thread: string;
+        toleranceMm: number;
+        centersMm: [number, number][];
+    }, {
+        thread: string;
+        toleranceMm: number;
+        centersMm: [number, number][];
+    }>>;
+    hub: z.ZodOptional<z.ZodObject<{
+        diameterMm: z.ZodNumber;
+        profile: z.ZodEnum<["D", "round", "hex", "keyed"]>;
+        flatMm: z.ZodOptional<z.ZodNumber>;
+        minLengthMm: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        profile: "round" | "hex" | "D" | "keyed";
+        diameterMm: number;
+        minLengthMm: number;
+        flatMm?: number | undefined;
+    }, {
+        profile: "round" | "hex" | "D" | "keyed";
+        diameterMm: number;
+        minLengthMm: number;
+        flatMm?: number | undefined;
+    }>>;
+    transmission: z.ZodOptional<z.ZodObject<{
+        ratio: z.ZodNumber;
+        continuousNm: z.ZodNumber;
+        peakNm: z.ZodNumber;
+        maxRpm: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        ratio: number;
+        maxRpm: number;
+        continuousNm: number;
+        peakNm: number;
+    }, {
+        ratio: number;
+        maxRpm: number;
+        continuousNm: number;
+        peakNm: number;
+    }>>;
+    binding: z.ZodOptional<z.ZodObject<{
+        motorId: z.ZodString;
+        drivenId: z.ZodString;
+        bracketId: z.ZodString;
+        faceOffsetMm: z.ZodOptional<z.ZodNumber>;
+        holeFrameIds: z.ZodArray<z.ZodString, "many">;
+    }, "strict", z.ZodTypeAny, {
+        motorId: string;
+        drivenId: string;
+        bracketId: string;
+        holeFrameIds: string[];
+        faceOffsetMm?: number | undefined;
+    }, {
+        motorId: string;
+        drivenId: string;
+        bracketId: string;
+        holeFrameIds: string[];
+        faceOffsetMm?: number | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    reference: string;
+    holes?: {
+        thread: string;
+        toleranceMm: number;
+        centersMm: [number, number][];
+    } | undefined;
+    binding?: {
+        motorId: string;
+        drivenId: string;
+        bracketId: string;
+        holeFrameIds: string[];
+        faceOffsetMm?: number | undefined;
+    } | undefined;
+    transmission?: {
+        ratio: number;
+        maxRpm: number;
+        continuousNm: number;
+        peakNm: number;
+    } | undefined;
+    spaceMm?: [number, number, number] | undefined;
+    hub?: {
+        profile: "round" | "hex" | "D" | "keyed";
+        diameterMm: number;
+        minLengthMm: number;
+        flatMm?: number | undefined;
+    } | undefined;
+}, {
+    reference: string;
+    holes?: {
+        thread: string;
+        toleranceMm: number;
+        centersMm: [number, number][];
+    } | undefined;
+    binding?: {
+        motorId: string;
+        drivenId: string;
+        bracketId: string;
+        holeFrameIds: string[];
+        faceOffsetMm?: number | undefined;
+    } | undefined;
+    transmission?: {
+        ratio: number;
+        maxRpm: number;
+        continuousNm: number;
+        peakNm: number;
+    } | undefined;
+    spaceMm?: [number, number, number] | undefined;
+    hub?: {
+        profile: "round" | "hex" | "D" | "keyed";
+        diameterMm: number;
+        minLengthMm: number;
+        flatMm?: number | undefined;
+    } | undefined;
+}>;
+export type MotorMount = z.infer<typeof motorMountSchema>;
+export type FitState = 'compatible' | 'incompatible' | 'unverified';
+export type MotorMountDimensions = {
+    url: string;
+    width: number;
+    height: number;
+    depth?: number;
+    diameter: number;
+    flat: number;
+    minExtension?: number;
+    thread: string;
+    holeCount: number;
+    pitch?: number;
+    gap?: string;
+};
+export type MotorFitPoint = {
+    family: string;
+    model: string;
+    variant: string;
+    maker: string;
+    voltageV: number;
+    reductionRatio: number;
+    stallTorqueNm: number;
+    noLoadRpm: number;
+    noLoadTolerancePercent: number;
+};
+export function comparePattern(d: MotorMountDimensions, centers: readonly (readonly number[])[], tolerance: number): FitState;
+export function checkMotorFit(p: MotorFitPoint, mount: MotorMount | undefined, torqueNm: number, minRpm: number, hasStages?: boolean): {
+    status: FitState;
+    checks: {
+        space: FitState;
+        shaft: FitState;
+        holes: FitState;
+        transmission: FitState;
+    };
+    issues: string[];
+    drawing: MotorMountDimensions | undefined;
+    reference: string | undefined;
+    scope: string;
+};
+export type MotorFit = ReturnType<typeof checkMotorFit>;
+}
+
+declare module 'cli-core:shared/standard-parts/motor-selection' {
+/**
+ * [INPUT]: 内置减速电机分档、同档容差、末端工况与逐级传动依据。
+ * [OUTPUT]: 先把末端负载折回减速箱输出轴，再筛选候选并逐级给出额定输出。
+ * [POS]: packages/shared/src/standard-parts 的减速电机工况初筛纯引擎，供桌面端查库工具、装配试跑与 iterx-cli 共用。选型不修改标准件或装配。
+ */
+import { z } from 'cli-core:zod/index';
+import { type MotorFit } from 'cli-core:shared/standard-parts/motor-fit';
+import { outputPoint } from 'cli-core:shared/standard-parts/motor-transmission';
+import type { StandardFamilyEntry } from 'cli-core:shared/standard-parts/schema';
+export const motorRequirementsSchema: z.ZodObject<{
+    family: z.ZodOptional<z.ZodEnum<["dc-gearmotor-n20", "dc-gearmotor-25ga", "dc-gearmotor-37gb"]>>;
+    stages: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        type: z.ZodEnum<["external-gear", "internal-gear", "timing-belt", "chain"]>;
+        driverTeeth: z.ZodOptional<z.ZodNumber>;
+        drivenTeeth: z.ZodOptional<z.ZodNumber>;
+        efficiency: z.ZodOptional<z.ZodNumber>;
+        power: z.ZodOptional<z.ZodObject<{
+            inputW: z.ZodNumber;
+            outputW: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            inputW: number;
+            outputW: number;
+        }, {
+            inputW: number;
+            outputW: number;
+        }>>;
+        reference: z.ZodString;
+        driverId: z.ZodOptional<z.ZodString>;
+        drivenId: z.ZodOptional<z.ZodString>;
+    }, "strict", z.ZodTypeAny, {
+        type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+        reference: string;
+        power?: {
+            inputW: number;
+            outputW: number;
+        } | undefined;
+        drivenId?: string | undefined;
+        driverTeeth?: number | undefined;
+        drivenTeeth?: number | undefined;
+        efficiency?: number | undefined;
+        driverId?: string | undefined;
+    }, {
+        type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+        reference: string;
+        power?: {
+            inputW: number;
+            outputW: number;
+        } | undefined;
+        drivenId?: string | undefined;
+        driverTeeth?: number | undefined;
+        drivenTeeth?: number | undefined;
+        efficiency?: number | undefined;
+        driverId?: string | undefined;
+    }>, "many">>;
+    mount: z.ZodOptional<z.ZodObject<{
+        reference: z.ZodString;
+        spaceMm: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
+        holes: z.ZodOptional<z.ZodObject<{
+            thread: z.ZodString;
+            centersMm: z.ZodArray<z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>, "many">;
+            toleranceMm: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            thread: string;
+            toleranceMm: number;
+            centersMm: [number, number][];
+        }, {
+            thread: string;
+            toleranceMm: number;
+            centersMm: [number, number][];
+        }>>;
+        hub: z.ZodOptional<z.ZodObject<{
+            diameterMm: z.ZodNumber;
+            profile: z.ZodEnum<["D", "round", "hex", "keyed"]>;
+            flatMm: z.ZodOptional<z.ZodNumber>;
+            minLengthMm: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            profile: "round" | "hex" | "D" | "keyed";
+            diameterMm: number;
+            minLengthMm: number;
+            flatMm?: number | undefined;
+        }, {
+            profile: "round" | "hex" | "D" | "keyed";
+            diameterMm: number;
+            minLengthMm: number;
+            flatMm?: number | undefined;
+        }>>;
+        transmission: z.ZodOptional<z.ZodObject<{
+            ratio: z.ZodNumber;
+            continuousNm: z.ZodNumber;
+            peakNm: z.ZodNumber;
+            maxRpm: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            ratio: number;
+            maxRpm: number;
+            continuousNm: number;
+            peakNm: number;
+        }, {
+            ratio: number;
+            maxRpm: number;
+            continuousNm: number;
+            peakNm: number;
+        }>>;
+        binding: z.ZodOptional<z.ZodObject<{
+            motorId: z.ZodString;
+            drivenId: z.ZodString;
+            bracketId: z.ZodString;
+            faceOffsetMm: z.ZodOptional<z.ZodNumber>;
+            holeFrameIds: z.ZodArray<z.ZodString, "many">;
+        }, "strict", z.ZodTypeAny, {
+            motorId: string;
+            drivenId: string;
+            bracketId: string;
+            holeFrameIds: string[];
+            faceOffsetMm?: number | undefined;
+        }, {
+            motorId: string;
+            drivenId: string;
+            bracketId: string;
+            holeFrameIds: string[];
+            faceOffsetMm?: number | undefined;
+        }>>;
+    }, "strict", z.ZodTypeAny, {
+        reference: string;
+        holes?: {
+            thread: string;
+            toleranceMm: number;
+            centersMm: [number, number][];
+        } | undefined;
+        binding?: {
+            motorId: string;
+            drivenId: string;
+            bracketId: string;
+            holeFrameIds: string[];
+            faceOffsetMm?: number | undefined;
+        } | undefined;
+        transmission?: {
+            ratio: number;
+            maxRpm: number;
+            continuousNm: number;
+            peakNm: number;
+        } | undefined;
+        spaceMm?: [number, number, number] | undefined;
+        hub?: {
+            profile: "round" | "hex" | "D" | "keyed";
+            diameterMm: number;
+            minLengthMm: number;
+            flatMm?: number | undefined;
+        } | undefined;
+    }, {
+        reference: string;
+        holes?: {
+            thread: string;
+            toleranceMm: number;
+            centersMm: [number, number][];
+        } | undefined;
+        binding?: {
+            motorId: string;
+            drivenId: string;
+            bracketId: string;
+            holeFrameIds: string[];
+            faceOffsetMm?: number | undefined;
+        } | undefined;
+        transmission?: {
+            ratio: number;
+            maxRpm: number;
+            continuousNm: number;
+            peakNm: number;
+        } | undefined;
+        spaceMm?: [number, number, number] | undefined;
+        hub?: {
+            profile: "round" | "hex" | "D" | "keyed";
+            diameterMm: number;
+            minLengthMm: number;
+            flatMm?: number | undefined;
+        } | undefined;
+    }>>;
+    ratedSpeedTolerance: z.ZodOptional<z.ZodObject<{
+        percent: z.ZodNumber;
+        kind: z.ZodEnum<["measurement", "manufacturer"]>;
+        reference: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        kind: "manufacturer" | "measurement";
+        reference: string;
+        percent: number;
+    }, {
+        kind: "manufacturer" | "measurement";
+        reference: string;
+        percent: number;
+    }>>;
+    variant: z.ZodEnum<["encoder", "spur"]>;
+    voltageV: z.ZodNumber;
+    loadTorqueNm: z.ZodNumber;
+    requiredTorqueNm: z.ZodNumber;
+    minRpm: z.ZodNumber;
+    reference: z.ZodString;
+    model: z.ZodOptional<z.ZodString>;
+    reductionRatio: z.ZodOptional<z.ZodNumber>;
+}, "strict", z.ZodTypeAny, {
+    variant: "encoder" | "spur";
+    reference: string;
+    voltageV: number;
+    loadTorqueNm: number;
+    requiredTorqueNm: number;
+    minRpm: number;
+    mount?: {
+        reference: string;
+        holes?: {
+            thread: string;
+            toleranceMm: number;
+            centersMm: [number, number][];
+        } | undefined;
+        binding?: {
+            motorId: string;
+            drivenId: string;
+            bracketId: string;
+            holeFrameIds: string[];
+            faceOffsetMm?: number | undefined;
+        } | undefined;
+        transmission?: {
+            ratio: number;
+            maxRpm: number;
+            continuousNm: number;
+            peakNm: number;
+        } | undefined;
+        spaceMm?: [number, number, number] | undefined;
+        hub?: {
+            profile: "round" | "hex" | "D" | "keyed";
+            diameterMm: number;
+            minLengthMm: number;
+            flatMm?: number | undefined;
+        } | undefined;
+    } | undefined;
+    family?: "dc-gearmotor-n20" | "dc-gearmotor-37gb" | "dc-gearmotor-25ga" | undefined;
+    model?: string | undefined;
+    stages?: {
+        type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+        reference: string;
+        power?: {
+            inputW: number;
+            outputW: number;
+        } | undefined;
+        drivenId?: string | undefined;
+        driverTeeth?: number | undefined;
+        drivenTeeth?: number | undefined;
+        efficiency?: number | undefined;
+        driverId?: string | undefined;
+    }[] | undefined;
+    reductionRatio?: number | undefined;
+    ratedSpeedTolerance?: {
+        kind: "manufacturer" | "measurement";
+        reference: string;
+        percent: number;
+    } | undefined;
+}, {
+    variant: "encoder" | "spur";
+    reference: string;
+    voltageV: number;
+    loadTorqueNm: number;
+    requiredTorqueNm: number;
+    minRpm: number;
+    mount?: {
+        reference: string;
+        holes?: {
+            thread: string;
+            toleranceMm: number;
+            centersMm: [number, number][];
+        } | undefined;
+        binding?: {
+            motorId: string;
+            drivenId: string;
+            bracketId: string;
+            holeFrameIds: string[];
+            faceOffsetMm?: number | undefined;
+        } | undefined;
+        transmission?: {
+            ratio: number;
+            maxRpm: number;
+            continuousNm: number;
+            peakNm: number;
+        } | undefined;
+        spaceMm?: [number, number, number] | undefined;
+        hub?: {
+            profile: "round" | "hex" | "D" | "keyed";
+            diameterMm: number;
+            minLengthMm: number;
+            flatMm?: number | undefined;
+        } | undefined;
+    } | undefined;
+    family?: "dc-gearmotor-n20" | "dc-gearmotor-37gb" | "dc-gearmotor-25ga" | undefined;
+    model?: string | undefined;
+    stages?: {
+        type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+        reference: string;
+        power?: {
+            inputW: number;
+            outputW: number;
+        } | undefined;
+        drivenId?: string | undefined;
+        driverTeeth?: number | undefined;
+        drivenTeeth?: number | undefined;
+        efficiency?: number | undefined;
+        driverId?: string | undefined;
+    }[] | undefined;
+    reductionRatio?: number | undefined;
+    ratedSpeedTolerance?: {
+        kind: "manufacturer" | "measurement";
+        reference: string;
+        percent: number;
+    } | undefined;
+}>;
+export type MotorRequirements = z.infer<typeof motorRequirementsSchema>;
+export type MotorNominalCandidate = {
+    output?: ReturnType<typeof outputPoint>;
+    fit: MotorFit;
+    noLoadTolerancePercent: number;
+    family: string;
+    maker: string;
+    model: string;
+    variant: string;
+    voltageV: number;
+    reductionRatio: number;
+    url: string;
+    noLoadRpm: number;
+    ratedRpm: number;
+    ratedTorqueNm: number;
+    stallTorqueNm: number;
+};
+export type MotorSelectionCandidate = MotorNominalCandidate & {
+    output?: ReturnType<typeof outputPoint> & {
+        estimatedRpm: number;
+        minimumRatedRpm: number;
+    };
+    ratedToleranceSource: string;
+    estimatedMeetsTarget: boolean;
+    speedTolerancePercent: number;
+    trialFreeRpm: number;
+    minimumRatedRpm: number;
+    estimatedRpm: number;
+};
+export function motorCatalog(request: MotorRequirements, get: (id: string) => Promise<{
+    entry: StandardFamilyEntry | null;
+    version: string;
+}>): Promise<{
+    entries: StandardFamilyEntry[];
+    identity: string;
+}>;
+export function selectMotor(entries: readonly StandardFamilyEntry[], request: MotorRequirements): {
+    transmission: {
+        ratio: number;
+        efficiency: number;
+        direction: number;
+        torqueFactor: number | null;
+        minimumInputRpm: number | null;
+        reflectedLoadNm: number | null;
+        reflectedRequiredNm: number | null;
+        stages: {
+            cumulativeRatio: number | null;
+            cumulativeEfficiency: number | null;
+            cumulativeDirection: number;
+            inputLoadNm: number | null;
+            outputLoadNm: number | null;
+            index: number;
+            type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+            driverTeeth: number | undefined;
+            drivenTeeth: number | undefined;
+            ratio: number | null;
+            efficiency: number | null;
+            direction: number;
+        }[];
+        issues: string[];
+        scope: string;
+    } | undefined;
+    partialOutputs: {
+        model: string;
+        reductionRatio: number;
+        url: string;
+        output: ReturnType<typeof outputPoint>;
+    }[] | undefined;
+    status: string;
+    nominal: MotorNominalCandidate[];
+    nominalCount: number;
+    rejectedFits: {
+        model: string;
+        reductionRatio: number;
+        fit: MotorFit;
+    }[];
+    request: {
+        variant: "encoder" | "spur";
+        reference: string;
+        voltageV: number;
+        loadTorqueNm: number;
+        requiredTorqueNm: number;
+        minRpm: number;
+        mount?: {
+            reference: string;
+            holes?: {
+                thread: string;
+                toleranceMm: number;
+                centersMm: [number, number][];
+            } | undefined;
+            binding?: {
+                motorId: string;
+                drivenId: string;
+                bracketId: string;
+                holeFrameIds: string[];
+                faceOffsetMm?: number | undefined;
+            } | undefined;
+            transmission?: {
+                ratio: number;
+                maxRpm: number;
+                continuousNm: number;
+                peakNm: number;
+            } | undefined;
+            spaceMm?: [number, number, number] | undefined;
+            hub?: {
+                profile: "round" | "hex" | "D" | "keyed";
+                diameterMm: number;
+                minLengthMm: number;
+                flatMm?: number | undefined;
+            } | undefined;
+        } | undefined;
+        family?: "dc-gearmotor-n20" | "dc-gearmotor-37gb" | "dc-gearmotor-25ga" | undefined;
+        model?: string | undefined;
+        stages?: {
+            type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+            reference: string;
+            power?: {
+                inputW: number;
+                outputW: number;
+            } | undefined;
+            drivenId?: string | undefined;
+            driverTeeth?: number | undefined;
+            drivenTeeth?: number | undefined;
+            efficiency?: number | undefined;
+            driverId?: string | undefined;
+        }[] | undefined;
+        reductionRatio?: number | undefined;
+        ratedSpeedTolerance?: {
+            kind: "manufacturer" | "measurement";
+            reference: string;
+            percent: number;
+        } | undefined;
+    };
+    testTorqueNm: number | null;
+    selected: MotorSelectionCandidate | null;
+    trialRequirements: {
+        family: string;
+        model: string;
+        reductionRatio: number;
+        variant: "encoder" | "spur";
+        reference: string;
+        voltageV: number;
+        loadTorqueNm: number;
+        requiredTorqueNm: number;
+        minRpm: number;
+        mount?: {
+            reference: string;
+            holes?: {
+                thread: string;
+                toleranceMm: number;
+                centersMm: [number, number][];
+            } | undefined;
+            binding?: {
+                motorId: string;
+                drivenId: string;
+                bracketId: string;
+                holeFrameIds: string[];
+                faceOffsetMm?: number | undefined;
+            } | undefined;
+            transmission?: {
+                ratio: number;
+                maxRpm: number;
+                continuousNm: number;
+                peakNm: number;
+            } | undefined;
+            spaceMm?: [number, number, number] | undefined;
+            hub?: {
+                profile: "round" | "hex" | "D" | "keyed";
+                diameterMm: number;
+                minLengthMm: number;
+                flatMm?: number | undefined;
+            } | undefined;
+        } | undefined;
+        stages?: {
+            type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+            reference: string;
+            power?: {
+                inputW: number;
+                outputW: number;
+            } | undefined;
+            drivenId?: string | undefined;
+            driverTeeth?: number | undefined;
+            drivenTeeth?: number | undefined;
+            efficiency?: number | undefined;
+            driverId?: string | undefined;
+        }[] | undefined;
+        ratedSpeedTolerance?: {
+            kind: "manufacturer" | "measurement";
+            reference: string;
+            percent: number;
+        } | undefined;
+    } | undefined;
+    eligible: number;
+    alternatives: MotorSelectionCandidate[];
+    excluded: {
+        notRated: number;
+        missing: number;
+        torque: number;
+        speed: number;
+        fit: number;
+    };
+    reasons: string[];
+    nextAction: string;
+};
+}
+
+declare module 'cli-core:shared/standard-parts/motor-transmission' {
+/**
+ * [INPUT]: 从减速电机输出轴起算的串联齿数、同工况正向效率与末端负载。
+ * [OUTPUT]: 各级速比、方向、效率、折回的输入负载与末端输出。缺数据只保留可计算项。
+ * [POS]: packages/shared/src/standard-parts 的串联传动折算纯模块，供桌面端与 iterx-cli 共用，不重复计入电机自带减速箱，不模拟齿面或柔性件。
+ */
+import { z } from 'cli-core:zod/index';
+export const transmissionStagesSchema: z.ZodArray<z.ZodObject<{
+    type: z.ZodEnum<["external-gear", "internal-gear", "timing-belt", "chain"]>;
+    driverTeeth: z.ZodOptional<z.ZodNumber>;
+    drivenTeeth: z.ZodOptional<z.ZodNumber>;
+    efficiency: z.ZodOptional<z.ZodNumber>;
+    power: z.ZodOptional<z.ZodObject<{
+        inputW: z.ZodNumber;
+        outputW: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        inputW: number;
+        outputW: number;
+    }, {
+        inputW: number;
+        outputW: number;
+    }>>;
+    reference: z.ZodString;
+    driverId: z.ZodOptional<z.ZodString>;
+    drivenId: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+    reference: string;
+    power?: {
+        inputW: number;
+        outputW: number;
+    } | undefined;
+    drivenId?: string | undefined;
+    driverTeeth?: number | undefined;
+    drivenTeeth?: number | undefined;
+    efficiency?: number | undefined;
+    driverId?: string | undefined;
+}, {
+    type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+    reference: string;
+    power?: {
+        inputW: number;
+        outputW: number;
+    } | undefined;
+    drivenId?: string | undefined;
+    driverTeeth?: number | undefined;
+    drivenTeeth?: number | undefined;
+    efficiency?: number | undefined;
+    driverId?: string | undefined;
+}>, "many">;
+export type TransmissionStage = z.infer<typeof transmissionStagesSchema>[number];
+export type TransmissionDemand = {
+    loadTorqueNm: number;
+    requiredTorqueNm: number;
+    minRpm: number;
+    stages?: TransmissionStage[];
+    mount?: {
+        transmission?: {
+            ratio: number;
+        };
+    };
+};
+export function transmissionFor(request: TransmissionDemand): {
+    ratio: number;
+    efficiency: number;
+    direction: number;
+    torqueFactor: number | null;
+    minimumInputRpm: number | null;
+    reflectedLoadNm: number | null;
+    reflectedRequiredNm: number | null;
+    stages: {
+        cumulativeRatio: number | null;
+        cumulativeEfficiency: number | null;
+        cumulativeDirection: number;
+        inputLoadNm: number | null;
+        outputLoadNm: number | null;
+        index: number;
+        type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+        driverTeeth: number | undefined;
+        drivenTeeth: number | undefined;
+        ratio: number | null;
+        efficiency: number | null;
+        direction: number;
+    }[];
+    issues: string[];
+    scope: string;
+} | undefined;
+export type Transmission = NonNullable<ReturnType<typeof transmissionFor>>;
+export function projectDrive(train: Transmission, averageRpm: number | null, direction: number, driveSteps: number, torqueSum: number, peak: number): {
+    averageRpm: number | null;
+    signedAverageRpm: number | null;
+    meanDriveTorqueNm: number | null;
+    peakDriveTorqueNm: number | null;
+    driveSteps: number;
+    stages: {
+        index: number;
+        averageRpm: number | null;
+        signedAverageRpm: number | null;
+        meanDriveTorqueNm: number | null;
+        peakDriveTorqueNm: number | null;
+    }[];
+};
+export function outputPoint(train: Transmission, rpm: number, torqueNm: number): {
+    ratedRpm: number | null;
+    ratedTorqueNm: number | null;
+    direction: number;
+};
+export function stageOutputs(train: Transmission, rpm: number, torqueNm: number): {
+    ratedRpm: number | null;
+    ratedTorqueNm: number | null;
+    cumulativeRatio: number | null;
+    cumulativeEfficiency: number | null;
+    cumulativeDirection: number;
+    inputLoadNm: number | null;
+    outputLoadNm: number | null;
+    index: number;
+    type: "chain" | "external-gear" | "internal-gear" | "timing-belt";
+    driverTeeth: number | undefined;
+    drivenTeeth: number | undefined;
+    ratio: number | null;
+    efficiency: number | null;
+    direction: number;
+}[];
+}
+
+declare module 'cli-core:shared/standard-parts/query' {
+/**
+ * [INPUT]: schema.ts 的族/规格合同。
+ * [OUTPUT]: searchStandardFamilies / searchStandardParts（文本/类别/形状筛选与常用机螺钉优先、set-screw 降权排序）、standardLengthsOf、resolveStandardSelection（族+规格+长度 → 尺寸快照）、standardDesignation、STANDARD_SHAPE_LABELS_ZH 与 formatStandardPartDisplayName（中文可读名称）。
+ * [POS]: standard-parts 的纯查询层；元件页、AI 工具与结构绑定共用同一套查找与校验，不读文件。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type StandardBindingSchema, type StandardSelectionSchema, type StandardCategory, type StandardFamily, type StandardLength, type StandardShape, type StandardSize } from 'cli-core:shared/standard-parts/schema';
+import type { z } from 'cli-core:zod/index';
+export interface StandardSearch {
+    text?: string;
+    category?: StandardCategory;
+    shape?: StandardShape;
+    /** 只要能放进结构（有形状）的族。 */
+    placeable?: boolean;
+}
+/** 搜索只看名称、别名、类别、形状与规格名：完整族和列表摘要都满足。 */
+export type SearchableFamily = Pick<StandardFamily, 'id' | 'standard' | 'title' | 'aliases' | 'category' | 'shape'> & {
+    sizes: readonly {
+        size: string;
+    }[];
+};
+/** 文本按空格拆词，全部命中族名或任一规格名才算匹配；标准号精确命中排前。 */
+export function searchStandardFamilies<T extends {
+    family: SearchableFamily;
+}>(entries: readonly T[], query: StandardSearch): T[];
+/** searchStandardFamilies 的语义别名，供标准件检索与测试直接调用。 */
+export const searchStandardParts: typeof searchStandardFamilies;
+export const STANDARD_SHAPE_LABELS_ZH: Readonly<Record<StandardShape, string>>;
+export interface StandardPartDisplayInput {
+    shape?: StandardShape | string | null;
+    detail?: {
+        shape?: StandardShape | string | null;
+    } | null;
+    family?: string;
+    size?: string;
+    lengthMm?: number;
+    designation?: string;
+    title?: {
+        en?: string;
+        zh?: string;
+    };
+}
+/** 把标准件形状与规格拼为可读中文展示名，例如 "盘头螺钉 M2×6"、"热熔螺母 M3"。 */
+export function formatStandardPartDisplayName(part: StandardPartDisplayInput): string;
+export function standardLengthsOf(family: StandardFamily, size: StandardSize): StandardLength | null;
+export function standardDesignation(family: StandardFamily, size: string, lengthMm?: number): string;
+export type StandardSelection = z.infer<typeof StandardSelectionSchema>;
+export type StandardBinding = z.infer<typeof StandardBindingSchema>;
+export class StandardSelectionError extends Error {
+    readonly code: 'STANDARD_FAMILY_UNKNOWN' | 'STANDARD_FAMILY_NOT_PLACEABLE' | 'STANDARD_SIZE_UNKNOWN' | 'STANDARD_LENGTH_REQUIRED' | 'STANDARD_LENGTH_INVALID' | 'STANDARD_LENGTH_UNEXPECTED' | 'STANDARD_LENGTH_UNKNOWN' | 'STANDARD_ORIGINAL_SPECIFICATION_MISMATCH';
+    constructor(code: 'STANDARD_FAMILY_UNKNOWN' | 'STANDARD_FAMILY_NOT_PLACEABLE' | 'STANDARD_SIZE_UNKNOWN' | 'STANDARD_LENGTH_REQUIRED' | 'STANDARD_LENGTH_INVALID' | 'STANDARD_LENGTH_UNEXPECTED' | 'STANDARD_LENGTH_UNKNOWN' | 'STANDARD_ORIGINAL_SPECIFICATION_MISMATCH', message: string);
+}
+/** 族 + 规格 + 长度 → 尺寸快照。错误都带可读的可选值，AI 能据此自行改正。 */
+export function resolveStandardSelection(families: readonly StandardFamily[], selection: StandardSelection): StandardBinding;
 }
 
 declare module 'cli-core:shared/standard-parts/schema' {

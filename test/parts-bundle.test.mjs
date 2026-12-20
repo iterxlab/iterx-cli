@@ -311,3 +311,141 @@ test('writeCacheWithRowOffsets newline framing + scanJsonRowsOffsets fast path, 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('IXS5 v3 V8 sidecar preserves admission, blocked exact-lookup stub, salesCompletenessDelta, exactLookupSalesBoost, and sku/part admission maps', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'iterx-ixs5-v3-'));
+  try {
+    const cFile = join(dir, 'cat.json');
+    const scFile = join(dir, 'cat.search-index.json');
+    const popFile = join(dir, 'cat.pop.json');
+    const validFootprint = {
+      coordinate_frame: 'module_front_bottom_left_v1',
+      size_mm: { w: 28, h: 28 },
+    };
+    const validPinGroups = [
+      { id: 'J1', pinout: [{ id: 'VCC', part_pin_id: 'VCC', physical: { x_mm: 2, y_mm: 2 } }, { id: 'SDA', part_pin_id: 'SDA', physical: { x_mm: 4.54, y_mm: 2 } }] },
+    ];
+    const sampleRows = [
+      {
+        id: 'p-hot', slug: 'p-hot', part_id: 'p-hot', sku_id: null,
+        display_name: 'Temp Sensor Hot', kind: 'SENSOR', subcategory: 'temperature',
+        model_number: 'SHT40', keywords: 'sensor temp', summary: 'complete hot sensor',
+        part_model: { id: 'p-hot', display_name: 'Temp Sensor Hot', chip: 'SHT40', aliases: [], category_id: 'sensor' },
+        part_pins: { pins: [{ id: 'VCC', name: 'VCC', type: 'power' }] },
+        meta_ext: {
+          default_sku_slug: 'yx-hot',
+          catalog_v5: {
+            part_id: 'p-hot',
+            pool_grade: '1',
+            index: {
+              part_id: 'p-hot', category: 'SENSOR', subcategory: 'temperature', name: 'Temp Sensor Hot',
+              aliases: [], chip: 'SHT40', search_text: 'temp sensor', default_sku: 'yx-hot',
+              sales_min: 9000, sales_effective: 9000, pool_grade: '1',
+              can_wire: true, can_flash: false, can_simulate: true, has_3d: true, can_board: true, board_src: 'measured', sku_count: 1,
+            },
+          },
+        },
+      },
+      {
+        id: 'yx-hot', slug: 'yx-hot', part_id: 'p-hot', sku_id: 'yx-hot',
+        display_name: 'Temp Sensor Hot SKU', kind: 'SENSOR', subcategory: 'temperature',
+        image_url: 'https://img.alicdn.com/real-hot.jpg',
+        footprint: validFootprint,
+        pin_groups: validPinGroups,
+        meta_ext: { catalog_v5: { part_id: 'p-hot', version: { pool_grade: '1' } } },
+      },
+      {
+        id: 'p-low', slug: 'p-low', part_id: 'p-low', sku_id: null,
+        display_name: 'Temp Sensor Low', kind: 'SENSOR', subcategory: 'temperature',
+        model_number: 'SHT40', keywords: 'sensor temp', summary: 'complete zero-sales sensor',
+        part_model: { id: 'p-low', display_name: 'Temp Sensor Low', chip: 'SHT40', aliases: [], category_id: 'sensor' },
+        part_pins: { pins: [{ id: 'VCC', name: 'VCC', type: 'power' }] },
+        meta_ext: {
+          default_sku_slug: 'yx-low',
+          catalog_v5: {
+            part_id: 'p-low',
+            pool_grade: '1',
+            index: {
+              part_id: 'p-low', category: 'SENSOR', subcategory: 'temperature', name: 'Temp Sensor Low',
+              aliases: [], chip: 'SHT40', search_text: 'temp sensor', default_sku: 'yx-low',
+              sales_min: 0, sales_effective: 0, pool_grade: '1',
+              can_wire: true, can_flash: false, can_simulate: true, has_3d: true, can_board: true, board_src: 'measured', sku_count: 1,
+            },
+          },
+        },
+      },
+      {
+        id: 'yx-low', slug: 'yx-low', part_id: 'p-low', sku_id: 'yx-low',
+        display_name: 'Temp Sensor Low SKU', kind: 'SENSOR', subcategory: 'temperature',
+        image_url: 'https://img.alicdn.com/real-low.jpg',
+        footprint: validFootprint,
+        pin_groups: validPinGroups,
+        meta_ext: { catalog_v5: { part_id: 'p-low', version: { pool_grade: '1' } } },
+      },
+      {
+        id: 'local-iterx-board-demo', slug: 'local-iterx-board-demo', part_id: 'local-iterx-board-demo', sku_id: null,
+        display_name: 'Temp Sensor Blocked Ref', kind: 'SENSOR', subcategory: 'temperature',
+        source_note: 'local-bundled-firmware-board',
+        keywords: 'sensor temp',
+        meta_ext: {
+          bundled_reference_only: true,
+          catalog_v5: {
+            part_id: 'local-iterx-board-demo',
+            index: { part_id: 'local-iterx-board-demo', category: 'SENSOR', subcategory: 'temperature', name: 'Temp Sensor Blocked Ref', search_text: 'temp sensor', can_wire: true, can_flash: false, can_simulate: false, has_3d: false, can_board: false, sku_count: 0 },
+          },
+        },
+      },
+    ];
+    const mkRec = (id, name, defaultSku) => ({
+      id, identity: id, name, chip: 'SHT40', kind: 'sensor', aliases: [], tags: [], interfaces: ['i2c'], fqbns: ['any'],
+      libs: [], missing: [], codes: [], platforms: [], maturity: 'L3', voltage: '3.3V', sim: null, status: null,
+      defaultSku, pitchMm: 2.54, category: 'sensor', subcategory: '', subcategoryEn: '', skuCount: defaultSku ? 1 : 0,
+      canWire: true, canFlash: false, canSimulate: true, form: '', summary: '',
+    });
+    const sampleRecs = [
+      mkRec('p-hot', 'Temp Sensor Hot', 'yx-hot'),
+      mkRec('p-low', 'Temp Sensor Low', 'yx-low'),
+      mkRec('local-iterx-board-demo', 'Temp Sensor Blocked Ref', null),
+    ];
+    const meta = { base: 'https://api.iterx.ai/api', lane: 'product', manifestSha256: 'b'.repeat(64), counts: { parts: 3, skus: 2 }, fetchedAt: new Date().toISOString() };
+    writeCacheWithRowOffsets(cFile, { version: 4, ...meta }, sampleRows);
+    writeSearchSidecar(scFile, cFile, popFile, sampleRows, sampleRecs, meta);
+
+    const fromJson = readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane });
+    const fromV8 = readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane });
+    assert.equal(fromV8.prebuiltIndex._lazyV8, true);
+    assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.admission), fromJson.prebuiltIndex.docs.map((d) => d.admission));
+    assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.salesCompletenessDelta), fromJson.prebuiltIndex.docs.map((d) => d.salesCompletenessDelta));
+    assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.exactLookupSalesBoost), fromJson.prebuiltIndex.docs.map((d) => d.exactLookupSalesBoost));
+    assert.equal(fromV8.prebuiltIndex.skuAdmissionBySlug.size, fromJson.prebuiltIndex.skuAdmissionBySlug.size);
+    assert.equal(fromV8.prebuiltIndex.partAdmissionByPartId.size, fromJson.prebuiltIndex.partAdmissionByPartId.size);
+    // 完好高销件带正调分、完好零销件带微弱负调分、随包参考板为 blocked
+    const hotDoc = fromV8.prebuiltIndex.docs.find((d) => d.identity === 'p-hot');
+    const lowDoc = fromV8.prebuiltIndex.docs.find((d) => d.identity === 'p-low');
+    const blockedDoc = fromV8.prebuiltIndex.docs.find((d) => d.identity === 'local-iterx-board-demo');
+    assert.equal(hotDoc.admission.boardReady, true);
+    assert.ok(hotDoc.salesCompletenessDelta > 0);
+    assert.equal(lowDoc.admission.boardReady, true);
+    assert.ok(lowDoc.salesCompletenessDelta < 0);
+    assert.equal(blockedDoc.admission.blocked, true);
+
+    const sJson = createSearcher(fromJson);
+    const sV8 = createSearcher(fromV8);
+    // 普通检索：过滤 blocked 且绝不因 doc.raw 缺失崩毁；热销完整件排在零销完整件之前，分数/热度与 JSON 路径逐位一致
+    const rJson = sJson('temp sensor', { limit: 10 });
+    const rV8 = sV8('temp sensor', { limit: 10 });
+    assert.deepEqual(rV8.hits.map((h) => [h.rec.id, h.score, h.procurementHeat]), rJson.hits.map((h) => [h.rec.id, h.score, h.procurementHeat]));
+    assert.deepEqual(rV8.hits.map((h) => h.rec.id), ['p-hot', 'p-low']);
+    assert.equal(rV8.hits[0].procurementHeat, 'hot');
+    assert.equal(rV8.hits[1].procurementHeat, 'low');
+    assert.ok(Number.isFinite(rV8.hits[0].score) && Number.isFinite(rV8.hits[1].score));
+
+    // 精确 ID 点名：blocked 随包参考板在懒加载 V8 索引下仍可检出（与 JSON 路径一致）
+    const exJson = sJson('local-iterx-board-demo', { limit: 5 });
+    const exV8 = sV8('local-iterx-board-demo', { limit: 5 });
+    assert.deepEqual(exV8.hits.map((h) => h.rec.id), ['local-iterx-board-demo']);
+    assert.deepEqual(exV8.hits.map((h) => h.rec.id), exJson.hits.map((h) => h.rec.id));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -3,7 +3,7 @@
  *          buildCatalogSelectionIndex / selectCatalogCandidates / nextCatalogRescoreBatch（第二段复核窗口）/ matchCatalogRow / orderCatalogSelection，同分次序 catalogSelectionTieBreak（推荐档位 → 分级元件池×常用度）
  *          与每行推荐档位 catalogRowRecommendation、每行池级 catalogRowPoolTier 来自 shared/catalog，与桌面元件检索同一份），
  *          与 openCatalog 给出的目录行（云端投影行或离线 localRow）及紧凑记录。
- * [OUTPUT]: 对外提供 boardCompat（--board 兼容性）、pitchPreferenceRank（排针间距软同分偏好）与 createSearcher（search(q, {board, kind, limit})，每个命中带 recommendation 与 pool）。
+ * [OUTPUT]: 对外提供 boardCompat（--board 兼容性）、pitchPreferenceRank（排针间距软同分偏好）与 createSearcher（search(q, {board, kind, limit})，每个命中带 recommendation、pool 与 procurementHeat（抽象采购热度档位，已知时））。
  *           --kind 是大类提示，原样交给 selectCatalogCandidates（shared catalogSelectionKind 归一，有查询词只加分），与桌面 AI 的 kind 同一规则；
  *           同相关性、同分、同推荐档与同池级内，软优先标准 2.54mm 排针间距，避免细间距线座压过直插模块。
  * [POS]: parts 的检索层：查询计划、电压与规格判断、两段排序、可用度与常用度全部来自 shared，外部 agent 用 CLI 选型与桌面 AI 给出同样的先后；
@@ -18,6 +18,8 @@ import {
   matchCatalogRow,
   nextCatalogRescoreBatch,
   orderCatalogSelection,
+  salesHeatTier,
+  salesSignalFromIndexRow,
   selectCatalogCandidates,
 } from '../generated/cli-core.generated.js';
 
@@ -128,7 +130,16 @@ export function createSearcher({ rows, records, prebuiltIndex }) {
         if (!entry.ok) continue;
         const { raw, rec, compat } = entry;
         const pool = poolByRaw.get(raw) ?? catalogRowPoolTier(raw);
-        hits.push({ rec, score: raw.ai_match.score, match: raw.ai_match.similarity, compat, recommendation: catalogRowRecommendation(raw), pool });
+        const procurementHeat = salesHeatTier(salesSignalFromIndexRow(raw.meta_ext?.catalog_v5?.index ?? null));
+        hits.push({
+          rec,
+          score: raw.ai_match.score,
+          match: raw.ai_match.similarity,
+          compat,
+          recommendation: catalogRowRecommendation(raw),
+          pool,
+          ...(procurementHeat ? { procurementHeat } : {}),
+        });
       }
     } finally {
       if (lazy) index.closeSession();
