@@ -81,7 +81,7 @@
 | 码 | 处理 |
 | --- | --- |
 | `ASSEMBLY_CHECK_FAILED`、`SHELL_FIT_CONFLICT` | `iterx assembly generate` 发现真实干涉或壳体冲突（`error.details.conflicts`）：按冲突对象与 `suggestedAction` 调整 `cad/**/*.mjs` 内腔、开孔或安装关系，先 `--preview` 复验通过再正式提交 |
-| `STANDARD_PART_FAMILY_UNKNOWN` | `iterx assembly standard-parts --id <family-id>` 找不到该标准件族（退出码 4）：先 `iterx assembly standard-parts --query <关键词> --json` 查可用标准件族 id |
+| `STANDARD_PART_FAMILY_UNKNOWN` | `iterx assembly standard-parts --id <family-id>` 找不到该标准件族（退出码 4）：若传入的是几何形状名（`shape`），错误详情会自动返回 `details.candidateIds` 候选族 ID 列表；也可先跑 `iterx assembly standard-parts --query <关键词> --json`（或按 `--category` 15 类筛选）查可用标准件族 id |
 | `CAD_CODE_*`、`PRODUCT_*`、`INSTALLATION_INTENT_MANAGED` | Replicad 代码语法/求值错误、设计源 Schema 错误、`contextHandle` 过期，或误用 `project write` 直接写受管的 `design/mechanical-relations.json`：先看 `iterx rules assembly`，通过 `iterx assembly generate` 的 `design.mechanicalRelations` 提交配合选择与关系，跑 `iterx assembly prepare --json` 取最新 `contextHandle` / `cadFactsDigest` 后修正重交 |
 
 ## 元件目录

@@ -46,8 +46,8 @@ bin/iterx.mjs ──> src/cli.mjs (main(argv))
 
 | 目录 | 职责 |
 |---|---|
-| `generated/` | 桌面端 shared 导出的唯一规则包 `cli-core.generated.js`（元件库客户端、registry 与依赖闸门、推荐档位与检索同分次序、运行网表组装、iterb 电路/场景/结果翻译、场景计划合同；单文件、一份 zod，禁止手改，`npm run check:contracts` 核对） |
-| `parts/` | 云端 v5 元件库（`cloud.mjs`：登录后下载官方签名 `.iterxlib`，读包/验签/校验/投影来自 `generated/cli-core`）与离线 Part v2.5 读取（`catalog.mjs`），`search`（shared 同分次序 + 每行 `recommendation`）/`get --facts` |
+| `generated/` | 桌面端 shared 导出的唯一规则包 `cli-core.generated.js`（元件库客户端与准入/销量热度纯函数、标准件库 15 分类元数据/配孔/执行器额定参数/减速电机参考与分档选型引擎/`STANDARD_GEOMETRY`、固件 registry 与依赖闸门、推荐档位与检索同分次序、运行网表组装、iterb 电路/场景/结果翻译、场景计划合同；单文件、一份 zod，禁止手改，`npm run check:contracts` 核对） |
+| `parts/` | 云端 `/6` 元件库（`cloud.mjs`：登录后下载官方签名 `.iterxlib`，读包/验签/校验/投影 `REV=33` 来自 `generated/cli-core`，缓存含 `IXS5` v3 列式 V8 懒加载检索索引，完整保真准入与销量调分）与离线 Part v2.5 读取（`catalog.mjs`），`search`（shared 完整度优先销量排序 + `catalogSelectionTieBreak` + 每行 `recommendation`/`pool`/`procurement_heat`，不暴露原始销量数）/`get --facts` |
 | `project/` | 项目文件（iterx.json、selection、netlist、main.ino）读写、`check`/`sync`/`status`/`rules`、`create`/`init`/`setup` 与模板 |
 | `toolchain/` | 板卡 → FQBN 映射（`boards.mjs`）、iterb 唯一接缝 `iterb.mjs`（编译、烧录、串口、端口、库、仿真、实现身份核对，目录 `ITERB_HOME`）、依赖闸门包装 `libraries.mjs`（cli-core 规则 + CLI 提示表 → `lockedLibraries`）、构建回执与源码暂存、gcc 诊断 |
 | `sim/` | `iterb-sim.mjs`：项目 → 运行网表 → iterb 电路 → iterb prepareSimulation/simulate → SimScenarioResult（场景执行编排是 cli-core runIterbScenario，与桌面 iterb-scenario-runner 同一份；本文件只注入构建与 simulate 端口）；`legacy-scenario.mjs`（+ `scenario.mjs`/`yaml.mjs`）把旧 YAML 场景精确转换为 SimScenarioPlan |
