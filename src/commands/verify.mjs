@@ -4,7 +4,7 @@
  *          cli-core 的 ProjectSimulationTrialReqSchema、bridge/args、bridge/desktop 的 realPath、project/load 的项目根查找、core/progress、core/output。
  * [OUTPUT]: 对外提供 command、run(ctx)：`iterx verify <target>`（正式阶段验收）、`iterx verify all [--render-visuals true|false]`（全链路正式验收串联 + 视觉出图 + deliver check）与 `iterx verify simulation --trial [--test-ids <id,...>]`（非回执仿真试跑）。
  * [POS]: commands 的正式阶段验收、全链路验收与仿真试跑入口：正式验收的结论、回执与证据全部由桌面端主进程统一验收服务产生（与桌面 AI verify_iterx_project 同一实现），
- *        `verify all` 自动探测并串联 project → firmware → pin-consistency → simulation → board（若有）→ assembly（若有）→ render all-verify → deliver check，汇总 stages[] / visualManifest / blockers[]，任一环节未通过必返非零（3/4）。
+ *        `verify all` 自动探测并串联 requirements → selection → connection → project → firmware → pin-consistency → simulation → board（若有）→ assembly（若有）→ procurement → render all-verify → deliver check，汇总 stages[] / visualManifest / blockers[]，任一环节未通过必返非零（3/4）。
  *        结论与退出码只由 cli-core verificationDecision(报告) 给出：passed 0；failed/blocked/partial/unverifiable 等未通过 4；无效 target 2；宿主不可用 3。
  *        `--trial [--test-ids <id,...>]` 经 bridge/workspace.mjs 调 project:trial-simulation 执行非回执试跑，不覆盖正式验收回执、不计入重复失败账本。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -24,7 +24,7 @@ export const command = {
   summary: 'Formal stage verification (or full-chain `verify all` + visual pack + delivery gate) by the IterxAI desktop engine (verify_iterx_project): consistency, compile, simulation, DRC, assembly, visuals, delivery',
   usage: [
     'iterx verify <target> [--require-simulation-change true|false] [--trial] [--test-ids <id,...>] [--render-visuals true|false] [--project <dir>] [--timeout 20m] [--json]',
-    '  target   all (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)',
+    '  target   all (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)',
     '  --require-simulation-change  simulation: omitted/true = behaviour verification; false = run-only check (result at most partial)',
     '  --trial           simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; does not overwrite official receipt or trigger repeat-failure lockouts',
     '  --test-ids        simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)',
@@ -125,12 +125,16 @@ async function runVerifyAll(ctx, root, { timeoutMs, renderVisuals, reporter }) {
   let firstEnvError = null;
 
   const verifyPlan = [
+    { target: 'requirements', present: true },
+    { target: 'selection', present: true },
+    { target: 'connection', present: true },
     { target: 'project', present: true },
     { target: 'firmware', present: true },
     { target: 'pin-consistency', present: true },
     { target: 'simulation', present: true },
     { target: 'board', present: hasBoard, absentReason: 'no board/board.json' },
     { target: 'assembly', present: hasAssembly, absentReason: 'no design/structure/assembly.json' },
+    { target: 'procurement', present: true },
   ];
 
   const appendWarnings = (stage, list) => {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 node:test、src/cli.mjs、create-iterx、core/boards、project/scaffold、parts/cloud、sim/iterb-sim 与 starter-v5-rows 夹具。
- * [OUTPUT]: 验证 iterx create / init / setup、create-iterx 委托、桌面端字节格式同构、Blockly/固件预生成一致性，
+ * [OUTPUT]: 验证 iterx create / init / setup、DeepSeek 项目补丁与启动命令、create-iterx 委托、桌面端字节格式同构、固件预生成一致性，
  *           以及 CLI-002 / CLI-069 全板型（uno/nano/mega/esp32/esp32-s3/esp32-c3/esp8266/rp2040）× 全配方在真实 v5 目录下的完整采用、非空针脚、默认 SKU、接线、仿真投影与中性搭建引导闭环。
  * [POS]: test 的项目脚手架与起步模板回归。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -38,7 +38,7 @@ test('create blink/uno writes full project with all harnesses', async () => {
   for (const f of ['iterx.json', 'docs/01-selection.json', 'board/netlist.json', 'src/main.ino', 'sim/smoke.plan.json', 'AGENTS.md', 'CLAUDE.md',
     '.trae/rules/iterx.md', '.claude/skills/iterx-hardware/SKILL.md', '.mcp.json', '.codex/config.toml', '.trae/mcp.json', '.workbuddy/mcp.json',
     '.codebuddy/rules/iterx.md', '.codebuddy/skills/iterx-hardware/SKILL.md', '.workbuddy/skills/iterx-hardware/SKILL.md',
-    'src/main.blocks.xml', 'board/intent.json', 'board/board.json', 'docs/00-requirement.md', 'docs/02-build-guide.md', 'README.md',
+    'board/intent.json', 'board/board.json', 'docs/00-requirement.md', 'docs/02-build-guide.md', 'README.md',
     'board/cam/.gitkeep', 'board/gerber/.gitkeep', 'board/jlc/.gitkeep', 'simulation/.gitkeep', 'simulation/firmware/.gitkeep']) {
     assert.ok(existsSync(join(d, f)), f);
   }
@@ -46,7 +46,7 @@ test('create blink/uno writes full project with all harnesses', async () => {
   assert.equal(m.schemaVersion, 2);
   assert.equal(m.firmware.boardId, 'arduino-uno');
   assert.equal(m.firmware.fqbn, 'arduino:avr:uno');
-  assert.equal(m.editMode, 'blockly_driven');
+  assert.equal(m.editMode, 'code_driven');
   const sel = JSON.parse(rd(d, 'docs/01-selection.json'));
   assert.equal(sel.version, '1.3.0');
   assert.equal(sel.items[0].firmware_board_id, 'arduino-uno');
@@ -56,7 +56,7 @@ test('create blink/uno writes full project with all harnesses', async () => {
   assert.match(net.source.selectionDigest, /^fnv1a64:[0-9a-f]{16}$/);
   assert.deepEqual(net.nets.map((n) => n.name), ['LED_R', 'GND']);
   assert.deepEqual(net.nets[0].endpoints.map((e) => `${e.binding.componentRef}.${e.binding.partPinId}`), ['U1.D13', 'LED1.R']);
-  assert.ok(!existsSync(join(d, 'src/main.blocks.json')), 'desktop never writes the Blockly JSON cache at create');
+  assert.deepEqual(readdirSyncFs(join(d, 'src')), ['main.ino']);
   assert.ok(!existsSync(join(d, '.workbuddy/rules/iterx.md')));
   assert.match(rd(d, '.codebuddy/rules/iterx.md'), /^---\nalwaysApply: true\n---/);
   assert.equal(JSON.parse(rd(d, '.mcp.json')).mcpServers.iterx.type, 'stdio');
@@ -152,6 +152,42 @@ test('setup writes only harness files', async () => {
   assert.ok(none.env.warnings.some((x) => x.code === 'NO_PROJECT'));
 });
 
+test('setup deepseek installs only project instructions and the hardware integration', async () => {
+  const { mcpServer } = await import('../src/commands/harness.mjs');
+  const dir = join(tmp(), '验收 工程');
+  mkdirSync(dir);
+  const preview = await iterx(['setup', 'deepseek', '--dry-run'], dir);
+  assert.equal(preview.code, 0, JSON.stringify(preview.env));
+  assert.deepEqual(readdirSyncFs(dir), []);
+  const { code, env } = await iterx(['setup', 'deepseek'], dir);
+  assert.equal(code, 0, JSON.stringify(env));
+  assert.deepEqual(env.data.harnesses, ['deepseek']);
+  assert.deepEqual(env.data.written, preview.env.data.written);
+  const launch = 'dsh web --patch .dsh/iterx.patch.yml';
+  assert.deepEqual(env.data.next, [launch]);
+  assert.deepEqual(preview.env.data.next, [launch]);
+  const { io, out } = cap();
+  const args = ['setup', 'deepseek', '--cwd', dir, '--dry-run'];
+  assert.equal(await main(args, io, gateEnv(args, {})), 0);
+  assert.ok(out.s.includes(launch));
+  const profileDir = join(dir, 'profiles/web');
+  mkdirSync(profileDir, { recursive: true });
+  writeFileSync(join(profileDir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@iterx/dsh-plugin'] } } }));
+  const installed = cap();
+  assert.equal(await main([...args, '--json'], installed.io, gateEnv(args, { DSH_HOME: dir })), 0);
+  assert.deepEqual(JSON.parse(installed.out.s).data.next, ['dsh web']);
+  assert.deepEqual(JSON.parse(rd(dir, '.dsh/iterx.patch.yml')), [{ insert: [{
+    id: 'mcp-server-iterx', name: '@deepseek-ai/dsh-mcp-manager/server',
+    config: { serverName: 'iterx', transport: 'stdio', ...mcpServer(), cwd: dir, toolCallTimeoutMs: 660000 },
+  }] }]);
+  assert.match(rd(dir, 'AGENTS.md'), /Never invent pins/);
+  assert.match(rd(dir, '.agents/skills/iterx-hardware/SKILL.md'), /name: iterx-hardware/);
+  assert.ok(!existsSync(join(dir, '.codex')));
+  assert.ok(!existsSync(join(dir, 'iterx.json')));
+  const repeat = await iterx(['setup', 'deepseek'], dir);
+  assert.deepEqual(repeat.env.data.skipped, env.data.written);
+});
+
 test('create-iterx delegates to iterx create', () => {
   const base = tmp();
   const bin = fileURLToPath(new URL('../create-iterx/index.mjs', import.meta.url));
@@ -177,7 +213,9 @@ test('project files use the desktop byte format (key order, trailing newline, se
   assert.equal(JSON.parse(files['board/board.json']).meta.generator, 'iterxAI/project-template');
   assert.ok(files['src/main.ino'].startsWith('// ===== INCLUDES =====\n'));
   assert.ok(files['src/main.ino'].endsWith('// ===== FUNCTIONS =====\n'));
-  assert.ok(files['src/main.blocks.xml'].startsWith('<xml xmlns="https://developers.google.com/blockly/xml">'));
+  assert.deepEqual(m.stages.find((stage) => stage.id === 'code'), {
+    id: 'code', order: 2, title: '行为编程', file: 'src/main.ino', kind: 'code',
+  });
 });
 
 test('generated firmware matches the templates (rerun templates/_desktop/generate.mts after edits)', async () => {
@@ -186,10 +224,11 @@ test('generated firmware matches the templates (rerun templates/_desktop/generat
     const spec = JSON.parse(readFileSync(new URL(`../templates/${recipe}/recipe.json`, import.meta.url), 'utf8'));
     const tpl = readFileSync(new URL(`../templates/${recipe}/main.ino`, import.meta.url), 'utf8');
     for (const [boardId, v] of Object.entries(spec.boards)) {
+      assert.deepEqual(readdirSyncFs(new URL(`../templates/${recipe}/generated/${boardId}/`, import.meta.url)), ['main.ino']);
       const g = generatedFirmware(recipe, boardId);
       assert.ok(g, `${recipe}/${boardId} generated`);
-      assert.equal(g.ino, fillVars(tpl, v.vars), `${recipe}/${boardId} main.ino is stale`);
-      for (const [k, val] of Object.entries(v.vars)) if (/_PIN$/.test(k)) assert.ok(g.xml.includes(val), `${recipe}/${boardId} xml has ${k}`);
+      assert.equal(g, fillVars(tpl, v.vars), `${recipe}/${boardId} main.ino is stale`);
+      for (const [k, val] of Object.entries(v.vars)) if (/_PIN$/.test(k)) assert.ok(g.includes(val), `${recipe}/${boardId} main.ino has ${k}`);
     }
   }
 });

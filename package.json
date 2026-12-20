@@ -40,6 +40,8 @@
     "src",
     "!src/**/*.d.ts",
     "!src/**/CLAUDE.md",
+    "plugins/dsh-plugin-iterx",
+    "!plugins/**/CLAUDE.md",
     "templates",
     "!templates/_desktop",
     "skills",
@@ -50,7 +52,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@iterx/builder": "github:iterxlab/iter-builder#main"
+    "@iterx/builder": "github:iterxlab/iter-builder#dev"
   },
   "mcpName": "io.github.iterxlab/iterx"
 }

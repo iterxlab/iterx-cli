@@ -1,0 +1,10 @@
+{
+  "name": "@iterx/dsh-plugin",
+  "version": "0.1.0",
+  "description": "IterxAI 硬件工具 · 选型、接线、编译、仿真与桌面联动",
+  "license": "Apache-2.0",
+  "keywords": ["dsh-plugin", "iterx", "hardware", "mcp"],
+  "engines": { "dsh": ">=0.3.0-rc.2 <0.4.0" },
+  "files": ["cordis.patch.yml"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

@@ -1,7 +1,8 @@
 /**
- * [INPUT]: 依赖 commands/index 的注册表、零依赖元数据快表与懒加载，core/output 的信封与渲染；按需懒加载 core/usage、core/help、core/capabilities、core/evan 与 feedback/auto。
+ * [INPUT]: 依赖 commands/index 的注册表、零依赖元数据快表与懒加载，core/output 的信封与渲染；按需懒加载 core/usage、core/help、core/capabilities、core/evan、core/ping 与 feedback/auto。
  * [OUTPUT]: 对外提供 main(argv, io, env, deps) → 退出码；deps.signal 透传为 ctx.signal。
  * [POS]: CLI 分发器：全局 flags（--version/-v 仅在无子命令或位于子命令前生效，不劫持子命令参数） → help/--version（零命令模块加载快路径） → 登录关卡 → 命令 run(ctx) → 渲染。
+ *        过了关卡（非离线宽限）就与命令并行发每日心跳（core/ping，deps.ping 可注入）；渲染后等它结束（自带 2 s 上限），非 --json 时若后端给的最新版本更新，在 stderr 提示一行。
  *        `--json` 模式下（除长驻 stdio 协议命令 mcp）全程守卫 stdout，将任何意外 console.log/info/debug/dir/table 或直接 stdout 写入改道至 stderr，确保 stdout 严格只输出单条合法 JSON 信封。
  *        命令抛出的 e.envelope（参数 USAGE）原样返回，其余异常为 INTERNAL；COMMAND_LOAD_FAILED / INTERNAL 都带 error.fix（重装或附 `iterx doctor --json` 报告）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -33,6 +34,20 @@ function mayTriggerAutoFeedback(name, result, env) {
   if (NOT_TOOL_FAILURE_FAST.has(code)) return false;
   if (result.exitCode === EXIT.USAGE || result.exitCode === EXIT.CHECK) return false;
   return result.exitCode === EXIT.ENV || TOOL_FAILURE_CODE_RE.test(code);
+}
+
+/** 心跳与命令并行：任何失败都只是 null。deps.ping 供测试注入。 */
+function startPing(env, token, deps) {
+  const run = typeof deps.ping === 'function' ? deps.ping : (opts) => import('./core/ping.mjs').then((m) => m.dailyPing(opts));
+  return Promise.resolve().then(() => run({ env, token })).catch(() => null);
+}
+
+async function finishPing(pending, json, io) {
+  const r = await pending;
+  if (json || !r?.latestVersion) return;
+  const { isNewerVersion, updateNotice } = await import('./core/ping.mjs');
+  if (!isNewerVersion(r.latestVersion, pkg.version)) return;
+  try { io.stderr.write(updateNotice(r.latestVersion, pkg.version)); } catch { /* stderr closed */ }
 }
 
 let jsonGuardDepth = 0;
@@ -182,6 +197,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   // 登录关卡：使用 iterx 需要 IterxAI 账号（help/--version 已在上面处理；login/logout/whoami/doctor/mcp 豁免）。
   let gateWarnings = [];
   let gateToken = null;
+  let pingPending = null;
   const { requireLogin, requiresLogin } = await capPromise;
   if (requiresLogin(name)) {
     const agent = !(io.stdout?.isTTY) || json;
@@ -189,6 +205,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     if (!gate.ok) { render(gate.error, { json, io }); return exitCodeOf(gate.error); }
     gateWarnings = gate.warnings;
     gateToken = gate.token ?? null;
+    if (gateToken && gate.verified !== 'offline-grace') pingPending = startPing(env, gateToken, deps);
   }
   const cmdArgv = argv.slice(cmdIndex + 1);
   // --cwd 没给值（`iterx check --cwd`）时 parseArgs 宽松模式得到 true：不能把它交给 path.resolve（会抛 TypeError 崩出分发器）。
@@ -210,6 +227,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   if (result === undefined) {
     // 长驻命令（mcp/preview --follow）自行输出；关卡警告走 stderr。
     for (const w of gateWarnings) io.stderr.write(`warn ${w.code}: ${w.message}${w.fix ? ` (fix: ${w.fix})` : ''}\n`);
+    if (pingPending) await finishPing(pingPending, json, io);
     return 0;
   }
   // USAGE 错误的 error.fix 必须指向被调用的（子）命令：外部 agent 逐字执行它。
@@ -230,5 +248,6 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
   }
   render(result, { json, io });
   if (drainFn) await withJsonStdoutGuard(guardJson, io, () => drainFn());
+  if (pingPending) await finishPing(pingPending, json, io);
   return exitCodeOf(result);
 }

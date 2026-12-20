@@ -36,6 +36,15 @@ Only the latest minor release line of `@iterx/cli` published on npm receives sec
      1. `parts search` returning no match or partial match (includes the search `query` string);
      2. `create` requesting an unsupported board or missing recipe template;
      3. `sim` hitting a simulator engine capability limit;
-     4. 3 consecutive failures on the same CLI/MCP tool within a process.
-   - Project source code, netlists, and local files are **not** uploaded. Failed reports are queued locally in `$ITERX_HOME/feedback-queue.json` (up to 50 entries) and retried on later runs or `iterx mcp` startup.
+     4. 3 consecutive failures on the same CLI/MCP tool within a process. Desktop control (`iterx ui` and the four MCP `desktop_*` tools) is excluded from automatic issue reporting.
+   - Project source code, netlists, and local files are **not** uploaded. Failed reports are queued locally in `$ITERX_HOME/feedback-queue.json` (up to 50 entries) and retried after a successful report. Startup of `iterx mcp` retries only when automatic reporting is enabled and `ITERX_OFFLINE` is not 1. Explicit `iterx feedback flush` remains available.
    - **How to disable (opt out):** set environment variable `ITERX_AUTO_FEEDBACK=0`, or write `{"autoFeedback": false}` in `$ITERX_HOME/config.json`.
+6. **Daily Ping (Default On / Opt-Out) / 每日心跳（默认开启，可关闭）**
+   - While signed in, `src/core/ping.mjs` sends at most one `GET https://api.iterx.ai/api/v2/cli/ping` per day (Bearer token + `User-Agent: iterx-cli/<version>`, no request body, no project data), in parallel with the command, with a 2 s timeout; failures are silent. The backend records the session's last-used time and CLI version and returns the latest CLI version, which may print a one-line upgrade notice on stderr (never with `--json`). The last success is stored in `$ITERX_HOME/ping.json`.
+   - Every request `iterx` sends to the IterxAI main backend carries the same `iterx-cli/<version>` User-Agent; those requests also update the session's last-used time.
+   - **How to disable (opt out):** set `ITERX_NO_PING=1` (`ITERX_OFFLINE=1` also suppresses it).
+7. **Desktop control / 桌面操控**
+   - Supported desktop versions enable local UI control by default. Turn it off in desktop settings when unused. Restrict access to the local bridge file and connect only trusted MCP clients.
+   - Anyone with bridge access can interact with the app, including reading screenshots and chats, selecting files, changing project data and sending real requests to the app’s selected model. These requests may use paid quota. The MCP client may forward results to its own model provider.
+   - Keep credentials and private content out of test projects and screenshots. Use a dedicated test account for unattended runs. A timeout leaves the original outcome unknown. Check the original window, thread and turn before sending another message.
+   - 桌面操控默认开启。不使用时请在「设置 → 工具与连接 → MCP」关闭「允许本机工具操控 IterxAI」。只允许可信客户端访问本机桥接文件。界面操作能读取截图和对话、选择文件、改动项目及发送真实聊天。桌面模型会按当前配置计费。MCP 客户端还可将结果提供给自己的模型服务。请使用独立测试账号，避免在截图和测试工程中留下凭据。

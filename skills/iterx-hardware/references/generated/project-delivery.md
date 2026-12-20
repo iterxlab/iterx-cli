@@ -2,92 +2,45 @@
 
 ---
 name: project-delivery.md
-description: 用户要做一个完整项目（含“做一个X”一句话请求，交付需求、选型、网表、固件、软件仿真到 PCB 初版与自动布线），或要继续一次未完成的交付时使用；用户要求三维外壳时按本 Skill 的 references 执行。只改已有项目的一处时按 rules.md“修改已有项目”与对应领域 Skill 做，不必加载本 Skill。
+description: 完整硬件项目交付（“做一个X”：需求→选型→网表→固件→仿真→成板→汇报；三维外壳按需在用户确认板子并明确要求后按 references/3d-enclosure.md 执行）或续做未完成交付时使用。局部修改走对应领域 Skill。
 ---
 
 # 项目交付
 
-`rules.md` 的总纲与硬边界（不编造、结论如实、不为过检改目标、不替换已定方案、未核实焊盘不能下单、外部动作要授权、只动当前项目、电气安全）在本参考全程适用，本文不再复述。
-
-## 交付范围
-
-- 先判断用户是讨论、计划还是要求实施；普通问题直接答，初步想法先收敛方向，不因页面在需求阶段就建需求文档。
-- 只要求某阶段就只做该阶段。明确要求做出项目（含“做一个X”）时连续推进需求、方案、编程、软件仿真和 PCB 初版与自动布线，不在每个阶段要求“继续”。一句话交付的目标是 `simulation` 与 `board` 两项（PCB 初版不代表制造就绪）；三维外壳只在用户明确要求时做。
-- 请求范围完成即汇报并结束，不用问题卡推荐未请求的三维或制造（最多末尾一句列出可选后续）。项目里已有的需求、方案、网表、固件按现有内容继续，不从选型重做。用户说“继续”“把剩下的做完”时，只补上一轮范围里没完成或已过期的目标（一句话交付是 `simulation` 与 `board`），已有有效结论的不重跑；Gerber/JLC 制造文件只在用户要求打板时生成，缺它们不算没完成。用户说“别仿真了”“直接出板”等时跳过对应目标，在回复里说一句哪些没验证。
-- 阶段内的读取、修正、重试和验证自主完成；只问会改变需求、偏好、安全约束或实物选择的事实，不问 Schema、路径、实现和工具恢复。
+`rules.md` 的总纲与硬边界（不编造、结论如实、不为过检改目标、不替换已定方案、未核实焊盘不能下单、外部动作要授权、只动当前项目、电气安全）在本参考全程适用，本文不再复述。先判断用户是讨论、计划还是实施；只要求某阶段就只做该阶段。明确要求做出项目（含“做一个X”）时默认按 Board-First 连续推进需求、方案、编程、软件仿真、PCB 初版与自动布线，将适用阶段全部推进到 `✓` 后**主动停下汇报**（给出调整优化板子或确认后启动 3D 外壳的入口），未获用户明确要求不擅自创建三维外壳；用户确认板子并要求做外壳（或首轮明确指定要做外壳）后再执行三维结构（Gerber/JLC 按需生成）。收束前仍有报错、过期或未验证即按根因修正重验直到通过；已有产物直接续做，阶段内排错与验证自主完成。
 
 ## 一句话交付主流程
 
-按顺序推进，每步“完成”达到再进下一步。
-
 ### 1. 需求
-
-- 区分三种信息：用户已明确的事实、产品或工具已知道的事实、只有用户能够决定的未知项。产品能读取或计算的不反问；未知项按 `rules.md`“工作方式”的提问规则一次问清并等待回答，用户已回答的不重复问。
-- 按产品类型考虑供电、通信、尺寸、环境、安全、预算、验收等决策面，不要把它们变成每个项目都要逐项通过的硬表单。
-- 同时确定产品骨架，写入 `design/constraints.json#productForm`（字段以写入回执与 `iterx check` 的报错为准）：`form` 形态、`userFace`、`exposed` 外露件（可写 `componentRefs`、`face`、`region`；显示屏写 `contentOrientation`：`landscape`/`portrait`，与固件显示方向一致，工具据此旋转屏幕）。能从需求推断就直接写并标 `source:"inferred"`，在需求文档写明依据；只做单板。用户明确说的板框尺寸写 `boardOutline`、摆放写 `placement`，优先于骨架。
-- 关键缺口未解决时只称“需求草案”，不把未知项写成已确认事实。
-- 需求文档写一个“产品事实”章节，它是 AI 推定的唯一出处：用户能感受到的选型和关键参数都写进来，你替用户定下的值（用户没说过的时长、供电、型号等默认值）一律写进本章，照常作为产品事实使用。每条一行“名称：取值”（如“主控：XIAO ESP32C3”“提醒阈值：120 / 50 bpm”），取值不超过 20 个字，不写理由，末尾标来源：用户原话或问题卡回答写“（来源：用户确认）”，规格书或用户给的资料写“（来源：资料）”，你选的默认值和推断写“（来源：AI 推定）”；推定值不自称用户确认，章节标题不写“已确认”。最多 8 条，按“### 选型”“### 参数”“### 交互”三个小标题归类（某类没有就不写），超过就合并相关项；理由、细节和实现约束写在其他章节，且不在其他章节重复写这些数值。回执出现 `REQUIREMENT_FACT_SOURCE_MISSING` 或 `REQUIREMENT_FACT_USER_CONFIRMED_BY_AI` 时按对话核对并改正标注。
-- 全新项目需求文件为空且事实足够时，直接生成需求文件，不枚举脚手架。
-- 完成：写清目标、形态、关键参数与假设（参数即产品事实）。
+- 区分用户已明确事实、产品已知事实与只有用户能够决定的未知项；未知项按 `rules.md` 一次问清。按产品形态考虑供电、通信、尺寸、安全与验收（如手环必含电池，花盆浇花器推荐 USB 供电），不做硬表单。全新空项目直接生成需求文件。
+- 同步写入 `design/constraints.json#productForm`（`form`、`userFace`、`exposed`、显示屏 `contentOrientation`：`landscape`/`portrait`，推断标 `source:"inferred"`；只做单板；用户给定的 `boardOutline`/`placement` 优先）。
+- 需求文档写“产品事实”章节（最多 8 条，每条 `名称：取值` ≤20 字，末尾标来源，不自称用户确认，标题不写“已确认”）；关键缺口未决只称“需求草案”。
 
 ### 2. 选型
-
-- 生成方案时为每个 `selection.items[]` 的 `notes` 写一两句本项目用途，说明它承担哪项需求、提供什么输入或输出；修改需求时同步更新受影响条目，保留其他已有说明。这里写设计用途，不复制元件百科，不把计划写成已经运行成功。
-- 用户没指定型号：先看 `iterx parts search` 每行的 `recommendation`（推荐档位与替代件），按 `rules.md`“选型按需求”选（例如选 ESP32 时按需求用 S3 或 C3，不选老款）；可穿戴/手持的窄小成品选 XIAO、SuperMini 一类小板；不凭习惯直接搜某块板。用户点名的件照用，过时件用一句话提醒替代件。电气闭环与 BOM 组成见 `hardware-design.md`。
-- 每个必需功能最多三组实质不同的查询。检索行无歧义且可自动选用就直接用，不再用 `iterx parts get <型号ID>` 重复读取同一投影；比较时不读仿真详情。
-- 选型时定上板或外接，取舍按 `product_design_policy.pcb_first`（电池默认外接）。
-- 目录没有满足规格或形状的件时才需要项目虚拟件；项目虚拟件的创作与编译目前只在 IterxAI 桌面端提供，CLI 里把它记为缺口并告诉用户。元件没有仿真模型不是建虚拟件的理由。
-- 联网查到的资料只写进当前项目副本（采用 SKU 时 `选型/<Part>/skus/<SKU>.json`，否则 `选型/<Part>/part.json`，项目虚拟件写在它的 project_part 里），不修改官方或个人元件库：针 `source_note` 写 `web:<id>`，来源链接与原文片段（`url`、`quote`）追加到同一文件的 `meta_ext.web_sources`。
-- 完成：每个件能写出“推荐 + 理由 + 备选”；缺库、虚拟件、无编程环境如实记下。
+- 每条 `selection.items[].notes` 写 1–2 句本项目用途。未指定型号先看 `iterx parts search` 每行的 `recommendation`，按 `rules.md`“选型按需求”选（窄小成品选小板，点名件照用，过时件一句提示替代）；电气闭环与 BOM 见 `hardware-design.md`。
+- 每个必需功能最多三组实质不同的查询；检索行无歧义直接用，不重复 `iterx parts get`，比较不读仿真详情。选型时定上板或外接（电池默认外接）。项目虚拟件仅在桌面端提供，CLI 记为缺口；元件无仿真模型不建虚拟件。联网查到的资料只写当前项目副本（SKU 写 `选型/<Part>/skus/<SKU>.json`，否则 `选型/<Part>/part.json`）：针 `source_note` 写 `web:<id>`，来源追加到 `meta_ext.web_sources`。
 
 ### 3. 网表与约束
-
-- selection 是元件身份唯一来源，netlist 只按实例引用：selection 的 `instance_id` 与 netlist 的 `component.ref` 逐字一致，Catalog 元件的目录身份与非空 SKU 身份逐字从 selection 复制，不猜也不补；正式 `project_part` 条目 `qty=1`，同型号多个实体展开成多个实例，netlist 不复制 `project_part`。
-- 外设端点逐字用检索行给出的连接针脚，不把 D6/GND 等标签当 Part Pin；缺所需针脚时首次写入前读一次连接详情。主控一侧只声明功能，由事务选脚并同步宏、默认避开受限脚，不手写保留脚；回执提示受限脚时在最终答复转述。无针脚成员不进电气网表。
-- 方案确认后，对用户说下一步是“编程”：内部 connection 阶段只为仿真准备、界面上不单列，让用户在“行为编程或连接阶段”之间选只会让人困惑。
-- 完成：每个外设针脚连接确定，供电回路共地，电平转换写进网表。
+- selection 为唯一身份源：`selection.instance_id` 与 `netlist.component.ref` 逐字一致，Catalog `id` 与非空 `sku_id` 逐字复制；`project_part` 条目 `qty=1`，netlist 不复制 `project_part`。外设逐字绑正式 Part Pin，主控侧声明功能由事务选脚并同步宏（不手写保留脚，受限脚在终答转述），无针脚成员不进网表，共地且电平转换进网表。方案确认后对用户说下一步是“编程”。
 
 ### 4. 固件
-
-- 固件目标以 `iterx.json` 中与主控一致的 `firmware.boardId` 为准。`src/main.ino` 保留七个分区标记，在对应分区内填业务代码，不删除或改序空分区。
-- 开发外设或屏幕功能需要选驱动时，优先用推荐清单的现成库；已有固件补验收时沿用当前实现。可用库、适用范围与例外见 `firmware-simulation.md`“目标与源码”。寄存器、命令帧、时序、AT 指令拿不准时，联网开着就先查官方来源，关着就用已有资料并如实说明，不凭记忆反复试错。
-- 联网项目默认用 WiFiManager 配网（热点按项目命名、不把密码写进源码，有按键时留清除配网入口）；用户明确要别的方式（如写死凭据、固定热点）时照用户的。
-- 完成：固件实现需求的每个行为；编译随 `iterx verify` 一并完成。
+- 固件目标以 `iterx.json` 的 `firmware.boardId` 为准；`src/main.ino` 保留七分区不删改序（可配 `src/*.h/.hpp/.c/.cpp` 与 `data/**`）。驱动优先推荐清单现成库（见 `firmware-simulation.md`）；联网项目默认 WiFiManager 配网。编译随 `iterx verify` 一并完成。
+- **多代码子项目与免设计上位机**：需求含数据查看/曲线/调参/模式切换/远程或电脑手机控制、或板载屏键不足以承载交互时，同周期在 `iterx.json.codeProjects` 注册配套上位机，写 `code/<id>/panel.json`（默认声明式，85% 场景）或 `code/<id>/index.html`（定制画面/ESP32 板载网页）与 `design/protocol.json`，不把软件设计抛给用户，也不多问要不要界面；纯独立硬件保持单一主控固件。
 
 ### 5. 仿真验收
-
-- 从需求推出断言：有确定值断言确定值，只规定“会变化”的断言变化；方向与驱动强度分开断言；PWM 数值按固件频率、分辨率与占空比推导；区分“某输出不动作”与“全部受测输出不变”。每条断言标明验证的功能项，验证不了的写明原因。
-- 验 `simulation` 并按回执出路处理：元件无仿真模型时不为仿真换件，把依赖它的行为列为无法验证；供电无效按真实模块补齐；能力缺口如实记下。
-- 断言失败先区分“固件没实现需求”与“验收结构表达不了需求”：前者修固件，后者列为无法验证。回执给出停止指令时按 `honest_report` 如实汇报；诊断读 `firmware-simulation.md`。
-- 完成：simulation 通过，或无法验证项及原因、未覆盖的功能项已记下；仿真结论不阻断成板。
+- 从需求推断言：确定值 `equals`，变化 `differsFromControl`，方向与强度分开，每条标 `covers`。器件缺仿真模型时照常保留、列无法验证；供电无效按真实模块补齐。失败先区分固件缺陷与表达限制：前者修固件重验至通过，后者列无法验证（诊断读 `firmware-simulation.md`）。仿真不阻断成板。
 
 ### 6. 成板（PCB 初版与自动布线）
+- 腕戴等紧凑新板先 `iterx board generate --mode plan`→写 `design/constraints.json.boardOutline`→`iterx board generate --mode prototype`；普通新板直接 `prototype`。名义/估计焊盘先按 `board-delivery.md` 补资料再 `layout`，布线后验 `board` 并修至通过。
 
-- 腕戴等紧凑新板先调一次 `iterx board generate --mode plan`（用户给了尺寸就核对，未定就由工具试排），选中的板框写入 `design/constraints.json.boardOutline` 后再 `iterx board generate --mode prototype`；普通新板直接按骨架布局，用户明确要求板面或相对位置时才写摆放，按回执补齐未绑定外露件。
-- 初版回执指出名义焊盘或估计坐标时，先按回执给的补资料路线和 `board-delivery.md`“焊盘资料落地”处理，再进 `mode=layout` 布线。
-- 布线后验 `board`；失败按回执修正 selection、网表或约束后重跑 `iterx board generate`。
-- 完成：board 通过；图纸、推算与默认排针的元件分别记下。
+### 7. 结构（三维外壳与装配 — 按需启用）
+- **默认成板止步、按需启动 3D**：首轮未明确要求做外壳时，成板验收后即停下向用户汇报，待用户确认板子并明确要求设计 3D 外壳（或首轮显式要求做外壳）后，再经 `iterx assembly` 做三维结构（流程见 `iterx rules assembly`）；结构结论不阻断或改写前序结论。
 
-### 7. 汇报
+### 8. 汇报与快路
+- 用人话汇报：已完成产物；各目标验证范围；`requirement_coverage` 的 uncovered/unverifiable 功能项逐条列出；需求工程修正；焊盘三类来源（图纸/卖家图附链接须确认、推算须核对、默认排针不能下单）；排针装法；待决定项与阻断。选型写“推荐 + 理由 + 备选”，推荐项标“（推荐）”。后续修改/续做只提本轮变化。
 
-- 用用户能懂的话说明：已完成产物；各目标验证范围；无法验证项及原因；`requirement_coverage` 中没被任何检查覆盖（uncovered）和无法验证（unverifiable）的功能项逐条列出；需求参数的工程修正（一句话说改了哪个值、从多少到多少、为什么）；焊盘来源分三类：图纸/卖家坐标（附链接，须用户到打板页确认后才能下单）、推算坐标（实物核对后才能下单）、默认排针（不能下单）；待决定事项（AI 推定除外）与真实阻断。不用 passed 充当需求确认；功能用本身说法写，不抄错误码、字段名、工具名和路径。完整报告只用于完整交付；之后的修改、提问和“继续”只提本轮变化。
-- 选型对主控和主要模块写“推荐 + 理由 + 备选”，可用档写短板，缺库换件或虚拟件如实写明。问题卡的推荐项按 rules.md 取最简单方案，放第一个并标“（推荐）”附一句理由；档位以 `recommended_parts` 为准。
+## 事务、验收与交付强阻断层
 
-## 文件事务
+- **事务与验收**：一次性交付用 `iterx project write` 原子提交项目文件（含按需生成的 `code/**` 与 `design/protocol.json`）；小改 `iterx project patch`，删除 `iterx project delete`；不手写事务派生字段，不手改派生仿真文件或制造交接产物。Warn 表已执行，勿抄到 `/tmp` 重建。写完直调 `iterx verify`（需求到仿真只验 `simulation`，成板后验 `board`），恢复看 `owner`/`missing_facts`/`fingerprint`。
 
-- 一次性交付把需求、selection、main.ino、netlist 和 design/constraints.json 五个模型创作文件用一次 `iterx project write` 原子提交。
-- 小范围修改用 `iterx project patch`，确需删除才用 `iterx project delete`；布局与制造交接由 `iterx board generate` 生成，不手改派生仿真文件、Blockly 缓存或制造交接产物。
-- 成功结果带 `warnings` 表示已执行并保存，记录后继续，不为清零 warning 重做整批内容。单字段 Schema warning 在原结构里修正该字段后重交该文件，不要把完整项目文件复制到 `/tmp` 或用 Shell/`jq` 重建草稿。`status=error`（非零退出码）表示没有执行：按错误指出的路径与字段修正后整批重交。
-- selection 草稿不含由事务拥有的 `version`、`updated_at` 和历史 `selection_mode`，netlist 同样省略事务拥有的字段（清单见 `runtime_owned_fields`）。选型事务从当前 `iterx.json` 派生固件清单，只因选型变化时不得读取、生成或提交该清单，也不用 Shell/Python/Node 算时间或摘要。
-
-## 验收与恢复
-
-- 写事务成功后不再用 Shell 单独回读同一批文件，直接用 `iterx verify` 从磁盘验收。需求到软件仿真的一次性交付只验 `simulation`（已含固件与连接）；一句话项目成板后再验 `board`；两项按 rules.md 的完成标准判定。不逐级重复验证、不传任意 checks；仅当最终验证指向精确上游矛盾时修正该路径并重试一次。
-- 回执要求语义复核时对照需求核对，不把编译成功或 passed 扩大成需求已实现；回执带出的需求漂移在最终回复列出。
-- 写操作结果不确定时先回读，不盲目重放。
-
-## 最终交付前强阻断确认层
-
-- **验收 SOP（S0–S6）**：交付/发布须过 S0 边界、S1 实物图反核排针与 JST 极性、S2 电气核算、S3 仿真真帧 PNG、S4 PCB 视图与孔环、S5 3D 剖面/零干涉、S6 七项全过与 `community-preview.json`。
-
-- 仅在准备进入最终交付（下单打板、采购元件或导出整机交付包 ZIP）前生效，不阻塞前置设计迭代。准备最终交付前必须先运行 `iterx deliver check --json` 核对 7 项清单与板级三项风险的双轨状态（`human` 与 `ai` 独立记录），任一项硬失败或未确认都会阻断交付。AI 禁止直接改写 `design/delivery-checklist.json` 或伪造用户执行 `iterx deliver confirm`；硬失败项必须先修设计，人工确认须由用户本人执行 `iterx deliver confirm` 或在桌面交付页完成，AI 查证后只能经 `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）向独立 `cli-ai` 轨提交带证据与指纹的 `passed`/`failed` 判定。
+- **S0–S6 与交付双轨**：交付/发布过 S0–S6 原始图核验与 `community-preview.json`。最终下单/采购/导出 ZIP 前运行 `iterx deliver check --json` 核对 7 项双轨清单（`human` 与 `ai` 独立），任一硬失败或未确认均阻断交付。AI 禁改 `design/delivery-checklist.json` 或伪造 `iterx deliver confirm`；硬失败先修设计，人工确认归用户，AI 查证后经 `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）提交带证据与指纹的判定。

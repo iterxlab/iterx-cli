@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 feedback/report 的 submitReport（队列与异步发送）、core/config 的 ITERX_HOME 与令牌解析、core/output 的退出码。
- * [OUTPUT]: 对外提供 autoFeedbackEnabled（开关）、observeOutcome（在命令/工具结局处调用：命中已知信号就异步自动留言，并在回执 warnings 里加一句 AUTO_FEEDBACK）、
+ * [OUTPUT]: 对外提供 autoFeedbackEnabled（开关）、observeOutcome（在命令/工具结局处调用，排除桌面 ui 的本机内容：命中已知信号就异步自动留言，并在回执 warnings 里加一句 AUTO_FEEDBACK）、
  *           drainAutoReports（CLI 进程退出前等发送，最多等一小会儿）、resetAutoFeedbackForTests、AUTO_FEEDBACK_NOTE。
  * [POS]: 与桌面端 issue-auto-report 同一思路的 CLI 版：不靠模型自觉去加载 report_issue，由 CLI 在四类已知信号上自动留言：
  *        search 无命中或只有 PARTIAL_MATCH → missing_part；create 遇到没有脚手架的板/配方 → capability_gap；引擎能力限制（SIM_SCENARIO_REJECTED 引擎类、SIM_ENGINE_UNAVAILABLE）→ capability_gap / sim_bug；
@@ -136,6 +136,8 @@ function send(signal, { env, surface, version, fetch: fetchImpl }) {
 export function observeOutcome(o, envl) {
   try {
     if (!envl || typeof envl !== 'object') return envl;
+    // 窗口、聊天与截图错误包含本机内容，不进入自动留言或连续失败计数。
+    if ((o.command ?? o.tool) === 'ui') return envl;
     if (o.tool === 'report_issue' || o.command === 'feedback') return envl;
     const env = o.env ?? process.env;
     if (env.ITERX_OFFLINE === '1') return envl;

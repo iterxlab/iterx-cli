@@ -1,11 +1,12 @@
 /**
- * [INPUT]: 依赖命令注册表的用法及 delivery-help.mjs 的交付说明。
+ * [INPUT]: 依赖命令注册表、delivery-help 的交付说明和 desktop-help 的桌面操作说明。
  * [OUTPUT]: 提供命令分组、参数说明、示例和帮助渲染。
  * [POS]: core 的帮助内容入口；CLI 与 MCP 共用同一份命令说明。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { DELIVERY_HELP } from './delivery-help.mjs';
-export const TAGLINE = 'IterxAI hardware toolchain for AI agents (LLM-free; needs a free IterxAI account — run `iterx login` to register or sign in on the web; no desktop app needed)';
+import { DESKTOP_HELP } from './desktop-help.mjs';
+export const TAGLINE = 'IterxAI hardware toolchain for AI agents. Run `iterx login` for a free account. Local tools use no model credits. Optional desktop chat can use them.';
 /** 顶层分组：顺序即 `iterx help` 的展示顺序。 */
 export const GROUPS = [
   { id: 'account', title: 'Account (required: register or sign in on the web with iterx login)', commands: ['login', 'whoami', 'logout'] },
@@ -18,7 +19,7 @@ export const GROUPS = [
   { id: 'feedback', title: 'Feedback board', commands: ['feedback'] },
   { id: 'hardware', title: 'Real hardware (flash needs the user\'s explicit OK)', commands: ['devices', 'flash', 'monitor'] },
   { id: 'agents', title: 'AI agents', commands: ['mcp'] },
-  { id: 'desktop', title: 'IterxAI desktop app (optional)', commands: ['open', 'record', 'bridge', 'tool'] },
+  { id: 'desktop', title: 'IterxAI desktop app (optional)', commands: ['open', 'record', 'bridge', 'tool', 'ui'] },
 ];
 
 export const GLOBAL_FLAGS = [
@@ -52,7 +53,7 @@ export const ENV_VARS = [
 
 export const QUICK_START = [
   'npm i -g github:iterxlab/iterx-cli',
-  'iterx create my-lamp --board uno      # project + config/skill for Codex, Claude Code, Trae, WorkBuddy',
+  'iterx create my-lamp --board uno      # project + config/skill for Codex, Claude Code, Trae, WorkBuddy, DeepSeek Harness',
   'cd my-lamp && iterx doctor             # what is installed / missing, with fixes',
   'iterx check && iterx build && iterx sim run',
   'then ask your agent: "use iterx to build a lamp that turns on in the dark, simulate it first"',
@@ -68,7 +69,7 @@ export const COMMAND_HELP = {
       ['<dir>', 'new project directory (must not exist or be empty unless --force)'],
       ['--board <id>', 'uno | nano | mega | esp32-devkit | esp32-s3 | esp32-c3 | esp8266 (NodeMCU, blink only) | rp2040-pico (blink only); default arduino-uno'],
       ['--recipe <id>', 'starter: blink (default) | dht-oled'],
-      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy (default: all)'],
+      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy,deepseek (default: all)'],
       ['--name <name>', 'project display name (default: directory name)'],
       ['--force', 'write into a non-empty directory, overwriting scaffold files'],
       ['--dry-run', 'show the files that would be written'],
@@ -85,7 +86,7 @@ export const COMMAND_HELP = {
       ['[dir]', 'existing directory to turn into a project (default: current directory)'],
       ['--board <id>', 'uno | nano | mega | esp32-devkit | esp32-s3 | esp32-c3 | esp8266 (NodeMCU, blink only) | rp2040-pico (blink only)'],
       ['--recipe <id>', 'starter files: blink | dht-oled'],
-      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy'],
+      ['--harness <list>', 'agents to configure: codex,claude,trae,workbuddy,deepseek'],
       ['--force', 'overwrite existing scaffold files'],
       ['--dry-run', 'show the plan only'],
     ],
@@ -97,13 +98,14 @@ export const COMMAND_HELP = {
   },
   setup: {
     options: [
-      ['<harness>', 'codex | claude | trae | workbuddy | all (comma-separated)'],
+      ['<harness>', 'codex | claude | trae | workbuddy | deepseek | all (comma-separated)'],
       ['--force', 'overwrite files iterx wrote before'],
       ['--dry-run', 'show the files that would be written'],
     ],
     examples: [
       ['iterx setup claude', 'CLAUDE.md, .claude/skills/iterx-hardware and .mcp.json'],
       ['iterx setup codex', 'AGENTS.md, .agents/skills/iterx-hardware and .codex/config.toml'],
+      ['iterx setup deepseek', 'DeepSeek Harness: run dsh web --patch .dsh/iterx.patch.yml from this project'],
       ['iterx setup all --dry-run', 'preview files for every agent'],
     ],
     notes: ['Use a global install (npm i -g github:iterxlab/iterx-cli): generated MCP configs point at the installed iterx.'],
@@ -220,7 +222,7 @@ export const COMMAND_HELP = {
   },
   verify: {
     options: [
-      ['<target>', 'all (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)'],
+      ['<target>', 'all (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)'],
       ['--require-simulation-change <bool>', 'simulation: omitted/true = behaviour verification; false = run-only (at most partial)'],
       ['--trial', 'simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; writes no official receipt and does not touch .iterx/verification-repeat-failures.json'],
       ['--test-ids <id,...>', 'simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)'],
@@ -229,7 +231,7 @@ export const COMMAND_HELP = {
       ['--timeout <d>', 'wait limit (default 21m: the host allows verification 20 minutes); when it runs out the host cancels the verification'],
     ],
     examples: [
-      ['iterx verify all --json', 'full formal acceptance chain (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) with unified stages/visualManifest/blockers summary'],
+      ['iterx verify all --json', 'full formal acceptance chain (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) with unified stages/visualManifest/blockers summary'],
       ['iterx verify firmware --json', 'consistency + real compile, the stage receipt for firmware'],
       ['iterx verify simulation --json', 'compile + interactive simulation against the requirement (behaviour evidence)'],
       ['iterx verify simulation --trial --test-ids increment-count --json', 'non-receipt trial run for selected simulationTests IDs (no repeat-failure penalty)'],
@@ -324,7 +326,7 @@ export const COMMAND_HELP = {
       'Assertions: equals|contains|near|between|runs|changes (supports changes.anchor)|observe; assert a board pin with {"ref":"<core board ref>","path":"pins.D13","equals":true}. serial_expect [{"text","count"}] only adds conditions. Observe-only plans emit judged:false and do not mutate or clear the repeat-failure ledger.',
       'data.scenario is the desktop SimScenarioResult (verdict passed|failed|blocked, steps[].assertions expected vs actual, serial); data.run has the iterb engine, clock, firmware fingerprint, boot and screen-text facts.',
       'Same engine and translation as the desktop app (iterb + shared rules); the desktop app is not needed. With the desktop online (bridge feature sim.scenario) --plan runs there windowless; --local forces this machine.',
-      'Repeated failures: the same assertion failing the same way 2 times stops (SIM_SCENARIO_REPEATED_FAILURE_STOP, data.repeatedFailure.honest_report); further runs are refused until the assertion or docs/00-requirement.md changes (same ledger file as the desktop).',
+      'Repeated failures: failures are recorded in .iterx/verification-repeat-failures.json for observability and cleared on pass; retries are not hard-refused so you can diagnose, fix, and re-verify continuously.',
     ],
     related: ['verify', 'build', 'toolchain'],
   },
@@ -592,71 +594,13 @@ export const COMMAND_HELP = {
       ['iterx mcp --list-tools', 'see which tools agents get'],
       ['claude mcp add iterx -- iterx mcp', 'register with Claude Code'],
     ],
-    notes: ['flash and monitor are CLI-only on purpose, so an agent has to ask the user first.'],
-    related: ['setup'],
-  },
-  open: {
-    options: [
-      ['[path]', 'project to open (default: current project)'],
-      ['--wait-for-bridge', 'wait until the desktop bridge is reachable'],
-      ['--wait-timeout <ms>', 'how long to wait'],
-      ['--no-launch', 'do not start the app if it is not running'],
-    ],
-    examples: [['iterx open', 'open this project in the IterxAI desktop app']],
-    related: ['record', 'bridge'],
-  },
-  record: {
-    options: [
-      ['start | stop | status', 'start window recording, stop and finalize the video file, or inspect current recording status'],
-      ['--out, -o <file>', '(start) output .mp4 or .webm path (relative to cwd or absolute; defaults to <project>/exports/recordings/ inside a project)'],
-      ['--project <dir>', '(start) IterxAI project whose desktop window should be recorded (default: current project when cwd is inside one and --window is omitted)'],
-      ['--window <id>', '(start) explicit desktop window id (>= 1)'],
-      ['--fps <10-60>', '(start) frame rate (integer 10–60)'],
-      ['--crf <0-35>', '(start) Constant Rate Factor quality (integer 0–35; lower = higher quality)'],
-      ['--bitrate <str>', '(start) target video bitrate, e.g. 8M or 5000k'],
-      ['--width <160-3840>', '(start) output width in pixels (integer 160–3840)'],
-      ['--height <160-2160>', '(start) output height in pixels (integer 160–2160)'],
-      ['--crop <selector>', '(start) CSS selector inside the window to crop the recorded region'],
-      ['--no-launch', '(start) do not auto-launch the IterxAI desktop app if it is not running'],
-      ['--wait-timeout <ms>', '(start) how long to wait for the desktop bridge after launching (default 20000)'],
-    ],
-    examples: [
-      ['iterx record start --out demo.mp4 --fps 30', 'start recording the project window to demo.mp4 at 30 fps'],
-      ['iterx record status --json', 'check active recording frames and elapsed time'],
-      ['iterx record stop --json', 'stop recording and return the saved video path, resolution and file size'],
-    ],
     notes: [
-      'Records IterxAI desktop windows directly from compositor frames via ffmpeg (MP4/WebM) without OS screen-capture permission prompts.',
-      'Requires an IterxAI desktop version that advertises bridge feature window.record (older versions return DESKTOP_TOO_OLD, exit 3).',
-      'Inside an IterxAI project (when neither --project nor --window is passed), start automatically targets that project window and saves under <project>/exports/recordings/ unless --out is set.',
+      'Use get_help with {"command":"ui"} for desktop_control, desktop_screenshot, desktop_chat_send and desktop_chat_wait.',
+      'Desktop actions run in the app and can use model credits. Never use UI automation to bypass user approval. Flash and monitor remain CLI-only.',
     ],
-    related: ['open', 'bridge'],
+    related: ['setup', 'ui'],
   },
-  bridge: {
-    examples: [['iterx bridge status', 'is the desktop app reachable, and which features it offers']],
-    notes: ['The bridge is optional: with the app running, commands share its project lock; without it they run locally.'],
-    related: ['open', 'tool'],
-  },
-  tool: {
-    options: [
-      ['list', 'tools registered by the desktop app (only bridgeRunnable:true can run; others carry standalone equivalents)'],
-      ['run <name>', 'run one desktop tool'],
-      ['--args <json>', 'tool arguments as a JSON object (`-` reads it from stdin)'],
-      ['--args-file <file>', 'read the JSON object from a file (use on Windows: cmd/PowerShell strip quotes from inline JSON)'],
-      ['--project <dir>', 'project for the tool'],
-      ['--timeout <ms>', 'call timeout'],
-    ],
-    examples: [
-      ['iterx tool list', 'list desktop tools'],
-      ['iterx tool run <name> --args \'{"key":"value"}\'', 'run a desktop tool whose bridgeRunnable is true'],
-      ['iterx tool run <name> --args-file args.json', 'same, with the arguments in a JSON file'],
-    ],
-    notes: [
-      'verify_iterx_project is refused locally (TOOL_ROUTE_UNAVAILABLE, exit 2): always use `iterx verify <target> --json` so verdict and exit code come from the verification report.',
-      'Chat-thread-only tools return TOOL_ROUTE_UNAVAILABLE with error.fix pointing to their standalone iterx command.',
-    ],
-    related: ['bridge', 'verify'],
-  },
+  ...DESKTOP_HELP,
   feedback: {
     options: [
       ['report', 'leave one short note on the feedback board (default subcommand)'],
@@ -704,7 +648,7 @@ export const COMMAND_HELP = {
       'Ctrl+C (exit 130) or --timeout only stops waiting: the code stays valid until it expires and `iterx login --continue` resumes it; once it has expired run `iterx login` again.',
       'Only help, login, logout, whoami, doctor and the MCP get_help/whoami/doctor tools work while logged out; everything else returns LOGIN_REQUIRED (exit 3).',
       'The login is re-checked online every 12 hours; offline, iterx keeps working for 7 days after the last successful check.',
-      'iterx is a tool for AI agents: it has no AI features of its own, never calls an LLM and uses no AI quota.',
+      'The CLI has no AI features of its own, never calls an LLM directly and uses no model credits itself. Sending a real chat through desktop control can consume model credits in the app.',
     ],
     related: ['logout', 'whoami'],
   },

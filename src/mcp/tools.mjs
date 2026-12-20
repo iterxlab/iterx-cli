@@ -1,10 +1,10 @@
 /**
- * [INPUT]: 依赖 commands/index 的 loadCommand/registry/getCommandMeta/listCommandMeta、core/capabilities 的登录关卡、feedback/report、./delivery-tools.mjs 与 ./assembly-tools.mjs；按需懒加载 project/load、core/help、core/usage 与 feedback/auto 以加快 MCP 启动。
- * [OUTPUT]: 对外提供 TOOLS（52 个 MCP 工具定义，含只读 delivery_check、只读查证准备 delivery_ai_prepare、受控 AI 交付验证 delivery_ai_verify（绝不暴露人类 deliver confirm/reset）、多模态核验出图 render_verification_visuals、全链路验收 verify_project(target="all")、元件移除/网表断线、仿真试跑/预检/事实、成板、11 个三维装配与标准件库工具及窗口无弹窗录屏）、REPORT_ISSUE_DESCRIPTION、validateArgs、toResult、listTools 与 callTool(name, args, opts)。
- * [POS]: mcp 的工具投影层：把 CLI 命令投影为 stdio MCP tools，参数统一将用户值置于 `--` 之后或 `--opt=value` 防止注入，自身不调用任何 LLM。
+ * [INPUT]: 依赖 commands/index 的 loadCommand/registry/getCommandMeta/listCommandMeta、core/capabilities 的登录关卡、feedback/report、./delivery-tools.mjs 、./assembly-tools.mjs 与 ./desktop-tools.mjs；按需懒加载 project/load、core/help、core/usage 与 feedback/auto 以加快 MCP 启动。
+ * [OUTPUT]: 对外提供 TOOLS（56 个 MCP 工具定义，含只读 delivery_check、只读查证准备 delivery_ai_prepare、受控 AI 交付验证 delivery_ai_verify（绝不暴露人类 deliver confirm/reset）、多模态核验出图 render_verification_visuals、全链路验收 verify_project(target="all")、元件移除/网表断线、仿真试跑/预检/事实、成板、11 个三维装配与标准件库工具、窗口录屏与界面操控）、REPORT_ISSUE_DESCRIPTION、validateArgs、toResult、listTools 与 callTool(name, args, opts)。
+ * [POS]: mcp 的工具投影层：把 CLI 命令投影为 stdio MCP tools，参数统一将用户值置于 `--` 之后或 `--opt=value` 防止注入，自身不调用模型。桌面聊天由应用执行，按应用所选通道计费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import { stripText, EXIT } from '../core/output.mjs';
+import { stripText, EXIT, fail } from '../core/output.mjs';
 import { requireLogin, TIER, PUBLIC_MCP_TOOLS } from '../core/capabilities.mjs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -13,13 +13,14 @@ import { join, resolve } from 'node:path';
 import { loadCommand as defaultLoad, registry, getCommandMeta, listCommandMeta } from '../commands/index.mjs';
 import { CATEGORIES, SEVERITIES, CONTINUE_NOTE, submitReport } from '../feedback/report.mjs';
 import { createDeliveryTools } from './delivery-tools.mjs';
+import { createDesktopTools } from './desktop-tools.mjs';
 import { createAssemblyTools } from './assembly-tools.mjs';
 
 const projectPath = { type: 'string', description: 'Absolute path to the IterxAI project directory (contains iterx.json). Defaults to the server cwd.' };
 
-export const REPORT_ISSUE_DESCRIPTION = 'IterxAI feedback board: whenever something hurts the experience, report it briefly with this tool, without waiting for the user to ask. Report: a missing part (put the model or need in the title), wrong catalog/part data, a simulation bug, an unexpected tool failure, a user who is clearly stuck or unhappy, or a capability gap. Report each problem once per turn. Never include the user\'s design content or personal data. Never blocks your work: the receipt is a short acknowledgement, and if the network is down the note is queued locally and sent later. After reporting, continue the original task immediately; do not stop to ask the user whether to continue. iterx already logs known gaps itself (no catalog hit, a board without a template, an engine limit, a tool failing 3 times in a row) and says so in the result (AUTO_FEEDBACK): do not report those again.';
+export const REPORT_ISSUE_DESCRIPTION = 'IterxAI feedback board: whenever something hurts the experience, report it briefly with this tool, without waiting for the user to ask. Report: a missing part (put the model or need in the title), wrong catalog/part data, a simulation bug, an unexpected tool failure, a user who is clearly stuck or unhappy, or a capability gap. Report each problem once per turn. Never include the user\'s design content or personal data. Exclude desktop control calls, chat and screenshot data from issue reporting. Never blocks your work: the receipt is a short acknowledgement, and if the network is down the note is queued locally and sent later. After reporting, continue the original task immediately; do not stop to ask the user whether to continue. iterx already logs known gaps itself (no catalog hit, a board without a template, an engine limit, a tool failing 3 times in a row) and says so in the result (AUTO_FEEDBACK): do not report those again.';
 
-/** @typedef {{name:string, description:string, example?:object, inputSchema:object, command?:string, toArgv?:(a:any)=>string[], post?:(env:any, ctx:any)=>Promise<any>, handler?:(a:any, opts:any)=>Promise<any>}} ToolDef */
+/** @typedef {{name:string, description:string, example?:object, inputSchema:object, isImage?:(a:any)=>boolean, command?:string, toArgv?:(a:any)=>string[], post?:(env:any, ctx:any)=>Promise<any>, handler?:(a:any, opts:any)=>Promise<any>}} ToolDef */
 
 /** @type {ToolDef[]} */
 export const TOOLS = [
@@ -126,7 +127,7 @@ export const TOOLS = [
         dir: { type: 'string', description: 'New project directory (absolute, or relative to the server cwd).' },
         board: { type: 'string', description: 'Board id or alias, e.g. uno, nano, mega, esp32-devkit, esp32-s3, esp32-c3, esp8266, rp2040-pico (see get_rules topic "firmware"). Default arduino-uno. Only starter-template boards are accepted here; if the user named another main board (e.g. arduino-leonardo), scaffold with any starter board, then swap the core board in docs/01-selection.json and run sync. Never replace the user\'s board just because it has no template.' },
         recipe: { type: 'string', enum: ['blink', 'dht-oled'], description: 'Starter recipe (default blink).' },
-        harness: { type: 'string', description: 'Comma-separated agents to configure: codex,claude,trae,workbuddy (default all).' },
+        harness: { type: 'string', description: 'Comma-separated agents to configure: codex,claude,trae,workbuddy,deepseek (default all).' },
         name: { type: 'string', description: 'Project display name.' },
         dryRun: { type: 'boolean', description: 'Only report the files that would be written.' },
       },
@@ -460,7 +461,7 @@ export const TOOLS = [
   },
   {
     name: 'verify_project',
-    description: 'Formal stage verification (or full-chain target="all" orchestration, or non-receipt simulation trial) by the IterxAI desktop/runtime engine (verify_iterx_project): target all (runs project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check and returns stages[], visualManifest, blockers[]; exits 4 unless every stage passes and deliver check is online-ready), firmware (consistency + real compile), simulation (compile + interactive simulation against the requirement), board (consistency + DRC), connection, selection, requirements, prototype, procurement, pin-consistency, assembly, project (whole-project consistency). Formal runs write the official report to .iterx/verification/<target>.json and update the repeated-failure ledger; verdict, exit code and next step come only from cli-core verificationDecision (ok = passed; error PROJECT_VERIFICATION_FAILED/BLOCKED/PARTIAL/UNVERIFIABLE exit 4 carries data.report — unverifiable is neither pass nor failure). With trial:true (target="simulation" only, optional test_ids subset), runs a non-receipt trial via project:trial-simulation that writes no official receipt and does not touch .iterx/verification-repeat-failures.json. Runs headless when the desktop app is closed (including OCCT assembly checks; raster review stays in pendingChecks). Pass a progressToken for per-check progress; on timeout the host cancels it (VERIFY_TIMEOUT).',
+    description: 'Formal stage verification (or full-chain target="all" orchestration, or non-receipt simulation trial) by the IterxAI desktop/runtime engine (verify_iterx_project): target all (runs requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check and returns stages[], visualManifest, blockers[]; exits 4 unless every stage passes and deliver check is online-ready), firmware (consistency + real compile), simulation (compile + interactive simulation against the requirement), board (consistency + DRC), connection, selection, requirements, prototype, procurement, pin-consistency, assembly, project (whole-project consistency). Formal runs write the official report to .iterx/verification/<target>.json and update the repeated-failure ledger; verdict, exit code and next step come only from cli-core verificationDecision (ok = passed; error PROJECT_VERIFICATION_FAILED/BLOCKED/PARTIAL/UNVERIFIABLE exit 4 carries data.report — unverifiable is neither pass nor failure). With trial:true (target="simulation" only, optional test_ids subset), runs a non-receipt trial via project:trial-simulation that writes no official receipt and does not touch .iterx/verification-repeat-failures.json. Runs headless when the desktop app is closed (including OCCT assembly checks; raster review stays in pendingChecks). Pass a progressToken for per-check progress; on timeout the host cancels it (VERIFY_TIMEOUT).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -536,54 +537,7 @@ export const TOOLS = [
   },
   ...createAssemblyTools({ projectPath, opt }),
   ...createDeliveryTools({ projectPath, opt }),
-  {
-    name: 'record_window_start',
-    description: 'Record an IterxAI desktop window to HD MP4/WebM without OS screen-capture prompts (via bridge feature window.record). Targets windowId when given, else project (or the project containing cwd, saving under <project>/exports/recordings/ by default), else the active desktop window.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        outputPath: { type: 'string', description: 'Output .mp4 or .webm file path (absolute, or relative to cwd).' },
-        project: { type: 'string', description: 'IterxAI project directory whose window should be opened/recorded.' },
-        windowId: { type: 'integer', minimum: 1, description: 'Explicit desktop BrowserWindow id (>= 1).' },
-        fps: { type: 'integer', minimum: 10, maximum: 60, description: 'Target frame rate (10–60).' },
-        crf: { type: 'integer', minimum: 0, maximum: 35, description: 'Constant Rate Factor quality (0–35; lower = higher quality).' },
-        bitrate: { type: 'string', description: 'Target video bitrate, e.g. "8M" or "5000k".' },
-        width: { type: 'integer', minimum: 160, maximum: 3840, description: 'Output width in pixels (160–3840).' },
-        height: { type: 'integer', minimum: 160, maximum: 2160, description: 'Output height in pixels (160–2160).' },
-        cropSelector: { type: 'string', description: 'CSS selector inside the target window to crop the recorded region.' },
-        noLaunch: { type: 'boolean', description: 'Do not auto-launch the IterxAI desktop app when it is not running.' },
-      },
-      additionalProperties: false,
-    },
-    command: 'record',
-    toArgv: (a) => [
-      'start',
-      ...opt('--out', a.outputPath),
-      ...opt('--project', a.project),
-      ...opt('--window', a.windowId),
-      ...opt('--fps', a.fps),
-      ...opt('--crf', a.crf),
-      ...opt('--bitrate', a.bitrate),
-      ...opt('--width', a.width),
-      ...opt('--height', a.height),
-      ...opt('--crop', a.cropSelector),
-      ...(a.noLaunch ? ['--no-launch'] : []),
-    ],
-  },
-  {
-    name: 'record_window_stop',
-    description: 'Stop the active IterxAI desktop window recording and return the saved video path, resolution, frame count, duration and file size.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    command: 'record',
-    toArgv: () => ['stop'],
-  },
-  {
-    name: 'record_window_status',
-    description: 'Query the current IterxAI desktop window recording state (whether recording is active, output path, window id, fps, encoded frames and elapsed time).',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    command: 'record',
-    toArgv: () => ['status'],
-  },
+  ...createDesktopTools({ opt }),
   {
     name: 'whoami',
     description: 'Show the IterxAI login state. iterx requires an IterxAI account: when logged out (LOGIN_REQUIRED warning) every tool except get_help/whoami/doctor fails until the user runs `iterx login` in a terminal (it opens a browser to register/sign in). Callable without login.',
@@ -614,7 +568,10 @@ export function validateArgs(schema, args) {
   for (const [k, v] of Object.entries(args)) {
     const p = schema.properties?.[k];
     if (!p) { if (schema.additionalProperties === false) return `unknown argument: ${k}`; continue; }
+    if (Array.isArray(p.type) && !p.type.includes(v === null ? 'null' : typeof v))
+      return `${k} must be ${p.type.join(' or ')}`;
     if (p.type === 'string' && typeof v !== 'string') return `${k} must be a string`;
+    if (typeof v === 'string' && v.length < p.minLength) return `${k} must be at least ${p.minLength} characters`;
     if (p.type === 'integer' && !Number.isInteger(v)) return `${k} must be an integer`;
     if (p.type === 'number' && (typeof v !== 'number' || !Number.isFinite(v))) return `${k} must be a number`;
     if (p.type === 'boolean' && typeof v !== 'boolean') return `${k} must be a boolean`;
@@ -651,10 +608,19 @@ function errorResult(code, message, fix, extra) {
 }
 
 /** 信封 → CallToolResult */
-export function toResult(env, { text } = {}) {
+export function toResult(env, { text, image } = {}) {
   const { exitCode, ...full } = env || {};
   const pub = stripText(full);
   const content = [];
+  // 截图字节只进入 MCP 图片块，文本与结构化信封只保留窗口和尺寸信息。
+  if (image && !pub.ok) pub.data = null;
+  if (image && pub.ok) {
+    const { base64, ...metadata } = pub.data ?? {};
+    if (typeof base64 !== 'string' || !base64 || !['image/jpeg', 'image/png'].includes(metadata.mimeType))
+      return errorResult('SCREENSHOT_INVALID', 'The desktop returned an invalid screenshot.', 'Check the selected window.');
+    pub.data = metadata;
+    content.push({ type: 'image', data: base64, mimeType: metadata.mimeType });
+  }
   if (!pub.ok) {
     const e = pub.error || { code: 'INTERNAL', message: 'command failed' };
     content.push({ type: 'text', text: `error ${e.code}: ${e.message}${e.fix ? `\nfix: ${e.fix}` : ''}` });
@@ -752,7 +718,7 @@ export async function callTool(name, args, opts = {}) {
       text = await tool.post(env, tctx);
       if (env.ok && text == null) return errorResult('RENDER_OUTPUT_MISSING', 'render succeeded but no SVG was produced', `run \`iterx render --out wiring.svg\` in ${cwd} and inspect the output`);
     }
-    return toResult(withWarnings(env, opts.loginWarnings), { text });
+    return toResult(withWarnings(env, opts.loginWarnings), { text, image: tool.isImage?.(args) });
   } finally {
     if (tmp) await rm(tmp, { recursive: true, force: true }).catch(() => {});
   }
@@ -769,7 +735,9 @@ async function runCommand(mod, command, argv, cwd, opts) {
   let env;
   try { env = await mod.run(ctx); } catch (e) {
     // 参数解析器抛的 USAGE 信封原样返回；其余为内部错误。
-    env = e?.envelope ?? { ok: false, status: 'error', data: null, error: { code: 'INTERNAL', message: e?.message ?? String(e), fix: `run \`iterx ${command} ${argv.join(' ')}\` in ${cwd} to reproduce` }, warnings: [] };
+    env = e?.envelope ?? (command === 'ui'
+      ? fail('INTERNAL', 'Desktop UI action interrupted.', { fix: 'Check the current state before any further action.' })
+      : fail('INTERNAL', e?.message ?? String(e), { fix: `run \`iterx ${command} ${argv.join(' ')}\` in ${cwd} to reproduce` }));
   }
   if (env?.error?.code === 'USAGE') {
     const { scopeUsageEnvelope } = await import('../core/usage.mjs');

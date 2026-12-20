@@ -41,8 +41,8 @@ async function getCliCoreAsync() {
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
 const CACHE_VERSION = 4;
-/** 2：紧凑检索索引 sidecar 版本（仅含 searchParts 所需最小行与记录，保真还原 pin_groups 形状，不含大体积 part_pins/part_model 全量树）。 */
-const SEARCH_INDEX_VERSION = 2;
+/** 3：紧凑检索索引 sidecar 版本（仅含 searchParts 所需最小行与记录，保真还原 pin_groups 形状、准入摘要、安装姿态与销量索引字段，不含大体积 part_pins/part_model 全量树）。 */
+const SEARCH_INDEX_VERSION = 3;
 /** 1：单件按需字节偏移索引 sidecar 版本（按 part_id / sku_id / 别名直查主缓存行字节区间，免全量解析 120MB JSON）。 */
 const GET_INDEX_VERSION = 1;
 const MAX_MEM_CACHE = 4;
@@ -299,9 +299,14 @@ const COMPACT_MODEL_KEYS = [
 ];
 const SELECTION_INDEX_FIELDS = [
   'part_id', 'category', 'subcategory', 'subcategory_name', 'name',
-  'subcategory_name_en', 'aliases', 'chip', 'search_text', 'star_specs',
-  'input_v', 'logic_v', 'sku_count', 'can_wire', 'can_flash',
+  'subcategory_name_en', 'aliases', 'chip', 'buses', 'search_text', 'star_specs',
+  'input_v', 'logic_v', 'sku_count', 'default_sku', 'sales_min', 'sales_effective',
+  'sales_shared_parts', 'sales_checked_at', 'pool_grade', 'can_wire', 'can_flash',
   'can_simulate', 'has_3d', 'can_board', 'usage_users', 'board_src',
+];
+const SELECTION_MOUNT_META_FIELDS = [
+  'mount', 'default_mount', 'pin_directions', 'default_pin_directions',
+  'available_pin_directions', 'pin_mounting_warnings',
 ];
 const RECORD_ARRAY_KEYS = ['aliases', 'tags', 'interfaces', 'fqbns', 'libs', 'missing', 'codes', 'platforms'];
 const RECORD_NULL_KEYS = ['voltage', 'sim', 'status', 'defaultSku', 'pitchMm'];
@@ -404,6 +409,7 @@ function hydrateRecord(rec) {
 }
 
 function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
+  const { extractRowSelectionAdmission } = getCliCoreSync();
   const models = {};
   for (const r of rows) {
     if (!r.sku_id && r.part_model && r.part_id) {
@@ -414,7 +420,6 @@ function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
   const compactRows = rows.map((r) => {
     const out = {};
     for (const k of COMPACT_ROW_KEYS) if (r[k] !== undefined && r[k] !== null) out[k] = r[k];
-    if (r.footprint) out.fp = 1;
     if (Array.isArray(r.pin_groups) && r.pin_groups.every((x) => x && typeof x === 'object' && !Array.isArray(x))) {
       out.pg = r.pin_groups.length;
     } else if (r.pin_groups !== undefined && r.pin_groups !== null) {
@@ -428,9 +433,20 @@ function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
     }
     const mask = pinMaskOf(r.part_pins);
     if (mask >= 0) out.pp = mask;
+    const admission = extractRowSelectionAdmission(r);
+    const me = {};
     if (r.meta_ext && typeof r.meta_ext === 'object') {
-      const me = {};
       if (r.meta_ext.firmware_board !== undefined) me.firmware_board = r.meta_ext.firmware_board;
+      if (typeof r.meta_ext.default_sku_slug === 'string' && r.meta_ext.default_sku_slug.trim()) {
+        me.default_sku_slug = r.meta_ext.default_sku_slug.trim();
+      }
+      if (r.meta_ext.bundled_reference_only === true) me.bundled_reference_only = true;
+      for (const mk of SELECTION_MOUNT_META_FIELDS) {
+        if (r.meta_ext[mk] !== undefined) me[mk] = r.meta_ext[mk];
+      }
+      if (typeof r.meta_ext.variant?.pin_orientation === 'string' && r.meta_ext.variant.pin_orientation) {
+        me.variant = { pin_orientation: r.meta_ext.variant.pin_orientation };
+      }
       const v5 = r.meta_ext.catalog_v5;
       if (v5 && typeof v5 === 'object') {
         const cv5 = {};
@@ -444,8 +460,12 @@ function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
         }
         me.catalog_v5 = cv5;
       }
-      if (Object.keys(me).length) out.meta_ext = me;
     }
+    if (admission) {
+      me.admission = admission;
+      if (admission.bundled_reference_only) me.bundled_reference_only = true;
+    }
+    if (Object.keys(me).length) out.meta_ext = me;
     return out;
   });
   return {
@@ -518,14 +538,30 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   const n = s.n;
   const piCount = s.piCount;
   const recCount = s.recCount;
+  const skCount = s.sharedKeywordCount;
+  const sdCount = s.sharedDetailCount;
   if (!Number.isInteger(n) || n < 0 || !Number.isInteger(piCount) || piCount < 0 || !Number.isInteger(recCount) || recCount < 0) return null;
+  if (!Number.isInteger(skCount) || skCount < 0 || !Number.isInteger(sdCount) || sdCount < 0) return null;
   if (!(s.flags instanceof Uint8Array) || !(s.qualities instanceof Float64Array) || !Array.isArray(s.kindList) || !(s.kindIds instanceof Uint16Array) || !Array.isArray(s.facetList) || !(s.facetIds instanceof Uint32Array)) return null;
+  if (!Array.isArray(s.admissionList) || !(s.admissionIds instanceof Uint16Array) || s.admissionIds.length !== n) return null;
+  if (!(s.salesCompletenessDeltas instanceof Float64Array) || s.salesCompletenessDeltas.length !== n) return null;
+  if (!(s.exactLookupSalesBoosts instanceof Float64Array) || s.exactLookupSalesBoosts.length !== n) return null;
+  if (!(s.identityIds instanceof Int32Array) || s.identityIds.length !== n || !(s.sharedKeywordIds instanceof Int32Array) || s.sharedKeywordIds.length !== n || !(s.sharedDetailIds instanceof Int32Array) || s.sharedDetailIds.length !== n) return null;
+  if (!(s.powerDocIds instanceof Int32Array)) return null;
   if (!(s.rawOffs instanceof Uint32Array) || !(s.partIndexOffs instanceof Uint32Array) || !(s.recOffs instanceof Uint32Array)) return null;
-  const totalStrs = n * 8 + piCount + recCount;
+  const totalStrs = n * 8 + piCount + recCount + skCount + sdCount;
   const strs = s.strBlob ? (totalStrs === 0 ? [] : s.strBlob.toString('utf8').split('\0')) : s.strArr;
   if (!Array.isArray(strs) || strs.length !== totalStrs) return null;
 
-  const { flags, qualities, kindList, kindIds, facetList, facetIds } = s;
+  const {
+    flags, qualities, kindList, kindIds, facetList, facetIds,
+    admissionList, admissionIds, salesCompletenessDeltas, exactLookupSalesBoosts,
+    identityIds, sharedKeywordIds, sharedDetailIds,
+  } = s;
+  const piBase = n * 8;
+  const recBase = piBase + piCount;
+  const skBase = recBase + recCount;
+  const sdBase = skBase + skCount;
   const docs = new Array(n);
   const o1 = n;
   const o2 = n * 2;
@@ -537,26 +573,36 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   for (let i = 0; i < n; i++) {
     const id = strs[i];
     const f = flags[i];
-    const iname = strs[o3 + i];
-    const ikw = strs[o4 + i];
-    const idet = strs[o5 + i];
+    const skId = sharedKeywordIds[i];
+    const sdId = sharedDetailIds[i];
+    const sk = skId >= 0 && skId < skCount ? strs[skBase + skId] : '';
+    const sd = sdId >= 0 && sdId < sdCount ? strs[sdBase + sdId] : '';
+    const info = {
+      name: strs[o3 + i],
+      keyword: strs[o4 + i],
+      detail: strs[o5 + i],
+      primary: strs[o6 + i],
+      displayName: strs[o7 + i],
+      facets: facetList[facetIds[i]],
+    };
+    if (sk) info.sharedKeyword = sk;
+    if (sd) info.sharedDetail = sd;
+    const admission = admissionList[admissionIds[i]] ?? null;
     docs[i] = {
       identity: id,
+      identityId: identityIds[i],
+      sharedKeywordId: skId,
+      sharedDetailId: sdId,
       slug: strs[o1 + i] || id,
       kind: kindList[kindIds[i]],
       canWire: CAN_WIRE_DEC[f & 3],
       verified: (f & 4) !== 0,
       quality: qualities[i],
       name: strs[o2 + i],
-      info: {
-        name: iname,
-        keyword: ikw,
-        detail: idet,
-        primary: strs[o6 + i],
-        all: `${iname} ${ikw} ${idet}`,
-        displayName: strs[o7 + i],
-        facets: facetList[facetIds[i]],
-      },
+      info,
+      admission,
+      salesCompletenessDelta: salesCompletenessDeltas[i],
+      exactLookupSalesBoost: exactLookupSalesBoosts[i],
       _i: i,
     };
   }
@@ -566,16 +612,24 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
       docs[pair[0]]._rk = pair[1];
     }
   }
-  if (Array.isArray(s.customAllEntries)) {
-    for (let i = 0; i < s.customAllEntries.length; i++) {
-      const pair = s.customAllEntries[i];
-      docs[pair[0]].info.all = pair[1];
+  if (Array.isArray(s.blockedRawEntries)) {
+    for (let i = 0; i < s.blockedRawEntries.length; i++) {
+      const [docIdx, bSlug, bId, bSkuId, bPartId] = s.blockedRawEntries[i];
+      const stub = {};
+      if (bSlug) stub.slug = bSlug;
+      if (bId) stub.id = bId;
+      if (bSkuId) stub.sku_id = bSkuId;
+      if (bPartId) stub.part_id = bPartId;
+      docs[docIdx].raw = stub;
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (docs[i].admission?.blocked === true && !docs[i].raw) {
+      docs[i].raw = { slug: docs[i].slug, part_id: docs[i].identity };
     }
   }
 
   const tailBase = 8 + lightLen;
-  const piBase = n * 8;
-  const recBase = piBase + piCount;
   let partIdxPos = null;
   const getPartIdxPos = () => {
     if (!partIdxPos) {
@@ -647,6 +701,11 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
     subcategoryTerms: s.subcategoryTerms,
     segmentTerms: s.segmentTerms,
     identityCount: s.identityCount,
+    sharedKeywordCount: skCount,
+    sharedDetailCount: sdCount,
+    powerDocIds: s.powerDocIds,
+    skuAdmissionBySlug: s.skuAdmissionBySlug instanceof Map ? s.skuAdmissionBySlug : new Map(),
+    partAdmissionByPartId: s.partAdmissionByPartId instanceof Map ? s.partAdmissionByPartId : new Map(),
     openSession,
     closeSession,
     resolveRaw(doc) {
@@ -690,6 +749,9 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const n = docs.length;
     const piCount = index.partIndex.size;
     const recCount = records.length;
+    const skCount = index.sharedKeywordCount ?? 0;
+    const sdCount = index.sharedDetailCount ?? 0;
+    const powerDocIds = index.powerDocIds instanceof Int32Array ? index.powerDocIds : new Int32Array(0);
     const chunks = [];
     let tailOff = 0;
     const appendChunk = (val) => {
@@ -703,15 +765,23 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const rawOffs = new Uint32Array(n * 2);
     const flags = new Uint8Array(n);
     const qualities = new Float64Array(n);
+    const identityIds = new Int32Array(n);
+    const sharedKeywordIds = new Int32Array(n);
+    const sharedDetailIds = new Int32Array(n);
     const kindList = [];
     const kindMap = new Map();
     const kindIds = new Uint16Array(n);
     const facetList = [];
     const facetMap = new Map();
     const facetIds = new Uint32Array(n);
+    const admissionList = [null];
+    const admissionMap = new Map();
+    const admissionIds = new Uint16Array(n);
+    const salesCompletenessDeltas = new Float64Array(n);
+    const exactLookupSalesBoosts = new Float64Array(n);
+    const blockedRawEntries = [];
     const rkEntries = [];
-    const customAllEntries = [];
-    const strCols = new Array(n * 8 + piCount + recCount);
+    const strCols = new Array(n * 8 + piCount + recCount + skCount + sdCount);
     const o1 = n;
     const o2 = n * 2;
     const o3 = n * 3;
@@ -719,6 +789,10 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const o5 = n * 5;
     const o6 = n * 6;
     const o7 = n * 7;
+    const piBase = n * 8;
+    const recBase = piBase + piCount;
+    const skBase = recBase + recCount;
+    const sdBase = skBase + skCount;
     let hasNul = false;
     const putStr = (idx, val) => {
       const s = typeof val === 'string' ? val : '';
@@ -735,6 +809,11 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       const cwBits = d.canWire === true ? 2 : (d.canWire === false ? 1 : 0);
       flags[i] = cwBits | (d.verified ? 4 : 0);
       qualities[i] = d.quality;
+      identityIds[i] = d.identityId ?? 0;
+      const skId = d.sharedKeywordId ?? -1;
+      const sdId = d.sharedDetailId ?? -1;
+      sharedKeywordIds[i] = skId;
+      sharedDetailIds[i] = sdId;
 
       const k = d.kind;
       let kid = kindMap.get(k);
@@ -756,6 +835,29 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       }
       facetIds[i] = fid;
 
+      if (d.admission != null) {
+        const ak = JSON.stringify(d.admission);
+        let aid = admissionMap.get(ak);
+        if (aid === undefined) {
+          aid = admissionList.length;
+          if (aid >= 65535) return;
+          admissionMap.set(ak, aid);
+          admissionList.push(d.admission);
+        }
+        admissionIds[i] = aid;
+        if (d.admission.blocked === true) {
+          blockedRawEntries.push([
+            i,
+            typeof d.raw?.slug === 'string' ? d.raw.slug : '',
+            typeof d.raw?.id === 'string' ? d.raw.id : '',
+            typeof d.raw?.sku_id === 'string' ? d.raw.sku_id : '',
+            typeof d.raw?.part_id === 'string' ? d.raw.part_id : '',
+          ]);
+        }
+      }
+      salesCompletenessDeltas[i] = typeof d.salesCompletenessDelta === 'number' ? d.salesCompletenessDelta : 0;
+      exactLookupSalesBoosts[i] = typeof d.exactLookupSalesBoost === 'number' ? d.exactLookupSalesBoost : 0;
+
       putStr(i, d.identity);
       putStr(o1 + i, d.slug === d.identity ? '' : d.slug);
       putStr(o2 + i, d.name);
@@ -765,12 +867,23 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       putStr(o6 + i, info.primary);
       putStr(o7 + i, info.displayName);
 
+      if (skId >= 0 && skId < skCount && strCols[skBase + skId] === undefined) {
+        putStr(skBase + skId, info.sharedKeyword);
+      }
+      if (sdId >= 0 && sdId < sdCount && strCols[sdBase + sdId] === undefined) {
+        putStr(sdBase + sdId, info.sharedDetail);
+      }
+
       const rawKey = d.raw.part_id || d.raw.slug;
       if (rawKey !== d.identity) rkEntries.push([i, rawKey]);
-      if (info.all !== `${info.name} ${info.keyword} ${info.detail}`) customAllEntries.push([i, info.all]);
+    }
+    for (let i = 0; i < skCount; i++) {
+      if (strCols[skBase + i] === undefined) strCols[skBase + i] = '';
+    }
+    for (let i = 0; i < sdCount; i++) {
+      if (strCols[sdBase + i] === undefined) strCols[sdBase + i] = '';
     }
 
-    const piBase = n * 8;
     const partIndexOffs = new Uint32Array(piCount * 2);
     let pi = 0;
     for (const [k, v] of index.partIndex) {
@@ -781,7 +894,6 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       pi++;
     }
 
-    const recBase = piBase + piCount;
     const recOffs = new Uint32Array(recCount * 2);
     const recKeySet = new Set();
     const fqbnByIdentity = new Map();
@@ -808,6 +920,22 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       if (!recKeySet.has(rk)) { allDocsHaveRecord = false; break; }
     }
 
+    const admPool = new Map();
+    const poolAdmMap = (src) => {
+      const out = new Map();
+      if (!(src instanceof Map)) return out;
+      for (const [k, v] of src) {
+        if (!v) continue;
+        const ak = JSON.stringify(v);
+        let shared = admPool.get(ak);
+        if (!shared) { shared = v; admPool.set(ak, shared); }
+        out.set(k, shared);
+      }
+      return out;
+    };
+    const skuAdmissionBySlug = poolAdmMap(index.skuAdmissionBySlug);
+    const partAdmissionByPartId = poolAdmMap(index.partAdmissionByPartId);
+
     const lightBuf = v8Serialize({
       version: SEARCH_INDEX_VERSION,
       projectionRev: CATALOG_V5_PROJECTION_REV,
@@ -825,15 +953,27 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       strArr: hasNul ? strCols : null,
       flags,
       qualities,
+      identityIds,
+      sharedKeywordIds,
+      sharedDetailIds,
       kindList,
       kindIds,
       facetList,
       facetIds,
+      admissionList,
+      admissionIds,
+      salesCompletenessDeltas,
+      exactLookupSalesBoosts,
+      blockedRawEntries: blockedRawEntries.length ? blockedRawEntries : null,
       rkEntries: rkEntries.length ? rkEntries : null,
-      customAllEntries: customAllEntries.length ? customAllEntries : null,
       subcategoryTerms: index.subcategoryTerms,
       segmentTerms: index.segmentTerms,
       identityCount: index.identityCount,
+      sharedKeywordCount: skCount,
+      sharedDetailCount: sdCount,
+      powerDocIds,
+      skuAdmissionBySlug,
+      partAdmissionByPartId,
       rawOffs,
       partIndexOffs,
       recOffs,
@@ -877,7 +1017,6 @@ export function readSearchSidecar(sidecarFile, cacheFile, popularityFile, expect
   if (!Array.isArray(s.rows) || !Array.isArray(s.records)) return null;
   const models = s.models || {};
   let rows = s.rows.map((r) => {
-    if (r.fp) { r.footprint = {}; delete r.fp; }
     if (typeof r.pg === 'number') { r.pin_groups = Array.from({ length: r.pg }, () => ({})); delete r.pg; }
     if (typeof r.pm === 'string') { r.part_model = models[r.pm]; delete r.pm; }
     if (typeof r.pp === 'number') { r.part_pins = PIN_TEMPLATES[r.pp]; delete r.pp; }

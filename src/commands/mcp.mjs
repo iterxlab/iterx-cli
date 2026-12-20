@@ -1,4 +1,9 @@
 /**
+ * [INPUT]: 依赖 mcp/server 的标准输入输出服务和 mcp/tools 的工具目录。
+ * [OUTPUT]: 提供 iterx mcp 的命令说明、工具列表和常驻服务入口。
+ * [POS]: CLI 的 MCP 入口。工具调用和逐项登录校验交给服务层执行。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ *
  * `iterx mcp`：启动 stdio MCP 服务器（JSON-RPC 2.0，换行分隔，协议 2025-06-18）。
  * 长驻命令：返回 undefined，由服务器自行写 stdout。console.log 重定向到 stderr，保证 stdout 只有协议帧。
  * `iterx mcp --list-tools [--json]`：不启动服务器，仅打印工具清单（便于 harness 配置/调试）。
@@ -10,7 +15,7 @@ import { listTools } from '../mcp/tools.mjs';
 
 export const command = {
   name: 'mcp',
-  summary: 'Run the iterx stdio MCP server: help, create, status, parts, rules, check, sync, build, sim, toolchain, doctor, devices, render, whoami (flash/monitor stay CLI-only; every tool except get_help/whoami/doctor needs a signed-in IterxAI account)',
+  summary: 'Run the iterx stdio MCP server: help, create, status, parts, rules, check, sync, build, sim, toolchain, doctor, devices, render, desktop control, whoami (flash/monitor stay CLI-only; every tool except get_help/whoami/doctor needs a signed-in IterxAI account)',
   usage: 'iterx mcp [--cwd <project>] [--list-tools] [--json]',
 };
 

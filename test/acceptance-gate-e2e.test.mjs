@@ -389,10 +389,56 @@ test('E2E Gate 12: iterx verify all chains every stage + visuals + deliver check
       },
     });
     assert.equal(passRes.ok, true, JSON.stringify(passRes.error));
-    assert.deepEqual(seenOrder, ['project', 'firmware', 'pin-consistency', 'simulation', 'board', 'assembly', 'render', 'deliver']);
+    assert.deepEqual(seenOrder, [
+      'requirements',
+      'selection',
+      'connection',
+      'project',
+      'firmware',
+      'pin-consistency',
+      'simulation',
+      'board',
+      'assembly',
+      'procurement',
+      'render',
+      'deliver',
+    ]);
     assert.equal(passRes.data.passed, true);
     assert.equal(passRes.data.blockers.length, 0);
     assert.ok(passRes.data.visualManifest && passRes.data.visualManifest.files.length === 2);
+
+    // 12a-2. Missing procurement or selection pass blocks verify all with exit 4 VERIFY_ALL_BLOCKED
+    for (const failTarget of ['selection', 'procurement']) {
+      const targetFailRes = await runVerify({
+        cwd: root,
+        argv: ['all', '--render-visuals', 'false', '--json'],
+        env: AUTH,
+        json: true,
+        verifyAllRunners: {
+          verifyProject: async (target) => {
+            if (target === failTarget) {
+              return {
+                ok: false,
+                status: 'error',
+                exitCode: 4,
+                data: { verdict: 'failed' },
+                error: { code: 'PROJECT_VERIFICATION_FAILED', message: `${failTarget} check failed`, fix: `iterx verify ${failTarget} --json` },
+                warnings: [],
+              };
+            }
+            return { ok: true, status: 'ok', data: { verdict: 'passed', via: 'runtime' }, error: null, warnings: [] };
+          },
+          deliver: async () => ({ ok: true, status: 'ok', data: { ready: true, offlineOnly: false, finalDeliveryAuthorized: true }, error: null, warnings: [] }),
+        },
+      });
+      assert.equal(targetFailRes.ok, false);
+      assert.equal(targetFailRes.exitCode, 4);
+      assert.equal(targetFailRes.error.code, 'VERIFY_ALL_BLOCKED');
+      assert.ok(
+        targetFailRes.data.blockers.some((b) => b.stage === `verify:${failTarget}` && b.code === 'PROJECT_VERIFICATION_FAILED'),
+        `verify all must report blocker for verify:${failTarget}`,
+      );
+    }
 
     // 12b. Single stage fails (simulation partial) -> exit 4 VERIFY_ALL_BLOCKED with full stages + visualManifest + blockers
     const failStageRes = await runVerify({

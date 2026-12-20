@@ -751,27 +751,27 @@ test('CLI-070 dual-layer guard: blocks virtual.png, traversal/uppercase, renamed
     assert.equal(honestFail.ok, true, JSON.stringify(honestFail.error));
     assert.equal(honestFail.data.verdict, 'failed');
 
-    // 11. Uppercase sha256: prefix + custom visual_assets key with source:"wokwi" (JSON stringified) still blocks renamed copy
-    const wokwiBytes = Buffer.concat([PNG_BYTES, Buffer.from('wokwi-synthetic-diagram-bytes')]);
-    const wokwiSha = createHash('sha256').update(wokwiBytes).digest('hex');
-    addPhoto(root, 'docs/wokwi_renamed.png', wokwiBytes);
-    mkdirSync(join(root, '选型/wokwi_part'), { recursive: true });
+    // 11. Uppercase sha256: prefix + custom visual_assets key with source:"apiyi" (JSON stringified) still blocks renamed copy
+    const synthBytes = Buffer.concat([PNG_BYTES, Buffer.from('synthetic-diagram-bytes')]);
+    const synthSha = createHash('sha256').update(synthBytes).digest('hex');
+    addPhoto(root, 'docs/synth_renamed.png', synthBytes);
+    mkdirSync(join(root, '选型/synth_part'), { recursive: true });
     writeFileSync(
-      join(root, '选型/wokwi_part/part.json'),
+      join(root, '选型/synth_part/part.json'),
       JSON.stringify({
-        part_id: 'wokwi-oled-test',
+        part_id: 'iterx-oled-test',
         visual_assets: JSON.stringify({
-          preview: { source: 'wokwi', sha256: `SHA256:${wokwiSha.toUpperCase()}` },
+          preview: { source: 'apiyi', sha256: `SHA256:${synthSha.toUpperCase()}` },
         }),
       }),
     );
-    const wokwiBlocked = await validateAiVerificationEvidence(root, {
+    const synthBlocked = await validateAiVerificationEvidence(root, {
       targetKey: 'unverified-pads',
       verdict: 'passed',
-      evidences: [{ kind: 'image', ref: 'docs/wokwi_renamed.png', sha256: wokwiSha, summary: 'renamed wokwi diagram' }],
+      evidences: [{ kind: 'image', ref: 'docs/synth_renamed.png', sha256: synthSha, summary: 'renamed synthetic diagram' }],
     });
-    assert.equal(wokwiBlocked.ok, false);
-    assert.equal(wokwiBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
+    assert.equal(synthBlocked.ok, false);
+    assert.equal(synthBlocked.code, 'AI_SYNTHETIC_PART_IMAGE_FORBIDDEN');
 
     // 12. P1-1: board/board.json embedded part_model.visual_assets.virtual (no 选型/ snapshot) must block both opaque URL & renamed copy
     const boardSynthBytes = Buffer.concat([PNG_BYTES, Buffer.from('board-embedded-synthetic-999')]);

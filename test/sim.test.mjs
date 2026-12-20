@@ -428,7 +428,7 @@ test('sim run: fast-forwarded deep sleep is not awake time — an hour of mostly
 
 // ---------------------------------------------------------------- 重复失败账本与桌面场景服务
 
-test('sim run --plan: the same assertion failing twice stops, the 3rd run is refused without running; a requirement change reopens it; a pass clears the ledger (same ledger file as the desktop)', async (t) => {
+test('sim run --plan: repeated assertion failures keep allowing retries while recording history; a pass clears the ledger (same ledger file as the desktop)', async (t) => {
   const dir = await nanoProject();
   const fake = fakeSimulation(counterWorld(false));
   t.after(fake.restore);
@@ -438,23 +438,16 @@ test('sim run --plan: the same assertion failing twice stops, the 3rd run is ref
   assert.equal(first.env.error.code, 'SIM_ASSERTION_FAILED');
   const second = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
   assert.equal(second.code, 4);
-  assert.equal(second.env.error.code, 'SIM_SCENARIO_REPEATED_FAILURE_STOP');
-  assert.equal(second.env.data.repeatedFailure.code, 'REPEATED_FAILURE_STOP');
-  assert.equal(second.env.data.repeatedFailure.occurrences, 2);
+  assert.equal(second.env.error.code, 'SIM_ASSERTION_FAILED');
+  assert.equal(second.env.data.repeatedFailure, undefined);
   const record = JSON.parse(readFileSync(join(dir, '.iterx', 'verification-repeat-failures.json'), 'utf8'));
   assert.equal(record.entries[0].source, 'run_project_simulation_scenario');
   assert.deepEqual(record.entries[0].assertions.map((a) => `${a.ref}.${a.path}`), ['oled-ssd1306.display_on']);
   const before = runs();
-  const refused = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
-  assert.equal(refused.code, 4);
-  assert.equal(refused.env.error.code, 'SIM_SCENARIO_REPEATED_FAILURE_REFUSED');
-  assert.equal(refused.env.data.repeatedFailure.code, 'REPEATED_FAILURE_REFUSED');
-  assert.equal(runs(), before, 'a refused plan is not simulated');
-  // 需求正文改了：断言与需求身份变化，闸门放行
-  writeFileSync(join(dir, 'docs', '00-requirement.md'), '# 计数器\n\n按下加一，OLED 显示计数。\n');
-  const reopened = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
-  assert.equal(reopened.env.error.code, 'SIM_ASSERTION_FAILED');
-  assert.equal(runs(), before + 1);
+  const third = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
+  assert.equal(third.code, 4);
+  assert.equal(third.env.error.code, 'SIM_ASSERTION_FAILED');
+  assert.equal(runs(), before + 1, 'subsequent retries are allowed without hard refusal');
   fake.restore();
   const passing = fakeSimulation(counterWorld(true));
   t.after(passing.restore);
@@ -747,7 +740,7 @@ test('E2E: ESP32-S3 blink project on real iterb — the smoke plan passes on esp
 
 // ---------------------------------------------------------------- Parity: observe-only / runs+changes / repeat-count / timeout / facts & preview-tests
 
-test('sim run --plan: observe-only plan marks judged:false and does NOT clear an existing repeat-failure ledger; stop fix uses REPEATED_FAILURE_STOP_COUNT', async (t) => {
+test('sim run --plan: observe-only plan marks judged:false and does NOT clear an existing repeat-failure ledger', async (t) => {
   const dir = await nanoProject();
   const failing = fakeSimulation(counterWorld(false));
   t.after(failing.restore);
@@ -756,9 +749,7 @@ test('sim run --plan: observe-only plan marks judged:false and does NOT clear an
   assert.equal(first.code, 4);
   const second = await runCli(['sim', 'run', '--plan', judgePlan, '--cwd', dir]);
   assert.equal(second.code, 4);
-  assert.equal(second.env.error.code, 'SIM_SCENARIO_REPEATED_FAILURE_STOP');
-  assert.match(second.env.error.fix, new RegExp(`${REPEATED_FAILURE_STOP_COUNT} times`));
-  assert.doesNotMatch(second.env.error.fix, /\b4 times\b/);
+  assert.equal(second.env.error.code, 'SIM_ASSERTION_FAILED');
   const ledgerFile = join(dir, '.iterx', 'verification-repeat-failures.json');
   const beforeLedger = readFileSync(ledgerFile, 'utf8');
   assert.ok(JSON.parse(beforeLedger).entries.length > 0);

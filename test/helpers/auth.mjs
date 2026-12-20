@@ -33,6 +33,8 @@ export function loggedIn(env = {}) {
   if (!out.ITERX_TOKEN) out.ITERX_TOKEN = TEST_TOKEN;
   // 已知信号上的自动留言默认关：测试不该向任何后端发请求；feedback-auto 测试自己显式打开。
   if (out.ITERX_AUTO_FEEDBACK === undefined) out.ITERX_AUTO_FEEDBACK = '0';
+  // 每日心跳同理默认关：ping 测试自己显式打开并注入假后端。
+  if (out.ITERX_NO_PING === undefined) out.ITERX_NO_PING = '1';
   return seedAuthCheck(out);
 }
 

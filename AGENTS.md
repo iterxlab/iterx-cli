@@ -20,12 +20,13 @@ Agent-friendly hardware toolchain CLI (`@iterx/cli`) for parts selection, projec
 
 ## Architecture & Invariants
 
-- Non-AI tool called by external harnesses/MCP; never calls LLMs.
+- The CLI calls no LLM directly. Desktop chat runs the app’s model and may consume quota. Send once. On timeout, inspect the same window, thread and turn before deciding what to do next.
 - Dependency direction: `src/core/` <- domain modules (`parts/`, `project/`, `toolchain/`, `sim/`, `preview/`, `community/`, `feedback/`, `bridge/`) <- `src/commands/` <- `src/mcp/`.
 - Commands are non-interactive, support `--json`, and return `{ ok, status, data, error, warnings }` with actionable `error.fix` (exit codes: `0` ok/warn, `1` business, `2` usage, `3` env/auth, `4` validation).
 - Safety: `iterx flash` requires sha256-matched artifacts and explicit user consent; never auto-purchase.
 
 <directory>
+plugins/      DeepSeek Harness bundle and project MCP template (dsh-plugin-iterx/)
 bin/          CLI entrypoint (`iterx.mjs` -> `src/cli.mjs`)
 src/          ESM modules (`core/`, `commands/`, `mcp/`, `parts/`, `project/`, `toolchain/`, `sim/`, `bridge/`, `preview/`, `community/`, `feedback/`, `generated/`)
 skills/       Packaged `iterx-hardware` skill + `references/` + `references/generated/`

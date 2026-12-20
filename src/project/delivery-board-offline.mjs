@@ -137,7 +137,7 @@ function computeBoardNetworkStaleness(board, validNetlist) {
 
 const BUILTIN_PROFILE_CURRENT_VERSIONS = Object.freeze({
   'arduino-nano-v3-module-2x15-p2.54': '1.3.0',
-  'wokwi-pushbutton-4pin-contact-pairs': '1.1.0',
+  'iterx-pushbutton-4pin-contact-pairs': '1.1.0',
   'seeed-xiao-esp32s3-2x7-p2.54': '1.0.0',
   'seeed-xiao-esp32c3-2x7-p2.54': '1.0.0',
   'doit-esp32-devkit-v1-30pin-2x15-p2.54': '1.0.0',

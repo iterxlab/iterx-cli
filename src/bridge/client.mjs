@@ -6,6 +6,7 @@
  *   - discover()：读 $ITERX_HOME/bridge/desktop.json → 校验属主/0600、pid 是本用户的活进程 → ping（默认 1.5s）→
  *     核对对端身份（ping 声明的 app 必须是 iterx-desktop）；data 带桌面端声明的 actions[] / features[]（能力协商）。
  *   - call(action, body, {timeoutMs, onProgress, signal})：POST http://127.0.0.1:<port>/v1/<action>，Bearer token；
+ *     编译与烧录由桌面端依据真实进度判断停滞。未指定 timeoutMs 时只等终态、断线或调用方停止。
  *     传 onProgress 时带 `Accept: application/x-ndjson`，桌面端可逐行回 `{"progress":{...}}`，最后一行为信封。
  *     signal 中止 → CANCELLED；超时 → BRIDGE_TIMEOUT；连不上 → BRIDGE_UNREACHABLE。
  *     接线 v2 闸门：请求体带项目路径（path / projectPath）的动作只发给 ping 声明 project.wiring-v2 的桌面端，否则 DESKTOP_TOO_OLD（退出码 3）；
@@ -115,13 +116,13 @@ function transportFailure(action, url, timeoutMs, e, { cancelled, timedOut }) {
  * @param {{timeoutMs?:number, onProgress?:(p:any)=>void, signal?:AbortSignal}} [opts]
  */
 export async function post(info, action, body, opts = {}) {
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
+  const timeoutMs = opts.timeoutMs ?? (action === 'build' || action === 'flash' ? null : DEFAULT_CALL_TIMEOUT_MS);
   const url = `http://127.0.0.1:${info.port}/v1/${action}`;
   const headers = { 'content-type': 'application/json', authorization: `Bearer ${info.token}` };
   if (opts.onProgress) headers.accept = 'application/x-ndjson, application/json';
-  const timer = AbortSignal.timeout(timeoutMs);
-  const signal = opts.signal ? AbortSignal.any([timer, opts.signal]) : timer;
-  const why = () => ({ cancelled: Boolean(opts.signal?.aborted), timedOut: timer.aborted });
+  const timer = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs);
+  const signal = timer && opts.signal ? AbortSignal.any([timer, opts.signal]) : timer ?? opts.signal;
+  const why = () => ({ cancelled: Boolean(opts.signal?.aborted), timedOut: timer?.aborted });
   let res;
   try { res = await postRaw(url, headers, JSON.stringify(body ?? {}), signal); } catch (e) {
     return transportFailure(action, url, timeoutMs, e, why());
@@ -131,7 +132,7 @@ export async function post(info, action, body, opts = {}) {
     const ctype = String(res.headers['content-type'] || '');
     envelope = ctype.includes('ndjson') ? await readNdjson(res, opts.onProgress) : JSON.parse(await readText(res));
   } catch (e) {
-    if (signal.aborted) return transportFailure(action, url, timeoutMs, e, why());
+    if (signal?.aborted) return transportFailure(action, url, timeoutMs, e, why());
     return fail('BRIDGE_BAD_RESPONSE', `bridge ${action} returned non-JSON (HTTP ${res.statusCode})`, { fix: 'update the IterxAI desktop app', exit: EXIT.ENV });
   }
   return normalize(envelope, res.statusCode, action);

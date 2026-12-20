@@ -214,7 +214,9 @@
   "hardware_image_url": null,
   "purchase_urls": null,
   "power": {
-    "vcc_v": [5]
+    "vcc_v": [
+      5
+    ]
   },
   "footprint": null,
   "pin_groups": [
@@ -932,7 +934,15 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["A0", "A1", "A2", "A3", "A6", "A7", "AREF"],
+        "pins": [
+          "A0",
+          "A1",
+          "A2",
+          "A3",
+          "A6",
+          "A7",
+          "AREF"
+        ],
         "protocol": "analog",
         "role": "device",
         "voltage": null
@@ -941,7 +951,17 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "RST"],
+        "pins": [
+          "D2",
+          "D3",
+          "D4",
+          "D5",
+          "D6",
+          "D7",
+          "D8",
+          "D9",
+          "RST"
+        ],
         "protocol": "gpio",
         "role": "device",
         "voltage": null
@@ -950,7 +970,10 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["A4", "A5"],
+        "pins": [
+          "A4",
+          "A5"
+        ],
         "protocol": "i2c",
         "role": "device",
         "voltage": null
@@ -959,7 +982,12 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["3V3", "5V", "GND", "VIN"],
+        "pins": [
+          "3V3",
+          "5V",
+          "GND",
+          "VIN"
+        ],
         "protocol": "power",
         "role": "power_in",
         "voltage": null
@@ -968,7 +996,12 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["D10", "D11", "D12", "D13"],
+        "pins": [
+          "D10",
+          "D11",
+          "D12",
+          "D13"
+        ],
         "protocol": "spi",
         "role": "device",
         "voltage": null
@@ -977,7 +1010,10 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["RX0", "TX1"],
+        "pins": [
+          "RX0",
+          "TX1"
+        ],
         "protocol": "usart",
         "role": "device",
         "voltage": null
@@ -1009,10 +1045,9 @@
     "schema_version": "2.5.0",
     "simulation_models": [
       {
-        "adapter": "web-component",
-        "asset_id": "wokwi-72776dcceab7d596",
-        "element": "wokwi-arduino-nano",
-        "engine": "wokwi",
+        "adapter": "builtin",
+        "element": "iterx-arduino-nano",
+        "engine": "builtin",
         "props": {},
         "status": "runnable"
       }
@@ -1877,7 +1912,6 @@
     "source": "document",
     "version": "2.3.0"
   },
-  "blocks": null,
   "driver": null,
   "compatibility": [],
   "tags": [
@@ -1929,7 +1963,15 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["A0", "A1", "A2", "A3", "A6", "A7", "AREF"],
+        "pins": [
+          "A0",
+          "A1",
+          "A2",
+          "A3",
+          "A6",
+          "A7",
+          "AREF"
+        ],
         "protocol": "analog",
         "role": "device",
         "voltage": null
@@ -1938,7 +1980,17 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "RST"],
+        "pins": [
+          "D2",
+          "D3",
+          "D4",
+          "D5",
+          "D6",
+          "D7",
+          "D8",
+          "D9",
+          "RST"
+        ],
         "protocol": "gpio",
         "role": "device",
         "voltage": null
@@ -1947,7 +1999,10 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["A4", "A5"],
+        "pins": [
+          "A4",
+          "A5"
+        ],
         "protocol": "i2c",
         "role": "device",
         "voltage": null
@@ -1956,7 +2011,12 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["3V3", "5V", "GND", "VIN"],
+        "pins": [
+          "3V3",
+          "5V",
+          "GND",
+          "VIN"
+        ],
         "protocol": "power",
         "role": "power_in",
         "voltage": null
@@ -1965,7 +2025,12 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["D10", "D11", "D12", "D13"],
+        "pins": [
+          "D10",
+          "D11",
+          "D12",
+          "D13"
+        ],
         "protocol": "spi",
         "role": "device",
         "voltage": null
@@ -1974,7 +2039,10 @@
         "address": "",
         "bus": 0,
         "notes": "inferred_from_ecad_pin_groups",
-        "pins": ["RX0", "TX1"],
+        "pins": [
+          "RX0",
+          "TX1"
+        ],
         "protocol": "usart",
         "role": "device",
         "voltage": null
@@ -1982,10 +2050,9 @@
     ],
     "simulation_models": [
       {
-        "adapter": "web-component",
-        "asset_id": "wokwi-72776dcceab7d596",
-        "element": "wokwi-arduino-nano",
-        "engine": "wokwi",
+        "adapter": "builtin",
+        "element": "iterx-arduino-nano",
+        "engine": "builtin",
         "props": {},
         "status": "runnable"
       }

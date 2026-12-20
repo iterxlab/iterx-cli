@@ -5,7 +5,7 @@
  *        默认源可用 ITERX_PARTS_SOURCE=auto|api|local 固定）。CLI 侧的登录关卡在分发器/MCP 里统一处理（core/capabilities.mjs）。
  *        首次下载在预算内前台进行，超时交给后台 `iterx parts sync`，期间报 PARTS_CATALOG_SYNCING；元件库整包核验，要么完整可用、要么不用，没有半份目录。
  *        searchParts / getPart 返回 { data, warnings } 或抛出带 code/fix/exit 的错误，供 commands/parts.mjs 与 MCP 复用；get 支持独立 SKU 身份，型号详情聚合全部关联商品的采购链接。
- *        auto 回退没有离线目录时保留云端根因及恢复建议。compactHit 与 projectPart 均附带 default_sku 与 pitch_mm（已知时），每行带 pool（分级元件池，软偏好）并在有命中时附 pool_rule。
+ *        auto 回退没有离线目录时保留云端根因及恢复建议。compactHit 与 projectPart 均附带 default_sku 与 pitch_mm（已知时），每行带 pool（分级元件池，软偏好）与 procurement_heat（抽象采购热度档位，已知时，不暴露原始抓取数），并在有命中时附 pool_rule。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { findPartsDir, loadLocalIndexAsync, loadLocalPart, toRecord } from './catalog.mjs';
@@ -151,6 +151,8 @@ export function compactHit(h, full = false) {
   // 分级元件池（shared catalogRowPoolTier，与桌面同一字段）：tier 1-4 + facts + missing + note，只是软偏好与告知依据，不过滤。
   // 与 maturity 的关系：maturity 是 canonical Part 资料阶梯（L1-L5，离线目录与详情用），pool 是云端索引行事实（针脚/打板/仿真/编译/3D）推出的选型次序，两者各自独立，不互相替代。
   if (h.pool) o.pool = h.pool;
+  // 抽象采购热度档位（hot/popular/normal/low，shared salesHeatTier，与桌面 search_catalog_parts 同一字段；绝不暴露原始抓取销量数字）。
+  if (h.procurementHeat) o.procurement_heat = h.procurementHeat;
   if (h.compat !== 'unknown') o.board = h.compat;
   if (r.interfaces.length) o.if = r.interfaces;
   if (r.voltage) o.v = r.voltage;

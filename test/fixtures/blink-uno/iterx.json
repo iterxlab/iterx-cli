@@ -8,10 +8,10 @@
   "updatedAt": 1790000000000,
   "stages": [
     { "id": "select", "order": 1, "title": "方案", "file": "docs/01-selection.json", "kind": "json" },
-    { "id": "code", "order": 2, "title": "积木", "kind": "multi", "files": [{ "path": "src/main.ino", "kind": "code", "lang": "arduino" }] },
+    { "id": "code", "order": 2, "title": "行为编程", "file": "src/main.ino", "kind": "code" },
     { "id": "connection", "order": 3, "title": "连接", "file": "board/netlist.json", "kind": "json" }
   ],
-  "editMode": "blockly_driven",
+  "editMode": "code_driven",
   "minAppVersion": "2.0.0",
   "firmware": {
     "schemaVersion": 1,

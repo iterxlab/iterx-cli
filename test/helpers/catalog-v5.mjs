@@ -41,15 +41,24 @@ export function part(id, { name = id, chip, aliases, library } = {}) {
   return { id, modules };
 }
 
-/** 最小合法商品：身份 + 一条带链接的采购报价 + 可选物理封装。 */
-export function sku(id, partId, { url = `https://shop.example/${id}`, price = 9.9, footprint } = {}) {
+/** 最小合法商品：身份 + 一条带链接的采购报价 + 可选物理封装/销量/实拍图。 */
+export function sku(id, partId, { url = `https://shop.example/${id}`, price = 9.9, footprint, salesMin, salesPeriod, photoUrl } = {}) {
+  const offer = {
+    vendor: 'taobao',
+    code: id,
+    url,
+    price_cny: price,
+    ...(salesMin !== undefined ? { sales_min: salesMin } : {}),
+    ...(salesPeriod !== undefined ? { sales_period: salesPeriod } : {}),
+  };
   return {
     id,
     part_id: partId,
     modules: {
       identity: { ...header('identity', id), id, part_id: partId, label: `${partId} 商品`, status: 'active', owner: OFFICIAL },
-      purchase: { ...header('purchase', id), offers: [{ vendor: 'taobao', code: id, url, price_cny: price }] },
+      purchase: { ...header('purchase', id), offers: [offer] },
       ...(footprint ? { footprint: { ...header('footprint', id), frame: 'top_view_bottom_left', ...footprint } } : {}),
+      ...(photoUrl ? { media: { ...header('media', id), items: [{ kind: 'photo_product', asset: { url: photoUrl } }] } } : {}),
     },
   };
 }

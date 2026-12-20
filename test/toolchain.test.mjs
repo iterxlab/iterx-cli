@@ -1,4 +1,9 @@
 /**
+ * [INPUT]: 依赖 node:test、假工具链与桌面端板卡表。
+ * [OUTPUT]: 校验编译输入、构建回执和串口命令。
+ * [POS]: toolchain 回归入口，真实编译仅在显式启用时运行。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ *
  * toolchain 模块测试：统一板卡表（core/boards + 旧模块 re-export + 桌面端 registry 漂移）、gcc 诊断解析、
  * 共享源码摘要与回执过期、iterb 端口映射与端口选择、库依赖（声明来源 / LIBRARY_MISSING / ensure 安装），
  * 用 iterb 假平台 + 假 serial-discovery/serial-monitor 测 devices/monitor/flash 编排（绝不真实烧录），
@@ -272,9 +277,9 @@ test('receipt staleness uses the shared source rule: desktop-derived files do no
     await writeFile(path.join(dir, 'build', 'main.ino.hex'), ':00000001FF\n');
     const src = await sourceSha256(dir);
     await writeReceipt(dir, { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno', sourceSha256: src.sha256, sourceDigest: src.sourceDigest, firmwareDigest: src.firmwareDigest, artifacts: await collectArtifacts(dir) });
-    // 桌面端打开项目后写入的 Blockly 投影
-    await writeFile(path.join(dir, 'src', 'main.blocks.xml'), '<xml/>');
-    await writeFile(path.join(dir, 'src', 'main.blocks.json'), '{}');
+    // 非源码文件不参与编译摘要
+    await writeFile(path.join(dir, 'src', 'metadata.xml'), '<xml/>');
+    await writeFile(path.join(dir, 'src', 'metadata.json'), '{}');
     assert.equal((await verifyReceipt(dir, 'arduino-uno')).ok, true);
     // firmware 目标变化 → 过期
     await writeFile(path.join(dir, 'iterx.json'), JSON.stringify({ name: 'blink', firmware: { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno' } }));

@@ -27,17 +27,17 @@ export const COMMAND_META = Object.freeze({
   "init": {
     "name": "init",
     "summary": "Initialize an IterxAI project in an existing directory",
-    "usage": "iterx init [dir] [--board <id>] [--recipe <id>] [--harness codex,claude,trae,workbuddy] [--force] [--dry-run] [--json]"
+    "usage": "iterx init [dir] [--board <id>] [--recipe <id>] [--harness codex,claude,trae,workbuddy,deepseek] [--force] [--dry-run] [--json]"
   },
   "setup": {
     "name": "setup",
-    "summary": "Install agent harness files (codex, claude, trae, workbuddy)",
-    "usage": "iterx setup <codex|claude|trae|workbuddy|all>[,...] [--force] [--dry-run] [--json]"
+    "summary": "Install agent harness files (codex, claude, trae, workbuddy, deepseek)",
+    "usage": "iterx setup <codex|claude|trae|workbuddy|deepseek|all>[,...] [--force] [--dry-run] [--json]"
   },
   "create": {
     "name": "create",
     "summary": "Scaffold a new hardware project (+ agent harness files)",
-    "usage": "iterx create <dir> [--board uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico] [--recipe blink|dht-oled] [--harness codex,claude,trae,workbuddy] [--name <n>] [--force] [--dry-run] [--json]"
+    "usage": "iterx create <dir> [--board uno|nano|mega|esp32-devkit|esp32-s3|esp32-c3|esp8266|rp2040-pico] [--recipe blink|dht-oled] [--harness codex,claude,trae,workbuddy,deepseek] [--name <n>] [--force] [--dry-run] [--json]"
   },
   "check": {
     "name": "check",
@@ -123,7 +123,7 @@ export const COMMAND_META = Object.freeze({
   "verify": {
     "name": "verify",
     "summary": "Formal stage verification (or full-chain `verify all` + visual pack + delivery gate) by the IterxAI desktop engine (verify_iterx_project): consistency, compile, simulation, DRC, assembly, visuals, delivery",
-    "usage": "iterx verify <target> [--require-simulation-change true|false] [--trial] [--test-ids <id,...>] [--render-visuals true|false] [--project <dir>] [--timeout 20m] [--json]\n  target   all (project -> firmware -> pin-consistency -> simulation -> board -> assembly -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)\n  --require-simulation-change  simulation: omitted/true = behaviour verification; false = run-only check (result at most partial)\n  --trial           simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; does not overwrite official receipt or trigger repeat-failure lockouts\n  --test-ids        simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)\n  --render-visuals  all only: true (default) runs `iterx render --view all-verify` before `deliver check`; false skips visual rendering\nexit codes: 0 passed / trial completed, 2 bad target or arguments, 3 desktop/runtime not available, 4 not passed (failed / blocked / partial / unverifiable)\nrouting: formal verify → desktop app online (bridge project.verify-report) or IterxAI runtime (IPC project:verify), writing .iterx/verification/<target>.json; --trial → desktop/runtime workspace IPC (project:trial-simulation), writing no receipt"
+    "usage": "iterx verify <target> [--require-simulation-change true|false] [--trial] [--test-ids <id,...>] [--render-visuals true|false] [--project <dir>] [--timeout 20m] [--json]\n  target   all (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)\n  --require-simulation-change  simulation: omitted/true = behaviour verification; false = run-only check (result at most partial)\n  --trial           simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; does not overwrite official receipt or trigger repeat-failure lockouts\n  --test-ids        simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)\n  --render-visuals  all only: true (default) runs `iterx render --view all-verify` before `deliver check`; false skips visual rendering\nexit codes: 0 passed / trial completed, 2 bad target or arguments, 3 desktop/runtime not available, 4 not passed (failed / blocked / partial / unverifiable)\nrouting: formal verify → desktop app online (bridge project.verify-report) or IterxAI runtime (IPC project:verify), writing .iterx/verification/<target>.json; --trial → desktop/runtime workspace IPC (project:trial-simulation), writing no receipt"
   },
   "dev-verify": {
     "name": "dev-verify",
@@ -161,7 +161,7 @@ export const COMMAND_META = Object.freeze({
   "assembly": {
     "name": "assembly",
     "summary": "Prepare, generate, inspect, simulate, manage candidates/installations and query standard parts via the IterxAI desktop/runtime CAD engine",
-    "usage": "iterx assembly prepare [path] [--project <dir>] [--json]\niterx assembly read [path] [--project <dir>] [--json]\niterx assembly inspect [path] [--project <dir>] [--json]\niterx assembly simulate [path] [--project <dir>] [--json]\niterx assembly generate [path] [--args-file <file> | --args '<json>'] [--preview] [--prepare-source] [--project <dir>] [--json]\niterx assembly undo [path] [--project <dir>] [--json]\niterx assembly candidates [path] [--project <dir>] [--json]\niterx assembly preview-candidate [path] --candidate-id <id> [--project <dir>] [--json]\niterx assembly installation-choices [path] [--project <dir>] [--json]\niterx assembly inspect-installation [path] [--expected-version <ver|null>] [--choice-ids <id,id>] [--project <dir>] [--json]\niterx assembly standard-parts [path] [--id <family-id> | [--query <text>] [--category <screw|nut|washer|insert|standoff|extrusion|bracket|other>] [--shape <shape>] [--include-unplaceable] [--limit <1..200>]] [--project <dir>] [--json]",
+    "usage": "iterx assembly prepare [path] [--project <dir>] [--json]\niterx assembly read [path] [--project <dir>] [--json]\niterx assembly inspect [path] [--project <dir>] [--json]\niterx assembly simulate [path] [--project <dir>] [--json]\niterx assembly generate [path] [--args-file <file> | --args '<json>'] [--preview] [--prepare-source] [--project <dir>] [--json]\niterx assembly undo [path] [--project <dir>] [--json]\niterx assembly candidates [path] [--project <dir>] [--json]\niterx assembly preview-candidate [path] --candidate-id <id> [--project <dir>] [--json]\niterx assembly installation-choices [path] [--project <dir>] [--json]\niterx assembly inspect-installation [path] [--expected-version <ver|null>] [--choice-ids <id,id>] [--project <dir>] [--json]\niterx assembly standard-parts [path] [--id <family-id> | --motor-selection '<json>' | --motor-selection-file <file> | [--query <text>] [--category <screw|nut|washer|insert|standoff|extrusion|bracket|bearing|transmission|actuator|piping|electrical|spring|hardware|other>] [--shape <shape>] [--include-unplaceable] [--limit <1..200>]] [--project <dir>] [--json]",
     "subcommands": [
       "prepare",
       "read",
@@ -223,6 +223,12 @@ export const COMMAND_META = Object.freeze({
     "summary": "Open a project in the IterxAI desktop app (launches it if needed)",
     "usage": "iterx open [path] [--wait-for-bridge] [--wait-timeout <ms>] [--no-launch] [--json]"
   },
+  "ui": {
+    "name": "ui",
+    "summary": "Inspect and control a running IterxAI desktop window, including real in-app chats that may use model credits",
+    "usage": "iterx ui control <action> [--args '<json>' | --args-file <file> | --args -] [--window <id>] [--timeout 30s] [--json]",
+    "subcommands": ["control"]
+  },
   "record": {
     "name": "record",
     "summary": "Record an IterxAI desktop window to HD MP4/WebM without OS screen-capture prompts",
@@ -252,7 +258,7 @@ export const COMMAND_META = Object.freeze({
   },
   "mcp": {
     "name": "mcp",
-    "summary": "Run the iterx stdio MCP server: help, create, status, parts, rules, check, sync, build, sim, toolchain, doctor, devices, render, whoami (flash/monitor stay CLI-only; every tool except get_help/whoami/doctor needs a signed-in IterxAI account)",
+    "summary": "Run the iterx stdio MCP server: help, create, status, parts, rules, check, sync, build, sim, toolchain, doctor, devices, render, desktop control, whoami (flash/monitor stay CLI-only; every tool except get_help/whoami/doctor needs a signed-in IterxAI account)",
     "usage": "iterx mcp [--cwd <project>] [--list-tools] [--json]"
   },
   "login": {

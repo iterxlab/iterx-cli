@@ -1,11 +1,13 @@
 /**
  * [INPUT]: 依赖 bridge/workspace 的 openWorkspaceProject（桌面端或运行时同一份 product-assembly:*、product-cad:prepare-source 与 standard-parts:list/get IPC）、
+ *          generated/cli-core.generated.js 的标准件查询/配孔/物性/减速电机选型纯合同（单一真相源，不再手抄）、
  *          commands/project 的 readPayload、bridge/args 的参数解析、bridge/desktop 的 realPath、project/load 的项目根、core/output、core/progress。
- * [OUTPUT]: 对外提供 command、run(ctx)、SUBCOMMANDS、STANDARD_CATEGORIES、failedAssemblyConflicts、filterStandardFamilies、fastenerHoleSpec：
+ * [OUTPUT]: 对外提供 command、run(ctx)、SUBCOMMANDS、STANDARD_CATEGORIES（15 类）、failedAssemblyConflicts、filterStandardFamilies、fastenerHoleSpec：
  *           `iterx assembly prepare|read|inspect|simulate|generate|undo|candidates|preview-candidate|installation-choices|inspect-installation|standard-parts`。
  * [POS]: commands 的三维外壳、装配与标准件库入口。Replicad 求值、标准件绑定、候选预览、安装检查、干涉检查与结构文件落盘全部由桌面/运行时宿主服务执行；
  *        CLI 负责将 V3 代码包按需经 product-cad:prepare-source 冻结哈希后提交 product-assembly:generate，将冲突失败翻译为退出码 4 (ASSEMBLY_CHECK_FAILED)，
- *        并把标准件库检索/详情与配孔规格 holeSpec 按桌面同一口径呈现（set-screw 附用途提醒）。不持有 CLI 项目写锁（宿主写队列持有同一把 <root>/.iterx/project.lock）。
+ *        并与桌面 tool-standard-parts 同口径提供 15 类标准件检索、displayName、配孔规格 holeSpec、actuatorRatings、gearmotorReference、STANDARD_GEOMETRY、shape 候选提示与 motorSelection 选型。
+ *        不持有 CLI 项目写锁（宿主写队列持有同一把 <root>/.iterx/project.lock）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { createHash, randomUUID } from 'node:crypto';
@@ -16,6 +18,19 @@ import { realPath } from '../bridge/desktop.mjs';
 import { findProjectRoot } from '../project/load.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { progressReporter } from '../core/progress.mjs';
+import {
+  STANDARD_CATEGORIES as SHARED_STANDARD_CATEGORIES,
+  STANDARD_GEOMETRY,
+  formatStandardPartDisplayName,
+  gearmotorReference,
+  getFastenerHoleSpec,
+  motorCatalog,
+  motorRequirementsSchema,
+  searchStandardFamilies,
+  selectMotor,
+  standardLengthsOf,
+  standardRatings,
+} from '../generated/cli-core.generated.js';
 
 export const SUBCOMMANDS = [
   'prepare',
@@ -31,16 +46,7 @@ export const SUBCOMMANDS = [
   'standard-parts',
 ];
 
-export const STANDARD_CATEGORIES = [
-  'screw',
-  'nut',
-  'washer',
-  'insert',
-  'standoff',
-  'extrusion',
-  'bracket',
-  'other',
-];
+export const STANDARD_CATEGORIES = [...SHARED_STANDARD_CATEGORIES];
 
 const SET_SCREW_USAGE_WARNING =
   '注意：set-screw 为无头顶丝（紧定螺钉），仅限轴-轮毂侧顶定位，禁止用于外壳板件拼接；外壳紧固请选用盘头/内六角/沉头机螺钉或自攻螺钉。';
@@ -62,7 +68,7 @@ export const command = {
     'iterx assembly preview-candidate [path] --candidate-id <id> [--project <dir>] [--json]',
     'iterx assembly installation-choices [path] [--project <dir>] [--json]',
     'iterx assembly inspect-installation [path] [--expected-version <ver|null>] [--choice-ids <id,id>] [--project <dir>] [--json]',
-    `iterx assembly standard-parts [path] [--id <family-id> | [--query <text>] [--category <${STANDARD_CATEGORIES.join('|')}>] [--shape <shape>] [--include-unplaceable] [--limit <1..${MAX_STANDARD_PARTS_LIMIT}>]] [--project <dir>] [--json]`,
+    `iterx assembly standard-parts [path] [--id <family-id> | --motor-selection '<json>' | --motor-selection-file <file> | [--query <text>] [--category <${STANDARD_CATEGORIES.join('|')}>] [--shape <shape>] [--include-unplaceable] [--limit <1..${MAX_STANDARD_PARTS_LIMIT}>]] [--project <dir>] [--json]`,
   ].join('\n'),
   subcommands: SUBCOMMANDS,
 };
@@ -73,6 +79,7 @@ const ASSEMBLY_FLAGS = [
   'candidate-id', 'candidate',
   'expected-version', 'choice-ids',
   'id', 'family', 'query', 'category', 'shape', 'include-unplaceable', 'limit',
+  'motor-selection', 'motor-selection-file',
 ];
 
 const ALLOWED_FLAGS = {
@@ -86,7 +93,10 @@ const ALLOWED_FLAGS = {
   'preview-candidate': new Set(['project', 'candidate-id', 'candidate']),
   'installation-choices': new Set(['project']),
   'inspect-installation': new Set(['project', 'expected-version', 'choice-ids']),
-  'standard-parts': new Set(['project', 'id', 'family', 'query', 'category', 'shape', 'include-unplaceable', 'limit']),
+  'standard-parts': new Set([
+    'project', 'id', 'family', 'query', 'category', 'shape', 'include-unplaceable', 'limit',
+    'motor-selection', 'motor-selection-file',
+  ]),
 };
 
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -102,168 +112,32 @@ function withHostWarnings(out, ws) {
 }
 
 /* ------------------------------------------------------------------ *
- * 标准件检索与配孔规格（与桌面 shared/standard-parts/query.ts & fastener-holes.ts 同口径）
+ * 标准件检索与配孔规格（直接委托 generated/cli-core.generated.js 单一真相源）
  * ------------------------------------------------------------------ */
-
-const normToken = (s) => String(s ?? '').toLowerCase().replace(/[\s_-]+/g, '');
-const COMMON_ENCLOSURE_SCREW_SHAPES = new Set([
-  'cylinder-head-screw',
-  'socket-head-screw',
-  'button-head-screw',
-  'countersunk-screw',
-  'raised-countersunk-screw',
-]);
-const HEX_SCREW_SHAPES = new Set(['hex-head-screw', 'flange-head-screw']);
-
-function queryRequestsSetScrew(shape, words) {
-  if (shape === 'set-screw') return true;
-  return words.some(
-    (w) => w === 'set' || w === 'grub' || w.startsWith('setscrew') || w.includes('grub')
-      || w.includes('顶丝') || w.includes('紧定')
-      || w.includes('b18.3.6') || w.includes('b18.3.5') || w.includes('b1836')
-      || w.includes('4026') || w.includes('4027') || w.includes('4028') || w.includes('4029')
-      || w.includes('4766') || w.includes('7434') || w.includes('7435') || w.includes('7436')
-      || w === 'din913' || w === 'din914' || w === 'din915' || w === 'din916',
-  );
-}
-
-function screwShapeRank(family, wantsSetScrew) {
-  if (family.category !== 'screw') return 0;
-  if (wantsSetScrew) return family.shape === 'set-screw' ? 0 : 1;
-  if (!family.shape) return 4;
-  if (family.shape === 'set-screw') return 3;
-  if (COMMON_ENCLOSURE_SCREW_SHAPES.has(family.shape)) return 0;
-  if (HEX_SCREW_SHAPES.has(family.shape)) return 1;
-  return 2;
-}
 
 /** 按文本、类别、形状与可放置性筛选并排序标准件族（常用机螺钉优先、set-screw 降权）。 */
 export function filterStandardFamilies(families, { query, category, shape, placeableOnly = true } = {}) {
-  const words = (query ?? '').split(/\s+/).map(normToken).filter(Boolean);
-  const wantsSetScrew = queryRequestsSetScrew(shape, words);
-  const hits = (families ?? []).filter((f) => {
-    if (category && f.category !== category) return false;
-    if (shape && f.shape !== shape) return false;
-    if (placeableOnly && !f.shape) return false;
-    if (!words.length) return true;
-    const text = normToken([f.id, f.standard ?? '', f.title?.en ?? '', f.title?.zh ?? '', ...(f.aliases ?? [])].join(' '));
-    const sizes = (f.sizes ?? []).map((s) => normToken(s.size));
-    return words.every((w) => text.includes(w) || sizes.some((s) => s === w));
-  });
-  const exact = (f) => (words.length && normToken(f.standard ?? '') === words.join('') ? 0 : 1);
-  const body = (f) => (f.standard?.startsWith('ISO') ? 0 : f.standard ? 1 : 2);
-  return hits.sort(
-    (a, b) => exact(a) - exact(b)
-      || Number(!a.shape) - Number(!b.shape)
-      || STANDARD_CATEGORIES.indexOf(a.category) - STANDARD_CATEGORIES.indexOf(b.category)
-      || screwShapeRank(a, wantsSetScrew) - screwShapeRank(b, wantsSetScrew)
-      || body(a) - body(b)
-      || String(a.id).localeCompare(String(b.id), 'en-US', { numeric: true }),
-  );
+  const entries = (families ?? []).map((raw) => ({
+    raw,
+    family: {
+      ...raw,
+      standard: raw?.standard ?? null,
+      title: raw?.title ?? { en: '' },
+      aliases: raw?.aliases ?? [],
+      sizes: raw?.sizes ?? [],
+    },
+  }));
+  return searchStandardFamilies(entries, {
+    ...(query ? { text: query } : {}),
+    ...(category ? { category } : {}),
+    ...(shape ? { shape } : {}),
+    placeable: placeableOnly,
+  }).map((entry) => entry.raw);
 }
 
-const round2 = (v) => Math.round(v * 100) / 100;
-const IMPERIAL_MARKER = /[#/"']|\bin\b|\bunc\b|\bunf\b/iu;
-const METRIC_TOKEN = /(?:^|[^a-z0-9])M(\d+(?:\.\d+)?)(?=$|[^0-9.]|[x×_-])/iu;
-const METRIC_PITCH_TOKEN = /(?:^|[^a-z0-9])(M\d+(?:\.\d+)?[x×]\d+(?:\.\d+)?)(?=$|[^0-9.])/iu;
-const METRIC_HOLE_KEY = /^M\d+(?:\.\d+)?(?:x\d+(?:\.\d+)?)?$/u;
-const INSERT_SHAPES = new Set(['heat-insert', 'flanged-insert', 'press-nut', 'rivet-nut']);
-const WASHER_SHAPES = new Set(['washer', 'spring-washer']);
-const STANDOFF_SHAPES = new Set(['hex-standoff', 'round-standoff', 'male-female-hex-standoff']);
-const NUT_SHAPES = new Set(['hex-nut', 'square-nut', 'flange-nut', 'wing-nut', 'cap-nut', 'thin-cap-nut', 't-slot-nut', 'knurled-nut']);
-const FASTENER_CATEGORIES = new Set(['screw', 'nut', 'washer', 'insert', 'standoff']);
-
-function resolveRoleHint(family) {
-  const { shape, category } = family ?? {};
-  if (shape === 'set-screw') return 'set-screw';
-  if (category === 'insert' || INSERT_SHAPES.has(shape)) return 'insert';
-  if (category === 'washer' || WASHER_SHAPES.has(shape)) return 'washer';
-  if (category === 'standoff' || STANDOFF_SHAPES.has(shape)) return 'standoff';
-  if (category === 'nut' || NUT_SHAPES.has(shape)) return 'nut';
-  if (category === 'screw' || FASTENER_CATEGORIES.has(category)) return 'enclosure-screw';
-  return null;
-}
-
-function parseMetricDiameter(size) {
-  const trimmed = String(size ?? '').trim();
-  if (!trimmed || IMPERIAL_MARKER.test(trimmed)) return null;
-  const direct = METRIC_TOKEN.exec(trimmed);
-  if (direct) {
-    const n = Number(direct[1]);
-    return Number.isFinite(n) && n > 0 ? n : null;
-  }
-  const suffix = /^\d+(?:\.\d+)?M(\d+(?:\.\d+)?)$/iu.exec(trimmed);
-  if (suffix) {
-    const n = Number(suffix[1]);
-    return Number.isFinite(n) && n > 0 ? n : null;
-  }
-  return null;
-}
-
-/** 计算紧固件完整配孔规格（公制查 holes 表、英制隔离不误读 holes 英寸表，与桌面 fastener-holes.ts 一致）。 */
+/** 计算紧固件完整配孔规格（公制查 holes 表、英制隔离不误读 holes 英寸表，直接复用桌面 fastener-holes.ts）。 */
 export function fastenerHoleSpec(family, size, dims = {}, holes = null) {
-  const roleHint = resolveRoleHint(family);
-  if (!roleHint) return null;
-  const metricD = parseMetricDiameter(size);
-  const rawD = dims.d ?? metricD ?? (roleHint === 'washer' ? dims.d1 : undefined);
-  if (rawD === undefined || !Number.isFinite(rawD) || rawD <= 0) return null;
-  const d = round2(rawD);
-  const isMetric = metricD !== null;
-  const baseKey = isMetric ? `M${Number(metricD.toFixed(3))}` : null;
-  const pitchMatch = isMetric ? METRIC_PITCH_TOKEN.exec(String(size).trim()) : null;
-  const pitchKey = pitchMatch ? pitchMatch[1].replace(/×/u, 'x').replace(/^m/u, 'M') : null;
-
-  const fallbackClear = {
-    close: round2(d + Math.max(0.15, Math.min(d * 0.08, 1.0))),
-    normal: round2(d + Math.max(0.3, Math.min(d * 0.12, 2.0))),
-    loose: round2(d + Math.max(0.5, Math.min(d * 0.18, 3.0))),
-  };
-  const metricClear = isMetric && baseKey && METRIC_HOLE_KEY.test(baseKey) ? holes?.clearance?.[baseKey] : undefined;
-  const clearanceMm = {
-    close: metricClear?.close ?? fallbackClear.close,
-    normal: metricClear?.normal ?? fallbackClear.normal,
-    loose: metricClear?.loose ?? fallbackClear.loose,
-  };
-
-  const fallbackTap = { soft: round2(d * 0.82), hard: round2(d * 0.87) };
-  const metricTap = isMetric && holes
-    ? ((pitchKey && METRIC_HOLE_KEY.test(pitchKey) ? holes.tap?.[pitchKey] : undefined)
-      ?? (baseKey && METRIC_HOLE_KEY.test(baseKey) ? holes.tap?.[baseKey] : undefined))
-    : undefined;
-  const metalTapMm = { soft: metricTap?.soft ?? fallbackTap.soft, hard: metricTap?.hard ?? fallbackTap.hard };
-
-  const plasticPilotMm = Math.abs(d - 2) < 1e-6 ? { min: 1.55, recommended: 1.65, max: 1.75 }
-    : Math.abs(d - 2.5) < 1e-6 ? { min: 1.95, recommended: 2.05, max: 2.15 }
-      : Math.abs(d - 3) < 1e-6 ? { min: 2.4, recommended: 2.5, max: 2.6 }
-        : { min: round2(0.78 * d), recommended: round2(0.83 * d), max: round2(0.88 * d) };
-
-  const insertHoleMm = Number.isFinite(dims.hole) && dims.hole > 0 ? round2(dims.hole)
-    : roleHint === 'insert' && Number.isFinite(dims.od) && dims.od > 0 ? round2(Math.max(d, dims.od - 0.3))
-      : undefined;
-
-  const headRaw = roleHint === 'set-screw' ? undefined
-    : (dims.dc ?? dims.dk ?? (dims.s !== undefined ? round2(dims.s * 1.155) : undefined) ?? dims.d2 ?? dims.od);
-  const headDia = Number.isFinite(headRaw) && headRaw > 0 ? headRaw : undefined;
-  const isHeadedScrew = roleHint === 'enclosure-screw' && headDia !== undefined;
-  const counterboreMm = isHeadedScrew ? round2(headDia + 0.6) : undefined;
-  const counterboreDepthMm = isHeadedScrew && Number.isFinite(dims.k) && dims.k > 0 ? round2(dims.k + 0.3) : undefined;
-  const minBossOdMm = round2(insertHoleMm !== undefined ? Math.max(d + 2.8, insertHoleMm + 2.4) : d + 2.8);
-  const toolAccessDiameterMm = roleHint === 'set-screw'
-    ? round2(Math.max(dims.s ?? 0.5 * d, 0.5 * d) + 0.8)
-    : headDia !== undefined ? round2(headDia + 1.0) : round2(d + 1.0);
-
-  return {
-    nominalDiameterMm: d,
-    clearanceMm,
-    metalTapMm,
-    plasticPilotMm,
-    ...(insertHoleMm !== undefined ? { insertHoleMm } : {}),
-    ...(counterboreMm !== undefined ? { counterboreMm } : {}),
-    ...(counterboreDepthMm !== undefined ? { counterboreDepthMm } : {}),
-    minBossOdMm,
-    toolAccessDiameterMm,
-    roleHint,
-  };
+  return getFastenerHoleSpec(family, size, dims, holes);
 }
 
 /** 提取生成结果里的失败冲突（兼容显式 conflicts[]、桌面 interference.issues 与 shellFitConflicts）。 */
@@ -399,34 +273,73 @@ async function runGenerate(ctx, ws, root, payload, values) {
 }
 
 async function runStandardParts(ws, root, opts) {
+  if (opts.motorSelection) {
+    const { entries } = await motorCatalog(opts.motorSelection, (id) =>
+      ws.invoke('standard-parts:get', { id }),
+    );
+    const result = selectMotor(entries, opts.motorSelection);
+    return withHostWarnings(ok({
+      root,
+      host: ws.host,
+      motorSelection: result,
+      text: `motor selection via ${ws.host}: status=${result.status}, eligible=${result.eligible}${result.selected ? ` (${result.selected.model} 1:${result.selected.reductionRatio})` : ''}`,
+    }), ws);
+  }
+
   if (opts.familyId) {
-    const getRes = await ws.invoke('standard-parts:get', { id: opts.familyId });
+    const [getRes, listRes] = await Promise.all([
+      ws.invoke('standard-parts:get', { id: opts.familyId }),
+      ws.invoke('standard-parts:list', undefined).catch(() => null),
+    ]);
     const entry = getRes?.entry;
     if (!entry?.family) {
+      const candidateIds = (listRes?.families ?? [])
+        .filter((candidate) => candidate.shape === opts.familyId)
+        .slice(0, DEFAULT_STANDARD_PARTS_LIMIT)
+        .map((candidate) => candidate.id);
+      if (candidateIds.length > 0) {
+        return withHostWarnings(fail(
+          'STANDARD_PART_FAMILY_UNKNOWN',
+          `"${opts.familyId}" is a geometry shape, not a family id; candidate family ids: ${candidateIds.join(', ')}`,
+          {
+            details: { shape: opts.familyId, candidateIds },
+            fix: `pass one of the candidate family ids via \`iterx assembly standard-parts --id ${candidateIds[0]} --json\``,
+            exit: EXIT.CHECK,
+          },
+        ), ws);
+      }
       return withHostWarnings(fail('STANDARD_PART_FAMILY_UNKNOWN', `no standard part family "${opts.familyId}"`, {
         fix: 'run `iterx assembly standard-parts --query <text>` to search available families',
         exit: EXIT.CHECK,
       }), ws);
     }
-    const listRes = await ws.invoke('standard-parts:list', undefined).catch(() => null);
     const holes = listRes?.holes ?? null;
     const f = entry.family;
+    const gmRef = gearmotorReference(entry);
     const family = {
       id: f.id,
       standard: f.standard ?? null,
       category: f.category,
       title: f.title,
+      displayName: formatStandardPartDisplayName({
+        shape: f.shape,
+        family: f.id,
+        title: f.title,
+      }),
       shape: f.shape ?? null,
       aliases: f.aliases ?? [],
       sources: f.sources ?? [],
       ...(f.notes ? { notes: f.notes } : {}),
+      ...(gmRef ? { gearmotorReference: gmRef } : {}),
       ...(f.shape === 'set-screw' ? { usageWarning: SET_SCREW_USAGE_WARNING } : {}),
       sizes: (f.sizes ?? []).map((size) => {
         const holeSpec = fastenerHoleSpec(f, size.size, size.dims, holes);
+        const ratings = standardRatings(entry, size);
         return {
           size: size.size,
           dims: size.dims,
-          lengths: size.lengths ?? f.length ?? null,
+          ...(ratings ? { actuatorRatings: ratings } : {}),
+          lengths: standardLengthsOf(f, size),
           ...(holeSpec ? { holeSpec } : {}),
           ...(size.conflicts?.length ? { conflicts: size.conflicts.map((c) => c.dim) } : {}),
         };
@@ -438,6 +351,7 @@ async function runStandardParts(ws, root, opts) {
       version: getRes.version ?? null,
       origin: entry.origin ?? null,
       family,
+      geometry: STANDARD_GEOMETRY,
       text: `standard part "${family.id}" via ${ws.host}: ${family.sizes.length} size(s)${family.usageWarning ? ' (set-screw warning)' : ''}`,
     }), ws);
   }
@@ -453,6 +367,11 @@ async function runStandardParts(ws, root, opts) {
     id: f.id,
     standard: f.standard ?? null,
     title: f.title,
+    displayName: formatStandardPartDisplayName({
+      shape: f.shape,
+      family: f.id,
+      title: f.title,
+    }),
     category: f.category,
     shape: f.shape ?? null,
     aliases: (f.aliases ?? []).slice(0, 4),
@@ -466,7 +385,7 @@ async function runStandardParts(ws, root, opts) {
     version: snapshot?.version ?? null,
     total: hits.length,
     families,
-    next: 'pass --id <family-id> to inspect nominal dims, lengths and fastener holeSpec; use construction node {kind:"standard", id, standard:{family,size,lengthMm?}, placement, fastens}',
+    next: 'pass --id <family-id> to inspect nominal dims, lengths, holeSpec, actuatorRatings, gearmotorReference and geometry; use construction node {kind:"standard", id, standard:{family,size,lengthMm?}, placement, fastens}',
     text: `standard parts via ${ws.host}: ${hits.length} match(es) (showing ${families.length})`,
   }), ws);
 }
@@ -481,6 +400,7 @@ export async function run(ctx) {
     id: { type: 'string' }, family: { type: 'string' },
     query: { type: 'string' }, category: { type: 'string' }, shape: { type: 'string' },
     'include-unplaceable': { type: 'boolean' }, limit: { type: 'string' },
+    'motor-selection': { type: 'string' }, 'motor-selection-file': { type: 'string' },
   });
   const [sub, dir, ...extra] = positionals;
   if (!sub || !SUBCOMMANDS.includes(sub) || extra.length) {
@@ -525,13 +445,51 @@ export async function run(ctx) {
       }
     }
   } else if (sub === 'standard-parts') {
+    if (values['motor-selection'] !== undefined && values['motor-selection-file'] !== undefined) {
+      return usage('use either --motor-selection or --motor-selection-file, not both', command.usage);
+    }
     if (values.id !== undefined && values.family !== undefined && values.id !== values.family) {
       return usage('use either --id or --family, not both', command.usage);
     }
     const rawId = values.id ?? values.family;
     const familyId = rawId !== undefined ? rawId.trim() : undefined;
     if (rawId !== undefined && !familyId) return usage('--id must be a non-empty standard part family id', command.usage);
-    if (familyId) {
+
+    let motorSelection;
+    if (values['motor-selection'] !== undefined || values['motor-selection-file'] !== undefined) {
+      let rawText;
+      if (values['motor-selection-file'] !== undefined) {
+        try {
+          rawText = await readFile(resolve(ctx.cwd, values['motor-selection-file']), 'utf8');
+        } catch (err) {
+          return usage(`cannot read --motor-selection-file: ${err.message}`, command.usage);
+        }
+      } else {
+        rawText = values['motor-selection'];
+      }
+      let parsedJson;
+      try {
+        parsedJson = JSON.parse(rawText);
+      } catch (err) {
+        return usage(`invalid JSON for --motor-selection: ${err.message}`, command.usage);
+      }
+      const checked = motorRequirementsSchema.safeParse(parsedJson);
+      if (!checked.success) {
+        const msg = checked.error.issues.map((i) => `${i.path.join('.') || 'motorSelection'}: ${i.message}`).join('; ');
+        return usage(`invalid --motor-selection: ${msg}`, command.usage);
+      }
+      motorSelection = checked.data;
+      if (
+        values.query !== undefined
+        || values.shape !== undefined
+        || values['include-unplaceable'] !== undefined
+        || values.limit !== undefined
+        || (values.category !== undefined && values.category !== 'actuator')
+        || (familyId !== undefined && familyId !== motorSelection.family)
+      ) {
+        return usage('--motor-selection cannot be combined with search filters (query/shape/limit/include-unplaceable or conflicting category/id)', command.usage);
+      }
+    } else if (familyId) {
       const filterFlag = ['query', 'category', 'shape', 'include-unplaceable', 'limit'].find((k) => values[k] !== undefined);
       if (filterFlag) return usage(`--${filterFlag} cannot be combined with --id`, command.usage);
     }
@@ -552,6 +510,7 @@ export async function run(ctx) {
       shape: values.shape,
       includeUnplaceable: values['include-unplaceable'] === true,
       limit,
+      ...(motorSelection ? { motorSelection } : {}),
     };
   }
 

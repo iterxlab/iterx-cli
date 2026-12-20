@@ -33,6 +33,28 @@ test('iterx rules acceptance --json returns the bundled first-principles hardwar
   assert.match(rawSop, /S6/);
   assert.match(rawSop, /AI_SYNTHETIC_PART_IMAGE_FORBIDDEN/);
   assert.match(rawSop, /printRotationDeg/);
+  // SOP v2: Batch 1–4 十一目标 + CLI-080 + CLI-089 第一性原理硬门禁覆盖守卫
+  assert.match(rawSop, /SOP v2/);
+  assert.match(rawSop, /ESP8266_NODEMCU_D_PIN_TO_GPIO/);
+  assert.match(rawSop, /GPIO16/);
+  assert.match(rawSop, /A6.*A7/);
+  assert.match(rawSop, /UART_SAME_DIRECTION_CONFLICT/);
+  assert.match(rawSop, /MISSING_COMMON_GROUND/);
+  assert.match(rawSop, /SPI_SHARED_CHIP_SELECT_CONFLICT/);
+  assert.match(rawSop, /SIM_I2C_ADDRESS_CONFLICT/);
+  assert.match(rawSop, /MCU_LOGIC_VOLTAGE_MISMATCH/);
+  assert.match(rawSop, /REQUIREMENT_PLACEHOLDER_ONLY/);
+  assert.match(rawSop, /REQUIREMENT_SELF_CONTRADICTION/);
+  assert.match(rawSop, /SELECTION_CATALOG_PART_UNRESOLVED/);
+  assert.doesNotMatch(rawSop, /\bSELECTION_CATALOG_UNRESOLVED\b/);
+  assert.match(rawSop, /SELECTION_NO_CONTROLLER/);
+  assert.match(rawSop, /COST_SKU_UNRESOLVED/);
+  assert.match(rawSop, /requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board\(若有\) -> assembly\(若有\) -> procurement -> render all-verify -> deliver check/);
+  assert.match(rawSop, /iterx verify selection --json/);
+  assert.match(rawSop, /iterx verify procurement --json/);
+  assert.match(rawSop, /esp_camera\.h/);
+  assert.match(rawSop, /joinStructureFiles/);
+  assert.match(rawSop, /STRUCTURAL_NO_ENCLOSURE_JOINTS/);
   assert.match(rawSop, /iterx render --view all-verify --format png --out-dir exports\/verify/);
   assert.match(rawSop, /iterx deliver ai-prepare --all/);
   assert.match(rawSop, /iterx publish .*--dry-run/);

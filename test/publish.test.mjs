@@ -787,3 +787,353 @@ test('does not replay a create request after the community loses its response', 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('CLI-149: publish authorizes fresh blocked assembly ONLY when online deliver check passes all 3 structural items, and hard-blocks all adversarial cases', async () => {
+  const dir = await project({ withPreview: true });
+  const asmReceiptPath = join(dir, '.iterx/verification/assembly.json');
+  const simReceiptPath = join(dir, '.iterx/verification/simulation.json');
+  const origAsm = JSON.parse(readFileSync(asmReceiptPath, 'utf8'));
+  const origSim = JSON.parse(readFileSync(simReceiptPath, 'utf8'));
+
+  const setReceipt = (filePath, orig, patch) => {
+    const next = JSON.parse(JSON.stringify(orig));
+    if (next.report) Object.assign(next.report, patch);
+    else Object.assign(next, patch);
+    writeFileSync(filePath, JSON.stringify(next, null, 2));
+  };
+
+  const fullOnlineDeliverCheck = (itemOverrides = {}, dataOverrides = {}) => async () => ({
+    ok: true,
+    status: 'ok',
+    data: {
+      mode: 'online',
+      via: 'runtime',
+      offlineOnly: false,
+      finalDeliveryAuthorized: true,
+      ready: true,
+      verdict: 'ready',
+      report: {
+        ready: true,
+        items: [
+          { id: 'pin-orientation', status: 'passed' },
+          { id: 'pin-connections', status: 'passed' },
+          { id: 'board-manufacturing', status: 'passed' },
+          { id: 'model-structure', status: itemOverrides['model-structure'] ?? 'passed' },
+          { id: 'physical-simulation', status: 'passed' },
+          { id: 'assembleability', status: itemOverrides['assembleability'] ?? 'passed' },
+          { id: 'structural-integrity', status: itemOverrides['structural-integrity'] ?? 'passed' },
+        ],
+        summary: { passed: 7, total: 7 },
+      },
+      ...dataOverrides,
+    },
+    error: null,
+    warnings: [],
+  });
+
+  // 1. Positive: fresh assembly verdict=blocked + online authoritative deliver check ready=true & 3 structural items passed -> PASS
+  setReceipt(asmReceiptPath, origAsm, { verdict: 'blocked' });
+  const passDry = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(passDry.ok, true, JSON.stringify(passDry.error));
+  assert.equal(passDry.data.dryRun, true);
+
+  // 2. Adversarial: assembly verdict=blocked, deliver check missing one of the 3 structural items or status !== 'passed' -> BLOCKED
+  const missingItem = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck({ 'model-structure': 'needs_confirmation' }),
+  });
+  assert.equal(missingItem.ok, false);
+  assert.equal(missingItem.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+
+  const emptyItems = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: okDeliverCheck,
+  });
+  assert.equal(emptyItems.ok, false);
+  assert.equal(emptyItems.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+
+  // 3. Adversarial: assembly verdict=blocked + offlineOnly=true or finalDeliveryAuthorized=false -> BLOCKED
+  const offlineBlocked = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck({}, { offlineOnly: true }),
+  });
+  assert.equal(offlineBlocked.ok, false);
+  assert.equal(offlineBlocked.error.code, 'DELIVERY_GATE_BLOCKED');
+
+  const unauthBlocked = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck({}, { finalDeliveryAuthorized: false }),
+  });
+  assert.equal(unauthBlocked.ok, false);
+  assert.equal(unauthBlocked.error.code, 'DELIVERY_GATE_BLOCKED');
+
+  // 4. Adversarial: assembly verdict=failed or partial -> hard-blocked even with full online deliver check
+  for (const badVerdict of ['failed', 'partial']) {
+    setReceipt(asmReceiptPath, origAsm, { verdict: badVerdict });
+    const res = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+      deliverCheck: fullOnlineDeliverCheck(),
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  }
+
+  // 5. Adversarial: assembly stale (modified assembly.json after receipt) -> hard-blocked even with verdict=blocked + full deliver check
+  setReceipt(asmReceiptPath, origAsm, { verdict: 'blocked' });
+  const asmJsonPath = join(dir, 'design/structure/assembly.json');
+  const origAsmJson = readFileSync(asmJsonPath, 'utf8');
+  writeFileSync(asmJsonPath, origAsmJson + '\n');
+  const staleRes = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  writeFileSync(asmJsonPath, origAsmJson);
+  assert.equal(staleRes.ok, false);
+  assert.equal(staleRes.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(staleRes.error.message, /assembly \(stale\)/);
+
+  // 6. Adversarial: simulation verdict=blocked -> MUST stay hard-blocked (only assembly allowed)
+  setReceipt(asmReceiptPath, origAsm, { verdict: 'passed' });
+  setReceipt(simReceiptPath, origSim, { verdict: 'blocked' });
+  const simBlocked = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(simBlocked.ok, false);
+  assert.equal(simBlocked.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(simBlocked.error.message, /simulation \(verdict:blocked\)/);
+
+  // 7. CLI-149b: real desktop product_assembly_verification receipt (input_digest: null, no evidence.files[])
+  setReceipt(simReceiptPath, origSim, { verdict: 'passed' });
+  const realInputDigest = 'c3b83eae76a30316b34f36ba2223d19e18a6018d8494a4cb6a3399f733493cae';
+  const asmObj = JSON.parse(origAsmJson);
+  asmObj.inputDigest = realInputDigest;
+  const asmWithDigestStr = JSON.stringify(asmObj, null, 2);
+  writeFileSync(asmJsonPath, asmWithDigestStr);
+  const asmSha = `sha256:${createHash('sha256').update(Buffer.from(asmWithDigestStr, 'utf8')).digest('hex')}`;
+  const mechPath = join(dir, 'design/mechanical-relations.json');
+  const mechStr = JSON.stringify({ schemaVersion: 1, choices: [], relations: [] });
+  writeFileSync(mechPath, mechStr);
+  const mechSha = createHash('sha256').update(Buffer.from(mechStr, 'utf8')).digest('hex');
+
+  const writeRealDesktopAsmReceipt = (evOverrides = {}, instOverrides = {}) => {
+    const doc = {
+      kind: 'iterx_project_verification',
+      target: 'assembly',
+      input_digest: null,
+      verdict: 'blocked',
+      checks: [
+        {
+          check: 'consistency',
+          status: 'blocked',
+          evidence: {
+            kind: 'product_assembly_verification',
+            target: 'assembly',
+            verdict: 'blocked',
+            stale: false,
+            mechanicalRelationsStale: false,
+            installationInspection: {
+              inputDigest: realInputDigest,
+              version: asmSha,
+              relationsVersion: mechSha,
+              status: 'blocked',
+              ...instOverrides,
+            },
+            ...evOverrides,
+          },
+        },
+      ],
+    };
+    writeFileSync(asmReceiptPath, JSON.stringify(doc));
+  };
+
+  // 7a. Positive: real desktop receipt matching disk inputDigest + version + relationsVersion -> PASS
+  writeRealDesktopAsmReceipt();
+  const realPass = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realPass.ok, true, JSON.stringify(realPass.error));
+
+  // 7b. Adversarial: disk assembly.json bytes modified (version mismatch) -> stale
+  writeFileSync(asmJsonPath, asmWithDigestStr + '\n');
+  const realAsmByteStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  writeFileSync(asmJsonPath, asmWithDigestStr);
+  assert.equal(realAsmByteStale.ok, false);
+  assert.equal(realAsmByteStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realAsmByteStale.error.message, /assembly \(stale\)/);
+
+  // 7c. Adversarial: disk mechanical-relations.json modified -> stale
+  writeFileSync(mechPath, mechStr + ' ');
+  const realRelStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  writeFileSync(mechPath, mechStr);
+  assert.equal(realRelStale.ok, false);
+  assert.equal(realRelStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realRelStale.error.message, /assembly \(stale\)/);
+
+  // 7d. Adversarial: disk inputDigest differs from receipt -> stale
+  writeRealDesktopAsmReceipt({}, { inputDigest: 'deadbeef'.repeat(8) });
+  const realDigestStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realDigestStale.ok, false);
+  assert.equal(realDigestStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realDigestStale.error.message, /assembly \(stale\)/);
+
+  // 7e. Adversarial: receipt reports stale: true -> stale
+  writeRealDesktopAsmReceipt({ stale: true });
+  const realEvStale = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realEvStale.ok, false);
+  assert.equal(realEvStale.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realEvStale.error.message, /assembly \(stale\)/);
+
+  // 7f. Adversarial: missing installationInspection.inputDigest -> freshness_unverified
+  writeRealDesktopAsmReceipt({}, { inputDigest: '' });
+  const realMissingDigest = await publish(dir, ['--category', '工具', '--dry-run'], 'https://community.test', {
+    deliverCheck: fullOnlineDeliverCheck(),
+  });
+  assert.equal(realMissingDigest.ok, false);
+  assert.equal(realMissingDigest.error.code, 'VERIFICATION_RECEIPTS_INCOMPLETE');
+  assert.match(realMissingDigest.error.message, /assembly \(freshness_unverified\)/);
+});
+
+test('publish gracefully falls back to legacy 4-field manifest when community server rejects body/manifest additional properties, without swallowing other 400s (CLI-150)', async () => {
+  const ALLOWED_LEGACY_KEYS = new Set(['projectId', 'projectVersion', 'board', 'license']);
+  const dir = await project();
+  let mode = 'legacy-manifest';
+  let failSubmitOnce = false;
+  const works = new Map();
+  const assets = new Map();
+  const versionRequests = [];
+  const workCreations = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const buf = Buffer.concat(chunks);
+      const send = (status, body) => {
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(status < 400 ? { success: true, data: body } : { success: false, error: body }));
+      };
+      if (req.url === '/api/v1/assets' && req.method === 'POST') {
+        const id = randomUUID();
+        const raw = buf.toString('utf8');
+        const m = raw.match(/filename="([^"]+)"/);
+        const filename = m ? m[1] : 'file.bin';
+        const sep = buf.indexOf(Buffer.from('\r\n\r\n'));
+        const tail = buf.lastIndexOf(Buffer.from('\r\n--'));
+        const fileBytes = sep > 0 && tail > sep ? buf.subarray(sep + 4, tail) : buf;
+        const sha256 = createHash('sha256').update(fileBytes).digest('hex');
+        assets.set(id, { id, filename, sha256 });
+        return send(201, { id, filename, sha256 });
+      }
+      if (req.url === '/api/v1/works' && req.method === 'POST') {
+        const id = randomUUID();
+        const body = JSON.parse(buf.toString('utf8'));
+        const w = { id, state: 'draft', versions: [], ...body };
+        works.set(id, w);
+        workCreations.push(id);
+        return send(201, w);
+      }
+      const wm = req.url?.match(/^\/api\/v1\/works\/([^/]+)(?:\/(versions|submit|withdraw))?$/);
+      if (!wm) return send(404, { code: 'NOT_FOUND', message: 'not found' });
+      const w = works.get(wm[1]);
+      if (!w) return send(404, { code: 'NOT_FOUND', message: 'work not found' });
+      const action = wm[2];
+      if (req.method === 'GET' && !action) return send(200, w);
+      if (req.method === 'PUT' && !action) {
+        Object.assign(w, JSON.parse(buf.toString('utf8')));
+        return send(200, w);
+      }
+      if (action === 'versions' && req.method === 'POST') {
+        const payload = JSON.parse(buf.toString('utf8'));
+        versionRequests.push(payload.manifest);
+        if (mode === 'non-manifest-400') {
+          return send(400, { code: 'VALIDATION_FAILED', message: '请求字段不符合接口要求：body/label must NOT have more than 60 characters' });
+        }
+        if (mode === 'legacy-manifest') {
+          const extras = Object.keys(payload.manifest ?? {}).filter((k) => !ALLOWED_LEGACY_KEYS.has(k));
+          if (extras.length > 0) {
+            return send(400, { code: 'VALIDATION_FAILED', message: '请求字段不符合接口要求：body/manifest must NOT have additional properties' });
+          }
+        }
+        const files = (payload.files ?? []).map((fid) => assets.get(fid) ?? { id: fid, sha256: '' });
+        const v = { id: randomUUID(), state: 'draft', label: payload.label, notes: payload.notes, manifest: payload.manifest, files };
+        w.versions.push(v);
+        return send(201, v);
+      }
+      if (action === 'submit' && req.method === 'POST') {
+        if (failSubmitOnce) {
+          failSubmitOnce = false;
+          return send(400, { code: 'VALIDATION_FAILED', message: 'simulated submit error before resume' });
+        }
+        w.state = 'published';
+        for (const v of w.versions) v.state = 'published';
+        return send(200, w);
+      }
+      return send(404, { code: 'NOT_FOUND', message: 'unhandled' });
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // 1. Existing draft work (no versions yet — exact R11/R4 recovery case) resumes without creating duplicate work, falls back to 4 legacy keys with warning
+    const preWorkId = randomUUID();
+    works.set(preWorkId, { id: preWorkId, state: 'draft', versions: [], title: 'Old Draft', body: 'x', category: '工具', tags: [] });
+    mkdirSync(join(dir, '.iterx'), { recursive: true });
+    writeFileSync(join(dir, '.iterx/community.json'), JSON.stringify({ [url]: { workId: preWorkId } }));
+
+    failSubmitOnce = true;
+    const first = await publish(dir, ['--category', '工具', '--theme', 'studio', '--cover', 'docs/cover.png'], url);
+    assert.equal(first.ok, false);
+    assert.equal(workCreations.length, 0, 'must reuse existing draft workId without creating a duplicate work');
+    assert.equal(versionRequests.length, 2, 'must try full manifest first, then retry legacy 4-field manifest');
+    assert.equal(versionRequests[0].showcaseTheme, 'studio');
+    assert.deepEqual(Object.keys(versionRequests[1]).sort(), ['board', 'license', 'projectId', 'projectVersion']);
+
+    // 2. Resuming after submit failure on legacy draft version: changing core field (license) must still throw VERSION_DRAFT_CHANGED
+    const licenseChanged = await publish(dir, ['--category', '工具', '--theme', 'studio', '--license', 'MIT', '--cover', 'docs/cover.png'], url);
+    assert.equal(licenseChanged.ok, false);
+    assert.equal(licenseChanged.error.code, 'VERSION_DRAFT_CHANGED');
+
+    // 3. Resuming with identical inputs succeeds idempotently (does NOT re-post versions)
+    const beforeResumeCount = versionRequests.length;
+    const resumed = await publish(dir, ['--category', '工具', '--theme', 'studio', '--cover', 'docs/cover.png'], url);
+    assert.equal(resumed.ok, true, JSON.stringify(resumed.error));
+    assert.equal(resumed.data.workId, preWorkId);
+    assert.equal(versionRequests.length, beforeResumeCount, 'resumed legacy draft must not re-create version');
+    assert.equal(resumed.data.theme, null, 'legacy draft output must not claim showcaseTheme was saved');
+
+    // 4. Fresh legacy publish (new version 1.1.0) succeeds with COMMUNITY_MANIFEST_LEGACY_FALLBACK warning and accurate manifest
+    const v2 = await publish(dir, ['--category', '工具', '--theme', 'studio', '--label', '1.1.0'], url);
+    assert.equal(v2.ok, true, JSON.stringify(v2.error));
+    assert.ok(v2.warnings.some((w) => w.code === 'COMMUNITY_MANIFEST_LEGACY_FALLBACK'));
+    assert.equal(v2.data.theme, null);
+    assert.equal(v2.data.manifest.showcaseTheme, undefined);
+    assert.equal(v2.data.manifest.verificationSummary, undefined);
+    assert.equal(v2.data.manifest.highlights, undefined);
+    assert.equal(v2.data.manifest.projectId, ID);
+    assert.equal(v2.data.manifest.license, 'CC-BY-4.0');
+
+    // 5. Adversarial: non-manifest HTTP 400 must fail hard immediately with ZERO fallback retry
+    mode = 'non-manifest-400';
+    const beforeNonManifest = versionRequests.length;
+    const hardErr = await publish(dir, ['--category', '工具', '--theme', 'studio', '--label', '1.2.0'], url);
+    assert.equal(hardErr.ok, false);
+    assert.equal(hardErr.error.code, 'VALIDATION_FAILED');
+    assert.equal(versionRequests.length, beforeNonManifest + 1, 'non-manifest 400 must not trigger fallback retry');
+
+    // 6. Modern server accepts full manifest in 1 call with zero fallback warning
+    mode = 'modern';
+    const beforeModern = versionRequests.length;
+    const modern = await publish(dir, ['--category', '工具', '--theme', 'studio', '--label', '1.3.0'], url);
+    assert.equal(modern.ok, true, JSON.stringify(modern.error));
+    assert.equal(versionRequests.length, beforeModern + 1);
+    assert.equal(modern.warnings.some((w) => w.code === 'COMMUNITY_MANIFEST_LEGACY_FALLBACK'), false);
+    assert.equal(modern.data.theme, 'studio');
+    assert.ok(modern.data.manifest.verificationSummary);
+    assert.ok(modern.data.manifest.highlights);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});

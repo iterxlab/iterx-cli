@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 node:test、bridge/client、src/cli.mjs、helpers/fake-bridge、helpers/fake-iterb 与 helpers/desktop-contract。
- * [OUTPUT]: 验证 bridge client（含 ITERX_NO_BRIDGE=1 统一跳过 CLI-068、接线 v2 闸门）、open/tool/login/whoami/build/flash 桥接命令、对端身份/代理/取消与桌面合同对照。
+ * [INPUT]: 依赖 node:test、bridge/client、helpers/bridge-cli、helpers/fake-bridge、helpers/fake-iterb 与 helpers/desktop-contract。
+ * [OUTPUT]: 验证 bridge client、桌面合同与命令分发。等待与重放由 bridge-firmware.test.mjs 单独验证。
  * [POS]: test 的桌面端桥接协议与命令回归。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,23 +13,12 @@ import http from 'node:http';
 import { startFakeBridge } from './helpers/fake-bridge.mjs';
 import { fakeIterbPlatform, fakeIterbSerial, FAKE_PORT } from './helpers/fake-iterb.mjs';
 import { discover, call, isAvailable, WIRING_V2_FEATURE } from '../src/bridge/client.mjs';
-import { main } from '../src/cli.mjs';
+import { cli, tmpHome, projectWithReceipt } from './helpers/bridge-cli.mjs';
 import { gateEnv } from './helpers/auth.mjs';
 import { loadDesktopContract, issues } from './helpers/desktop-contract.mjs';
 import { flashArtifactArgs, BRIDGE_FLASH_ARTIFACT_FEATURE } from '../src/commands/flash.mjs';
 import { PROJECT_MUTATE_FEATURE } from '../src/bridge/project-mutation.mjs';
 import { STANDALONE_EQUIVALENT } from '../src/commands/tool.mjs';
-
-const tmpHome = () => mkdtempSync(join(tmpdir(), 'iterx-bridge-'));
-
-async function cli(argv, env) {
-  let out = '', err = '';
-  const io = { stdout: { write: (s) => { out += s; } }, stderr: { write: (s) => { err += s; } } };
-  const code = await main(argv, io, gateEnv(argv, env));
-  let json = null;
-  try { json = JSON.parse(out.trim().split('\n').pop()); } catch { /* text mode */ }
-  return { code, out, err, json };
-}
 
 describe('client', () => {
   test('no bridge file → BRIDGE_NOT_RUNNING exit 3', async () => {
@@ -328,29 +317,16 @@ describe('login / whoami', () => {
 
 // ---- toolchain 经桥接：build / flash 的根目录解析、源码摘要与能力协商（sim 不经桥接：CLI 与桌面同一 iterb 与翻译） ----
 
-/** 带合法回执的 Uno 项目（回执按共享源码摘要规则写入）。 */
-async function projectWithReceipt() {
-  const { sourceSha256, writeReceipt, collectArtifacts } = await import('../src/toolchain/project.mjs');
-  const dir = mkdtempSync(join(tmpdir(), 'iterx-bproj-'));
-  mkdirSync(join(dir, 'src'));
-  mkdirSync(join(dir, 'build'));
-  writeFileSync(join(dir, 'iterx.json'), JSON.stringify({ name: 'b', firmware: { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno' } }));
-  writeFileSync(join(dir, 'src', 'main.ino'), 'void setup(){}\nvoid loop(){}\n');
-  writeFileSync(join(dir, 'build', 'main.ino.hex'), ':00000001FF\n');
-  const src = await sourceSha256(dir);
-  await writeReceipt(dir, { boardId: 'arduino-uno', fqbn: 'arduino:avr:uno', sourceSha256: src.sha256, sourceDigest: src.sourceDigest, firmwareDigest: src.firmwareDigest, artifacts: await collectArtifacts(dir) });
-  return dir;
-}
-
 describe('toolchain via bridge', () => {
   test('build via bridge from a subdirectory: realpath root, desktop-generated files keep the receipt fresh', async () => {
     const home = tmpHome();
     const proj = await projectWithReceipt();
     const fb = await startFakeBridge({ home, handlers: {
       build: (b) => {
-        // 模拟桌面端打开/编译时写入 Blockly 投影
-        writeFileSync(join(b.path, 'src', 'main.blocks.xml'), '<xml/>');
-        return { kind: 'build', generatedFiles: ['src/main.blocks.xml'] };
+        // 模拟桌面端写入仿真清单。
+        mkdirSync(join(b.path, 'simulation'), { recursive: true });
+        writeFileSync(join(b.path, 'simulation', 'manifest.json'), '{}');
+        return { kind: 'build', generatedFiles: ['simulation/manifest.json'] };
       },
     } });
     try {
@@ -359,7 +335,7 @@ describe('toolchain via bridge', () => {
       assert.equal(fb.requests.at(-1).action, 'build');
       assert.equal(fb.requests.at(-1).body.path, realpathSync(proj));
       assert.equal(r.json.data.via, 'desktop');
-      assert.deepEqual(r.json.data.generatedFiles, ['src/main.blocks.xml']);
+      assert.deepEqual(r.json.data.generatedFiles, ['simulation/manifest.json']);
       assert.equal(r.json.data.receipt.state, 'fresh');
       assert.ok(r.json.warnings.some((w) => w.code === 'RECEIPT_NOT_UPDATED'));
     } finally { await fb.close(); }
@@ -453,47 +429,6 @@ describe('toolchain via bridge', () => {
     } finally { await fb.close(); }
   });
 });
-
-describe('bridge gaps found in E2E round 1', () => {
-  test('desktop build without a fresh receipt backfills it locally (via desktop+local)', async () => {
-    const home = tmpHome();
-    const proj = await projectWithReceipt();
-    writeFileSync(join(proj, 'src', 'main.ino'), 'void setup(){}\nvoid loop(){ delay(1); }\n'); // 回执过期
-    await fakeIterbPlatform(home); // 本地编译走 iterb：离线假平台
-    const fb = await startFakeBridge({ home, handlers: { build: () => ({ kind: 'build', job: { state: 'terminal' } }) } });
-    try {
-      const r = await cli(['build', '--cwd', proj, '--json'], { ITERX_HOME: home, PATH: process.env.PATH });
-      assert.equal(r.code, 0, r.out + r.err);
-      assert.equal(r.json.data.via, 'desktop+local');
-      assert.deepEqual(r.json.data.desktop.job, { state: 'terminal' });
-      assert.ok(!r.json.warnings.some((w) => w.code === 'RECEIPT_NOT_UPDATED'));
-      const st = await (await import('../src/toolchain/project.mjs')).receiptSourceState(proj);
-      assert.equal(st.state, 'fresh');
-    } finally { await fb.close(); }
-  });
-
-});
-
-for (const [name, error] of [
-  ['DEPENDENCY_UNDECLARED library refusal', { kind: 'DEPENDENCY_UNDECLARED', message: 'DEPENDENCY_UNDECLARED: header DHT.h is absent' }],
-  ['Iter Builder component service outage', { kind: 'PROCESS_EXIT', recoverable: true, message: '无法连接 Iter Builder 组件服务（net::ERR_CONNECTION_REFUSED）' }],
-]) {
-  test(`desktop build failure (${name}) falls back to a local build`, async () => {
-    const home = tmpHome();
-    const proj = await projectWithReceipt();
-    await fakeIterbPlatform(home); // 本地编译走 iterb：离线假平台
-    const fb = await startFakeBridge({ home, handlers: {
-      build: () => ({ ok: false, status: 'error', data: null, error: { code: 'BUILD_FAILED', message: 'desktop build failed', details: { state: 'terminal', event: { phase: 'failed', error } } }, warnings: [] }),
-    } });
-    try {
-      const r = await cli(['build', '--cwd', proj, '--json'], { ITERX_HOME: home, PATH: process.env.PATH });
-      assert.equal(r.code, 0, r.out + r.err);
-      assert.equal(r.json.data.via, 'local');
-      const w = r.json.warnings.find((x) => x.code === 'DESKTOP_BUILD_FAILED');
-      assert.ok(w?.message.includes(error.message), JSON.stringify(r.json.warnings));
-    } finally { await fb.close(); }
-  });
-}
 
 test('open launching the desktop from the real binary returns an envelope (no unsettled await)', async () => {
   const { spawnSync } = await import('node:child_process');

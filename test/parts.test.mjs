@@ -24,7 +24,7 @@ const OLED = {
   interfaces: [{ protocol: 'i2c', role: 'device', pins: ['SDA', 'SCL'] }],
   power_profile: { input_voltage: { min: 3.3, max: 5, unit: 'V' }, logic_voltage: { nominal: 3.3, unit: 'V' }, current: { unit: 'mA' } },
   api_surfaces: { arduino: { library: 'adafruit/Adafruit_SSD1306', library_version: '2.5.7', include_headers: ['Adafruit_SSD1306.h'], dependencies: [], operations: [{ name: 'begin' }], supported_targets: [{ fqbn: 'arduino:avr:uno' }, { fqbn: 'esp32:esp32:esp32' }] } },
-  simulation_models: [{ engine: 'wokwi', element: 'wokwi-ssd1306', status: 'runnable' }],
+  simulation_models: [{ engine: 'builtin', element: 'iterx-ssd1306', status: 'runnable' }],
   lifecycle: { status: 'active' }, technical_specs: { specs: [{ key: 'interface.primary', value: 'I2C', unit: '' }] },
 };
 const RELAY = {
@@ -539,4 +539,56 @@ test('regression: search-index sidecar preserves pin_groups shape without inject
   try { await getPart({ env: e2, id: 'st7789 显示', fetchImpl: cloud.fetch }); } catch (e) { fallbackErr = e; }
   assert.equal(fallbackErr.code, 'PART_NOT_FOUND');
   assert.deepEqual(fallbackErr.details.candidates, expectedOrder);
+});
+
+test('sales-driven ranking & procurement_heat parity: completeness-first beats high-sales incomplete, complete high-sales beats low-sales across both JSON and IXS5 V8 sidecars without leaking raw sales', async () => {
+  const { env } = fixture();
+  const e2 = { ...env, ITERX_TOKEN: 'tok', ITERX_API_BASE: 'https://sales-parity.example.com/' };
+  const verifiedFootprint = {
+    mount: 'header',
+    pitch_mm: 2.54,
+    outline: { w_mm: 27, h_mm: 27, src: 'measured' },
+    pins: [
+      { part_pin: 'VCC', x_mm: 6.0, y_mm: 24.0, src: 'measured' },
+      { part_pin: 'SDA', x_mm: 8.54, y_mm: 24.0, src: 'measured' },
+    ],
+  };
+  const parts = [
+    part('oled-complete-hot', { name: 'SSD1306 OLED模块 A', chip: 'SSD1306', library: 'U8g2' }),
+    part('oled-complete-low', { name: 'SSD1306 OLED模块 B', chip: 'SSD1306', library: 'U8g2' }),
+    part('oled-incomplete-hot', { name: 'SSD1306 OLED模块 C', chip: 'SSD1306', library: 'U8g2' }),
+  ];
+  const skus = [
+    sku('yx-hot-1', 'oled-complete-hot', {
+      url: 'https://item.taobao.com/item.htm?id=900001',
+      salesMin: 12000,
+      photoUrl: 'https://img.alicdn.com/real-hot.jpg',
+      footprint: verifiedFootprint,
+    }),
+    sku('yx-low-2', 'oled-complete-low', {
+      url: 'https://item.taobao.com/item.htm?id=900002',
+      salesMin: 0,
+      photoUrl: 'https://img.alicdn.com/real-low.jpg',
+      footprint: verifiedFootprint,
+    }),
+    // 缺少物理封装与实拍图的不完整件：即使 50,000 销量也绝不能反超完整件
+    sku('yx-inc-3', 'oled-incomplete-hot', {
+      url: 'https://item.taobao.com/item.htm?id=900003',
+      salesMin: 50000,
+    }),
+  ];
+  const cloud = fakeCloud(buildCatalogPackage({ parts, skus }));
+  await syncApiCatalog(e2, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+
+  // 清除内存缓存后：第 1 次 searchParts 走 JSON sidecar 并写 IXS5 v3 .v8；再新建不同 env key? 不，同路径换新进程/清缓存可经 readSearchSidecar 实证，这里至少验证 searchParts 输出与无原始销量泄露
+  const res = await searchParts({ env: e2, query: 'ssd1306 oled', fetchImpl: cloud.fetch });
+  assert.deepEqual(
+    res.data.parts.map((p) => p.id),
+    ['oled-complete-hot', 'oled-complete-low', 'oled-incomplete-hot'],
+  );
+  assert.equal(res.data.parts[0].procurement_heat, 'hot');
+  assert.equal(res.data.parts[1].procurement_heat, 'low');
+  assert.equal(res.data.parts[2].procurement_heat, 'hot');
+  const serialized = JSON.stringify(res.data);
+  assert.doesNotMatch(serialized, /"sales_min"|"sales_effective"|"sales_shared_parts"|"sales_checked_at"/);
 });

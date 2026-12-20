@@ -2,7 +2,7 @@
  * [INPUT]: 依赖 node:fs/promises 与 node:crypto，共享桌面端构建回执（apps/desktop/electron/services/compile/）的源码绑定规则。
  * [OUTPUT]: 对外提供 FIRMWARE_SOURCE_ENTRY、FIRMWARE_SOURCE_FILES、COMPANION_SOURCE_EXT、receiptStableJson、
  *           digestFirmwareSource、digestFirmwareSpec、collectCompanionSources、firmwareSourceDigest、sourceFacts 与 compareReceiptSources。
- * [POS]: project 的固件源码摘要唯一真相源：主摘要 sourceDigest 严格等于 sha256(src/main.ino)（与桌面端构建回执逐字节对齐，Blockly 派生缓存与非固件清单字段不触发过期）；
+ * [POS]: project 的固件源码摘要唯一真相源：主摘要 sourceDigest 严格等于 sha256(src/main.ino)（与桌面端构建回执逐字节对齐，非源码文件与非固件清单字段不触发过期）；
  *        当 src/ 下存在附属 C/C++/汇编源码或本地头文件（CLI-058）时，附加 companionDigest 以在本地头文件变更后准确拦截过期烧录回执。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,8 +13,6 @@ import path, { join } from 'node:path';
 export const FIRMWARE_SOURCE_ENTRY = 'src/main.ino';
 /** 参与回执主源码摘要的文件（相对项目根），与桌面端一致只有主 sketch。 */
 export const FIRMWARE_SOURCE_FILES = Object.freeze([FIRMWARE_SOURCE_ENTRY]);
-/** 桌面端派生的 src/ 文件（Blockly 投影等）：不是编译输入，暂存与摘要都忽略。 */
-export const DESKTOP_DERIVED_SOURCES = Object.freeze(['src/main.blocks.xml', 'src/main.blockly.xml', 'src/main.blocks.json', 'src/main.blockly.json', 'src/project.blocks.json', 'src/project.functions.ino', 'src/main.blockmap.json']);
 /** 随主 sketch 一并暂存与编译的本地头文件/附属源码扩展名（与 iterb sketchFiles 一致）。 */
 export const COMPANION_SOURCE_EXT = /\.(c|cc|cpp|cxx|S|s|h|hh|hpp|hxx|tpp|ipp)$/;
 export const LOCAL_HEADER_EXT = /\.(h|hh|hpp|hxx|tpp|ipp)$/;
@@ -58,12 +56,12 @@ async function walkSrc(dir, root, out = []) {
 }
 
 /**
- * 读取 src/ 下除 src/main.ino 与桌面派生文件外的附属 C/C++/汇编源码与本地头文件，以及未被纳入的其它 .ino/.pde 文件。
+ * 读取 src/ 下除 src/main.ino 外的附属 C/C++/汇编源码与本地头文件，以及未被纳入的其它 .ino/.pde 文件。
  * @param {string} root 项目根
  * @returns {Promise<{ companions: Array<{path:string, rel:string, bytes:Buffer}>, ignored: string[], localHeaders: Set<string> }>}
  */
 export async function collectCompanionSources(root) {
-  const all = (await walkSrc(join(root, 'src'), root)).filter((f) => CODE_EXT.test(f) && !FIRMWARE_SOURCE_FILES.includes(f) && !DESKTOP_DERIVED_SOURCES.includes(f)).sort();
+  const all = (await walkSrc(join(root, 'src'), root)).filter((f) => CODE_EXT.test(f) && !FIRMWARE_SOURCE_FILES.includes(f)).sort();
   const companionPaths = [];
   const ignored = [];
   for (const f of all) {

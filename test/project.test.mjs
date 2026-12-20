@@ -168,9 +168,9 @@ test('receipt source digest covers only src/main.ino + firmware spec (desktop bu
   assert.equal(receiptStableJson({ b: 1, a: [{ d: 2, c: 'x' }] }), '{"a":[{"c":"x","d":2}],"b":1}');
   await mkdir(join(dir, 'build'), { recursive: true });
   await writeFile(join(dir, 'build/receipt.json'), JSON.stringify({ boardId: 'arduino-uno', sourceDigest: before.sourceDigest, sourceSha256: before.sha256, firmwareDigest: before.firmwareDigest, artifacts: [] }));
-  // Blockly cache, docs and manifest metadata are not compiler inputs.
-  await writeFile(join(dir, 'src/main.blocks.xml'), '<xml/>\n');
-  await writeFile(join(dir, 'src/main.blocks.json'), '{}\n');
+  // Non-source files, docs and manifest metadata are not compiler inputs.
+  await writeFile(join(dir, 'src/metadata.xml'), '<xml/>\n');
+  await writeFile(join(dir, 'src/metadata.json'), '{}\n');
   const m = JSON.parse(await readFile(join(dir, 'iterx.json'), 'utf8'));
   await writeFile(join(dir, 'iterx.json'), JSON.stringify({ ...m, name: 'renamed', updatedAt: 1 }, null, 2));
   assert.equal((await firmwareSourceDigest(dir)).sha256, before.sha256);
@@ -312,7 +312,7 @@ test('CLI-065-2: iterx sync locks declared library from 选型/ part snapshot ap
     createdAt: 1,
     updatedAt: 1,
     stages: [],
-    editMode: 'blockly_driven',
+    editMode: 'code_driven',
     minAppVersion: '2.0.0',
     firmware: null,
     firmwareData: null,

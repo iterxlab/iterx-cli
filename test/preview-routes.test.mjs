@@ -50,8 +50,8 @@ export function checkStages({ stages = STAGES, hostStages, routes, normalize = n
 }
 
 const sample = {
-  hostStages: { need: '/stage/need', code: '/blockly', sim: '/stage/connection', structure: '/stage/structure' },
-  routes: new Set(['/stage/need', '/blockly', '/stage/connection', '/stage/structure']),
+  hostStages: { need: '/stage/need', code: '/stage/code', sim: '/stage/connection', structure: '/stage/structure' },
+  routes: new Set(['/stage/need', '/stage/code', '/stage/connection', '/stage/structure']),
 };
 
 test('checkStages: a consistent desktop passes, and it catches both historical drifts', () => {
@@ -61,7 +61,7 @@ test('checkStages: a consistent desktop passes, and it catches both historical d
   const renamed = checkStages({ ...sample, stages, normalize: (u) => u.replace('#/stage/connection', '#/stage/sim'), toHostKey: (s) => s });
   assert.ok(renamed.some((m) => /"connection"|"sim"/.test(m)), renamed.join('\n'));
   // 桌面路由表没有 sim 对应的路由（路由被改名）
-  const noRoute = checkStages({ ...sample, stages, routes: new Set(['/stage/need', '/blockly', '/stage/structure']) });
+  const noRoute = checkStages({ ...sample, stages, routes: new Set(['/stage/need', '/stage/code', '/stage/structure']) });
   assert.ok(noRoute.some((m) => m.includes('/stage/connection')), noRoute.join('\n'));
   // CLI-008：CLI 白名单漏 structure
   const missing = checkStages({ ...sample, stages: ['need', 'code', 'sim', 'connection'] });

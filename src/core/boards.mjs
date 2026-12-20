@@ -30,7 +30,8 @@ export const CORE_VERSIONS = Object.freeze(Object.fromEntries(
 export const ESP32_INDEX_URL = 'https://espressif.github.io/arduino-esp32/package_esp32_index.json';
 export const ESP8266_INDEX_URL = 'https://arduino.esp8266.com/stable/package_esp8266com_index.json';
 export const RP2040_INDEX_URL = 'https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json';
-export const CORE_INDEX_URLS = Object.freeze({ 'esp32:esp32': ESP32_INDEX_URL, 'esp8266:esp8266': ESP8266_INDEX_URL, 'rp2040:rp2040': RP2040_INDEX_URL });
+export const STM32_INDEX_URL = 'https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json';
+export const CORE_INDEX_URLS = Object.freeze({ 'esp32:esp32': ESP32_INDEX_URL, 'esp8266:esp8266': ESP8266_INDEX_URL, 'rp2040:rp2040': RP2040_INDEX_URL, 'STMicroelectronics:stm32': STM32_INDEX_URL });
 
 const AVR_USB = ['2341:0043', '2341:0001', '2A03:0043', '2341:0243', '1A86:7523', '10C4:EA60', '0403:6001'];
 const ESP_NATIVE_USB = ['303A:1001'];
@@ -67,6 +68,12 @@ export const CLI_EXTRAS = Object.freeze({
   // Arduino-Pico（earlephilhower）rpipico 的 USB CDC 身份 2E8A:000A；BOOTSEL 模式是 U 盘不是串口，不列。
   'rp2040-pico': { label: 'Raspberry Pi Pico', defaultBaud: 115200, usb: ['2E8A:000A'], cliAliases: ['rp2040', 'pico'],
     scaffold: { displayName: 'Raspberry Pi Pico (RP2040)', mcuPartId: 'rp2040-ce0b8cd8', mcuModel: 'Raspberry Pi Pico', aliases: ['rp2040', 'pico', 'rpipico', 'raspberry-pi-pico', 'rp2040:rp2040:rpipico'] } },
+  'stm32f103-bluepill-c8': { label: 'STM32F103C8/CB Blue Pill', defaultBaud: 115200, usb: ['0483:3748', '0483:374B', '1A86:7523', '10C4:EA60'], cliAliases: ['stm32', 'stm32f103', 'stm32f103c8'],
+    scaffold: { displayName: 'STM32F103C8/CB Blue Pill', mcuPartId: 'stm32f103c8t6-blue-pill-35gpio', mcuModel: 'STM32F103C8T6 Blue Pill', aliases: ['stm32', 'stm32f103', 'bluepill', 'bluepill-f103c8', 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8'] } },
+  'stm32f103-bluepill-c6': { label: 'STM32F103C6 Blue Pill', defaultBaud: 115200, usb: ['0483:3748', '0483:374B', '1A86:7523', '10C4:EA60'], cliAliases: ['stm32f103c6'] },
+  'stm32f103-generic-rc': { label: 'STM32F103RB/RC', defaultBaud: 115200, usb: ['0483:3748', '0483:374B', '1A86:7523', '10C4:EA60'], cliAliases: ['stm32f103rc', 'stm32f103rb'] },
+  'stm32f103-generic-ve': { label: 'STM32F103VE', defaultBaud: 115200, usb: ['0483:3748', '0483:374B', '1A86:7523', '10C4:EA60'], cliAliases: ['stm32f103ve'] },
+  'stm32f103-generic-ze': { label: 'STM32F103ZE', defaultBaud: 115200, usb: ['0483:3748', '0483:374B', '1A86:7523', '10C4:EA60'], cliAliases: ['stm32f103ze'] },
 });
 
 /**
