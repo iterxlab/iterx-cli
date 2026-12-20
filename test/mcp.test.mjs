@@ -420,6 +420,7 @@ test('3D assembly and standard parts MCP tools map cleanly to `iterx assembly` s
 
   const { STANDARD_CATEGORIES } = await import('../src/commands/assembly.mjs');
   const spSchema = listTools().find((t) => t.name === 'search_standard_parts').inputSchema;
+  assert.equal(STANDARD_CATEGORIES.length, 15);
   assert.deepEqual(spSchema.properties.category.enum, [...STANDARD_CATEGORIES]);
 
   for (const [toolName, sub] of [
@@ -470,6 +471,15 @@ test('3D assembly and standard parts MCP tools map cleanly to `iterx assembly` s
   const spGet = await callTool('search_standard_parts', { id: 'iso-4762' }, { env: AUTH, load });
   assert.equal(spGet.isError, false, JSON.stringify(spGet.structuredContent));
   assert.deepEqual(seen.at(-1), ['standard-parts', '--id=iso-4762', '--json']);
+
+  const spActuator = await callTool('search_standard_parts', { category: 'actuator', query: 'servo' }, { env: AUTH, load });
+  assert.equal(spActuator.isError, false, JSON.stringify(spActuator.structuredContent));
+  assert.deepEqual(seen.at(-1), ['standard-parts', '--query=servo', '--category=actuator', '--json']);
+
+  const motorReq = { family: 'dc-gearmotor-37gb', variant: 'encoder', voltageV: 12, loadTorqueNm: 0.03, requiredTorqueNm: 0.04, minRpm: 100, reference: 'chassis' };
+  const spMotor = await callTool('search_standard_parts', { motorSelection: motorReq }, { env: AUTH, load });
+  assert.equal(spMotor.isError, false, JSON.stringify(spMotor.structuredContent));
+  assert.deepEqual(seen.at(-1), ['standard-parts', `--motor-selection=${JSON.stringify(motorReq)}`, '--json']);
 
   assert.equal((await callTool('assembly_preview_candidate', {}, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');
   assert.equal((await callTool('assembly_inspect_installation', { choiceIds: [] }, { env: AUTH, load })).structuredContent.error.code, 'INVALID_ARGUMENTS');

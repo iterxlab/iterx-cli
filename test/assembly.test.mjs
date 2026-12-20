@@ -288,10 +288,14 @@ test('assembly standard-parts: lists/filters with enclosure-screw ranking, set-s
     assert.equal(byAlias.code, 0);
     assert.deepEqual(byAlias.json.data.families.map((f) => f.id), ['iso-4762']);
 
-    // 3) --id iso-4762 详情返回完整配孔规格 holeSpec（M3 走公制表，#4-40 隔离英制不读公制表）
+    // 3) --id iso-4762 详情返回完整配孔规格 holeSpec、displayName 与 geometry（M3 走公制表，#4-40 隔离英制不读公制表）
     const detail = await cli(['assembly', 'standard-parts', '--id', 'iso-4762', '--json'], s.env, s.project);
     assert.equal(detail.code, 0, JSON.stringify(detail.json));
     assert.equal(detail.json.data.family.id, 'iso-4762');
+    assert.equal(detail.json.data.family.displayName, '内六角圆柱头螺钉');
+    assert.equal(typeof detail.json.data.geometry, 'string');
+    assert.ok(detail.json.data.geometry.length > 0);
+    assert.equal(listScrews.json.data.families[0].displayName, '内六角圆柱头螺钉');
     const m3 = detail.json.data.family.sizes.find((sz) => sz.size === 'M3');
     assert.deepEqual(m3.holeSpec.clearanceMm, { close: 3.2, normal: 3.4, loose: 3.6 });
     assert.deepEqual(m3.holeSpec.metalTapMm, { soft: 2.5, hard: 2.5 });
@@ -304,14 +308,129 @@ test('assembly standard-parts: lists/filters with enclosure-screw ranking, set-s
     assert.equal(imp.holeSpec.nominalDiameterMm, 2.84);
     assert.notEqual(imp.holeSpec.clearanceMm.normal, 3.4);
 
-    // 4) 未知族 id → exit 4 STANDARD_PART_FAMILY_UNKNOWN
+    // 4) 误传 shape 名 → exit 4 STANDARD_PART_FAMILY_UNKNOWN 并提示候选 family id
     s.rt.scriptIpc(s.home, {
       'project:open': { value: { status: 'opened', path: s.project } },
+      'standard-parts:list': { value: snapshot },
       'standard-parts:get': { value: { entry: null, version: 'std-v1' } },
     });
+    const byShapeId = await cli(['assembly', 'standard-parts', '--id', 'socket-head-screw', '--json'], s.env, s.project);
+    assert.equal(byShapeId.code, 4);
+    assert.equal(byShapeId.json.error.code, 'STANDARD_PART_FAMILY_UNKNOWN');
+    assert.deepEqual(byShapeId.json.error.details.candidateIds, ['iso-4762']);
+    assert.match(byShapeId.json.error.message, /iso-4762/);
+
+    // 5) 未知族 id → exit 4 STANDARD_PART_FAMILY_UNKNOWN
     const missing = await cli(['assembly', 'standard-parts', '--id', 'no-such-family', '--json'], s.env, s.project);
     assert.equal(missing.code, 4);
     assert.equal(missing.json.error.code, 'STANDARD_PART_FAMILY_UNKNOWN');
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('assembly standard-parts: supports all 15 categories, actuatorRatings, gearmotorReference and --motor-selection parity with desktop', async () => {
+  const s = await setup();
+  try {
+    const servoFamily = {
+      id: 'rc-servo-micro',
+      standard: null,
+      category: 'actuator',
+      shape: 'servo-motor',
+      title: { en: 'Micro RC servo', zh: '微型航模舵机' },
+      aliases: ['SG90', 'ES08A-II'],
+      sources: ['curated'],
+      sizes: [
+        {
+          size: 'ES08A-II',
+          partNumber: 'EMAX-ES08A-II',
+          dims: { bodyLength: 23, bodyWidth: 11.5, bodyHeight: 24 },
+          conflicts: [],
+        },
+      ],
+    };
+    const gearmotorFamily = {
+      id: 'dc-gearmotor-37gb',
+      standard: null,
+      category: 'actuator',
+      shape: 'rotary-motor',
+      title: { en: '37mm DC gearmotor (JGB37-520)', zh: '37mm 直流减速电机' },
+      aliases: ['JGB37-520'],
+      sources: ['curated'],
+      sizes: [
+        {
+          size: '37GB-L24',
+          dims: { bodyDiameter: 37, bodyLength: 54 },
+          conflicts: [],
+        },
+      ],
+    };
+    const snapshot = {
+      version: 'std-v2',
+      families: [
+        { ...servoFamily, sizes: [{ size: 'ES08A-II' }], conflicts: 0, origin: 'builtin' },
+        { ...gearmotorFamily, sizes: [{ size: '37GB-L24' }], conflicts: 0, origin: 'builtin' },
+      ],
+      hidden: [],
+      sources: [],
+      holes: null,
+    };
+
+    // 1) --category actuator（15 类之一）可检索
+    s.rt.scriptIpc(s.home, {
+      'project:open': { value: { status: 'opened', path: s.project } },
+      'standard-parts:list': { value: snapshot },
+      'standard-parts:get': { value: { entry: { family: servoFamily, origin: 'builtin' }, version: 'std-v2' } },
+    });
+    const listActuators = await cli(['assembly', 'standard-parts', '--category', 'actuator', '--json'], s.env, s.project);
+    assert.equal(listActuators.code, 0, JSON.stringify(listActuators.json));
+    assert.deepEqual(listActuators.json.data.families.map((f) => f.id), ['dc-gearmotor-37gb', 'rc-servo-micro']);
+    assert.equal(listActuators.json.data.families[1].displayName, '舵机');
+
+    // 2) --id rc-servo-micro 返回已核对的 actuatorRatings 与 geometry
+    const servoDetail = await cli(['assembly', 'standard-parts', '--id', 'rc-servo-micro', '--json'], s.env, s.project);
+    assert.equal(servoDetail.code, 0, JSON.stringify(servoDetail.json));
+    assert.equal(servoDetail.json.data.family.sizes[0].actuatorRatings.partNumber, 'EMAX-ES08A-II');
+    assert.equal(servoDetail.json.data.family.sizes[0].actuatorRatings.massG, 8.5);
+    assert.ok(servoDetail.json.data.geometry.length > 0);
+
+    // 3) --id dc-gearmotor-37gb 返回 gearmotorReference 分档表
+    s.rt.scriptIpc(s.home, {
+      'project:open': { value: { status: 'opened', path: s.project } },
+      'standard-parts:list': { value: snapshot },
+      'standard-parts:get': { value: { entry: { family: gearmotorFamily, origin: 'builtin' }, version: 'std-v2' } },
+    });
+    const gmDetail = await cli(['assembly', 'standard-parts', '--id', 'dc-gearmotor-37gb', '--json'], s.env, s.project);
+    assert.equal(gmDetail.code, 0, JSON.stringify(gmDetail.json));
+    assert.equal(gmDetail.json.data.family.gearmotorReference.referenceOnly, true);
+    assert.ok(gmDetail.json.data.family.gearmotorReference.series.length > 0);
+
+    // 4) --motor-selection 调 motorCatalog + selectMotor 返回合格候选
+    const req = {
+      family: 'dc-gearmotor-37gb',
+      variant: 'encoder',
+      voltageV: 12,
+      loadTorqueNm: 0.03,
+      requiredTorqueNm: 0.04,
+      minRpm: 100,
+      reference: 'wheel drive requirement from chassis mass calc',
+    };
+    const selRes = await cli(['assembly', 'standard-parts', '--motor-selection', JSON.stringify(req), '--json'], s.env, s.project);
+    assert.equal(selRes.code, 0, JSON.stringify(selRes.json));
+    assert.equal(selRes.json.data.motorSelection.status, 'candidate');
+    assert.equal(selRes.json.data.motorSelection.selected.family, 'dc-gearmotor-37gb');
+    assert.ok(selRes.json.data.motorSelection.eligible >= 1);
+
+    // 5) --motor-selection 参数非法或与搜索参数混用返回退出码 2
+    for (const bad of [
+      ['assembly', 'standard-parts', '--motor-selection', '{bad-json'],
+      ['assembly', 'standard-parts', '--motor-selection', JSON.stringify({ voltageV: 12 })],
+      ['assembly', 'standard-parts', '--motor-selection', JSON.stringify(req), '--query', '37gb'],
+      ['assembly', 'standard-parts', '--motor-selection', JSON.stringify(req), '--category', 'screw'],
+    ]) {
+      const r = await cli([...bad, '--json'], s.env, s.project);
+      assert.equal(r.code, 2, bad.join(' '));
+    }
   } finally {
     await s.cleanup();
   }

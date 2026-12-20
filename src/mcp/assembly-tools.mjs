@@ -1,21 +1,13 @@
 /**
- * [INPUT]: 依赖调用方传入的 projectPath 属性 schema 与 opt(flag, value) 参数构造器；枚举口径与 commands/assembly.mjs 的 STANDARD_CATEGORIES 一致。
- * [OUTPUT]: 对外提供 createAssemblyTools({ projectPath, opt })，返回 11 个三维装配与标准件库 MCP 工具定义。
+ * [INPUT]: 依赖调用方传入的 projectPath 属性 schema 与 opt(flag, value) 参数构造器；枚举直接引用 generated/cli-core.generated.js 的 15 类 STANDARD_CATEGORIES。
+ * [OUTPUT]: 对外提供 STANDARD_PART_CATEGORIES（15 类）与 createAssemblyTools({ projectPath, opt })，返回 11 个三维装配与标准件库 MCP 工具定义。
  * [POS]: mcp 的三维结构与标准件工具定义子模块，被 mcp/tools.mjs 展开并入 TOOLS，保持单文件职责内聚。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import { STANDARD_CATEGORIES } from '../generated/cli-core.generated.js';
 
-/** 与 src/commands/assembly.mjs STANDARD_CATEGORIES 保持同构（test/mcp.test.mjs 断言一致）。 */
-export const STANDARD_PART_CATEGORIES = [
-  'screw',
-  'nut',
-  'washer',
-  'insert',
-  'standoff',
-  'extrusion',
-  'bracket',
-  'other',
-];
+/** 与 src/commands/assembly.mjs STANDARD_CATEGORIES 保持同源（15 类，test/mcp.test.mjs 断言一致）。 */
+export const STANDARD_PART_CATEGORIES = [...STANDARD_CATEGORIES];
 
 /**
  * 构造 11 个三维装配与标准件库 MCP 工具定义（全部投影到 `iterx assembly <subcommand>`）。
@@ -148,17 +140,18 @@ export function createAssemblyTools({ projectPath, opt }) {
     },
     {
       name: 'search_standard_parts',
-      description: 'Search the IterxAI standard mechanical parts library (screws, nuts, washers, inserts, standoffs, extrusions, brackets) via standard-parts:list/get. With id: returns full nominal dims, length series, and metric-isolated fastener holeSpec (clearance, tap, plastic pilot, counterbore, boss OD, tool access). Without id: searches and ranks enclosure screws ahead of set-screws (set-screws carry usageWarning).',
+      description: 'Search the 15-category IterxAI standard mechanical parts library (screws, nuts, washers, inserts, standoffs, extrusions, brackets, bearings, transmission, actuators, piping, electrical, springs, hardware, other) via standard-parts:list/get. With id: returns displayName, nominal dims, length series, metric-isolated fastener holeSpec, verified actuatorRatings, gearmotorReference (N20/GA25/JGB37), and STANDARD_GEOMETRY (passing a shape id returns candidate family ids). With motorSelection: screens built-in DC gearmotors against rated torque/speed/tolerance/mount criteria. Without id: searches and ranks enclosure screws ahead of set-screws (set-screws carry usageWarning).',
       inputSchema: {
         type: 'object',
         properties: {
           projectPath,
-          id: { type: 'string', description: 'Standard part family id (e.g. "iso-4762") to inspect nominal dims, lengths and fastener holeSpec. Cannot be combined with search filters.' },
+          id: { type: 'string', description: 'Standard part family id (e.g. "iso-4762") to inspect nominal dims, lengths, fastener holeSpec, actuatorRatings, gearmotorReference and geometry. Cannot be combined with search filters.' },
           query: { type: 'string', description: 'Free-text search query (standard number, title, alias or size, e.g. "M3", "DIN 912", "heat insert").' },
-          category: { type: 'string', enum: [...STANDARD_PART_CATEGORIES], description: 'Optional standard part category filter.' },
+          category: { type: 'string', enum: [...STANDARD_PART_CATEGORIES], description: 'Optional standard part category filter (15 categories).' },
           shape: { type: 'string', description: 'Optional geometry shape filter (e.g. "socket-head-screw", "heat-insert").' },
           includeUnplaceable: { type: 'boolean', description: 'Include data-only families without placeable 3D geometry.' },
           limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Max families to return (1–200, default 12).' },
+          motorSelection: { type: 'object', description: 'Optional DC gearmotor selection request ({ variant, voltageV, loadTorqueNm, requiredTorqueNm, minRpm, reference, family?, model?, reductionRatio?, stages?, mount?, ratedSpeedTolerance? }). Cannot be combined with search filters.' },
         },
         additionalProperties: false,
       },
@@ -171,6 +164,7 @@ export function createAssemblyTools({ projectPath, opt }) {
         ...opt('--shape', a.shape),
         ...(a.includeUnplaceable ? ['--include-unplaceable'] : []),
         ...opt('--limit', a.limit),
+        ...(a.motorSelection !== undefined ? [`--motor-selection=${JSON.stringify(a.motorSelection)}`] : []),
       ],
     },
   ];
