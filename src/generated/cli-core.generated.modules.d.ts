@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 9a9564cb2e427d5d710462c16ab85835db9f00b05f4ac24fc34246e2282be98c.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 e2998c85c1acd9e85957514e43b63fc850a2fd370aa3977b72697750fc672e04.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -1591,7 +1591,7 @@ const _V5FootprintSchema: z.ZodObject<{
 export type V5Footprint = z.infer<typeof _V5FootprintSchema>;
 export const V5FootprintSchema: z.ZodType<V5Footprint>;
 /** 需要人触碰或朝外的接口种类：envelope.access 与模型标定的 nodes/surfaces 共用同一枚举。 */
-export const V5AccessKindSchema: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
+export const V5AccessKindSchema: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "usb_b", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
 const _V5EnvelopeSchema: z.ZodObject<{
     module: z.ZodLiteral<"envelope">;
     /** 元件面最高点到板面。 */
@@ -1619,7 +1619,7 @@ const _V5EnvelopeSchema: z.ZodObject<{
         rect_mm?: [number, number, number, number] | undefined;
     }>, "many">>;
     access: z.ZodOptional<z.ZodArray<z.ZodObject<{
-        kind: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
+        kind: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "usb_b", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
         center_mm: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>>;
         edge: z.ZodOptional<z.ZodEnum<["left", "right", "top", "bottom", "up"]>>;
         w_mm: z.ZodOptional<z.ZodNumber>;
@@ -1627,7 +1627,7 @@ const _V5EnvelopeSchema: z.ZodObject<{
         protrude_mm: z.ZodOptional<z.ZodNumber>;
         src: z.ZodOptional<z.ZodEnum<["measured", "drawing", "photo", "seller", "ai_guess", "estimate"]>>;
     }, "strict", z.ZodTypeAny, {
-        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
         src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
         w_mm?: number | undefined;
         h_mm?: number | undefined;
@@ -1635,7 +1635,7 @@ const _V5EnvelopeSchema: z.ZodObject<{
         edge?: "up" | "left" | "right" | "top" | "bottom" | undefined;
         protrude_mm?: number | undefined;
     }, {
-        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
         src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
         w_mm?: number | undefined;
         h_mm?: number | undefined;
@@ -1667,7 +1667,7 @@ const _V5EnvelopeSchema: z.ZodObject<{
         rect_mm?: [number, number, number, number] | undefined;
     }[] | undefined;
     access?: {
-        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
         src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
         w_mm?: number | undefined;
         h_mm?: number | undefined;
@@ -1693,7 +1693,7 @@ const _V5EnvelopeSchema: z.ZodObject<{
         rect_mm?: [number, number, number, number] | undefined;
     }[] | undefined;
     access?: {
-        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+        kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
         src?: "measured" | "drawing" | "photo" | "seller" | "ai_guess" | "estimate" | undefined;
         w_mm?: number | undefined;
         h_mm?: number | undefined;
@@ -2022,13 +2022,13 @@ export interface V5CalibrationControlNode extends V5CalibrationControlNodeShape 
 export const V5CalibrationControlNodeSchema: z.ZodType<V5CalibrationControlNode>;
 /** 一个接口/开口节点：kind + 模型节点名。 */
 const _V5CalibrationAccessNodeSchema: z.ZodObject<{
-    kind: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
+    kind: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "usb_b", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
     node: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
     node: string;
 }, {
-    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
     node: string;
 }>;
 type V5CalibrationAccessNodeShape = z.infer<typeof _V5CalibrationAccessNodeSchema>;
@@ -2097,14 +2097,14 @@ const _V5CalibrationAccessSurfaceSchema: z.ZodObject<{
     size_mm: z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>;
     rotation: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
 } & {
-    kind: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
+    kind: z.ZodEnum<["usb_c", "micro_usb", "mini_usb", "usb_a", "usb_b", "dc_jack", "audio_jack", "button", "display", "antenna", "led", "sensor_window", "terminal", "sd_slot", "switch"]>;
 }, "strict", z.ZodTypeAny, {
-    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
     center_mm: [number, number, number];
     size_mm: [number, number];
     rotation?: [number, number, number] | undefined;
 }, {
-    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
+    kind: "led" | "button" | "display" | "terminal" | "usb_c" | "micro_usb" | "mini_usb" | "usb_a" | "usb_b" | "dc_jack" | "audio_jack" | "antenna" | "sensor_window" | "sd_slot" | "switch";
     center_mm: [number, number, number];
     size_mm: [number, number];
     rotation?: [number, number, number] | undefined;
@@ -2454,10 +2454,10 @@ export interface V5Mounting extends V5MountingShape {
 export interface V5MountingInput extends V5MountingInputShape {
 }
 export const V5MountingSchema: z.ZodType<V5Mounting, z.ZodTypeDef, V5MountingInput>;
-export const V5BoardPartRoleSchema: z.ZodEnum<["usb_c", "usb_micro", "usb_mini", "usb_a", "barrel_jack", "jst_ph", "screw_terminal", "sd_slot", "sim_slot", "audio_jack", "button", "switch", "antenna_sma", "antenna_ipex", "fpc", "led", "display", "mcu", "sensor", "rf_module", "power", "regulator", "ic", "crystal", "diode", "transistor", "resistor", "capacitor", "inductor", "passive", "potentiometer", "relay", "buzzer", "header", "terminal", "connector", "shield", "camera", "other"]>;
+export const V5BoardPartRoleSchema: z.ZodEnum<["usb_c", "usb_micro", "usb_mini", "usb_a", "usb_b", "barrel_jack", "jst_ph", "screw_terminal", "sd_slot", "sim_slot", "audio_jack", "button", "switch", "antenna_sma", "antenna_ipex", "fpc", "led", "display", "mcu", "sensor", "rf_module", "power", "regulator", "ic", "crystal", "diode", "transistor", "resistor", "capacitor", "inductor", "passive", "potentiometer", "relay", "buzzer", "header", "terminal", "connector", "shield", "camera", "other"]>;
 const _V5BoardPartSchema: z.ZodObject<{
     ref: z.ZodString;
-    role: z.ZodEnum<["usb_c", "usb_micro", "usb_mini", "usb_a", "barrel_jack", "jst_ph", "screw_terminal", "sd_slot", "sim_slot", "audio_jack", "button", "switch", "antenna_sma", "antenna_ipex", "fpc", "led", "display", "mcu", "sensor", "rf_module", "power", "regulator", "ic", "crystal", "diode", "transistor", "resistor", "capacitor", "inductor", "passive", "potentiometer", "relay", "buzzer", "header", "terminal", "connector", "shield", "camera", "other"]>;
+    role: z.ZodEnum<["usb_c", "usb_micro", "usb_mini", "usb_a", "usb_b", "barrel_jack", "jst_ph", "screw_terminal", "sd_slot", "sim_slot", "audio_jack", "button", "switch", "antenna_sma", "antenna_ipex", "fpc", "led", "display", "mcu", "sensor", "rf_module", "power", "regulator", "ic", "crystal", "diode", "transistor", "resistor", "capacitor", "inductor", "passive", "potentiometer", "relay", "buzzer", "header", "terminal", "connector", "shield", "camera", "other"]>;
     label: z.ZodString;
     id_basis: z.ZodEnum<["marking", "datasheet", "shape_only", "unknown"]>;
     marking: z.ZodOptional<z.ZodString>;
@@ -2474,7 +2474,7 @@ const _V5BoardPartSchema: z.ZodObject<{
     side: "top" | "bottom";
     center_mm: [number, number];
     ref: string;
-    role: "led" | "button" | "sensor" | "display" | "power" | "mcu" | "header" | "terminal" | "usb_c" | "usb_a" | "audio_jack" | "sd_slot" | "switch" | "connector" | "fpc" | "usb_micro" | "usb_mini" | "barrel_jack" | "jst_ph" | "screw_terminal" | "sim_slot" | "antenna_sma" | "antenna_ipex" | "rf_module" | "regulator" | "ic" | "crystal" | "diode" | "transistor" | "resistor" | "capacitor" | "inductor" | "passive" | "potentiometer" | "relay" | "buzzer" | "shield" | "camera" | "other";
+    role: "led" | "button" | "sensor" | "display" | "power" | "mcu" | "header" | "terminal" | "usb_c" | "usb_a" | "usb_b" | "audio_jack" | "sd_slot" | "switch" | "connector" | "fpc" | "usb_micro" | "usb_mini" | "barrel_jack" | "jst_ph" | "screw_terminal" | "sim_slot" | "antenna_sma" | "antenna_ipex" | "rf_module" | "regulator" | "ic" | "crystal" | "diode" | "transistor" | "resistor" | "capacitor" | "inductor" | "passive" | "potentiometer" | "relay" | "buzzer" | "shield" | "camera" | "other";
     id_basis: "unknown" | "marking" | "datasheet" | "shape_only";
     value?: string | undefined;
     size_mm?: [number, number, number] | undefined;
@@ -2487,7 +2487,7 @@ const _V5BoardPartSchema: z.ZodObject<{
     side: "top" | "bottom";
     center_mm: [number, number];
     ref: string;
-    role: "led" | "button" | "sensor" | "display" | "power" | "mcu" | "header" | "terminal" | "usb_c" | "usb_a" | "audio_jack" | "sd_slot" | "switch" | "connector" | "fpc" | "usb_micro" | "usb_mini" | "barrel_jack" | "jst_ph" | "screw_terminal" | "sim_slot" | "antenna_sma" | "antenna_ipex" | "rf_module" | "regulator" | "ic" | "crystal" | "diode" | "transistor" | "resistor" | "capacitor" | "inductor" | "passive" | "potentiometer" | "relay" | "buzzer" | "shield" | "camera" | "other";
+    role: "led" | "button" | "sensor" | "display" | "power" | "mcu" | "header" | "terminal" | "usb_c" | "usb_a" | "usb_b" | "audio_jack" | "sd_slot" | "switch" | "connector" | "fpc" | "usb_micro" | "usb_mini" | "barrel_jack" | "jst_ph" | "screw_terminal" | "sim_slot" | "antenna_sma" | "antenna_ipex" | "rf_module" | "regulator" | "ic" | "crystal" | "diode" | "transistor" | "resistor" | "capacitor" | "inductor" | "passive" | "potentiometer" | "relay" | "buzzer" | "shield" | "camera" | "other";
     id_basis: "unknown" | "marking" | "datasheet" | "shape_only";
     value?: string | undefined;
     size_mm?: [number, number, number] | undefined;
@@ -81928,7 +81928,7 @@ export const OVERHANG_NORMAL_Z_THRESHOLD: number;
 export const OVERHANG_BUILD_PLATE_CLEARANCE_MM = 0.4;
 /** 无支撑悬垂面积占比默认告警阈值（8%）。 */
 export const OVERHANG_AREA_RATIO_WARN_THRESHOLD = 0.08;
-export type StandardPortPlugKind = 'usb-c' | 'micro-usb' | 'dc-barrel' | 'dupont-header';
+export type StandardPortPlugKind = 'usb-c' | 'micro-usb' | 'usb-b' | 'dc-barrel' | 'dupont-header';
 export interface StandardPortBootSpec {
     readonly kind: StandardPortPlugKind;
     readonly label: string;
