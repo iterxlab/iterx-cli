@@ -41,8 +41,8 @@ async function getCliCoreAsync() {
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
 const CACHE_VERSION = 4;
-/** 3：紧凑检索索引 sidecar 版本（仅含 searchParts 所需最小行与记录，保真还原 pin_groups 形状、准入摘要、安装姿态与销量索引字段，不含大体积 part_pins/part_model 全量树）。 */
-const SEARCH_INDEX_VERSION = 3;
+/** 4：紧凑检索索引 sidecar 版本（含 searchParts 最小行/记录、pin_groups 形状、准入摘要、安装姿态、销量索引与 integration_role/DocFacets 消歧字段，不含大体积 part_pins/part_model 全量树）。 */
+const SEARCH_INDEX_VERSION = 4;
 /** 1：单件按需字节偏移索引 sidecar 版本（按 part_id / sku_id / 别名直查主缓存行字节区间，免全量解析 120MB JSON）。 */
 const GET_INDEX_VERSION = 1;
 const MAX_MEM_CACHE = 4;
@@ -302,7 +302,7 @@ const SELECTION_INDEX_FIELDS = [
   'subcategory_name_en', 'aliases', 'chip', 'buses', 'search_text', 'star_specs',
   'input_v', 'logic_v', 'sku_count', 'default_sku', 'sales_min', 'sales_effective',
   'sales_shared_parts', 'sales_checked_at', 'pool_grade', 'can_wire', 'can_flash',
-  'can_simulate', 'has_3d', 'can_board', 'usage_users', 'board_src',
+  'can_simulate', 'has_3d', 'can_board', 'usage_users', 'board_src', 'integration_role',
 ];
 const SELECTION_MOUNT_META_FIELDS = [
   'mount', 'default_mount', 'pin_directions', 'default_pin_directions',
@@ -543,6 +543,10 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   if (!Number.isInteger(n) || n < 0 || !Number.isInteger(piCount) || piCount < 0 || !Number.isInteger(recCount) || recCount < 0) return null;
   if (!Number.isInteger(skCount) || skCount < 0 || !Number.isInteger(sdCount) || sdCount < 0) return null;
   if (!(s.flags instanceof Uint8Array) || !(s.qualities instanceof Float64Array) || !Array.isArray(s.kindList) || !(s.kindIds instanceof Uint16Array) || !Array.isArray(s.facetList) || !(s.facetIds instanceof Uint32Array)) return null;
+  for (let i = 0; i < s.facetList.length; i++) {
+    const f = s.facetList[i];
+    if (!f || typeof f !== 'object' || typeof f.integrationRole !== 'string' || typeof f.subtypeMask !== 'number' || typeof f.detailSubtypeMask !== 'number') return null;
+  }
   if (!Array.isArray(s.admissionList) || !(s.admissionIds instanceof Uint16Array) || s.admissionIds.length !== n) return null;
   if (!(s.salesCompletenessDeltas instanceof Float64Array) || s.salesCompletenessDeltas.length !== n) return null;
   if (!(s.exactLookupSalesBoosts instanceof Float64Array) || s.exactLookupSalesBoosts.length !== n) return null;

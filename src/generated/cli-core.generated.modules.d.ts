@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 69900dee5d750dfa9fca8cf0406b4c1a5b1349a245b2f8c9567da7c6fc7b264f.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 9a9564cb2e427d5d710462c16ab85835db9f00b05f4ac24fc34246e2282be98c.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -4068,7 +4068,108 @@ export function catalogSearchDocFromIndexRow(row: Pick<V5IndexRow, 'part_id' | '
 }, extra?: Partial<RankableCatalogSearchDoc>): RankableCatalogSearchDoc;
 }
 
+declare module 'cli-core:shared/catalog-v5/search/select-disambiguation' {
+/**
+ * [INPUT]: 依赖 ./select-plan 的 QueryPlan 类型与已规范化查询词/意图，以及目录行的 category/subcategory/primary/buses/specs/star_specs。
+ * [OUTPUT]: 对外提供全库集成角色（IntegrationRole：mcu_module / pc_tool / standalone_unit）、
+ *           12 个混装/粗分大类的零分配 32 位细分位掩码（SUB_P0 / SUB_P1）、
+ *           文档侧提取函数 extractDocDisambiguation、查询侧一次编译 compileDisambiguationQuery 与热路径打分调整 disambiguationScoreAdjust。
+ * [POS]: catalog-v5/search 的角色隔离与品类细分消歧层；同时兼容未来正式入库的 integration_role / principle 字段与当前 v5 包内结构化+标题自动推导，
+ *        供 select-doc 的 scoreDocCompiled 与 scoreDocFast 共用（0 分配、双路径严格一致）。
+ */
+import type { QueryPlan } from 'cli-core:shared/catalog-v5/search/select-plan';
+export type IntegrationRole = 'mcu_module' | 'pc_tool' | 'standalone_unit';
+/** P0（6 类严重混装）+ P1 电源（#7）细分位掩码（均为 31 位内安全正整数）。 */
+export const SUB_P0: {
+    readonly TFT_SERIAL_HMI: number;
+    readonly TFT_SBC_VIDEO: number;
+    readonly TFT_RAW: number;
+    readonly RELAY_TIMER: number;
+    readonly RELAY_WIRELESS: number;
+    readonly RELAY_BUS_USB: number;
+    readonly RELAY_SELF_TRIGGER: number;
+    readonly RELAY_MCU: number;
+    readonly AMP_BT_COMBO: number;
+    readonly AMP_I2S: number;
+    readonly AMP_MCU_ANALOG: number;
+    readonly GAS_PM_DUST: number;
+    readonly GAS_CO2_IAQ: number;
+    readonly GAS_ELECTROCHEM: number;
+    readonly GAS_MQ_MOX: number;
+    readonly BUS_USB_ADAPTER: number;
+    readonly BUS_TTL_MODULE: number;
+    readonly MEAS_PANEL_METER: number;
+    readonly MEAS_MCU_SENSOR: number;
+    readonly PWR_BENCH_CCCV: number;
+    readonly PWR_USB_CHARGE: number;
+    readonly PWR_BOARD_REG: number;
+};
+/** P1（#8 环境 / #9 无线蓝牙 / #10 运动光照 / #12 运放 ADC）细分位掩码。 */
+export const SUB_P1: {
+    readonly ENV_THERMOCOUPLE: number;
+    readonly ENV_RTD: number;
+    readonly ENV_IR_TEMP: number;
+    readonly ENV_WATERPROOF: number;
+    readonly BT_BLE: number;
+    readonly BT_CLASSIC: number;
+    readonly RF_DATA_TRANSCEIVER: number;
+    readonly RF_OOK_REMOTE: number;
+    readonly MOTION_ATTITUDE: number;
+    readonly MOTION_RAW_IMU: number;
+    readonly LIGHT_COLOR: number;
+    readonly LIGHT_UV: number;
+    readonly LIGHT_SPECTRUM: number;
+    readonly LIGHT_LUX: number;
+    readonly OPAMP_INSTR: number;
+    readonly OPAMP_HIGHSPEED: number;
+    readonly OPAMP_POWER: number;
+    readonly OPAMP_GENERAL: number;
+    readonly ADC_SIGMA_DELTA: number;
+    readonly ADC_HIGHSPEED: number;
+};
+export interface DocDisambiguation {
+    integrationRole: IntegrationRole;
+    subtypeMask: number;
+    detailSubtypeMask: number;
+}
+export interface DocDisambiguationInput {
+    category: string;
+    subcategory: string;
+    /** 小写合并主文本（型号名 + 别名 + 芯片 + 子类名 + 关键规格词）。 */
+    text: string;
+    buses?: unknown;
+    specs?: Record<string, unknown>;
+    starSpecs?: Record<string, unknown>;
+    index?: Record<string, unknown> | null;
+    control?: string | null;
+}
+export interface CompiledDisambiguationQuery {
+    allowPcTool: boolean;
+    allowStandalone: boolean;
+    wantP0Mask: number;
+    conflictP0Mask: number;
+    wantP1Mask: number;
+    conflictP1Mask: number;
+    /** 仅当查询属于对应细分品类或点名具体子形态时，才对同类冲突子形态施加额外让位。 */
+    activeRelaySelfSubtypes: number;
+}
+/**
+ * 提取文档的集成角色（IntegrationRole）与 12 类细分位掩码。
+ * 优先读取正式入库的 integration_role 字段；未填写时由 category/subcategory/buses/star_specs/主文本确定性推导。
+ */
+export function extractDocDisambiguation(input: DocDisambiguationInput): DocDisambiguation;
+/** 每次查询只编译一次角色放行标记与细分意图/冲突位掩码，供热路径 O(1) 位运算使用。 */
+export function compileDisambiguationQuery(plan: QueryPlan): CompiledDisambiguationQuery;
+/**
+ * 热路径打分调整（零分配、O(1) 位运算）：
+ * 1. 全局集成角色隔离：未点名时把 pc_tool / standalone_unit 排在单片机模块后（exactIdentityHit 时放行，不与 controlPenalty 叠加扣分）。
+ * 2. 12 类细分加减分：命中明确子形态加分，命中冲突子形态让位；总扣分封顶避免压死合理候选。
+ */
+export function disambiguationScoreAdjust(integrationRole: IntegrationRole, subtypeMask: number, detailSubtypeMask: number, compiled: CompiledDisambiguationQuery, controlAlreadyPenalized: boolean, exactIdentityHit: boolean): number;
+}
+
 declare module 'cli-core:shared/catalog-v5/search/select-doc' {
+import { type CompiledDisambiguationQuery, type DocDisambiguation, type IntegrationRole } from 'cli-core:shared/catalog-v5/search/select-disambiguation';
 import { type CountFacets, type QueryPlan, type QueryVoltages, type Range } from 'cli-core:shared/catalog-v5/search/select-plan';
 import type { V5PoolGrade } from 'cli-core:shared/catalog-v5/schema';
 export interface PartView {
@@ -4127,6 +4228,12 @@ export interface DocFacets {
     control: string | null;
     /** 名字（商品行含款式）里写明的数量：灯珠数（16位/16灯/16颗）与路数（4路/单路）。 */
     counts: CountFacets;
+    /** 元件集成角色（单片机模块 / 电脑调试工具 / 独立成品），支持正式字段与结构化推导。 */
+    integrationRole: IntegrationRole;
+    /** P0（6 类严重混装）+ 电源形态 32 位细分掩码（0 = 无细分标注）。 */
+    subtypeMask: number;
+    /** P1（环境/无线蓝牙/运动光照/运放ADC）32 位细分掩码（0 = 无细分标注）。 */
+    detailSubtypeMask: number;
     /** 可选：目录行声明的物理排针朝向（只作元数据透传，不改动默认文本打分）。 */
     pinDirections?: readonly string[];
     /** 可选：型号下全部在售 SKU 可选的物理排针朝向。 */
@@ -4178,6 +4285,7 @@ export interface PartIndexBuildCache {
     basePrimary: string;
     basePrimaryCompact: string;
     basePrimaryMask: number;
+    baseDisambiguation: DocDisambiguation;
     baseQuality: number;
     canFlash: boolean;
     /** v5 索引行是否已声明明确的输入或逻辑供电电压（input_v / logic_v）。 */
@@ -4263,6 +4371,8 @@ export interface CompiledQueryPlanScoring {
     precomputedPairBonus?: Uint8Array | null;
     /** 本次查询内按需缓存 CONTROL_QUERY_TERMS[control].test(phrase)，避免对数百条自控执行件重复跑同一正则。 */
     controlMatchCache: Map<string, boolean> | null;
+    /** 角色隔离与 12 类细分查询意图（每次查询编译一次）。 */
+    disambiguation: CompiledDisambiguationQuery;
     basePossible: number;
 }
 export interface FastScoreOut {

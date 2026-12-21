@@ -449,3 +449,149 @@ test('IXS5 v3 V8 sidecar preserves admission, blocked exact-lookup stub, salesCo
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('IXS5 v4 preserves DocFacets disambiguation (integrationRole/subtypeMask/detailSubtypeMask), index.integration_role, and rejects legacy v3 sidecars', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'iterx-ixs5-v4-disambig-'));
+  try {
+    const cFile = join(dir, 'cat.json');
+    const scFile = join(dir, 'cat.search-index.json');
+    const popFile = join(dir, 'cat.pop.json');
+    const validFootprint = { coordinate_frame: 'module_front_bottom_left_v1', size_mm: { w: 28, h: 16 } };
+    const validPinGroups = [
+      { id: 'J1', pinout: [{ id: 'VCC', part_pin_id: 'VCC', physical: { x_mm: 2, y_mm: 2 } }, { id: 'TX', part_pin_id: 'TX', physical: { x_mm: 4.54, y_mm: 2 } }] },
+    ];
+    const sampleRows = [
+      {
+        id: 'p-rs485-ttl', slug: 'p-rs485-ttl', part_id: 'p-rs485-ttl', sku_id: null,
+        display_name: 'TTL转RS485模块', kind: 'COMMUNICATION', subcategory: 'rs485',
+        model_number: 'MAX485', keywords: 'rs485 ttl uart 模块', summary: '单片机串口转RS485通信模块',
+        part_model: { id: 'p-rs485-ttl', display_name: 'TTL转RS485模块', chip: 'MAX485', aliases: [], category_id: 'communication' },
+        part_pins: { pins: [{ id: 'VCC', name: 'VCC', type: 'power' }] },
+        meta_ext: {
+          default_sku_slug: 'yx-rs485-ttl',
+          catalog_v5: {
+            part_id: 'p-rs485-ttl',
+            pool_grade: '1',
+            index: {
+              part_id: 'p-rs485-ttl', category: 'COMMUNICATION', subcategory: 'rs485', name: 'TTL转RS485模块',
+              aliases: ['RS485模块'], chip: 'MAX485', buses: ['uart', 'rs485'], search_text: 'ttl rs485 模块',
+              default_sku: 'yx-rs485-ttl', sales_min: 120, sales_effective: 120, pool_grade: '1',
+              can_wire: true, can_flash: false, can_simulate: true, has_3d: true, can_board: true, board_src: 'measured', sku_count: 1,
+            },
+          },
+        },
+      },
+      {
+        id: 'yx-rs485-ttl', slug: 'yx-rs485-ttl', part_id: 'p-rs485-ttl', sku_id: 'yx-rs485-ttl',
+        display_name: 'TTL转RS485模块 SKU', kind: 'COMMUNICATION', subcategory: 'rs485',
+        image_url: 'https://img.alicdn.com/rs485-ttl.jpg', footprint: validFootprint, pin_groups: validPinGroups,
+        meta_ext: { catalog_v5: { part_id: 'p-rs485-ttl', version: { pool_grade: '1' } } },
+      },
+      {
+        id: 'p-usb-rs485', slug: 'p-usb-rs485', part_id: 'p-usb-rs485', sku_id: null,
+        display_name: 'USB转RS485转换器', kind: 'COMMUNICATION', subcategory: 'rs485',
+        model_number: 'CH340', keywords: 'usb rs485 转换器 适配器', summary: '电脑USB转RS485串口调试转换器',
+        part_model: { id: 'p-usb-rs485', display_name: 'USB转RS485转换器', chip: 'CH340', aliases: [], category_id: 'communication' },
+        part_pins: { pins: [{ id: 'A', name: 'A', type: 'io' }] },
+        meta_ext: {
+          default_sku_slug: 'yx-usb-rs485',
+          catalog_v5: {
+            part_id: 'p-usb-rs485',
+            pool_grade: '1',
+            index: {
+              part_id: 'p-usb-rs485', category: 'COMMUNICATION', subcategory: 'rs485', name: 'USB转RS485转换器',
+              aliases: ['RS485模块'], chip: 'CH340', buses: ['usb', 'rs485'], search_text: 'usb rs485 转换器',
+              default_sku: 'yx-usb-rs485', sales_min: 9500, sales_effective: 9500, pool_grade: '1',
+              can_wire: true, can_flash: false, can_simulate: true, has_3d: true, can_board: true, board_src: 'measured', sku_count: 1,
+            },
+          },
+        },
+      },
+      {
+        id: 'yx-usb-rs485', slug: 'yx-usb-rs485', part_id: 'p-usb-rs485', sku_id: 'yx-usb-rs485',
+        display_name: 'USB转RS485转换器 SKU', kind: 'COMMUNICATION', subcategory: 'rs485',
+        image_url: 'https://img.alicdn.com/usb-rs485.jpg', footprint: validFootprint, pin_groups: validPinGroups,
+        meta_ext: { catalog_v5: { part_id: 'p-usb-rs485', version: { pool_grade: '1' } } },
+      },
+      {
+        id: 'p-explicit-standalone', slug: 'p-explicit-standalone', part_id: 'p-explicit-standalone', sku_id: null,
+        display_name: 'RS485独立网关终端', kind: 'COMMUNICATION', subcategory: 'rs485',
+        model_number: 'GW485', keywords: 'rs485 网关', summary: '带正式 integration_role 的独立成品',
+        part_model: { id: 'p-explicit-standalone', display_name: 'RS485独立网关终端', chip: 'GW485', aliases: [], category_id: 'communication' },
+        part_pins: { pins: [{ id: 'A', name: 'A', type: 'io' }] },
+        meta_ext: {
+          default_sku_slug: 'yx-explicit-standalone',
+          catalog_v5: {
+            part_id: 'p-explicit-standalone',
+            pool_grade: '1',
+            index: {
+              part_id: 'p-explicit-standalone', category: 'COMMUNICATION', subcategory: 'rs485', name: 'RS485独立网关终端',
+              aliases: [], chip: 'GW485', buses: ['uart', 'rs485'], search_text: 'rs485 网关',
+              integration_role: 'standalone_unit',
+              default_sku: 'yx-explicit-standalone', sales_min: 8000, sales_effective: 8000, pool_grade: '1',
+              can_wire: true, can_flash: false, can_simulate: true, has_3d: true, can_board: true, board_src: 'measured', sku_count: 1,
+            },
+          },
+        },
+      },
+      {
+        id: 'yx-explicit-standalone', slug: 'yx-explicit-standalone', part_id: 'p-explicit-standalone', sku_id: 'yx-explicit-standalone',
+        display_name: 'RS485独立网关终端 SKU', kind: 'COMMUNICATION', subcategory: 'rs485',
+        image_url: 'https://img.alicdn.com/gw485.jpg', footprint: validFootprint, pin_groups: validPinGroups,
+        meta_ext: { catalog_v5: { part_id: 'p-explicit-standalone', version: { pool_grade: '1' } } },
+      },
+    ];
+    const mkRec = (id, name, chip, defaultSku) => ({
+      id, identity: id, name, chip, kind: 'communication', aliases: [], tags: [], interfaces: ['rs485'], fqbns: ['any'],
+      libs: [], missing: [], codes: [], platforms: [], maturity: 'L3', voltage: '5V', sim: null, status: null,
+      defaultSku, pitchMm: 2.54, category: 'communication', subcategory: 'rs485', subcategoryEn: 'RS485', skuCount: 1,
+      canWire: true, canFlash: false, canSimulate: true, form: '', summary: '',
+    });
+    const sampleRecs = [
+      mkRec('p-rs485-ttl', 'TTL转RS485模块', 'MAX485', 'yx-rs485-ttl'),
+      mkRec('p-usb-rs485', 'USB转RS485转换器', 'CH340', 'yx-usb-rs485'),
+      mkRec('p-explicit-standalone', 'RS485独立网关终端', 'GW485', 'yx-explicit-standalone'),
+    ];
+    const meta = { base: 'https://api.iterx.ai/api', lane: 'product', manifestSha256: 'c'.repeat(64), counts: { parts: 3, skus: 3 }, fetchedAt: new Date().toISOString() };
+    writeCacheWithRowOffsets(cFile, { version: 4, ...meta }, sampleRows);
+    writeSearchSidecar(scFile, cFile, popFile, sampleRows, sampleRecs, meta);
+
+    const fromJson = readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane });
+    const fromV8 = readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane });
+    assert.equal(fromV8.prebuiltIndex._lazyV8, true);
+
+    // 1) DocFacets 的 integrationRole / subtypeMask / detailSubtypeMask 经 JSON 与 IXS5 v4 V8 严格保真
+    const facetsOf = (idx) => idx.docs.map((d) => ({
+      id: d.identity,
+      role: d.info.facets.integrationRole,
+      sub: d.info.facets.subtypeMask,
+      detail: d.info.facets.detailSubtypeMask,
+    }));
+    assert.deepEqual(facetsOf(fromV8.prebuiltIndex), facetsOf(fromJson.prebuiltIndex));
+    const ttlFacet = facetsOf(fromV8.prebuiltIndex).find((x) => x.id === 'p-rs485-ttl');
+    const usbFacet = facetsOf(fromV8.prebuiltIndex).find((x) => x.id === 'p-usb-rs485');
+    const gwFacet = facetsOf(fromV8.prebuiltIndex).find((x) => x.id === 'p-explicit-standalone');
+    assert.equal(ttlFacet.role, 'mcu_module');
+    assert.ok(ttlFacet.sub !== 0);
+    assert.equal(usbFacet.role, 'pc_tool');
+    assert.ok(usbFacet.sub !== 0);
+    assert.equal(gwFacet.role, 'standalone_unit');
+
+    // 2) CLI 懒加载 IXS5 v4 与桌面端直建索引消歧排序逐位一致：低销 TTL 单片机模块胜过高销 USB 调试转换器与独立成品
+    const sJson = createSearcher(fromJson);
+    const sV8 = createSearcher(fromV8);
+    const rJson = sJson('RS485 模块', { limit: 10 });
+    const rV8 = sV8('RS485 模块', { limit: 10 });
+    assert.deepEqual(rV8.hits.map((h) => [h.rec.id, h.score]), rJson.hits.map((h) => [h.rec.id, h.score]));
+    assert.equal(rV8.hits[0].rec.id, 'p-rs485-ttl');
+
+    // 3) 旧版 v3 sidecar JSON 必须被拒绝（强制升级重建 IXS5 v4）
+    const legacy = JSON.parse(readFileSync(scFile, 'utf8'));
+    legacy.version = 3;
+    writeFileSync(scFile, JSON.stringify(legacy));
+    rmSync(scFile.replace(/\.json$/i, '.v8'), { force: true });
+    assert.equal(readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
