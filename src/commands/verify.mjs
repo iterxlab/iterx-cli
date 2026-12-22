@@ -6,7 +6,7 @@
  * [POS]: commands 的正式阶段验收、全链路验收与仿真试跑入口：正式验收的结论、回执与证据全部由桌面端主进程统一验收服务产生（与桌面 AI verify_iterx_project 同一实现），
  *        `verify all` 自动探测并串联 requirements → selection → connection → project → firmware → pin-consistency → simulation → board（若有）→ assembly（若有）→ procurement → render all-verify → deliver check，汇总 stages[] / visualManifest / blockers[]，任一环节未通过必返非零（3/4）。
  *        结论与退出码只由 cli-core verificationDecision(报告) 给出：passed 0；failed/blocked/partial/unverifiable 等未通过 4；无效 target 2；宿主不可用 3。
- *        `--trial [--test-ids <id,...>]` 经 bridge/workspace.mjs 调 project:trial-simulation 执行非回执试跑，不覆盖正式验收回执、不计入重复失败账本。
+ *        `--trial [--test-ids <id,...>]` 经 bridge/workspace.mjs 调 project:trial-simulation 执行非回执试跑，不覆盖正式验收回执。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { existsSync } from 'node:fs';
@@ -17,8 +17,6 @@ import { findProjectRoot } from '../project/load.mjs';
 import { progressReporter } from '../core/progress.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 
-const VERIFY_TIMEOUT_MS = 21 * 60_000;
-
 export const command = {
   name: 'verify',
   summary: 'Formal stage verification (or full-chain `verify all` + visual pack + delivery gate) by the IterxAI desktop engine (verify_iterx_project): consistency, compile, simulation, DRC, assembly, visuals, delivery',
@@ -26,7 +24,7 @@ export const command = {
     'iterx verify <target> [--require-simulation-change true|false] [--trial] [--test-ids <id,...>] [--render-visuals true|false] [--project <dir>] [--timeout 20m] [--json]',
     '  target   all (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)',
     '  --require-simulation-change  simulation: omitted/true = behaviour verification; false = run-only check (result at most partial)',
-    '  --trial           simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; does not overwrite official receipt or trigger repeat-failure lockouts',
+    '  --trial           simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; does not overwrite the official receipt',
     '  --test-ids        simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)',
     '  --render-visuals  all only: true (default) runs `iterx render --view all-verify` before `deliver check`; false skips visual rendering',
     'exit codes: 0 passed / trial completed, 2 bad target or arguments, 3 desktop/runtime not available, 4 not passed (failed / blocked / partial / unverifiable)',
@@ -35,7 +33,7 @@ export const command = {
 };
 
 function durationFlag(v) {
-  if (v === undefined) return VERIFY_TIMEOUT_MS;
+  if (v === undefined) return undefined;
   const m = /^(\d+(?:\.\d+)?)(ms|s|m)?$/.exec(String(v).trim());
   if (!m) return NaN;
   const n = Number(m[1]) * ({ ms: 1, s: 1000, m: 60_000 })[m[2] ?? 'ms'];

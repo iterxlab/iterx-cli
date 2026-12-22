@@ -240,7 +240,7 @@ test('verify without the desktop: runtime session project:open + project:verify,
   }
 });
 
-test('verify via runtime: non-passing verdicts 4, not executed 2, protocol-2 envelope 3, old runtime 3, timeout cancels', async () => {
+test('verify via runtime: non-passing verdicts 4, not executed 2, protocol-2 envelope 3, old runtime 3, timeout cancels', async (t) => {
   const s = await runtimeSetup();
   const env = { ...s.env, ITERX_NO_BRIDGE: '1' };
   try {
@@ -267,6 +267,14 @@ test('verify via runtime: non-passing verdicts 4, not executed 2, protocol-2 env
     assert.equal(old.code, 3);
     assert.equal(old.json.error.code, 'WORKSPACE_CHANNEL_UNSUPPORTED');
     assert.match(old.json.error.fix, /iterx runtime install/);
+
+    // 不给 --timeout 就一直等宿主跑完，不自设截止时间
+    s.rt.scriptIpc(s.home, { 'project:verify': runtimeReply(verificationRun('firmware', 'passed')) });
+    const timers = t.mock.method(globalThis, 'setTimeout');
+    const patient = await cli(['verify', 'firmware', '--json'], env, s.project);
+    assert.equal(patient.code, 0, JSON.stringify(patient.json));
+    assert.ok(!timers.mock.calls.some((c) => c.arguments[1] === 21 * 60_000), 'verify installed its own 21-minute deadline');
+    timers.mock.restore();
 
     // 超时：发 project:cancel-verify（同一 requestId），等宿主交回终态回执后报 VERIFY_TIMEOUT
     s.rt.scriptIpc(s.home, { 'project:verify': { events: [progress('compile', 'started')], ...runtimeReply({ ...verificationRun('firmware', 'blocked'), execution: 'cancelled' }) }, 'project:cancel-verify': { value: { cancelled: true } } });

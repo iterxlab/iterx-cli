@@ -21,9 +21,6 @@ import { call, discover } from '../bridge/client.mjs';
 import { parse, usage, timeoutFlag } from '../bridge/args.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 
-/** tool run 的默认等待：桌面端窗口工具（只读查询、软件仿真）最长 2 分钟，CLI 多留余量。 */
-const RUN_TIMEOUT_MS = 120_000;
-
 /**
  * 不经 tool run 的产品工具 → 唯一入口。verify_iterx_project 的结论只由验收报告判定（设计一）：经 tool run 拿到的是给模型的信封，
  * 跑完的验收恒为 ok，退出码会把 failed 当成 0；正式验收只走 iterx verify。
@@ -41,8 +38,8 @@ export async function run(ctx) {
   const { values, positionals } = parse(ctx.argv, { args: { type: 'string' }, 'args-file': { type: 'string' }, project: { type: 'string' }, timeout: { type: 'string' } });
   const [first, ...rest] = positionals;
   if (!first) return usage('missing subcommand', command.usage);
-  // --timeout 接受毫秒数或带单位（10s / 2m / 500ms），与其它命令一致；list 默认 10s，run 2 分钟。
-  const timeoutMs = timeoutFlag(values.timeout, first === 'list' ? 10_000 : RUN_TIMEOUT_MS);
+  // --timeout 接受毫秒数或带单位（10s / 2m / 500ms），与其它命令一致；list 默认 10s；run 不给就等到桌面端跑完。
+  const timeoutMs = timeoutFlag(values.timeout, first === 'list' ? 10_000 : undefined);
   if (Number.isNaN(timeoutMs)) return usage('--timeout must be a positive duration (e.g. 30s or 30000)', command.usage);
 
   if (first === 'list') {

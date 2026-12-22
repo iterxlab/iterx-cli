@@ -4,14 +4,14 @@
  *          以及 cli-core 的报告/试跑合同与唯一判定（IterxCliBridgeProjectVerifyReportDataSchema、ProjectVerifyResSchema、
  *          ProjectSimulationTrialReqSchema、ProjectSimulationTrialResSchema、verificationDecision）。
  * [OUTPUT]: 对外提供 verifyProject(ctx, root, request, o) → CLI 信封、trialSimulation(ctx, root, request, o) → CLI 信封、
- *           PROJECT_VERIFY_FEATURE、VERIFY_TIMEOUT_MS、projectVerifyArgs（桥接请求体）、projectVerifyRequest（运行时 IPC 请求体）、
+ *           PROJECT_VERIFY_FEATURE、projectVerifyArgs（桥接请求体）、projectVerifyRequest（运行时 IPC 请求体）、
  *           projectSimulationTrialRequest（试跑 IPC 请求体）、verificationOutcome（类型化验收运行 → CLI 信封）与 trialOutcome（试跑信封 → CLI 信封）。
  * [POS]: bridge 的正式验收与仿真试跑接缝（设计一）：报告由桌面端主进程统一验收服务（runProjectVerification）产生并唯一落盘，CLI 只选路由，
  *        结论、退出码与下一步只由 cli-core verificationDecision(report) 给出（passed 0；其余结论 4；无效 target 2；宿主不可用 3）。
  *        正式验收路由：桌面端在线且 ping 声明 project.verify-report → 桥接（无窗口）；在线但没有该能力 → DESKTOP_TOO_OLD；
  *        桌面端不在线或 ITERX_NO_BRIDGE=1 → IterxAI 运行时网页会话调 IPC project:verify。
  *        仿真试跑路由（--trial）：经 bridge/workspace.mjs 调 IPC project:trial-simulation（桌面端在线走桌面工作区，否则走运行时），
- *        不签发正式验收回执、不触碰重复失败账本；中止/超时同样经 project:cancel-verify 取消。两条路都由宿主持有项目写锁，这里绝不持有 CLI 写锁。
+ *        不签发正式验收回执；中止/超时同样经 project:cancel-verify 取消。两条路都由宿主持有项目写锁，这里绝不持有 CLI 写锁。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { randomUUID } from 'node:crypto';
@@ -28,8 +28,6 @@ import {
 
 /** 桌面端 ping 声明的能力名（ITERX_CLI_BRIDGE_FEATURES）；旧名 project.verify 的回执是工具信封，不再读。 */
 export const PROJECT_VERIFY_FEATURE = 'project.verify-report';
-/** 宿主对一次验收最长 20 分钟（编译 + 交互仿真），CLI 多留 1 分钟传输余量。 */
-export const VERIFY_TIMEOUT_MS = 21 * 60_000;
 const ACTION = 'project.verify-report';
 const IPC_CHANNEL = 'project:verify';
 const TRIAL_CHANNEL = 'project:trial-simulation';
@@ -55,7 +53,7 @@ export function projectSimulationTrialRequest(root, requestId, { target = 'simul
 }
 
 /** zod 问题 → 一行说明。 */
-const issueText = (error) => error.issues.slice(0, 4).map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+const issueText = (error) => error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
 
 /**
  * 一次验收运行 → CLI 信封。两条路由最终都落到这里：未执行（target 不合法 2，其余 3）、取消（1）、跑完的报告按 verificationDecision 判定。
@@ -122,7 +120,8 @@ async function viaRuntime(ctx, root, r, { report, timeoutMs, onProgress }) {
     stopped = why;
     ws.invoke(CANCEL_CHANNEL, { requestId }, { signal: null }).catch(() => {});
   };
-  const timer = setTimeout(() => stop('timeout'), timeoutMs);
+  // 不给 --timeout 就等宿主跑完；宿主自己判断卡死
+  const timer = timeoutMs === undefined ? undefined : setTimeout(() => stop('timeout'), timeoutMs);
   const onAbort = () => stop('abort');
   if (ctx.signal?.aborted) onAbort(); else ctx.signal?.addEventListener('abort', onAbort, { once: true });
   try {
@@ -130,7 +129,7 @@ async function viaRuntime(ctx, root, r, { report, timeoutMs, onProgress }) {
     const parsed = ProjectVerifyResSchema.safeParse(raw);
     if (!parsed.success) return fail('VERIFY_REPORT_INVALID', `the IterxAI runtime returned a verification report this CLI cannot read: ${issueText(parsed.error)}`, { fix: 'iterx runtime install (protocol-matched runtime), then retry', data: { via: ws.host, target: r.target }, exit: EXIT.ENV });
     const out = verificationOutcome({ via: ws.host, target: r.target, run: parsed.data.run, changedFiles: parsed.data.changedFiles, warnings: ws.warnings });
-    if (stopped === 'timeout') return fail('VERIFY_TIMEOUT', `verification did not finish within ${timeoutMs} ms and was cancelled`, { fix: 'retry with a larger --timeout (e.g. --timeout 40m)', data: out.data, exit: EXIT.ENV });
+    if (stopped === 'timeout') return fail('VERIFY_TIMEOUT', `verification did not finish within ${timeoutMs} ms and was cancelled`, { fix: 'rerun without --timeout to wait until it finishes, or give a longer one', data: out.data, exit: EXIT.ENV });
     if (stopped === 'abort') return fail('CANCELLED', 'verification was cancelled', { fix: 'rerun iterx verify when ready', data: out.data, exit: EXIT.ERROR });
     return out;
   } catch (e) {
@@ -155,7 +154,7 @@ async function viaRuntime(ctx, root, r, { report, timeoutMs, onProgress }) {
  * @param {{target:string, requireSimulationChange?:boolean}} request
  * @param {{timeoutMs?:number, report?:Function, onProgress?:(p:any)=>void, onBridgeProgress?:(p:any)=>void}} o
  */
-export async function verifyProject(ctx, root, request, { timeoutMs = VERIFY_TIMEOUT_MS, report = () => {}, onProgress, onBridgeProgress } = {}) {
+export async function verifyProject(ctx, root, request, { timeoutMs, report = () => {}, onProgress, onBridgeProgress } = {}) {
   if (ctx.env.ITERX_NO_BRIDGE !== '1') {
     const found = await discover({ env: ctx.env, signal: ctx.signal });
     if (found.ok) {
@@ -196,7 +195,7 @@ function trialSummaryText({ via, result }) {
   const verdict = result.verdict ?? 'completed';
   const tests = Array.isArray(result.tests) ? result.tests : [];
   const lines = [`simulation trial (${via}): ${verdict} (${tests.length} test(s), non-receipt)`];
-  for (const t of tests.slice(0, 12)) {
+  for (const t of tests) {
     const id = t.test ?? `#${t.pulse ?? '?'}`;
     lines.push(`  - ${id}: ${t.outcome ?? 'unknown'}${t.reason ? ` (${t.reason})` : ''}`);
   }
@@ -206,7 +205,7 @@ function trialSummaryText({ via, result }) {
 
 /**
  * 仿真试跑信封（ProjectToolEnvelopeSchema）→ CLI 信封。
- * 试跑不是正式验收：不覆盖正式验收回执，不触发重复失败账本。
+ * 试跑不是正式验收：不覆盖正式验收回执。
  * @param {{via:string, target:string, envelope:any, warnings?:any[]}} o
  */
 export function trialOutcome({ via, target, envelope, warnings = [] }) {
@@ -255,7 +254,7 @@ export function trialOutcome({ via, target, envelope, warnings = [] }) {
  * @param {{target:string, testIds?:string[]}} request
  * @param {{timeoutMs?:number, report?:Function}} [o]
  */
-export async function trialSimulation(ctx, root, request, { timeoutMs = VERIFY_TIMEOUT_MS, report = () => {} } = {}) {
+export async function trialSimulation(ctx, root, request, { timeoutMs, report = () => {} } = {}) {
   const requestId = randomUUID();
   const reqBody = projectSimulationTrialRequest(root, requestId, request);
   const reqParsed = ProjectSimulationTrialReqSchema.safeParse(reqBody);
@@ -284,7 +283,8 @@ export async function trialSimulation(ctx, root, request, { timeoutMs = VERIFY_T
     stopped = why;
     ws.invoke(CANCEL_CHANNEL, { requestId }, { signal: null }).catch(() => {});
   };
-  const timer = setTimeout(() => stop('timeout'), timeoutMs);
+  // 不给 --timeout 就等宿主跑完；宿主自己判断卡死
+  const timer = timeoutMs === undefined ? undefined : setTimeout(() => stop('timeout'), timeoutMs);
   const onAbort = () => stop('abort');
   if (ctx.signal?.aborted) onAbort(); else ctx.signal?.addEventListener('abort', onAbort, { once: true });
   try {
@@ -298,7 +298,7 @@ export async function trialSimulation(ctx, root, request, { timeoutMs = VERIFY_T
       });
     }
     const out = trialOutcome({ via: ws.host, target: request.target, envelope: parsed.data.envelope, warnings: ws.warnings });
-    if (stopped === 'timeout') return fail('VERIFY_TIMEOUT', `simulation trial did not finish within ${timeoutMs} ms and was cancelled`, { fix: 'retry with a larger --timeout (e.g. --timeout 40m)', data: out.data, exit: EXIT.ENV });
+    if (stopped === 'timeout') return fail('VERIFY_TIMEOUT', `simulation trial did not finish within ${timeoutMs} ms and was cancelled`, { fix: 'rerun without --timeout to wait until it finishes, or give a longer one', data: out.data, exit: EXIT.ENV });
     if (stopped === 'abort') return fail('CANCELLED', 'simulation trial was cancelled', { fix: 'rerun `iterx verify simulation --trial` when ready', data: out.data, exit: EXIT.ERROR });
     return out;
   } catch (e) {

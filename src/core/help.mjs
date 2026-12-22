@@ -224,24 +224,24 @@ export const COMMAND_HELP = {
     options: [
       ['<target>', 'all (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) | firmware | simulation | connection | selection | requirements | prototype | board | procurement | pin-consistency | assembly | project (whole-project consistency, same as iterx check)'],
       ['--require-simulation-change <bool>', 'simulation: omitted/true = behaviour verification; false = run-only (at most partial)'],
-      ['--trial', 'simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; writes no official receipt and does not touch .iterx/verification-repeat-failures.json'],
+      ['--trial', 'simulation only: non-receipt trial run (treatment vs control) via project:trial-simulation; writes no official receipt'],
       ['--test-ids <id,...>', 'simulation --trial only: comma-separated simulationTests IDs to run (1–64 unique IDs)'],
       ['--render-visuals <bool>', 'all only: true (default) runs `iterx render --view all-verify` before `deliver check`; false skips visual rendering'],
       ['--project <dir>', 'project directory (default: the project containing the cwd)'],
-      ['--timeout <d>', 'wait limit (default 21m: the host allows verification 20 minutes); when it runs out the host cancels the verification'],
+      ['--timeout <d>', 'optional wait limit (default: wait until the host finishes); when it runs out the host cancels the verification'],
     ],
     examples: [
       ['iterx verify all --json', 'full formal acceptance chain (requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check) with unified stages/visualManifest/blockers summary'],
       ['iterx verify firmware --json', 'consistency + real compile, the stage receipt for firmware'],
       ['iterx verify simulation --json', 'compile + interactive simulation against the requirement (behaviour evidence)'],
-      ['iterx verify simulation --trial --test-ids increment-count --json', 'non-receipt trial run for selected simulationTests IDs (no repeat-failure penalty)'],
+      ['iterx verify simulation --trial --test-ids increment-count --json', 'non-receipt trial run for selected simulationTests IDs'],
       ['iterx verify board --json', 'board consistency + DRC'],
       ['iterx verify project --json', 'whole-project consistency check (same as iterx check)'],
     ],
     notes: [
       'Exit 0 = passed (or trial completed); 4 = failed / blocked / partial / unverifiable (error.code PROJECT_VERIFICATION_* or VERIFY_ALL_BLOCKED; data.report / data.blockers carries the full receipt). unverifiable is not a pass and not a failure: tell the user which checks cannot be verified and why.',
       'Runs headless in the desktop engine (same implementation and receipts as the desktop AI verify_iterx_project, including assembly): desktop app open with bridge feature project.verify-report → the desktop; desktop closed → the IterxAI runtime (IPC project:verify, installed/started on demand; per-check progress on stderr).',
-      '--trial routes through desktop/runtime workspace IPC (project:trial-simulation), writes no receipt, and never mutates the repeat-failure ledger; cannot be combined with --require-simulation-change.',
+      '--trial routes through desktop/runtime workspace IPC (project:trial-simulation) and writes no receipt; cannot be combined with --require-simulation-change.',
       '--timeout cancels the verification on the host (VERIFY_TIMEOUT, exit 3).',
     ],
     related: ['sim', 'check', 'board', 'assembly', 'render', 'deliver'],
@@ -272,7 +272,7 @@ export const COMMAND_HELP = {
   check: {
     options: [
       ['--project <dir>', 'project directory (default: the project containing the cwd)'],
-      ['--timeout <d>', 'wait limit (default 21m; cancelled on host when exceeded)'],
+      ['--timeout <d>', 'optional wait limit (default: wait until the host finishes); cancelled on the host when exceeded'],
     ],
     examples: [
       ['iterx check', 'whole-project consistency check by the IterxAI engine (= iterx verify project)'],
@@ -323,10 +323,9 @@ export const COMMAND_HELP = {
     ],
     notes: [
       'Plan step: {"action":"press","component_ref":"SW1","duration_ms":300,"expect":[{"ref":"OLED1","path":"display_text","contains":"1"}]}; actions wait (supports until_serial)|press|release|set|serial|power-off|power-on|http-request|channel|repeat; top-level supports long_run (extended/deep-sleep budget), serial_expect, eeprom, peers.',
-      'Assertions: equals|contains|near|between|runs|changes (supports changes.anchor)|observe; assert a board pin with {"ref":"<core board ref>","path":"pins.D13","equals":true}. serial_expect [{"text","count"}] only adds conditions. Observe-only plans emit judged:false and do not mutate or clear the repeat-failure ledger.',
+      'Assertions: equals|contains|near|between|runs|changes (supports changes.anchor)|observe; assert a board pin with {"ref":"<core board ref>","path":"pins.D13","equals":true}. serial_expect [{"text","count"}] only adds conditions. Observe-only plans emit judged:false; a run without a plan has data.verdict not_judged (nothing asserted, not a pass).',
       'data.scenario is the desktop SimScenarioResult (verdict passed|failed|blocked, steps[].assertions expected vs actual, serial); data.run has the iterb engine, clock, firmware fingerprint, boot and screen-text facts.',
       'Same engine and translation as the desktop app (iterb + shared rules); the desktop app is not needed. With the desktop online (bridge feature sim.scenario) --plan runs there windowless; --local forces this machine.',
-      'Repeated failures: failures are recorded in .iterx/verification-repeat-failures.json for observability and cleared on pass; retries are not hard-refused so you can diagnose, fix, and re-verify continuously.',
     ],
     related: ['verify', 'build', 'toolchain'],
   },

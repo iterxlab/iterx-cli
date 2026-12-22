@@ -20,8 +20,6 @@ import { ok, fail, EXIT } from '../core/output.mjs';
 export const PROJECT_MUTATE_FEATURE = 'project.mutate';
 /** 一次事务的操作上限（files + patches + deletes + pin_assignment），与桌面合同同一数值。 */
 export const PROJECT_MUTATE_MAX_OPERATIONS = 32;
-/** 宿主等锁最长 20 分钟，自动选脚/联合布线还要几分钟：桥接调用按 30 分钟封顶，取消走 ctx.signal。 */
-const MUTATE_TIMEOUT_MS = 30 * 60_000;
 const IPC_CHANNEL = 'project:apply-tool-mutation';
 
 /** @param {{files?:any[], patches?:any[], deletes?:any[], pin_assignment?:any}} m */
@@ -142,7 +140,7 @@ function withVia(env, via, extraWarnings = []) {
 }
 
 async function viaDesktop(ctx, root, r) {
-  const res = await call('project.mutate', projectMutateArgs(root, r), { env: ctx.env, timeoutMs: MUTATE_TIMEOUT_MS, signal: ctx.signal });
+  const res = await call('project.mutate', projectMutateArgs(root, r), { env: ctx.env, signal: ctx.signal });
   return withVia(settleExit(res), 'desktop');
 }
 
