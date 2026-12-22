@@ -501,7 +501,11 @@ function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
   };
 }
 
+/** 附属索引只为当前投影修订而写：旧投影的行若盖上当前修订号，过期缓存就会被当成最新，永远不再重建。 */
+const projectedByCurrentRev = (meta) => (meta.projectionRev ?? CATALOG_V5_PROJECTION_REV) === CATALOG_V5_PROJECTION_REV;
+
 export function writeSearchSidecar(sidecarFile, cacheFile, popularityFile, rows, records, meta) {
+  if (!projectedByCurrentRev(meta)) return;
   try {
     const cacheStat = fileStatSig(cacheFile);
     if (!cacheStat.exists) return;
@@ -1345,6 +1349,7 @@ function buildCompactGetSidecar(rows, offsets, meta, cacheStat) {
 }
 
 export function writeGetSidecar(getIndexFile, cacheFile, rows, offsets, meta) {
+  if (!projectedByCurrentRev(meta)) return;
   try {
     if (!Array.isArray(offsets) || offsets.length !== rows.length) return;
     const cacheStat = fileStatSig(cacheFile);
@@ -1400,7 +1405,7 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
       const popSig = fileStatSig(p.popularityFile).sig;
       if (cacheSig !== '0:0') {
         memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, idx);
-        const meta = { base: p.base, lane: p.lane, manifestSha256: cache.manifestSha256, counts: cache.counts, fetchedAt: cache.fetchedAt };
+        const meta = { base: p.base, lane: p.lane, manifestSha256: cache.manifestSha256, projectionRev: cache.projectionRev, counts: cache.counts, fetchedAt: cache.fetchedAt };
         writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, idx.rows, idx.records, meta);
         if (!readGetSidecar(p.getIndexFile, p.cacheFile, { base: p.base, lane: p.lane }, 'api')) {
           writeGetSidecar(p.getIndexFile, p.cacheFile, cache.rows, scanJsonRowsOffsets(raw.rawBuf, cache.rows.length), meta);
@@ -1426,7 +1431,7 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
     const popSig = fileStatSig(p.popularityFile).sig;
     if (cacheSig !== '0:0') {
       memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, idx);
-      const meta = { base: p.base, lane: p.lane, manifestSha256: fresh.manifestSha256, counts: fresh.counts, fetchedAt: fresh.fetchedAt };
+      const meta = { base: p.base, lane: p.lane, manifestSha256: fresh.manifestSha256, projectionRev: fresh.projectionRev, counts: fresh.counts, fetchedAt: fresh.fetchedAt };
       writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, idx.rows, idx.records, meta);
       if (offsets) writeGetSidecar(p.getIndexFile, p.cacheFile, rows, offsets, meta);
     }
@@ -1479,7 +1484,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
       const raw = readCacheRaw(p);
       if (!raw) return null;
       const full = indexOf(raw.cache, { fetchedAt: raw.cache.fetchedAt, lane: raw.cache.lane, projectionRev: raw.cache.projectionRev }, readPopularity(p));
-      writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
+      writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, projectionRev: raw.cache.projectionRev, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
       return { rows: full.rows, records: full.records };
     };
     let base = cacheSig !== '0:0' ? memCacheGet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`) : undefined;
@@ -1519,7 +1524,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
           projectionRev: CATALOG_V5_PROJECTION_REV,
         };
         if (!sidecar.popularityApplied && !sidecar.prebuiltIndex?._lazyV8 && base.rows.length > 0 && base.records.length > 0) {
-          writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+          writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
         }
         memCacheSet(`api:search:${p.cacheFile}:${cacheSig}:${popSig}`, base);
       }
@@ -1530,7 +1535,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
       const rawCache = raw?.cache ?? null;
       if (rawCache) {
         const pop = readPopularity(p);
-        const meta = { base: p.base, lane: p.lane, manifestSha256: rawCache.manifestSha256, counts: rawCache.counts, fetchedAt: rawCache.fetchedAt };
+        const meta = { base: p.base, lane: p.lane, manifestSha256: rawCache.manifestSha256, projectionRev: rawCache.projectionRev, counts: rawCache.counts, fetchedAt: rawCache.fetchedAt };
         if (lazyEntries && !searchOnly) {
           const rows = withUsage(rawCache.rows, pop);
           const lookup = buildRowLookup(rows, 'api');
@@ -1586,7 +1591,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
               };
               if (cacheSig !== '0:0') {
                 if (!reloaded.popularityApplied && !reloaded.prebuiltIndex?._lazyV8 && base.rows.length > 0 && base.records.length > 0) {
-                  writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                  writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
                 }
                 memCacheSet(`api:search:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
               }
@@ -1599,7 +1604,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
                 if (cacheSig !== '0:0') {
                   memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${newPopSig}`, full);
                   if (full.rows.length > 0 && full.records.length > 0) {
-                    writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
+                    writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, projectionRev: raw.cache.projectionRev, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
                   }
                 }
               }
@@ -1617,7 +1622,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
                 const { buildCatalogSelectionIndex } = getCliCoreSync();
                 nextPrebuilt = buildCatalogSelectionIndex(rows);
                 if (cacheSig !== '0:0' && Array.isArray(base.records) && base.records.length > 0) {
-                  writeSearchV8Sidecar(v8SidecarPath(p.searchIndexFile), fileStatSig(p.cacheFile), fileStatSig(p.popularityFile), nextPrebuilt, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                  writeSearchV8Sidecar(v8SidecarPath(p.searchIndexFile), fileStatSig(p.cacheFile), fileStatSig(p.popularityFile), nextPrebuilt, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
                 }
               }
               base = {
@@ -1631,7 +1636,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
               const tag = base.entries ? 'full' : (base.lookup ? 'lazy' : 'search');
               memCacheSet(`api:${tag}:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
               if (base.records?.length > 0 && !base.lookup) {
-                writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
               }
             }
           }

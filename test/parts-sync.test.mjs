@@ -9,6 +9,7 @@ import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, utimesSyn
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS, readSearchSidecar, readGetSidecar, memCacheSet } from '../src/parts/cloud.mjs';
+import { CATALOG_V5_PROJECTION_REV } from '../src/generated/cli-core.generated.js';
 import { createSearcher } from '../src/parts/search.mjs';
 import { searchParts, getPart } from '../src/parts/service.mjs';
 import { run } from '../src/commands/parts.mjs';
@@ -127,6 +128,32 @@ test('loadApiIndex: fresh cache answers offline; expired cache re-checks the ver
   assert.equal(changed.stale.reason, 'changed');
   assert.equal(changed.stale.background, false, 'injected fetch never spawns a background process');
   assert.equal(changed.records.length, 2, 'the cached catalog keeps answering until the new one is downloaded');
+});
+
+test('a cache projected by an older revision keeps answering, then sync rebuilds it although the catalog version is unchanged', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const { cacheFile, getIndexFile, getV8File, searchIndexFile, searchV8File } = apiCachePaths(e);
+  // 上一版 CLI 留下的缓存：投影修订 33，附属索引也是 33
+  const old = readFileSync(cacheFile, 'utf8').replace(/"projectionRev":\d+/, '"projectionRev":33');
+  writeFileSync(cacheFile, old);
+  utimesSync(cacheFile, new Date(), new Date(Date.now() - 5_000)); // 大小没变，换个时间，进程内缓存才认得出文件换过
+  for (const f of [getIndexFile, getV8File, searchIndexFile, searchV8File]) rmSync(f, { force: true });
+
+  const offline = await loadApiIndex(e, { fetchImpl: async () => { throw new Error('offline'); } });
+  assert.equal(offline.records.length, 2, 'no network: the old cache still answers');
+  assert.equal(offline.stale.reason, 'unverified');
+  const online = await loadApiIndex(e, { fetchImpl: cloud.fetch });
+  assert.equal(online.stale.reason, 'changed', 'same catalog version, older projection: rebuild is due');
+
+  for (const f of [getIndexFile, searchIndexFile]) assert.equal(existsSync(f), false, 'old rows must not be stamped with the current revision');
+
+  const rebuilt = await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  assert.equal(rebuilt.status, 'complete');
+  assert.equal(cloud.count('package'), 2);
+  assert.equal(JSON.parse(readFileSync(cacheFile, 'utf8')).projectionRev, CATALOG_V5_PROJECTION_REV);
+  assert.equal((await loadApiIndex(e, { fetchImpl: cloud.fetch })).stale, undefined);
 });
 
 test('untrusted packages are rejected and never cached', async () => {
