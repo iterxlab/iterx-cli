@@ -13,6 +13,7 @@ description: 编写固件、选目标、编译、做软件仿真验收、诊断�
 
 - **源码分区与短时长纪律**：固件写 `src/main.ino` 保留七分区（可配 `src/*.h/.cpp`/`data/**`/`code/**`），**`DEFINES` 只放 `#define`，所有 `const`/数组/变量/对象放 `GLOBALS`**（防 `PROTOTYPE_BLOCKED`）；**计时/倒计时/周期类固件最小档或步进须支持 `1–5s`（勿锁死最小 1 分钟/60s）**。不为过检删行为或写占位。
 - **屏幕、联网与硬电气禁区**：单色 OLED 优先 U8g2/Adafruit SSD1306，Uno/Nano 仅 2KB RAM 用页模式或 U8x8（禁全缓冲，分页期间持续采样按键），ESP32 可全缓冲；带屏查 `exports/verify/sim-frames/` 真帧 PNG 防黑屏/镜像/截断；文字探针仅 ESP32/RP2040 的 Adafruit GFX/U8g2 可观测（U8x8/`GFXcanvas`/AVR 报 `TEXT_UNOBSERVABLE`，HD44780 按合同）。ESP32 仅输入脚（34/35/36/39）禁输出/上下拉，Wi-Fi/BLE 时禁读 ADC2。联网仿真按已配网运行，AP/网页用 `http-request` 验，交付写清重新配网方式。
+- **ESP32 主循环让出与高频采样**：非实时轮询 `loop()` 末尾应加 `delay(1)` 或 `vTaskDelay(1)`（禁无让出空转忙等 `digitalRead()`）；编码器/超声波/步进等亚毫秒高频采样应改用中断或硬件外设（PCNT/RMT/MCPWM）。
 屏幕游戏与动画增量重绘：只在初始化、切换界面时整屏绘制，每步只重画变化区域。AVR 无参 `Wire.begin()` 用硬件固定脚；RP2040 先 `setSDA/setSCL` 再 begin；ESP32-C3/S3 深睡保持输出脚要 `gpio_hold_en` + `gpio_deep_sleep_hold_en()`。WS2812/NeoPixel 亮度按供电预算定（USB 小项目常用 `FastLED.setBrightness(160)`）。AVR 低有效输出先写关闭电平再设 `pinMode(..., OUTPUT)`。文本串口命令拒绝 `NUL`、保留真实字节长度、不静默删行内回车。
 
 - **上位机协议与仿真互动**：有配套上位机时，固件遥测输出（推荐 JSON 行（如按 temp/pump 键输出 JSON 遥测行） 或 Wi-Fi JSON API）与接收指令须与 `code/<id>/panel.json`、`design/protocol.json` 100% 对齐，执行指令后立即回传最新状态，确保仿真互动与真机直连一致；`simulationTests` 须覆盖关键上位机指令。

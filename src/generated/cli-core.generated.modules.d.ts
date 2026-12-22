@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 e2998c85c1acd9e85957514e43b63fc850a2fd370aa3977b72697750fc672e04.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 5975b777ac0dbf7855af960f4fbf7386b9081099195939bf7167114235795a92.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -5578,7 +5578,7 @@ export { betweenRequirementQuoteIssues, REQUIREMENT_FEATURES_SOURCE_PATH, } from
 export { firmwareFingerprint, iterbBootFailureReason, iterbRefLevel, iterbScenarioResult, type IterbScenarioOutcome, } from 'cli-core:shared/simulation/iterb/scenario-result';
 export { componentIterbDrafts } from 'cli-core:shared/simulation/iterb/devices';
 export { SIMULATION_VERIFICATION_SEED } from 'cli-core:shared/simulation-verification/run-seed';
-export { isIterbRunResult, iterbPowerStimuli, iterbRunResultFromError, runIterbScenario, type IterbScenarioPorts, type IterbScenarioRun, type IterbScenarioRunRequest, } from 'cli-core:shared/simulation/iterb/scenario-run';
+export { isIterbRunResult, iterbPowerStimuli, iterbRunResultFromError, runIterbScenario, type IterbClockProfileFallbackEvent, type IterbScenarioPorts, type IterbScenarioRun, type IterbScenarioRunRequest, } from 'cli-core:shared/simulation/iterb/scenario-run';
 export { runtimeStimulusControls, type RuntimeStimulusControl, } from 'cli-core:shared/simulation/runtime-controls';
 export { SimulationPowerNetwork } from 'cli-core:shared/simulation/power-network';
 export { scenarioDurationBudget } from 'cli-core:shared/simulation/stimulus-timing';
@@ -29284,13 +29284,34 @@ export const SimRuntimeInputChannelsSchema: z.ZodObject<{
         action: "local-write";
         indicate?: boolean | undefined;
     }>]>>;
-    wifi: z.ZodOptional<z.ZodObject<{
+    wifi: z.ZodOptional<z.ZodUnion<[z.ZodObject<{
         link: z.ZodBoolean;
     }, "strict", z.ZodTypeAny, {
         link: boolean;
     }, {
         link: boolean;
-    }>>;
+    }>, z.ZodObject<{
+        tcpProxy: z.ZodObject<{
+            enabled: z.ZodBoolean;
+            allow: z.ZodArray<z.ZodString, "many">;
+        }, "strict", z.ZodTypeAny, {
+            enabled: boolean;
+            allow: string[];
+        }, {
+            enabled: boolean;
+            allow: string[];
+        }>;
+    }, "strict", z.ZodTypeAny, {
+        tcpProxy: {
+            enabled: boolean;
+            allow: string[];
+        };
+    }, {
+        tcpProxy: {
+            enabled: boolean;
+            allow: string[];
+        };
+    }>]>>;
     console: z.ZodOptional<z.ZodObject<{
         bytes: z.ZodArray<z.ZodNumber, "many">;
     }, "strict", z.ZodTypeAny, {
@@ -29437,6 +29458,11 @@ export const SimRuntimeInputChannelsSchema: z.ZodObject<{
     } | undefined;
     wifi?: {
         link: boolean;
+    } | {
+        tcpProxy: {
+            enabled: boolean;
+            allow: string[];
+        };
     } | undefined;
     ble?: {
         action: "scan";
@@ -29518,6 +29544,11 @@ export const SimRuntimeInputChannelsSchema: z.ZodObject<{
     } | undefined;
     wifi?: {
         link: boolean;
+    } | {
+        tcpProxy: {
+            enabled: boolean;
+            allow: string[];
+        };
     } | undefined;
     ble?: {
         action: "scan";
@@ -29714,13 +29745,34 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
             action: "local-write";
             indicate?: boolean | undefined;
         }>]>>;
-        wifi: z.ZodOptional<z.ZodObject<{
+        wifi: z.ZodOptional<z.ZodUnion<[z.ZodObject<{
             link: z.ZodBoolean;
         }, "strict", z.ZodTypeAny, {
             link: boolean;
         }, {
             link: boolean;
-        }>>;
+        }>, z.ZodObject<{
+            tcpProxy: z.ZodObject<{
+                enabled: z.ZodBoolean;
+                allow: z.ZodArray<z.ZodString, "many">;
+            }, "strict", z.ZodTypeAny, {
+                enabled: boolean;
+                allow: string[];
+            }, {
+                enabled: boolean;
+                allow: string[];
+            }>;
+        }, "strict", z.ZodTypeAny, {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
+        }, {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
+        }>]>>;
         console: z.ZodOptional<z.ZodObject<{
             bytes: z.ZodArray<z.ZodNumber, "many">;
         }, "strict", z.ZodTypeAny, {
@@ -29867,6 +29919,11 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -29948,6 +30005,11 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30038,6 +30100,11 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30124,6 +30191,11 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30210,6 +30282,11 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30296,6 +30373,11 @@ export const SimRuntimeInputPayloadSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30494,13 +30576,34 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
             action: "local-write";
             indicate?: boolean | undefined;
         }>]>>;
-        wifi: z.ZodOptional<z.ZodObject<{
+        wifi: z.ZodOptional<z.ZodUnion<[z.ZodObject<{
             link: z.ZodBoolean;
         }, "strict", z.ZodTypeAny, {
             link: boolean;
         }, {
             link: boolean;
-        }>>;
+        }>, z.ZodObject<{
+            tcpProxy: z.ZodObject<{
+                enabled: z.ZodBoolean;
+                allow: z.ZodArray<z.ZodString, "many">;
+            }, "strict", z.ZodTypeAny, {
+                enabled: boolean;
+                allow: string[];
+            }, {
+                enabled: boolean;
+                allow: string[];
+            }>;
+        }, "strict", z.ZodTypeAny, {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
+        }, {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
+        }>]>>;
         console: z.ZodOptional<z.ZodObject<{
             bytes: z.ZodArray<z.ZodNumber, "many">;
         }, "strict", z.ZodTypeAny, {
@@ -30647,6 +30750,11 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30728,6 +30836,11 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30819,6 +30932,11 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30906,6 +31024,11 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -30993,6 +31116,11 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -31080,6 +31208,11 @@ export const SimRuntimeInputReqSchema: z.ZodEffects<z.ZodObject<{
         } | undefined;
         wifi?: {
             link: boolean;
+        } | {
+            tcpProxy: {
+                enabled: boolean;
+                allow: string[];
+            };
         } | undefined;
         ble?: {
             action: "scan";
@@ -31260,14 +31393,14 @@ export const SimEventSchema: z.ZodObject<{
         summary: z.ZodString;
         bytes: z.ZodOptional<z.ZodNumber>;
         peer: z.ZodOptional<z.ZodString>;
-        detail: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodString, z.ZodNumber, z.ZodBoolean]>>, Record<string, string | number | boolean>, Record<string, string | number | boolean>>>;
+        detail: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodArray<z.ZodString, "many">]>>, Record<string, string | number | boolean | string[]>, Record<string, string | number | boolean | string[]>>>;
     }, "strict", z.ZodTypeAny, {
         module: "sensor" | "display" | "camera" | "wifi" | "ble" | "microphone" | "light" | "speaker" | "serial";
         summary: string;
         direction: "to-board" | "from-board" | "host";
         action: string;
         bytes?: number | undefined;
-        detail?: Record<string, string | number | boolean> | undefined;
+        detail?: Record<string, string | number | boolean | string[]> | undefined;
         peer?: string | undefined;
     }, {
         module: "sensor" | "display" | "camera" | "wifi" | "ble" | "microphone" | "light" | "speaker" | "serial";
@@ -31275,7 +31408,7 @@ export const SimEventSchema: z.ZodObject<{
         direction: "to-board" | "from-board" | "host";
         action: string;
         bytes?: number | undefined;
-        detail?: Record<string, string | number | boolean> | undefined;
+        detail?: Record<string, string | number | boolean | string[]> | undefined;
         peer?: string | undefined;
     }>>;
     execution: z.ZodOptional<z.ZodObject<{
@@ -31643,7 +31776,7 @@ export const SimEventSchema: z.ZodObject<{
         direction: "to-board" | "from-board" | "host";
         action: string;
         bytes?: number | undefined;
-        detail?: Record<string, string | number | boolean> | undefined;
+        detail?: Record<string, string | number | boolean | string[]> | undefined;
         peer?: string | undefined;
     } | undefined;
 }, {
@@ -31721,7 +31854,7 @@ export const SimEventSchema: z.ZodObject<{
         direction: "to-board" | "from-board" | "host";
         action: string;
         bytes?: number | undefined;
-        detail?: Record<string, string | number | boolean> | undefined;
+        detail?: Record<string, string | number | boolean | string[]> | undefined;
         peer?: string | undefined;
     } | undefined;
 }>;
@@ -92701,7 +92834,7 @@ import { type ControllerSleepFacts } from 'cli-core:shared/simulation/stimulus-t
 import { type IterbSoftApAlignment, type IterbWifiAlignment } from 'cli-core:shared/simulation/iterb/radio';
 import type { ProjectIterbCircuit } from 'cli-core:shared/simulation/iterb/circuit';
 import type { IterbScenarioTimeline } from 'cli-core:shared/simulation/iterb/scenario-contract';
-import type { IterbCircuitStimulus, IterbDeviceEventData, IterbRunResult } from 'cli-core:shared/simulation/iterb/types';
+import type { IterbCircuitStimulus, IterbClockProfile, IterbDeviceEventData, IterbRunResult } from 'cli-core:shared/simulation/iterb/types';
 import type { SimCapabilities } from 'cli-core:shared/ipc/simulation-capabilities';
 import type { SimScenarioPlan, SimScenarioResult } from 'cli-core:shared/ipc/simulation-interaction';
 import type { BoardNetlist } from 'cli-core:shared/models/board-netlist';
@@ -92738,6 +92871,16 @@ export type IterbScenarioRunRequest = {
     }>;
     /** 运行种子：决定固件拿到的硬件随机数（ESP32 族接电路时，HOST_CONTRACT §17）；不进构建身份，同一产物可换种子运行。 */
     seed: number;
+    /** 可选仿真时钟档位（'fast-80' | 'native'；省略走引擎默认，失败兜底重跑显式传 'native'；旧版 @iterx/builder 自动忽略）。 */
+    clockProfile?: IterbClockProfile;
+};
+/** ESP32 族默认 fast-80 失败并触发一次 native（240 MHz）原产物兜底重跑时的结构化遥测。 */
+export type IterbClockProfileFallbackEvent = {
+    fqbn: string;
+    engine: string;
+    from: 'fast-80';
+    to: 'native';
+    trigger: 'firmware-restarted' | 'firmware-fault' | 'firmware-boot-failed' | 'timeout' | 'expectation-failed';
 };
 /**
  * 一次运行的事件与开销计量出口。attempt() 取新的事件接收器；progress(virtualMs) 是 iterb simtime 进度的虚拟毫秒，
@@ -92758,6 +92901,8 @@ export interface IterbScenarioPorts {
     simulate(run: IterbScenarioRunRequest, events: IterbScenarioRunEvents): Promise<IterbRunResult>;
     /** 已按 sim:capabilities v1 校验的能力表：时长预算按其中的主控睡眠能力，时长断言按时钟模式，电源步与 EEPROM 预置按生命周期能力，虚拟手机按射频能力（simControllerRadio）。 */
     capabilities(): Promise<SimCapabilities>;
+    /** 可选：ESP32 族 fast-80 失败并触发一次 native（240 MHz）兜底重跑时的遥测回调。 */
+    onClockProfileFallback?(event: IterbClockProfileFallbackEvent): void;
 }
 export type IterbScenarioRun = {
     scenario: SimScenarioResult;
@@ -92772,10 +92917,13 @@ export type IterbScenarioRun = {
     timeline: IterbScenarioTimeline;
     /** 主控深睡被快进、这一跑按醒着时间计量时：各次 iterb 调用实际醒着与快进睡眠的合计（宿主据此交回醒着额度）。 */
     awake?: IterbScenarioAwakeUse;
+    /** 若因默认 fast-80 失败触发过一次 native（240 MHz）兜底重跑，记录触发原因。 */
+    clockProfileFallback?: IterbClockProfileFallbackEvent;
 } | {
     reason: string;
     engineCodes?: string[];
     awake?: IterbScenarioAwakeUse;
+    clockProfileFallback?: IterbClockProfileFallbackEvent;
 };
 /** 一跑实际醒着执行与快进睡眠的毫秒（含虚拟热点对齐前的那次调用）。 */
 export type IterbScenarioAwakeUse = {
@@ -92868,6 +93016,8 @@ function runIterbScenarioPlan(input: {
     softApAlignment?: IterbSoftApAlignment | null;
     /** 这一跑醒着执行的额度（毫秒，宿主开跑时从验收醒着账本 CausalAwakeLedger 领取）；与 awake 单跑上限取较小者。 */
     awakeBudgetMs?: number;
+    /** 可选时钟档位：省略走引擎默认（ESP32 esp-emu 为 fast-80），显式 'native' 则不触发兜底重跑。 */
+    clockProfile?: IterbClockProfile;
 }): Promise<IterbScenarioRun>;
 /** wait.until_serial 的锚点：从 [startUs, endUs) 里串口时间线累计文字第一次包含 text 的那一段到达时刻（微秒）；没有时间线或没出现时 null。 */
 export function iterbSerialAnchorUs(result: Pick<IterbRunResult, 'serialTimeline'>, startUs: number, endUs: number, text: string): number | null;
@@ -93008,6 +93158,7 @@ declare module 'cli-core:shared/simulation/iterb/types' {
  * [UPDATE 2026-12-05]: 同步 iter-builder 4669135（249 设备，Phase 2 +31）：st7796s 并入 ITERB_DCS_DISPLAY_TYPES；新增 ITERB_TFT_DISPLAY_TYPES（含 ili9225/ssd1331）与 ITERB_EPAPER_DISPLAY_TYPES（ssd1680/uc8151/jd79667），灰阶/单色扩展 OLED（ssd1327/ssd1322/ch1115/st7920/uc1701）归 ITERB_MONO_OLED_TYPES。
  * [UPDATE 2026-12-10 CLI-126]: 同步 iter-builder c10f8038（287 设备，+3）：新增 acs712（B 层模拟霍尔电流传感器）声明；ssd1312 / ssd1312-spi 自动归入 C 层与 ITERB_FRAME_DISPLAY_TYPES / ITERB_MONO_OLED_TYPES。
  * [UPDATE 2026-12-05 Phase 3]: 同步 iter-builder f658eea（260 设备，Phase 3 +11）：新增 opto-coupler（A）、analog-conditioner（B）、can-transceiver/hc165/hlw8012（C）非总线层声明；ITERB_FRAME_DISPLAY_TYPES 排除发布态 SENSOR_STATE_TYPES，使 ht16k33 走 sensor-state 投影并归 display 会话模块。
+ * [UPDATE 2026-12-22]: 新增 IterbClockProfile（'fast-80' | 'native'）供 ESP32 族 esp-emu 时钟档位与失败兜底重跑共用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { ITERB_DEVICE_TYPES } from 'cli-core:shared/simulation/iterb/device-types.generated';
@@ -93302,6 +93453,8 @@ export type IterbRadio = {
         }>;
     };
 };
+/** ESP32 族 esp-emu 仿真时钟档位：fast-80 为默认 80 MHz 加速档，native 为板卡原频（240 MHz 等）。 */
+export type IterbClockProfile = 'fast-80' | 'native';
 /** 桌面端读取的仿真结果字段（合同 1.3）。 */
 export type IterbRunResult = {
     engine: string;
@@ -93827,7 +93980,10 @@ export function declaredSimulationDevices(netlist: BoardNetlist): ReadonlyMap<Si
  * 单个元件声明的设备驱动（运行网表与目录选型共用的唯一判定）：项目 MAX30102、正式 display/camera/microphone/speaker、
  * 目录 SSD1306 映射身份（isCatalogSsd1306），以及 peripheral-models 的目录外设模型（DHT22、HC-SR04、HD44780+PCF8574、DS3231、SH1106）。
  */
-export function componentSimulationDevices(component: NetlistComponent): SimulationDeviceDriver[];
+export function componentSimulationDevices(component: NetlistComponent, options?: {
+    supplyVolts?: number | null;
+    netlist?: BoardNetlist | null;
+}): SimulationDeviceDriver[];
 export const SimModuleEndpointSchema: z.ZodObject<{
     id: z.ZodString;
     url: z.ZodString;
@@ -93897,14 +94053,14 @@ export const SimExchangeSchema: z.ZodObject<{
     bytes: z.ZodOptional<z.ZodNumber>;
     peer: z.ZodOptional<z.ZodString>;
     /** 供界面直接消费的结构化事实（IP、SSID、蓝牙地址、分辨率等），不解析摘要文本。 */
-    detail: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodString, z.ZodNumber, z.ZodBoolean]>>, Record<string, string | number | boolean>, Record<string, string | number | boolean>>>;
+    detail: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodArray<z.ZodString, "many">]>>, Record<string, string | number | boolean | string[]>, Record<string, string | number | boolean | string[]>>>;
 }, "strict", z.ZodTypeAny, {
     module: "sensor" | "display" | "camera" | "wifi" | "ble" | "microphone" | "light" | "speaker" | "serial";
     summary: string;
     direction: "to-board" | "from-board" | "host";
     action: string;
     bytes?: number | undefined;
-    detail?: Record<string, string | number | boolean> | undefined;
+    detail?: Record<string, string | number | boolean | string[]> | undefined;
     peer?: string | undefined;
 }, {
     module: "sensor" | "display" | "camera" | "wifi" | "ble" | "microphone" | "light" | "speaker" | "serial";
@@ -93912,7 +94068,7 @@ export const SimExchangeSchema: z.ZodObject<{
     direction: "to-board" | "from-board" | "host";
     action: string;
     bytes?: number | undefined;
-    detail?: Record<string, string | number | boolean> | undefined;
+    detail?: Record<string, string | number | boolean | string[]> | undefined;
     peer?: string | undefined;
 }>;
 export type SimExchange = z.infer<typeof SimExchangeSchema>;
