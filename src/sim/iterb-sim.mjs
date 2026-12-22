@@ -2,14 +2,14 @@
  * [INPUT]: 依赖 cli-core 生成包（assembleRuntimeNetlist、prepareIterbProjectRun（项目 → 一次运行输入，与桌面运行服务同一入口）、场景执行编排 runIterbScenario、
  *          controlledClockUnsupportedReason、iterbPowerStimuli、iterbOutputRefs、projectIterbRef、iterbRefLevel、firmwareFingerprint、
  *          iterbBootFailureReason、iterbFirmwareFaultFact、iterbNetworkFacts、iterbUnmodeledDevices、iterbRejectedDevices、
- *          ITERB_OUTPUT_DEVICE_TYPES、ITERB_STOPPED_BY_FAULT、SIM_SCENARIO_REJECTION、REPEATED_FAILURE_STOP_COUNT、
+ *          ITERB_OUTPUT_DEVICE_TYPES、ITERB_STOPPED_BY_FAULT、SIM_SCENARIO_REJECTION、
  *          SimScenarioPlanSchema/SimScenarioExecutionPlanSchema、SimCapabilitiesSchema、FunctionalDesignConstraintsSchema、
  *          scenarioPlanJudges、simRhythmSpecText、betweenRequirementQuoteIssues 与项目需求路径，
- *          planned/failedScenarioAssertions、SIMULATION_VERIFICATION_SEED），
+ *          SIMULATION_VERIFICATION_SEED），
  *          toolchain/iterb 的 prepareSimulation/simulate/simCapabilities、toolchain/libraries 的依赖闸门、toolchain/project 的 sketch 暂存、
  *          project/catalog-snapshots 的采用快照读取、./scenario 与 ./legacy-scenario 的旧场景转换。
  * [OUTPUT]: runSimulation({env, root, board, deviceBuild?, plan|legacy|durationMs, signal, onEvent}) → 信封：data = SimScenarioResult 为核心的运行回执
- *           （纯 observe 计划以 scenarioPlanJudges 识别，不改写重复失败账本并标 judged:false 与提示）；
+ *           （纯 observe 计划以 scenarioPlanJudges 识别，标 judged:false 与提示；自由运行没有判据，verdict 为 not_judged）；
  *           prepareSimulationArtifact({env, root, board, deviceBuild?, signal, onEvent})（供 build --with-sim 同进程复用 deviceBuild 预准备仿真产物）；
  *           loadRuntimeNetlist（shared assembleRuntimeNetlist 注入本机读取与采用快照）/ prepareProjectRun（运行网表 + 仿真网络 → shared prepareIterbProjectRun）/
  *           loadPlanFile / validatePlan /
@@ -28,7 +28,6 @@ import {
   FunctionalDesignConstraintsSchema,
   ITERB_OUTPUT_DEVICE_TYPES,
   ITERB_STOPPED_BY_FAULT,
-  REPEATED_FAILURE_STOP_COUNT,
   REQUIREMENT_FEATURES_SOURCE_PATH,
   SIMULATION_VERIFICATION_SEED,
   SIM_SCENARIO_REJECTION,
@@ -38,7 +37,6 @@ import {
   assembleRuntimeNetlist,
   betweenRequirementQuoteIssues,
   controlledClockUnsupportedReason,
-  failedScenarioAssertions,
   firmwareFingerprint,
   iterbBootFailureReason,
   iterbFirmwareFaultFact,
@@ -48,7 +46,6 @@ import {
   iterbRefLevel,
   iterbRejectedDevices,
   iterbUnmodeledDevices,
-  plannedScenarioAssertions,
   prepareIterbProjectRun,
   projectIterbRef,
   runIterbScenario,
@@ -64,7 +61,6 @@ import { withMigratedProject, withMigrationWarnings } from '../project/migrate.m
 import { projectCatalogReader } from '../project/catalog-snapshots.mjs';
 import { loadScenarioFile } from './scenario.mjs';
 import { legacyScenarioToPlan } from './legacy-scenario.mjs';
-import { projectRepeatLedger, runInputIdentity, SCENARIO_SOURCE } from './repeat-ledger.mjs';
 
 /** 仿真构建目录：项目内 .iterx/（脚手架 .gitignore 已含），与 build/ 的烧录产物分开，跨次运行复用 iterb 的增量构建。 */
 export const SIM_BUILD_DIR = '.iterx/sim/build';
@@ -77,13 +73,13 @@ const WALL_CLOCK_BOOT_ALLOWANCE_MS = 1200;
  * ------------------------------------------------------------------ */
 /** 最小可运行计划（报 SCENARIO_INVALID 时随 fix 给出）：主控断言只有 pins.<引脚> 与 serial.text；serial_expect 是计划顶层数组 {text,count}，不在 step 里。 */
 const MINIMAL_PLAN = '{"steps":[{"action":"wait","duration_ms":3000,"expect":[{"ref":"U1","path":"serial.text","contains":"ready"}]}],"serial_expect":[{"text":"ready","count":1}]}  (controller U1: only pins.<PIN> equals true/false with ever:true, or serial.text contains; devices: their own paths such as D1.display_on, see iterx sim devices --type <name>)';
-const planIssues = (error) => error.issues.slice(0, 6).map((i) => `${i.path.join('.') || 'plan'}: ${i.message}`);
+const planIssues = (error) => error.issues.map((i) => `${i.path.join('.') || 'plan'}: ${i.message}`);
 
 /** 模型/agent 直接给的计划：桌面 run_project_simulation_scenario 同一合同（至少一个原生输出断言）。 */
 export function validatePlan(raw, source = 'plan') {
   const parsed = SimScenarioPlanSchema.safeParse(raw);
   if (parsed.success) return { plan: parsed.data };
-  return { error: fail('SCENARIO_INVALID', `${source}: ${planIssues(parsed.error).join('; ')}`, { fix: `fix the plan (SimScenarioPlan: steps[{action, duration_ms, expect[{ref, path, equals|contains|near|between|runs|changes|observe}]}], serial_expect, eeprom; see \`iterx help sim\`) and rerun. No other keys exist (no match/regex/devices/buses). Minimal valid plan: ${MINIMAL_PLAN}`, details: { issues: parsed.error.issues.slice(0, 20) }, exit: EXIT.USAGE }) };
+  return { error: fail('SCENARIO_INVALID', `${source}: ${planIssues(parsed.error).join('; ')}`, { fix: `fix the plan (SimScenarioPlan: steps[{action, duration_ms, expect[{ref, path, equals|contains|near|between|runs|changes|observe}]}], serial_expect, eeprom; see \`iterx help sim\`) and rerun. No other keys exist (no match/regex/devices/buses). Minimal valid plan: ${MINIMAL_PLAN}`, details: { issues: parsed.error.issues }, exit: EXIT.USAGE }) };
 }
 
 export async function loadPlanFile(file, cwd) {
@@ -139,11 +135,10 @@ function iterbError(e, board) {
   const compile = e.code === 'COMMAND_FAILED';
   return fail(compile ? 'BUILD_FAILED' : e.code, e.message, {
     fix: compile ? BUILD_FIX : e.fix ?? `see details; \`iterx sim capabilities --board ${board.id}\` shows what this board's simulator supports`,
-    details: { code: e.code, ...(e.details && typeof e.details === 'object' ? { iterb: summarizeDetails(e.details) } : {}) },
+    details: { code: e.code, ...(e.details && typeof e.details === 'object' ? { iterb: e.details } : {}) },
     exit: env ? EXIT.ENV : EXIT.ERROR,
   });
 }
-const summarizeDetails = (d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof v === 'string' && v.length > 4000 ? v.slice(-4000) : v]));
 
 /**
  * 预准备仿真构建产物（供 `iterx build --with-sim` 在同进程内连续执行）。
@@ -278,24 +273,7 @@ export async function runSimulation(o) {
       }
     }
 
-    // ---- 重复失败闸门（与桌面 run_project_simulation_scenario 同一账本与 REPEATED_FAILURE_STOP_COUNT（2）次停止规则；自由运行没有判据，不过闸门）
-    let runInput = 'unknown';
-    const judged = mode === 'free' ? true : scenarioPlanJudges(plan);
-    const ledger = mode === 'free' ? null : projectRepeatLedger(root, { simulationInput: async () => runInput });
-    if (ledger) {
-      let gate = null;
-      try { gate = await ledger.verificationRepeatGate({ source: SCENARIO_SOURCE, planned: plannedScenarioAssertions(plan) }); } catch (e) {
-        // 与桌面无窗口场景服务一致：账本读不了不挡运行（证明不了“已连续失败”），但如实告知
-        warnings.push({ code: 'REPEAT_GATE_UNAVAILABLE', message: `cannot read .iterx/verification-repeat-failures.json (${e.message}); the repeated-failure gate was not applied` });
-      }
-      if (gate && gate.state !== 'allowed') {
-        const refused = gate.state === 'refused';
-        return fail(refused ? 'SIM_SCENARIO_REPEATED_FAILURE_REFUSED' : 'SIM_SCENARIO_UNCHANGED_RERUN_REFUSED', gate.report.instruction ?? gate.report.code, {
-          fix: refused ? 'stop retrying: report to the user with data.repeatedFailure.honest_report; only a requirement-backed change to the assertion or docs/00-requirement.md reopens this check' : 'nothing changed since the last non-passing run; change the firmware, wiring or plan before rerunning',
-          details: { repeatedFailure: gate.report }, data: { mode, plan, repeatedFailure: gate.report }, exit: EXIT.CHECK,
-        });
-      }
-    }
+    const judged = mode !== 'free' && scenarioPlanJudges(plan);
 
     // ---- 能力表：没有仿真器、电源/EEPROM 步按生命周期能力校验
     let capabilities;
@@ -363,15 +341,7 @@ export async function runSimulation(o) {
     } catch (e) { return iterbError(e, board); }
     if (!('scenario' in run)) return rejected(run.reason, { mode, plan, engineCodes: run.engineCodes, awake: run.awake });
     const { scenario, result, wifiAlignment, circuit: runCircuit, awake } = run;
-    // 只有真实跑完且判定了取值（scenarioPlanJudges(plan)）的结论参与计数（与桌面一致）：纯 observe 采样不清掉已有记录；通过清掉记录，失败交不成立断言的结构化签名
-    let repeatedFailure = null;
-    if (ledger && judged && (scenario.verdict === 'passed' || scenario.verdict === 'failed')) {
-      runInput = runInputIdentity(scenario.firmware, prepared.netlist);
-      try { repeatedFailure = (await ledger.recordVerificationOutcome({ source: SCENARIO_SOURCE, failed: failedScenarioAssertions(scenario) })).report; } catch (e) {
-        warnings.push({ code: 'REPEAT_RECORD_FAILED', message: `cannot update .iterx/verification-repeat-failures.json (${e.message}); this run is not counted toward the repeated-failure stop` });
-      }
-    }
-    return envelope({ mode, plan, scenario, result, awake, capabilities, circuit: runCircuit, wifiAlignment, warnings, board, lockedLibraries, repeatedFailure, judged });
+    return envelope({ mode, plan, scenario, result, awake, capabilities, circuit: runCircuit, wifiAlignment, warnings, board, lockedLibraries, judged });
   } finally {
     await staged.cleanup();
   }
@@ -483,7 +453,7 @@ async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries,
   };
   return envelope({
     mode, plan, scenario, result, awake: undefined, capabilities, circuit,
-    wifiAlignment: null, warnings, board, lockedLibraries, repeatedFailure: null,
+    wifiAlignment: null, warnings, board, lockedLibraries, judged: false,
   });
 }
 
@@ -551,20 +521,22 @@ export function scenarioText({ head, scenario, boot }) {
   return [
     head,
     `${steps.length} step(s)${simulated}${boot ? `; boot ${boot}` : ''}; ${total - failed.length - failedSerial.length}/${total} assertions passed`,
-    ...failed.slice(0, 8).map((a) => `  ✗ step ${a.step + 1} ${a.ref}.${a.path}: expected ${assertionExpectedText(a)} got ${JSON.stringify(a.actual)}${a.reason ? ` (${a.reason})` : ''}`),
+    ...failed.map((a) => `  ✗ step ${a.step + 1} ${a.ref}.${a.path}: expected ${assertionExpectedText(a)} got ${JSON.stringify(a.actual)}${a.reason ? ` (${a.reason})` : ''}`),
     ...failedSerial.map((a) => `  ✗ serial "${a.text}": expected ${a.expected} line(s), got ${a.actual}`),
     lines.length ? `serial (last lines):\n${lines.slice(-8).map((l) => `  ${l}`).join('\n')}` : 'serial: (no output)',
   ].join('\n');
 }
 
+const FREE_RUN_NOTE = '只运行、未判定：没有计划也就没有断言，回执只说明固件跑了什么，不是通过结论；要判定用 --plan 写断言。';
 const OBSERVE_ONLY_NOTE = '只记录、未判定：本场景只有 observe，回执给出的是各步读到的值，不是通过结论；要判定写 equals/contains/near/between/runs/changes。';
 
 /** 运行回执：SimScenarioResult 为核心，附 iterb 的运行事实（引擎、时钟、固件指纹、启动、屏上文字、接不上的设备）。 */
-function envelope({ mode, plan, scenario, result, awake, capabilities, circuit, wifiAlignment, warnings, board, lockedLibraries, repeatedFailure, judged = true }) {
-  const observeOnly = mode !== 'free' && !judged;
+function envelope({ mode, plan, scenario, result, awake, capabilities, circuit, wifiAlignment, warnings, board, lockedLibraries, judged }) {
+  const unjudged = judged ? null : mode === 'free' ? FREE_RUN_NOTE : OBSERVE_ONLY_NOTE;
+  const verdict = mode === 'free' && scenario.verdict === 'passed' ? 'not_judged' : scenario.verdict;
   const data = {
-    mode, boardId: board.id, fqbn: board.fqbn, verdict: scenario.verdict, ...(scenario.reason ? { reason: scenario.reason } : {}),
-    ...(observeOnly ? { judged: false, note: OBSERVE_ONLY_NOTE } : {}),
+    mode, boardId: board.id, fqbn: board.fqbn, verdict, ...(scenario.reason ? { reason: scenario.reason } : {}),
+    ...(unjudged ? { judged: false, note: unjudged } : {}),
     scenario,
     run: {
       engine: result.engine, fqbn: result.fqbn, simulatedMs: result.simulatedMs, stoppedBy: result.stoppedBy, clock: result.clock,
@@ -578,22 +550,19 @@ function envelope({ mode, plan, scenario, result, awake, capabilities, circuit, 
     lockedLibraries,
     plan,
     via: 'local',
-    ...(repeatedFailure ? { repeatedFailure } : {}),
   };
   const failedAssertions = scenario.steps.flatMap((step) => step.assertions.filter((a) => !a.passed).map((a) => ({ step: step.index, ...a })));
   const failedSerial = scenario.serial.assertions.filter((a) => !a.passed);
   data.text = scenarioText({
-    head: `sim ${mode} on ${result.engine} (${board.id}): ${scenario.verdict}${observeOnly ? ' (observe-only, not judged)' : ''}${scenario.reason ? ` — ${scenario.reason}` : ''}`,
+    head: `sim ${mode} on ${result.engine} (${board.id}): ${verdict}${unjudged ? (mode === 'free' ? ' (free run, nothing asserted)' : ' (observe-only, not judged)') : ''}${scenario.reason ? ` — ${scenario.reason}` : ''}`,
     scenario,
     boot: result.boot?.setup === false ? 'did NOT reach setup()' : result.boot?.setup ? 'reached setup()' : 'unverifiable',
   });
   if (scenario.verdict === 'passed') return ok(data, warnings);
   const blocked = scenario.verdict === 'blocked';
-  const stop = !blocked && repeatedFailure;
-  const out = fail(blocked ? 'SIM_SCENARIO_BLOCKED' : stop ? 'SIM_SCENARIO_REPEATED_FAILURE_STOP' : 'SIM_ASSERTION_FAILED', blocked ? `the scenario could not be verified: ${scenario.reason ?? 'see data.scenario'}` : stop ? repeatedFailure.instruction : `${failedAssertions.length + failedSerial.length} assertion(s) failed${scenario.reason ? `: ${scenario.reason}` : ''}`, {
+  const out = fail(blocked ? 'SIM_SCENARIO_BLOCKED' : 'SIM_ASSERTION_FAILED', blocked ? `the scenario could not be verified: ${scenario.reason ?? 'see data.scenario'}` : `${failedAssertions.length + failedSerial.length} assertion(s) failed${scenario.reason ? `: ${scenario.reason}` : ''}`, {
     fix: blocked ? 'the reason names a simulation boundary (network, boot, engine); verify that part on hardware or change the plan'
-      : stop ? `stop retrying: report to the user with data.repeatedFailure.honest_report (the same assertion failed the same way ${REPEATED_FAILURE_STOP_COUNT} times)`
-        : 'compare data.scenario.steps[].assertions (expected vs actual) with the firmware and wiring, fix them, then rerun',
+      : 'compare data.scenario.steps[].assertions (expected vs actual) with the firmware and wiring, fix them, then rerun',
     data, exit: EXIT.CHECK,
   });
   out.warnings = warnings;

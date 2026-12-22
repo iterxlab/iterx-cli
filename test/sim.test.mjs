@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +16,7 @@ import { normalizeScenario, parseDuration, loadScenarioFile } from '../src/sim/s
 import { legacyScenarioToPlan } from '../src/sim/legacy-scenario.mjs';
 import { validatePlan, loadRuntimeNetlist, prepareProjectRun } from '../src/sim/iterb-sim.mjs';
 import { setIterbEngine, ITERB_REQUIRED_FEATURES } from '../src/toolchain/iterb.mjs';
-import { REPEATED_FAILURE_STOP_COUNT, SIMULATION_VERIFICATION_SEED, SIM_SCENARIO_REJECTION } from '../src/generated/cli-core.generated.js';
+import { SIMULATION_VERIFICATION_SEED, SIM_SCENARIO_REJECTION } from '../src/generated/cli-core.generated.js';
 import { runtimeInfo } from '@iterx/builder';
 import { main } from '../src/cli.mjs';
 import { gateEnv } from './helpers/auth.mjs';
@@ -320,6 +320,9 @@ test('sim run without a plan: free run reports outputs; legacy --scenario runs a
   let r = await runCli(['sim', 'run', '--duration', '1s', '--cwd', dir]);
   assert.equal(r.code, 0, JSON.stringify(r.env));
   assert.equal(r.env.data.mode, 'free');
+  assert.equal(r.env.data.verdict, 'not_judged', 'nothing was asserted, so nothing passed');
+  assert.equal(r.env.data.judged, false);
+  assert.match(r.env.data.note, /没有计划/);
   assert.deepEqual(r.env.data.plan, { steps: [{ action: 'wait', duration_ms: 1000 }] });
   assert.deepEqual(r.env.data.scenario.serial.lines, ['0', '1']);
   mkdirSync(join(dir, 'sim'), { recursive: true });
@@ -426,34 +429,20 @@ test('sim run: fast-forwarded deep sleep is not awake time — an hour of mostly
   assert.equal(plain.calls.filter((c) => c.kind === 'simulate').length, 0);
 });
 
-// ---------------------------------------------------------------- 重复失败账本与桌面场景服务
+// ---------------------------------------------------------------- 反复失败与桌面场景服务
 
-test('sim run --plan: repeated assertion failures keep allowing retries while recording history; a pass clears the ledger (same ledger file as the desktop)', async (t) => {
+test('sim run --plan: the same failure can be rerun as often as needed and leaves no failure ledger behind', async (t) => {
   const dir = await nanoProject();
   const fake = fakeSimulation(counterWorld(false));
   t.after(fake.restore);
   const plan = writePlan(dir, PRESS_PLAN);
-  const runs = () => fake.calls.filter((c) => c.kind === 'simulate').length;
-  const first = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
-  assert.equal(first.env.error.code, 'SIM_ASSERTION_FAILED');
-  const second = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
-  assert.equal(second.code, 4);
-  assert.equal(second.env.error.code, 'SIM_ASSERTION_FAILED');
-  assert.equal(second.env.data.repeatedFailure, undefined);
-  const record = JSON.parse(readFileSync(join(dir, '.iterx', 'verification-repeat-failures.json'), 'utf8'));
-  assert.equal(record.entries[0].source, 'run_project_simulation_scenario');
-  assert.deepEqual(record.entries[0].assertions.map((a) => `${a.ref}.${a.path}`), ['oled-ssd1306.display_on']);
-  const before = runs();
-  const third = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
-  assert.equal(third.code, 4);
-  assert.equal(third.env.error.code, 'SIM_ASSERTION_FAILED');
-  assert.equal(runs(), before + 1, 'subsequent retries are allowed without hard refusal');
-  fake.restore();
-  const passing = fakeSimulation(counterWorld(true));
-  t.after(passing.restore);
-  const pass = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
-  assert.equal(pass.code, 0, JSON.stringify(pass.env));
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.iterx', 'verification-repeat-failures.json'), 'utf8')).entries, []);
+  for (let n = 1; n <= 3; n += 1) {
+    const r = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
+    assert.equal(r.code, 4);
+    assert.equal(r.env.error.code, 'SIM_ASSERTION_FAILED');
+    assert.equal(fake.calls.filter((c) => c.kind === 'simulate').length, n);
+  }
+  assert.ok(!existsSync(join(dir, '.iterx', 'verification-repeat-failures.json')));
 });
 
 test('CLI-030 / 设计二: netlist components carry no part_model/part_pins; the shared runtime netlist restores them from 选型/<catalog_ref>/part.json (legacy project migrated by the first locked command, then sim run --local)', async (t) => {
@@ -740,21 +729,10 @@ test('E2E: ESP32-S3 blink project on real iterb — the smoke plan passes on esp
 
 // ---------------------------------------------------------------- Parity: observe-only / runs+changes / repeat-count / timeout / facts & preview-tests
 
-test('sim run --plan: observe-only plan marks judged:false and does NOT clear an existing repeat-failure ledger', async (t) => {
+test('sim run --plan: observe-only plan marks judged:false', async (t) => {
   const dir = await nanoProject();
-  const failing = fakeSimulation(counterWorld(false));
-  t.after(failing.restore);
-  const judgePlan = writePlan(dir, PRESS_PLAN, 'sim/judge.plan.json');
-  const first = await runCli(['sim', 'run', '--plan', judgePlan, '--cwd', dir]);
-  assert.equal(first.code, 4);
-  const second = await runCli(['sim', 'run', '--plan', judgePlan, '--cwd', dir]);
-  assert.equal(second.code, 4);
-  assert.equal(second.env.error.code, 'SIM_ASSERTION_FAILED');
-  const ledgerFile = join(dir, '.iterx', 'verification-repeat-failures.json');
-  const beforeLedger = readFileSync(ledgerFile, 'utf8');
-  assert.ok(JSON.parse(beforeLedger).entries.length > 0);
-
-  // Pure observe plan: passes without judging and MUST NOT clear the ledger
+  const fake = fakeSimulation(counterWorld(false));
+  t.after(fake.restore);
   const observePlan = writePlan(dir, {
     steps: [{ action: 'wait', duration_ms: 200, expect: [{ ref: 'oled-ssd1306', path: 'display_on', observe: true }] }],
   }, 'sim/observe.plan.json');
@@ -762,7 +740,6 @@ test('sim run --plan: observe-only plan marks judged:false and does NOT clear an
   assert.equal(obs.code, 0, JSON.stringify(obs.env));
   assert.equal(obs.env.data.judged, false);
   assert.match(obs.env.data.note, /observe/);
-  assert.equal(readFileSync(ledgerFile, 'utf8'), beforeLedger, 'observe-only run must not mutate or clear the repeat-failure ledger');
 });
 
 test('perf/track1: iterx sim run reuses .iterx/stage/main and passes .iterx/device-build.json to prepareSimulation', async (t) => {

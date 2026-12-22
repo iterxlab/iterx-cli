@@ -89,7 +89,7 @@ test('CLI-052 (2): sim run --duration (free mode) on wall-clock engine runs QEMU
   assert.equal(res.env.ok, true);
   const d = res.env.data;
   assert.equal(d.mode, 'free');
-  assert.equal(d.verdict, 'passed');
+  assert.equal(d.verdict, 'not_judged');
   assert.equal(d.scenario.verdict, 'passed');
   assert.equal(d.scenario.clock, 'wall-clock');
   assert.deepEqual(d.scenario.serial.lines, ['[TLR_BOOT] rangefinder online', 'TLR dist=420mm f/2.8']);

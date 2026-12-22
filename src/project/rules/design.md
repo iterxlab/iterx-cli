@@ -22,7 +22,7 @@
   `{ "id": "buzzer", "componentRef": "BZ1", "signalPinId": "IO", "activeLevel": "low" }` (`"low"` or `"high"`, unique per `id` and `(componentRef, signalPinId)`).
 
 ## 3. `simulationTests`
-Author `simulationTests` (`version: 1`); the project transaction compiles it into the causal `simulationVerification` plan with automatic control runs. Before authoring, run `iterx sim facts --json` to read exact observable paths, input controls, displays, and channels; validate drafts read-only via `iterx sim preview-tests --args-file tests.json --json` (writes nothing, runs no simulation); run non-receipt trial simulations via `iterx verify simulation --trial [--test-ids <id,...>] --json` (never overwrites official receipts or touches `.iterx/verification-repeat-failures.json`) before formal `iterx verify simulation --json`:
+Author `simulationTests` (`version: 1`); the project transaction compiles it into the causal `simulationVerification` plan with automatic control runs. Before authoring, run `iterx sim facts --json` to read exact observable paths, input controls, displays, and channels; validate drafts read-only via `iterx sim preview-tests --args-file tests.json --json` (writes nothing, runs no simulation); run non-receipt trial simulations via `iterx verify simulation --trial [--test-ids <id,...>] --json` (never overwrites official receipts) before formal `iterx verify simulation --json`:
 ```json
 {
   "version": 1,
@@ -55,7 +55,7 @@ Author `simulationTests` (`version: 1`); the project transaction compiles it int
   - Rhythm assertions (`runs` and `changes`, each requires `source` quoting `docs/00-requirement.md`):
     - `runs`: `{ "count"?: <n | {min,max}>, "onMs"?: {min,max}, "gapMs"?: {min,max}, "source": "..." }` on interval-capable outputs (`intervals` path).
     - `changes`: `{ "count"?: <n | {min,max}>, "intervalMs"?: {min,max}, "trend"?: "decreasing"|"increasing"|"nonincreasing"|"nondecreasing", "toleranceMs"?: <ms>, "mergeWithinMs"?: <ms>, "anchor"?: { "kind": "ble-subscribed", "windowMs": <ms> }, "source": "..." }`. `changes.anchor` applies only to `ble.characteristics.<uuid>.notifications` and measures `windowMs` from the first successful subscription of that characteristic in the step (leave room in step duration for connect + subscribe).
-  - `observe: true` (record-only, omit `covers`; observe-only plans emit `judged: false` and do not modify or clear the repeat-failure ledger).
+  - `observe: true` (record-only, omit `covers`; observe-only plans emit `judged: false`).
 - Authoring shorthands (desktop `write_simulation_tests` compiles these into canonical `judge`/`withinMs` and `ref`/`path` before writing `design/constraints.json`; when writing `design/constraints.json` directly via `iterx project write|patch`, use the canonical fields):
   - `timing`: `{ "when": "while-held" | "after-release", "responseMs": <ms> }` for trailing `press`, `set`, or `powerOff` inputs (`while-held`: `responseMs <= holdMs|offMs`; `after-release`: `withinMs = duration + responseMs`). Never mix `timing` with `judge`, `withinMs`, `thenWaitMs`, or trailing `{ "wait" }`.
   - `evidence`: `"screen_text"` (`display_text` with `contains|equals|near|between`), `"screen_change"` (`display_frame_digest` with `differsFromControl|changes`), `"serial_text"` (`serial_text` with `contains`), or `"numeric_value"` (numeric `ref.path` with `equals|near|between`).
