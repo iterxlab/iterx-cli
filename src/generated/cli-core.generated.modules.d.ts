@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 5975b777ac0dbf7855af960f4fbf7386b9081099195939bf7167114235795a92.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 5b073fb9979b08016aba86ee7c174630f6d8e66bc5757ce0ea6a95972b26b961.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -95,9 +95,10 @@ export const LEGACY_SKU_VERSION: "3.0.0";
  * 32：扩展目录排针朝向交叉矛盾预警（pin_group_form_direction_mismatch / title_pin_direction_mismatch /
  *     bare_hole_below_mm_mismatch / vertical_down_low_below_mm_mismatch），型号行补齐默认件警告/below_mm 及多 SKU 朝向映射。
  * 33：默认商品排序接入同商品页去污染有效销量（官方→物理完整度→有效入口→有效销量高→单价低→ID），商品采购入口保留可选销量元数据。
+ * 34：商品行 pin_groups 透传 v5 针组元数据 rows、row_pitch_mm、axis、origin_mm，保留排针行数与排布轴向。
  * 投影内容改变时加一，客户端据此在元件包未变时也重新导入。
  */
-export const CATALOG_V5_PROJECTION_REV: 33;
+export const CATALOG_V5_PROJECTION_REV: 34;
 export type V5AssetPurpose = 'image' | 'doc';
 export interface LegacyProjectionOptions {
     /**
@@ -42664,6 +42665,19 @@ const _CatalogPartPinGroupSchema: z.ZodObject<{
     pitch_mm: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     form: z.ZodOptional<z.ZodNullable<z.ZodEnum<["right_angle", "socket", "hole", "straight"]>>>;
     side: z.ZodOptional<z.ZodNullable<z.ZodEnum<["left", "right", "top", "bottom", "interior"]>>>;
+    rows: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    row_pitch_mm: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    axis: z.ZodOptional<z.ZodNullable<z.ZodEnum<["x", "y"]>>>;
+    origin_mm: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        x_mm: z.ZodNumber;
+        y_mm: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        x_mm: number;
+        y_mm: number;
+    }, {
+        x_mm: number;
+        y_mm: number;
+    }>>>;
     note: z.ZodOptional<z.ZodString>;
     pinout: z.ZodType<CatalogPartPin[], z.ZodTypeDef, CatalogPartPin[]>;
 }, "passthrough", z.ZodTypeAny, z.objectOutputType<{
@@ -42671,6 +42685,19 @@ const _CatalogPartPinGroupSchema: z.ZodObject<{
     pitch_mm: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     form: z.ZodOptional<z.ZodNullable<z.ZodEnum<["right_angle", "socket", "hole", "straight"]>>>;
     side: z.ZodOptional<z.ZodNullable<z.ZodEnum<["left", "right", "top", "bottom", "interior"]>>>;
+    rows: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    row_pitch_mm: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    axis: z.ZodOptional<z.ZodNullable<z.ZodEnum<["x", "y"]>>>;
+    origin_mm: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        x_mm: z.ZodNumber;
+        y_mm: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        x_mm: number;
+        y_mm: number;
+    }, {
+        x_mm: number;
+        y_mm: number;
+    }>>>;
     note: z.ZodOptional<z.ZodString>;
     pinout: z.ZodType<CatalogPartPin[], z.ZodTypeDef, CatalogPartPin[]>;
 }, z.ZodTypeAny, "passthrough">, z.objectInputType<{
@@ -42678,6 +42705,19 @@ const _CatalogPartPinGroupSchema: z.ZodObject<{
     pitch_mm: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     form: z.ZodOptional<z.ZodNullable<z.ZodEnum<["right_angle", "socket", "hole", "straight"]>>>;
     side: z.ZodOptional<z.ZodNullable<z.ZodEnum<["left", "right", "top", "bottom", "interior"]>>>;
+    rows: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    row_pitch_mm: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    axis: z.ZodOptional<z.ZodNullable<z.ZodEnum<["x", "y"]>>>;
+    origin_mm: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        x_mm: z.ZodNumber;
+        y_mm: z.ZodNumber;
+    }, "strip", z.ZodTypeAny, {
+        x_mm: number;
+        y_mm: number;
+    }, {
+        x_mm: number;
+        y_mm: number;
+    }>>>;
     note: z.ZodOptional<z.ZodString>;
     pinout: z.ZodType<CatalogPartPin[], z.ZodTypeDef, CatalogPartPin[]>;
 }, z.ZodTypeAny, "passthrough">>;
@@ -51276,8 +51316,8 @@ export const MountingInstallationSchema: z.ZodObject<{
     evidenceRefs: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
 }, "strict", z.ZodTypeAny, {
     method: "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
-    evidenceRefs: string[];
     instanceRef: string;
+    evidenceRefs: string[];
     standOffMm?: number | undefined;
 }, {
     method: "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
@@ -51430,8 +51470,8 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
         evidenceRefs: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
     }, "strict", z.ZodTypeAny, {
         method: "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
-        evidenceRefs: string[];
         instanceRef: string;
+        evidenceRefs: string[];
         standOffMm?: number | undefined;
     }, {
         method: "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
@@ -51567,8 +51607,8 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
     }[];
     installations: {
         method: "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
-        evidenceRefs: string[];
         instanceRef: string;
+        evidenceRefs: string[];
         standOffMm?: number | undefined;
     }[];
     harnesses?: {
@@ -51691,8 +51731,8 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
     }[];
     installations: {
         method: "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
-        evidenceRefs: string[];
         instanceRef: string;
+        evidenceRefs: string[];
         standOffMm?: number | undefined;
     }[];
     harnesses?: {
@@ -51832,8 +51872,8 @@ export const MountingDocumentReadSchema: z.ZodType<{
     }[];
     installations: {
         method: "off-board" | "socket-plug" | "direct-solder" | "mechanical-fastener";
-        evidenceRefs: string[];
         instanceRef: string;
+        evidenceRefs: string[];
         standOffMm?: number | undefined;
     }[];
     harnesses?: {
@@ -55385,13 +55425,13 @@ const _CatalogSelectionItemSchema: z.ZodObject<{
         reason?: string | undefined;
         detail?: string | undefined;
     } | undefined;
+    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
+    instance_id?: string | undefined;
     firmware_toolchain?: "platformio" | "arduino-cli" | undefined;
     driver_library?: SelectionDriverLibrary | undefined;
     protocol_config?: SelectionProtocolConfig | undefined;
-    instance_id?: string | undefined;
     firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
-    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
 }, {
     id: string;
     source?: "catalog" | undefined;
@@ -55482,14 +55522,14 @@ const _CatalogSelectionItemSchema: z.ZodObject<{
         reason?: string | undefined;
         detail?: string | undefined;
     } | undefined;
+    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
+    instance_id?: string | undefined;
     firmware_toolchain?: "platformio" | "arduino-cli" | undefined;
     driver_library?: SelectionDriverLibrary | undefined;
     protocol_config?: SelectionProtocolConfig | undefined;
-    instance_id?: string | undefined;
     qty?: number | undefined;
     firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
-    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
 }>;
 type CatalogSelectionItemShape = z.infer<typeof _CatalogSelectionItemSchema>;
 type CatalogSelectionItemInputShape = z.input<typeof _CatalogSelectionItemSchema>;
@@ -56481,13 +56521,13 @@ const _VirtualSelectionItemSchema: z.ZodObject<{
         reason?: string | undefined;
         detail?: string | undefined;
     } | undefined;
+    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
+    instance_id?: string | undefined;
     firmware_toolchain?: "platformio" | "arduino-cli" | undefined;
     driver_library?: SelectionDriverLibrary | undefined;
     protocol_config?: SelectionProtocolConfig | undefined;
-    instance_id?: string | undefined;
     firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
-    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
     driver_hint?: string | undefined;
 }, {
     kind: string;
@@ -56588,14 +56628,14 @@ const _VirtualSelectionItemSchema: z.ZodObject<{
         reason?: string | undefined;
         detail?: string | undefined;
     } | undefined;
+    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
+    instance_id?: string | undefined;
     firmware_toolchain?: "platformio" | "arduino-cli" | undefined;
     driver_library?: SelectionDriverLibrary | undefined;
     protocol_config?: SelectionProtocolConfig | undefined;
-    instance_id?: string | undefined;
     qty?: number | undefined;
     firmware_board_id?: "arduino-uno" | "arduino-nano-old" | "arduino-nano-new" | "arduino-mega-2560" | "arduino-leonardo" | "arduino-micro" | "esp32-devkit" | "esp32-s2-generic" | "esp32-s3-generic" | "esp32-c3-generic" | "esp32-c6-generic" | "esp32-c5-generic" | "esp32-h2-generic" | "esp32-p4-generic" | "esp8266-nodemcu" | "esp8266-d1-mini" | "rp2040-pico" | "stm32f103-bluepill-c8" | "stm32f103-bluepill-c6" | "stm32f103-generic-rc" | "stm32f103-generic-ve" | "stm32f103-generic-ze" | undefined;
     selection_policy_exception?: SelectionPolicyException | undefined;
-    attachment_role?: "mechanical" | "functional" | "interconnect" | undefined;
     driver_hint?: string | undefined;
 }>;
 type VirtualSelectionItemShape = z.infer<typeof _VirtualSelectionItemSchema>;
@@ -70699,6 +70739,7 @@ export const UpgradeCandidateSchema: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     reason: string;
     resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+    instanceRef: string;
     candidate: {
         ref: string;
         provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -70707,7 +70748,6 @@ export const UpgradeCandidateSchema: z.ZodObject<{
         version?: string | undefined;
         updatedAt?: string | undefined;
     };
-    instanceRef: string;
     autoApplied: false;
     current?: {
         ref: string;
@@ -70720,6 +70760,7 @@ export const UpgradeCandidateSchema: z.ZodObject<{
 }, {
     reason: string;
     resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+    instanceRef: string;
     candidate: {
         ref: string;
         provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -70728,7 +70769,6 @@ export const UpgradeCandidateSchema: z.ZodObject<{
         version?: string | undefined;
         updatedAt?: string | undefined;
     };
-    instanceRef: string;
     autoApplied: false;
     current?: {
         ref: string;
@@ -70949,8 +70989,8 @@ export const EffectiveResourceEntrySchema: z.ZodObject<{
         instanceRef: string;
         affectedChecks: string[];
     }[];
-    evidenceRefs: string[];
     instanceRef: string;
+    evidenceRefs: string[];
     adopted: boolean;
     conflicts: {
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
@@ -71232,8 +71272,8 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             instanceRef: string;
             affectedChecks: string[];
         }[];
-        evidenceRefs: string[];
         instanceRef: string;
+        evidenceRefs: string[];
         adopted: boolean;
         conflicts: {
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
@@ -71494,6 +71534,7 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -71502,7 +71543,6 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -71515,6 +71555,7 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
     }, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -71523,7 +71564,6 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -71575,8 +71615,8 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             instanceRef: string;
             affectedChecks: string[];
         }[];
-        evidenceRefs: string[];
         instanceRef: string;
+        evidenceRefs: string[];
         adopted: boolean;
         conflicts: {
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
@@ -71644,6 +71684,7 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
     upgradeCandidates: {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -71652,7 +71693,6 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -71757,6 +71797,7 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
     upgradeCandidates: {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -71765,7 +71806,6 @@ export const EffectiveInstanceResourcesSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -71993,8 +72033,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 instanceRef: string;
                 affectedChecks: string[];
             }[];
-            evidenceRefs: string[];
             instanceRef: string;
+            evidenceRefs: string[];
             adopted: boolean;
             conflicts: {
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
@@ -72255,6 +72295,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         }, "strict", z.ZodTypeAny, {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+            instanceRef: string;
             candidate: {
                 ref: string;
                 provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72263,7 +72304,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 version?: string | undefined;
                 updatedAt?: string | undefined;
             };
-            instanceRef: string;
             autoApplied: false;
             current?: {
                 ref: string;
@@ -72276,6 +72316,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         }, {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+            instanceRef: string;
             candidate: {
                 ref: string;
                 provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72284,7 +72325,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 version?: string | undefined;
                 updatedAt?: string | undefined;
             };
-            instanceRef: string;
             autoApplied: false;
             current?: {
                 ref: string;
@@ -72336,8 +72376,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 instanceRef: string;
                 affectedChecks: string[];
             }[];
-            evidenceRefs: string[];
             instanceRef: string;
+            evidenceRefs: string[];
             adopted: boolean;
             conflicts: {
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
@@ -72405,6 +72445,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         upgradeCandidates: {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+            instanceRef: string;
             candidate: {
                 ref: string;
                 provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72413,7 +72454,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 version?: string | undefined;
                 updatedAt?: string | undefined;
             };
-            instanceRef: string;
             autoApplied: false;
             current?: {
                 ref: string;
@@ -72518,6 +72558,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         upgradeCandidates: {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+            instanceRef: string;
             candidate: {
                 ref: string;
                 provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72526,7 +72567,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 version?: string | undefined;
                 updatedAt?: string | undefined;
             };
-            instanceRef: string;
             autoApplied: false;
             current?: {
                 ref: string;
@@ -72731,6 +72771,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
     }, "strict", z.ZodTypeAny, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72739,7 +72780,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -72752,6 +72792,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
     }, {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72760,7 +72801,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -72825,6 +72865,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
     upgradeCandidates: {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72833,7 +72874,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -72875,8 +72915,8 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 instanceRef: string;
                 affectedChecks: string[];
             }[];
-            evidenceRefs: string[];
             instanceRef: string;
+            evidenceRefs: string[];
             adopted: boolean;
             conflicts: {
                 resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
@@ -72944,6 +72984,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         upgradeCandidates: {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+            instanceRef: string;
             candidate: {
                 ref: string;
                 provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -72952,7 +72993,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 version?: string | undefined;
                 updatedAt?: string | undefined;
             };
-            instanceRef: string;
             autoApplied: false;
             current?: {
                 ref: string;
@@ -73002,6 +73042,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
     upgradeCandidates: {
         reason: string;
         resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+        instanceRef: string;
         candidate: {
             ref: string;
             provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -73010,7 +73051,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
             version?: string | undefined;
             updatedAt?: string | undefined;
         };
-        instanceRef: string;
         autoApplied: false;
         current?: {
             ref: string;
@@ -73113,6 +73153,7 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
         upgradeCandidates: {
             reason: string;
             resource: "footprint" | "calibration" | "model" | "mounting-interfaces" | "mating-rules" | "project-supplement";
+            instanceRef: string;
             candidate: {
                 ref: string;
                 provider: "board" | "mounting" | "project-supplement" | "project-snapshot" | "bundled-library" | "catalog-live";
@@ -73121,7 +73162,6 @@ export const EffectiveResourcesViewSchema: z.ZodObject<{
                 version?: string | undefined;
                 updatedAt?: string | undefined;
             };
-            instanceRef: string;
             autoApplied: false;
             current?: {
                 ref: string;
@@ -81965,14 +82005,14 @@ export function projectPcba(rawInput: PcbaProjectionInput): PcbaProjection;
 declare module 'cli-core:shared/product-assembly/pin-connection-lint' {
 /**
  * [INPUT]: design/mounting.json（mates/installations/harnesses）、已采用 Board、Selection 实例事实、模块/载板物理接口事实、配合规则与电气网表。
- * [OUTPUT]: 对外提供 lintPinConnections（插针元件连接完整性、目标排针一致性、端点有效性、多线束网络覆盖聚合与母口配公口配对 DRC/Lint 纯规则引擎）、inferBoardConnectorKind、suggestHarnessPairing（推荐公母配对线束）及相关诊断类型。
+ * [OUTPUT]: 对外提供 lintPinConnections（插针元件连接完整性、板外专用载板连接器硬约束、非空逐针导线校验、目标排针一致性、端点有效性、多线束网络覆盖聚合与母口配公口配对 DRC/Lint 纯规则引擎）、inferBoardConnectorKind、suggestHarnessPairing（推荐公母配对线束）、deriveHarnessWiresFromBoardAndNetlist（从板图与网表确定性推导逐针 wires）及相关诊断类型。
  * [POS]: product-assembly 的插针连接与公母配对唯一规则源；被 Board DRC、project-truth-inspection、board-implementation-plan、service-prepare 与 AI 安装工具共同消费，不写盘、不改网表。
- * [UPDATE]: 区分板外模块的直焊线盘与常规排针，显式接口资料始终优先。
+ * [UPDATE 2026-12-22]: 新增 OFF_BOARD_MISSING_BOARD_CONNECTOR（禁止板外模块跳过载板专用 J_* 连接器直连板上芯片/MCU，且在载板缺失专用连接器时强报错）与 HARNESS_WIRES_EMPTY（禁止有电气上下文时线束 wires 为空 []，杜绝 3D 导线数为 0 导致 dfm.dupont-*=unknown）；导出 deriveHarnessWiresFromBoardAndNetlist。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { type MountingDocument, type MountingHarness, type MountingHarnessEndpoint, type MountingInterfaceFacts, type MountingInterfaceKind, type MountingMatingRule } from 'cli-core:shared/models/mounting';
 import type { Board, BoardComponent } from 'cli-core:shared/models/board';
-export type PinConnectionLintCode = 'PIN_MATING_GENDER_MISMATCH' | 'HARNESS_END_GENDER_MISMATCH' | 'HARNESS_INTERFACE_KIND_CONFLICT' | 'HARNESS_ENDPOINT_INVALID' | 'PIN_COMPONENT_CONNECTION_MISSING' | 'BOARD_CONNECTOR_UNPAIRED' | 'HARNESS_WIRE_NET_MISMATCH' | 'HARNESS_NET_UNCOVERED';
+export type PinConnectionLintCode = 'PIN_MATING_GENDER_MISMATCH' | 'HARNESS_END_GENDER_MISMATCH' | 'HARNESS_INTERFACE_KIND_CONFLICT' | 'HARNESS_ENDPOINT_INVALID' | 'PIN_COMPONENT_CONNECTION_MISSING' | 'BOARD_CONNECTOR_UNPAIRED' | 'OFF_BOARD_MISSING_BOARD_CONNECTOR' | 'HARNESS_WIRES_EMPTY' | 'HARNESS_WIRE_NET_MISMATCH' | 'HARNESS_NET_UNCOVERED';
 export interface PinConnectionLintIssue {
     code: PinConnectionLintCode;
     severity: 'error' | 'warn';
@@ -82013,6 +82053,16 @@ export interface PinConnectionLintResult {
     issues: PinConnectionLintIssue[];
 }
 export function inferBoardConnectorKind(component: BoardComponent | undefined, carrierInterfaces?: Readonly<Record<string, readonly MountingInterfaceFacts[]>>): MountingInterfaceKind | undefined;
+/**
+ * 从当前 board/board.json 与 board/netlist.json 确定性推导板外模块 ↔ 对端连接器（如 J_<ref>）的逐针导线列表。
+ * 仅在存在真实板图焊盘/网表端点一一对应时输出，绝不编造不存在的引脚。
+ */
+export function deriveHarnessWiresFromBoardAndNetlist(input: {
+    moduleInstanceRef: string;
+    peerInstanceRef: string;
+    board?: Pick<Board, 'components' | 'nets'> | null;
+    netlist?: PinConnectionLintNetlist | null;
+}): MountingHarness['wires'];
 /** 根据两端接口种类推荐合法的母口配公口线束端头（供 AI 准备与采用工具复用）。 */
 export function suggestHarnessPairing(input: {
     moduleInstanceRef: string;
