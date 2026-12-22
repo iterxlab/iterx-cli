@@ -180,7 +180,7 @@ export function uploadFailure(r, port, bridgeInfo) {
   if (r.timedOut) {
     return fail('FLASH_TIMEOUT', `upload to ${port} hit the caller's deadline and was killed. The board may hold a partial image.`, {
       fix: 'reconnect the board (AVR: press reset just before upload; ESP: hold BOOT while connecting), close other serial monitors, then rerun: iterx flash --json',
-      details: { log: log.slice(-4000) }, data, exit: EXIT.ERROR,
+      details: { log }, data, exit: EXIT.ERROR,
     });
   }
   // 非上传工具本身的失败（如平台未装、工具下载失败）：沿用 iterb 给的错误码与 fix
@@ -189,7 +189,7 @@ export function uploadFailure(r, port, bridgeInfo) {
   if (/not in sync|stk500|programmer is not responding/i.test(log)) fix = 'bootloader not responding: press reset just before upload, verify --board (old vs new Nano bootloader), then rerun: iterx flash --json';
   else if (/permission denied|busy|Resource busy/i.test(log)) fix = 'port busy or not permitted: close other serial monitors (the IterxAI desktop app too; on Linux add user to dialout), then rerun: iterx flash --json';
   else if (/Failed to connect to ESP|Wrong boot mode/i.test(log)) fix = 'hold BOOT while connecting, then rerun: iterx flash --json';
-  return fail('FLASH_FAILED', `upload to ${port} failed`, { fix, details: { log: log.slice(-4000) }, data, exit: EXIT.ERROR });
+  return fail('FLASH_FAILED', `upload to ${port} failed`, { fix, details: { log }, data, exit: EXIT.ERROR });
 }
 
 /**

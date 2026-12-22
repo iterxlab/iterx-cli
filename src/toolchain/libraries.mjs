@@ -53,7 +53,7 @@ export function projectFirmware(manifest, board) {
   const candidate = { ...target, dependencies: raw && typeof raw === 'object' && raw.dependencies !== undefined ? raw.dependencies : [] };
   const parsed = FirmwareSpecSchema.safeParse(candidate);
   if (!parsed.success) {
-    return { error: fail('FIRMWARE_SPEC_INVALID', `iterx.json firmware.dependencies does not match the desktop firmware contract: ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'firmware'}: ${i.message}`).join('; ')}`, { fix: 'run `iterx sync` (rewrites firmware.dependencies as exact registry locks from #include and the selection), then `iterx check`', exit: EXIT.ERROR }) };
+    return { error: fail('FIRMWARE_SPEC_INVALID', `iterx.json firmware.dependencies does not match the desktop firmware contract: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'firmware'}: ${i.message}`).join('; ')}`, { fix: 'run `iterx sync` (rewrites firmware.dependencies as exact registry locks from #include and the selection), then `iterx check`', exit: EXIT.ERROR }) };
   }
   return { firmware: parsed.data };
 }

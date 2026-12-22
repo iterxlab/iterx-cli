@@ -69,7 +69,7 @@ export async function run(ctx) {
   const lines = res.output.split(/\r?\n/).filter((l) => l.length);
   const data = { port, baud, until: a.values.until ?? null, matched: res.reason === 'matched', match: res.match, reason: res.reason, durationMs: res.durationMs, lines: lines.slice(-200), bytes: res.output.length };
   if (res.reason === 'error') {
-    const msg = `${res.error.message}${res.error.details?.stderr ? `: ${String(res.error.details.stderr).trim().slice(-400)}` : ''}`;
+    const msg = `${res.error.message}${res.error.details?.stderr ? `: ${String(res.error.details.stderr).trim()}` : ''}`;
     return fail('MONITOR_FAILED', `serial monitor on ${port} failed: ${msg}`, { fix: /busy|denied/i.test(msg) ? 'close other programs using the port (IDE serial monitor), then rerun' : 'check the port with: iterx devices', data, exit: EXIT.ENV });
   }
   if (until && !data.matched) {

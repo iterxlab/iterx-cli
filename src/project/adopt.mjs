@@ -69,7 +69,7 @@ function readConstraints(project) {
   if (!con?.exists) return undefined;
   const parsed = con.error ? null : DesignConstraintsSchema.safeParse(con.data);
   if (parsed?.success) return parsed.data;
-  const why = con.error ?? parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+  const why = con.error ?? parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
   throw new AdoptError('PART_REPLACE_CONSTRAINTS_INVALID', `cannot rewrite pin references in ${DESIGN_CONSTRAINTS_PATH}: ${why}`, `fix ${DESIGN_CONSTRAINTS_PATH} (iterx check shows the issues), then rerun \`iterx parts add --replace\`; nothing was written`);
 }
 

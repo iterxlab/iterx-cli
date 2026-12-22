@@ -319,14 +319,11 @@ export function resolveId(records, id) {
   const byPrefix = [];
   for (let i = 0; i < records.length; i += 1) {
     const x = records[i];
-    if (x.id.toLowerCase().startsWith(l)) {
-      byPrefix.push(x);
-      if (byPrefix.length >= 9) break;
-    }
+    if (x.id.toLowerCase().startsWith(l)) byPrefix.push(x);
   }
   if (byPrefix.length === 1) return { rec: byPrefix[0] };
   const cands = byAlias && byAlias.length ? byAlias : byPrefix;
-  return { rec: null, candidates: cands.slice(0, 8).map((x) => x.id) };
+  return { rec: null, candidates: cands.map((x) => x.id) };
 }
 
 const ALL_FACTS = ['pins', 'power', 'lib', 'interfaces', 'sim', 'specs', 'evidence', 'procurement'];
@@ -413,7 +410,7 @@ function resolveCatalogEntrySync(cat, lookupRecords, id, factList, full) {
       needsSearchSuggest: !candidates?.length,
       code: candidates?.length ? 'PART_AMBIGUOUS' : 'PART_NOT_FOUND',
       message: candidates?.length ? `"${id}" matches several parts` : `part not found: ${id}`,
-      fix: candidates?.length ? `iterx parts get ${candidates[0]} --json  # candidates: ${candidates.join(', ')}` : `iterx parts search "${id}" --json`,
+      fix: candidates?.length ? `iterx parts get ${candidates[0]} --json  # ${candidates.length} candidates, all listed in error.details.candidates` : `iterx parts search "${id}" --json`,
       details: { candidates: candidates ?? [] },
     };
   }

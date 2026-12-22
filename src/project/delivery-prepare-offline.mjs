@@ -694,7 +694,7 @@ export function formatPrepareText(prepared, via) {
   if (prepared.blockedReason) lines.push(`  blocked: ${prepared.blockedReason}`);
   if (prepared.findings.length) {
     lines.push(`  findings (${prepared.findings.length}):`);
-    for (const f of prepared.findings.slice(0, 12)) {
+    for (const f of prepared.findings) {
       lines.push(`    - [${f.severity}] ${f.code}${f.ref ? ` (${f.ref})` : ''}: ${f.message}`);
     }
   }

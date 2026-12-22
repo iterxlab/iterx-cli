@@ -374,8 +374,8 @@ async function runStandardParts(ws, root, opts) {
     }),
     category: f.category,
     shape: f.shape ?? null,
-    aliases: (f.aliases ?? []).slice(0, 4),
-    sizes: (f.sizes ?? []).map((s) => s.size).slice(0, 40),
+    aliases: f.aliases ?? [],
+    sizes: (f.sizes ?? []).map((s) => s.size),
     origin: f.origin ?? 'builtin',
     ...(f.shape === 'set-screw' ? { usageWarning: SET_SCREW_USAGE_WARNING } : {}),
   }));
