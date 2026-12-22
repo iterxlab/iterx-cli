@@ -33,6 +33,42 @@ test('lane follows the backend: only api.iterx.ai is product', () => {
   assert.equal(catalogLane({ ITERX_API_BASE: 'http://127.0.0.1:19876' }), 'dev');
 });
 
+/** 包按块到达，每块之前先走 gapMs（假时钟）；stallAfter 块之后不再有数据，直到被中止。 */
+function trickleCloud(t, gapMs, { stallAfter = Infinity } = {}) {
+  const cloud = fakeCloud(PKG);
+  return async (url, init) => {
+    const res = await cloud.fetch(url, init);
+    if (/release|popularity/.test(String(url))) return res;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const size = Math.ceil(bytes.length / 6);
+    async function* body() {
+      for (let i = 0; i * size < bytes.length; i += 1) {
+        if (i >= stallAfter) await new Promise((_, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true }); t.mock.timers.tick(gapMs); });
+        t.mock.timers.tick(gapMs);
+        init.signal?.throwIfAborted();
+        yield bytes.subarray(i * size, (i + 1) * size);
+      }
+    }
+    return { ok: true, status: 200, body: body() };
+  };
+}
+
+test('a slow download keeps going as long as data arrives; a stalled one says it stalled and how far it got', async (t) => {
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    const c = new AbortController();
+    setTimeout(() => c.abort(new DOMException('timed out', 'TimeoutError')), ms);
+    return c.signal;
+  });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const slow = await syncApiCatalog(env(), { fetchImpl: trickleCloud(t, 50_000), keys: TEST_KEYS });
+  assert.equal(slow.status, 'complete');
+  await assert.rejects(syncApiCatalog(env(), { fetchImpl: trickleCloud(t, 61_000, { stallAfter: 0 }), keys: TEST_KEYS }), (e) => {
+    assert.equal(e.code, 'PARTS_API_UNAVAILABLE');
+    assert.match(e.message, /no data for 60 s after 0\/\d+ bytes/);
+    return true;
+  });
+});
+
 test('sync downloads the signed package once, then only renews while the version is unchanged', async () => {
   const e = env();
   const cloud = fakeCloud(PKG);

@@ -50,10 +50,11 @@ const MEM_CACHE = new Map();
 const PRODUCTION_ORIGIN = 'https://api.iterx.ai';
 const CATALOG_CLIENT_CONTRACT = 'visual-pin-map-v3';
 const RELEASE_TIMEOUT_MS = 15_000;
-const PACKAGE_TIMEOUT_MS = 180_000;
+/** 下载不限总时长，只在这么久没有任何数据时判定卡死。 */
+const PACKAGE_IDLE_MS = 60_000;
 /** 精简包现行约 10MB；留足余量又挡住异常响应。 */
 const MAX_PACKAGE_BYTES = 256 * 1024 * 1024;
-/** 下载最长 3 分钟，锁过期留足余量；等别的进程拉完最多等到调用方预算。 */
+/** 持锁进程活着就不回收（下载多久都行），只防死进程留下的锁被复用的 pid 顶住。 */
 const LOCK_STALE_MS = 5 * 60_000;
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
@@ -172,6 +173,24 @@ function withUsage(rows, popularity) {
 
 /** 流式接收元件库包：边收边计数，超过版本记录的大小立即中断；收完核 SHA256。 */
 async function downloadPackage(release, { fetchImpl, signal, onProgress }) {
+  const total = release.pointer.package.bytes;
+  const idle = new AbortController();
+  let received = 0;
+  let timer;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => idle.abort(catalogError('PARTS_API_UNAVAILABLE', `catalog package download stalled: no data for ${PACKAGE_IDLE_MS / 1000} s after ${received}/${total} bytes`)), PACKAGE_IDLE_MS);
+  };
+  alive();
+  try {
+    return await readPackage(release, { fetchImpl, signal: signal ? AbortSignal.any([signal, idle.signal]) : idle.signal, onProgress: (p) => { received = p.received; alive(); onProgress?.(p); } });
+  } catch (e) {
+    throw idle.signal.aborted ? idle.signal.reason : e;
+  } finally { clearTimeout(timer); }
+}
+
+/** 逐块读满登记的字节数并核对摘要。 */
+async function readPackage(release, { fetchImpl, signal, onProgress }) {
   const expected = release.pointer.package;
   const res = await fetchImpl(release.package_url, { signal, redirect: 'error' });
   if (!res.ok || !res.body) throw catalogError('PARTS_API_UNAVAILABLE', `catalog package download failed: HTTP ${res.status}`, { status: res.status });
@@ -181,7 +200,7 @@ async function downloadPackage(release, { fetchImpl, signal, onProgress }) {
     if (received + chunk.byteLength > expected.bytes) throw catalogError('PARTS_CATALOG_UNTRUSTED', `catalog package is larger than its release record (${expected.bytes} bytes)`);
     bytes.set(chunk, received);
     received += chunk.byteLength;
-    onProgress?.({ received, total: expected.bytes });
+    onProgress({ received, total: expected.bytes });
   }
   if (received !== expected.bytes) throw catalogError('PARTS_CATALOG_UNTRUSTED', `catalog package size mismatch: ${received}/${expected.bytes}`);
   if (primitives.sha256(bytes) !== expected.sha256) throw catalogError('PARTS_CATALOG_UNTRUSTED', 'catalog package does not match its release record');
@@ -1367,7 +1386,7 @@ export function indexOf(cache, extra = {}, popularity = null, source = 'api') {
  */
 export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadline = Infinity, refresh = false, onProgress, keys } = {}) {
   const p = apiCachePaths(env);
-  const left = () => (Number.isFinite(deadline) ? Math.max(1, deadline - Date.now()) : PACKAGE_TIMEOUT_MS);
+  const left = () => (Number.isFinite(deadline) ? Math.max(1, deadline - Date.now()) : Infinity);
   const run = async () => {
     const release = await fetchRelease(env, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, left()) });
     const popularityStatus = await refreshPopularity(env, p, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, left()) });
@@ -1390,7 +1409,7 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
       return idx;
     }
     const [bytes, { openCatalogPackage }] = await Promise.all([
-      downloadPackage(release, { fetchImpl, onProgress, signal: AbortSignal.timeout(Math.min(PACKAGE_TIMEOUT_MS, left())) }),
+      downloadPackage(release, { fetchImpl, onProgress, signal: Number.isFinite(deadline) ? AbortSignal.timeout(left()) : undefined }),
       getCliCoreAsync(),
     ]);
     const { trust, bundle } = openCatalogPackage(bytes, { lane: p.lane, primitives, keys });
@@ -1414,7 +1433,7 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
     return idx;
   };
   try {
-    return await withLock(p.lockFile, run, { waitMs: Number.isFinite(deadline) ? left() : LOCK_STALE_MS, staleMs: LOCK_STALE_MS, pollMs: 250 });
+    return await withLock(p.lockFile, run, { waitMs: left(), staleMs: LOCK_STALE_MS, pollMs: 250 });
   } catch (e) {
     if (e.code === 'LOCK_TIMEOUT') throw catalogError('PARTS_CATALOG_SYNCING', 'another iterx process is downloading the parts catalog');
     throw e;
