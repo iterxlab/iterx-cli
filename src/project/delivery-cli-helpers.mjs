@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 generated/cli-core.generated.js 的双轨验证 Zod Schema 与枚举，以及 project/delivery-synthetic-image-guard 的合成图双保险守卫。
- * [OUTPUT]: 对外提供 TARGET_LIST_HINT、isSyntheticPartImageRef、collectSyntheticPartImageHashes、parseVerificationTarget、parseTrackFlag、parsePinFlags、parseEvidencesFlags、parseConcernsFlag、validateAiVerificationEvidence、buildChecklistTracks 与 formatCheckText：供 commands/deliver.mjs 解析双轨参数、防合成图循环自证并格式化 A 组与 B 组双轨摘要文本。
+ * [OUTPUT]: 对外提供 TARGET_LIST_HINT、isSyntheticPartImageRef、collectSyntheticPartImageHashes、parseVerificationTarget、parsePinFlags、parseEvidencesFlags、parseConcernsFlag、validateAiVerificationEvidence、buildChecklistTracks 与 formatCheckText：供 commands/deliver.mjs 解析双轨参数、防合成图循环自证并格式化 A 组与 B 组双轨摘要文本。
  * [POS]: project 的交付命令纯参数解析与双轨摘要格式化叶子，保持 commands/deliver.mjs 简洁聚焦于在线/离线编排且 ≤800 行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,7 +21,6 @@ import {
   ConfirmedPinStyleSchema,
   DELIVERY_CHECKLIST_ITEM_IDS,
   DeliveryChecklistItemIdSchema,
-  DeliveryVerificationTrackSchema,
 } from '../generated/cli-core.generated.js';
 
 export {
@@ -510,15 +509,6 @@ export function parseVerificationTarget(raw) {
     ok: false,
     message: `invalid --target "${value}" (expected: ${TARGET_LIST_HINT})`,
   };
-}
-
-export function parseTrackFlag(raw) {
-  if (raw === undefined) return { ok: true, value: 'all' };
-  const parsed = DeliveryVerificationTrackSchema.safeParse(String(raw).trim());
-  if (!parsed.success) {
-    return { ok: false, message: `invalid --track "${raw}" (expected one of: human, ai, all)` };
-  }
-  return { ok: true, value: parsed.data };
 }
 
 function parsePinExtendedFields(entry) {

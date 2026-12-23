@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 commands/index 的 loadCommand/registry/getCommandMeta/listCommandMeta、core/capabilities 的登录关卡、feedback/report、./delivery-tools.mjs 、./assembly-tools.mjs 与 ./desktop-tools.mjs；按需懒加载 project/load、core/help、core/usage 与 feedback/auto 以加快 MCP 启动。
- * [OUTPUT]: 对外提供 TOOLS（56 个 MCP 工具定义，含只读 delivery_check、只读查证准备 delivery_ai_prepare、受控 AI 交付验证 delivery_ai_verify（绝不暴露人类 deliver confirm/reset）、多模态核验出图 render_verification_visuals、全链路验收 verify_project(target="all")、元件移除/网表断线、仿真试跑/预检/事实、成板、11 个三维装配与标准件库工具、窗口录屏与界面操控）、REPORT_ISSUE_DESCRIPTION、validateArgs、toResult、listTools 与 callTool(name, args, opts)。
+ * [OUTPUT]: 对外提供 TOOLS（56 个 MCP 工具定义，含只读 delivery_check、只读查证准备 delivery_ai_prepare、受控 AI 交付验证 delivery_ai_verify（不暴露 deliver confirm/reset）、多模态核验出图 render_verification_visuals、全链路验收 verify_project(target="all")、元件移除/网表断线、仿真试跑/预检/事实、成板、11 个三维装配与标准件库工具、窗口录屏与界面操控）、REPORT_ISSUE_DESCRIPTION、validateArgs、toResult、listTools 与 callTool(name, args, opts)。
  * [POS]: mcp 的工具投影层：把 CLI 命令投影为 stdio MCP tools，参数统一将用户值置于 `--` 之后或 `--opt=value` 防止注入，自身不调用模型。桌面聊天由应用执行，按应用所选通道计费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

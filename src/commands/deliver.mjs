@@ -2,7 +2,7 @@
  * [INPUT]: 依赖 bridge/args、bridge/desktop 的 realPath、project/load 的 findProjectRoot 与 core/output（零 cli-core 顶层依赖）；
  *          参数与项目根校验通过后按需懒加载 project/delivery-runner（在线/离线双轨门禁）或 project/delivery-offline。
  * [OUTPUT]: 对外提供 command、SUBCOMMANDS、run(ctx)、evaluateDeliveryChecklistOffline：`iterx deliver check|ai-prepare|confirm|ai-verify|reset`，
- *           覆盖 A 组 7 项交付前强阻断清单与 B 组 3 项板级确认（网络来源焊盘、未核实焊盘、网表变更风险）的双轨状态查询、只读 `ai-prepare` 查证准备、仅人类 `confirm`、受控 `ai-verify` 与按轨 `reset`。
+ *           覆盖 A 组 7 项交付前强阻断清单与 B 组 3 项板级确认（网络来源焊盘、未核实焊盘、网表变更风险）的双轨状态查询、只读 `ai-prepare` 查证准备、只读列出待用户确认项的 `confirm`、受控 `ai-verify` 与只撤 AI 核对的 `reset`；用户确认只能由本人在桌面端做。
  * [POS]: commands 的最终交付门禁轻壳入口；任何失败、受阻或未确认项均以退出码 4 阻断交付；导入及用法/项目根校验阶段不加载 2.2 MB cli-core。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,10 +32,11 @@ export const command = {
   usage: [
     'iterx deliver check [--project <dir>] [--offline] [--json]',
     `iterx deliver ai-prepare (--target <${TARGET_LIST_HINT}> | --all) [--project <dir>] [--offline] [--json]`,
-    `iterx deliver confirm --item <${CHECKLIST_ITEM_IDS.join('|')}> --note "<verification evidence>" [--fingerprint <fnv1a64:...>] [--pin <REF>=<style>]... [--project <dir>] [--offline] [--json]`,
+    'iterx deliver confirm [--project <dir>] [--offline] [--json]',
     `iterx deliver ai-verify --target <${TARGET_LIST_HINT}> --verdict <passed|failed> --model <id> --summary "<conclusion>" (--evidence-json '<json>' | --evidence <kind:ref:summary>...) [--fingerprint <fp>] [--concerns-json '<json>'] [--pin <REF>=<style>]... [--project <dir>] [--offline] [--json]`,
-    `iterx deliver reset [--target <${TARGET_LIST_HINT}> | --item <${CHECKLIST_ITEM_IDS.join('|')}>] [--track <human|ai|all>] [--project <dir>] [--offline] [--json]`,
-    '  --pin <REF>=<style>   required for EVERY pinned module when confirming or AI-passing pin-orientation (styles: straight-down | straight-up | right-angle | unsoldered-header | wire-lead | rework-planned)',
+    `iterx deliver reset [--target <${TARGET_LIST_HINT}> | --item <${CHECKLIST_ITEM_IDS.join('|')}>] [--track ai] [--project <dir>] [--offline] [--json]`,
+    '  --pin <REF>=<style>   required for EVERY pinned module when AI-passing pin-orientation (styles: straight-down | straight-up | right-angle | unsoldered-header | wire-lead | rework-planned)',
+    '  confirm               read-only: lists what is waiting for the user and where to confirm it in the desktop app; the CLI never signs for the user',
     '  --offline             evaluate and persist local files directly without desktop/runtime IPC (live OCCT 3D checks and unprovable verification freshness remain blocked)',
     'exit codes: 0 all 7 delivery gates passed, 2 usage error, 4 blocked or failed (delivery forbidden)',
   ].join('\n'),

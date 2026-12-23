@@ -211,10 +211,10 @@
 | 码 | 处理 |
 |---|---|
 | `DELIVERY_GATE_FAILED` | 最终交付清单存在硬失败项（如 DRC/ERC 错误、插针公母错配/缺连接、3D 实体干涉、结构断开/孤立悬空防散架失败、重力倾倒或仿真失败），退出码 4；硬失败禁止人工确认绕过，按 `data.report.items` 逐项修复真实设计后重跑 `iterx deliver check --json` |
-| `DELIVERY_GATE_BLOCKED` | 最终交付清单存在受阻或待实物人工确认项（如 90° 弯针/未标明排针方向、离线未执行实时 3D OCCT 检查、裸板/占位模型、物理模拟未覆盖项、装机顺序与稳固性确认），退出码 4；连接桌面/运行时消除自动化受阻项后，由用户本人对照实物/商品图执行 `iterx deliver confirm --item <id> --note "<依据>"` 或在桌面交付页确认 |
-| `DELIVERY_CONFIRM_NOTE_TOO_SHORT` | `iterx deliver confirm` 的 `--note` 至少需要 4 个非空白字符，写明真实核对依据（如对照商品图确认排针形态或换针计划） |
-| `DELIVERY_FINGERPRINT_MISMATCH` | 设计文件在检查后已变化，原指纹对应的确认被拒绝；重跑 `iterx deliver check --json` 复核最新清单并使用新指纹确认 |
-| `DELIVERY_ITEM_HARD_FAILED`、`DELIVERY_ITEM_NOT_CONFIRMABLE` | 该项存在自动化硬失败或属于不可人工跳过的门禁，必须修复设计，不能靠 `deliver confirm` 放行 |
+| `DELIVERY_GATE_BLOCKED` | 最终交付清单存在受阻或待实物人工确认项（如 90° 弯针/未标明排针方向、离线未执行实时 3D OCCT 检查、裸板/占位模型、物理模拟未覆盖项、装机顺序与稳固性确认），退出码 4；连接桌面/运行时消除自动化受阻项后，运行 `iterx deliver confirm --json` 列出等用户确认的项，请用户本人对照实物或商品图在桌面端交付页确认 |
+| `DELIVERY_USER_CONFIRMATION_PENDING` | `iterx deliver confirm` 列出了等用户确认的项，没有写入任何确认；把 `data.pending` 说给用户，请用户在桌面端打开项目交付页，点导出或下单，在弹出的清单里确认 |
+| `DELIVERY_FINGERPRINT_MISMATCH` | 设计文件在检查后已变化，原指纹对应的 AI 核对被拒绝；重跑 `iterx deliver check --json` 看最新清单，用新指纹重新核对 |
+| `DELIVERY_ITEM_HARD_FAILED`、`DELIVERY_ITEM_NOT_CONFIRMABLE` | 该项存在自动化硬失败或属于不可人工跳过的门禁，必须修复设计，用户确认也不能放行 |
 | `DELIVERY_PIN_ORIENTATION_INCOMPLETE` | 确认或 AI 判定 `pin-orientation` 通过时必须通过 `--pin <REF>=<style>`（或 MCP `pinOrientations`）覆盖全部插针模块（且不能重复位号），补齐全部插针模块后重试 |
 | `AI_VERIFICATION_EVIDENCE_REQUIRED`、`AI_VERIFICATION_SUMMARY_TOO_SHORT` | `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）必须附带至少 1 条有效查证依据（`kind`/`ref`/`summary` ≥4 字符）且 `--summary` 至少 8 个字符；先查阅实物图/文档/网页/只读工具回执再提交 |
 | `BOARD_REQUIRED`、`NETLIST_REQUIRED`、`WEB_GEOMETRY_NOT_REQUIRED`、`UNVERIFIED_PADS_NOT_REQUIRED`、`NETWORK_DESIGN_NOT_STALE` | B 组板级 AI 验证前置条件不满足：缺少有效板图/网表，或当前板图不存在对应待确认项（网络来源焊盘、名义/估计未核实焊盘或网表变更过期项）；先运行 `iterx deliver check --json` 查看 `data.boardConfirmations` |

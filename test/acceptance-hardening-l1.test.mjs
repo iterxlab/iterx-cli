@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run as runDeliver } from '../src/commands/deliver.mjs';
 import { evaluateDeliveryChecklistOffline, inspectBoardConfirmationsOffline } from '../src/project/delivery-offline.mjs';
-import { AUTH, createProject, deliver, writeJson } from './helpers/delivery-project.mjs';
+import { AUTH, createProject, deliver, writeJson, confirmAllOnDesktop } from './helpers/delivery-project.mjs';
 
 function cleanDir(dir) {
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
@@ -29,7 +29,7 @@ test('PR-L1: deliver without --offline fails with EXIT.ENV (3) RUNTIME_UNAVAILAB
     for (const argv of [
       ['check', '--json'],
       ['ai-prepare', '--target', 'checklist:pin-orientation', '--json'],
-      ['confirm', '--item', 'assembleability', '--note', 'verified assembly sequence', '--json'],
+      ['confirm', '--json'],
       ['ai-verify', '--target', 'checklist:assembleability', '--verdict', 'passed', '--model', 'test-model', '--summary', 'inspected assembly render', '--evidence', 'image:docs/shot.png:assembly view', '--json'],
       ['reset', '--target', 'checklist:assembleability', '--json'],
     ]) {
@@ -55,21 +55,7 @@ test('PR-L1: explicit --offline marks offlineOnly: true and finalDeliveryAuthori
     assert.equal(initial.data.offlineOnly, true);
     assert.equal(initial.data.finalDeliveryAuthorized, false);
 
-    for (const item of initial.data.report.items) {
-      if (item.status === 'passed') continue;
-      const extraPins = item.id === 'pin-orientation'
-        ? ['--pin', 'BTN1=rework-planned', '--pin', 'LED1=rework-planned', '--pin', 'RTC1=straight-down']
-        : [];
-      const res = await deliver(root, [
-        'confirm',
-        '--item', item.id,
-        '--fingerprint', initial.data.deliveryFingerprint,
-        '--note', `offline confirm ${item.id}`,
-        ...extraPins,
-      ]);
-      assert.equal(res.ok, true, `${item.id}: ${JSON.stringify(res.error)}`);
-      assert.equal(res.data.offlineOnly, true);
-    }
+    await confirmAllOnDesktop(root, initial.data.report);
 
     const after = await deliver(root, ['check']);
     assert.equal(after.ok, true);
@@ -178,21 +164,15 @@ test('PR-L1: offline evaluation hard-blocks superseded footprints even when unve
   }
 });
 
-test('PR-L1+C1: missing simulation receipt hard-blocks physical-simulation and cannot be bypassed via human confirm', async () => {
+test('PR-L1+C1: missing simulation receipt hard-blocks physical-simulation and is not offered for user confirmation', async () => {
   const root = createProject({ withSimulationVerified: false });
   try {
     const initial = await deliver(root, ['check']);
     const simItem = initial.data.report.items.find((i) => i.id === 'physical-simulation');
     assert.equal(simItem.canConfirm, false);
-    const attempt = await deliver(root, [
-      'confirm',
-      '--item', 'physical-simulation',
-      '--fingerprint', initial.data.deliveryFingerprint,
-      '--note', 'attempt to bypass missing simulation receipt',
-    ]);
-    assert.equal(attempt.ok, false);
-    assert.equal(attempt.exitCode, 4);
-    assert.equal(attempt.error.code, 'DELIVERY_ITEM_NOT_CONFIRMABLE');
+    const listed = await deliver(root, ['confirm']);
+    assert.ok(listed.data.unconfirmable.includes('physical-simulation'));
+    assert.equal(listed.data.pending.some((entry) => entry.target === 'checklist:physical-simulation'), false);
   } finally {
     cleanDir(root);
   }
