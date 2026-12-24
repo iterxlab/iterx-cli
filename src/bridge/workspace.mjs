@@ -13,7 +13,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { request } from 'node:http';
-import { call, discover } from './client.mjs';
+import { call, discover, FULL_REPORT_HEADERS } from './client.mjs';
 import { ensureRuntime, assertLoopbackOrigin } from './runtime.mjs';
 import { encodeWire, decodeWire } from './wire.mjs';
 import { authState } from '../core/capabilities.mjs';
@@ -51,7 +51,7 @@ function send(conn, method, path, { session, body, signal } = {}) {
   const url = new URL(path, safeOrigin);
   assertLoopbackOrigin(url.origin);
   return new Promise((resolve, reject) => {
-    const headers = { 'x-iterx-web-token': conn.token, 'content-type': 'application/json' };
+    const headers = { 'x-iterx-web-token': conn.token, 'content-type': 'application/json', ...FULL_REPORT_HEADERS };
     if (session) headers['x-iterx-web-session'] = session;
     const req = request(url, { method, agent: false, headers, signal }, (res) => {
       const chunks = [];

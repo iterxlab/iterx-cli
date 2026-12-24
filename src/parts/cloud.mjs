@@ -41,8 +41,8 @@ async function getCliCoreAsync() {
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
 const CACHE_VERSION = 4;
-/** 4：紧凑检索索引 sidecar 版本（含 searchParts 最小行/记录、pin_groups 形状、准入摘要、安装姿态、销量索引与 integration_role/DocFacets 消歧字段，不含大体积 part_pins/part_model 全量树）。 */
-const SEARCH_INDEX_VERSION = 4;
+/** 5：紧凑检索索引 sidecar 版本（5 起存引擎的 salesDelta；含 searchParts 最小行/记录、pin_groups 形状、准入摘要、安装姿态、销量索引与 integration_role/DocFacets 消歧字段，不含大体积 part_pins/part_model 全量树）。 */
+const SEARCH_INDEX_VERSION = 5;
 /** 1：单件按需字节偏移索引 sidecar 版本（按 part_id / sku_id / 别名直查主缓存行字节区间，免全量解析 120MB JSON）。 */
 const GET_INDEX_VERSION = 1;
 const MAX_MEM_CACHE = 4;
@@ -571,8 +571,7 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
     if (!f || typeof f !== 'object' || typeof f.integrationRole !== 'string' || typeof f.subtypeMask !== 'number' || typeof f.detailSubtypeMask !== 'number') return null;
   }
   if (!Array.isArray(s.admissionList) || !(s.admissionIds instanceof Uint16Array) || s.admissionIds.length !== n) return null;
-  if (!(s.salesCompletenessDeltas instanceof Float64Array) || s.salesCompletenessDeltas.length !== n) return null;
-  if (!(s.exactLookupSalesBoosts instanceof Float64Array) || s.exactLookupSalesBoosts.length !== n) return null;
+  if (!(s.salesDeltas instanceof Float64Array) || s.salesDeltas.length !== n) return null;
   if (!(s.identityIds instanceof Int32Array) || s.identityIds.length !== n || !(s.sharedKeywordIds instanceof Int32Array) || s.sharedKeywordIds.length !== n || !(s.sharedDetailIds instanceof Int32Array) || s.sharedDetailIds.length !== n) return null;
   if (!(s.powerDocIds instanceof Int32Array)) return null;
   if (!(s.rawOffs instanceof Uint32Array) || !(s.partIndexOffs instanceof Uint32Array) || !(s.recOffs instanceof Uint32Array)) return null;
@@ -582,7 +581,7 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
 
   const {
     flags, qualities, kindList, kindIds, facetList, facetIds,
-    admissionList, admissionIds, salesCompletenessDeltas, exactLookupSalesBoosts,
+    admissionList, admissionIds, salesDeltas,
     identityIds, sharedKeywordIds, sharedDetailIds,
   } = s;
   const piBase = n * 8;
@@ -628,8 +627,7 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
       name: strs[o2 + i],
       info,
       admission,
-      salesCompletenessDelta: salesCompletenessDeltas[i],
-      exactLookupSalesBoost: exactLookupSalesBoosts[i],
+      salesDelta: salesDeltas[i],
       _i: i,
     };
   }
@@ -639,23 +637,6 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
       docs[pair[0]]._rk = pair[1];
     }
   }
-  if (Array.isArray(s.blockedRawEntries)) {
-    for (let i = 0; i < s.blockedRawEntries.length; i++) {
-      const [docIdx, bSlug, bId, bSkuId, bPartId] = s.blockedRawEntries[i];
-      const stub = {};
-      if (bSlug) stub.slug = bSlug;
-      if (bId) stub.id = bId;
-      if (bSkuId) stub.sku_id = bSkuId;
-      if (bPartId) stub.part_id = bPartId;
-      docs[docIdx].raw = stub;
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    if (docs[i].admission?.blocked === true && !docs[i].raw) {
-      docs[i].raw = { slug: docs[i].slug, part_id: docs[i].identity };
-    }
-  }
-
   const tailBase = 8 + lightLen;
   let partIdxPos = null;
   const getPartIdxPos = () => {
@@ -804,9 +785,7 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const admissionList = [null];
     const admissionMap = new Map();
     const admissionIds = new Uint16Array(n);
-    const salesCompletenessDeltas = new Float64Array(n);
-    const exactLookupSalesBoosts = new Float64Array(n);
-    const blockedRawEntries = [];
+    const salesDeltas = new Float64Array(n);
     const rkEntries = [];
     const strCols = new Array(n * 8 + piCount + recCount + skCount + sdCount);
     const o1 = n;
@@ -872,18 +851,9 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
           admissionList.push(d.admission);
         }
         admissionIds[i] = aid;
-        if (d.admission.blocked === true) {
-          blockedRawEntries.push([
-            i,
-            typeof d.raw?.slug === 'string' ? d.raw.slug : '',
-            typeof d.raw?.id === 'string' ? d.raw.id : '',
-            typeof d.raw?.sku_id === 'string' ? d.raw.sku_id : '',
-            typeof d.raw?.part_id === 'string' ? d.raw.part_id : '',
-          ]);
-        }
       }
-      salesCompletenessDeltas[i] = typeof d.salesCompletenessDelta === 'number' ? d.salesCompletenessDelta : 0;
-      exactLookupSalesBoosts[i] = typeof d.exactLookupSalesBoost === 'number' ? d.exactLookupSalesBoost : 0;
+      // 引擎建索引时算好的分级与销量调分，第一段排序直接相加，漏存会让名次变成 NaN
+      salesDeltas[i] = d.salesDelta;
 
       putStr(i, d.identity);
       putStr(o1 + i, d.slug === d.identity ? '' : d.slug);
@@ -989,9 +959,7 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       facetIds,
       admissionList,
       admissionIds,
-      salesCompletenessDeltas,
-      exactLookupSalesBoosts,
-      blockedRawEntries: blockedRawEntries.length ? blockedRawEntries : null,
+      salesDeltas,
       rkEntries: rkEntries.length ? rkEntries : null,
       subcategoryTerms: index.subcategoryTerms,
       segmentTerms: index.segmentTerms,

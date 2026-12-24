@@ -276,7 +276,11 @@ test('PR-L3: pin-orientation validates observedSilkscreenOrder, photoRef, photoS
       ]),
     ]);
     assert.equal(goodPass.ok, true, JSON.stringify(goodPass.error));
-    assert.equal(goodPass.data.report.items.find((i) => i.id === 'pin-orientation').status, 'passed');
+    // AI 核对记下了，但放行只认用户本人确认
+    const goodPassItem = goodPass.data.report.items.find((i) => i.id === 'pin-orientation');
+    assert.equal(goodPassItem.aiVerification?.verdict, 'passed');
+    assert.equal(goodPassItem.verifiedByTrack, 'ai');
+    assert.equal(goodPassItem.status, 'needs_confirmation');
   } finally {
     cleanDir(root);
   }
@@ -691,7 +695,11 @@ test('CLI-070 dual-layer guard: blocks virtual.png, traversal/uppercase, renamed
       '--pins-json', allValidPins,
     ]);
     assert.equal(genuinePass.ok, true, JSON.stringify(genuinePass.error));
-    assert.equal(genuinePass.data.report.items.find((i) => i.id === 'pin-orientation').status, 'passed');
+    // AI 核对记下了，但放行只认用户本人确认
+    const genuinePassItem = genuinePass.data.report.items.find((i) => i.id === 'pin-orientation');
+    assert.equal(genuinePassItem.aiVerification?.verdict, 'passed');
+    assert.equal(genuinePassItem.verifiedByTrack, 'ai');
+    assert.equal(genuinePassItem.status, 'needs_confirmation');
 
     // 7. Genuine whitelisted remote taobao photo URL still passes cleanly!
     const genuineRemote = await validateAiVerificationEvidence(root, {

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 ./scenario.mjs 的旧 YAML/JSON 场景规范化结果（steps[{at, input?, expect?, snapshot?}]、durationMs）。
  * [OUTPUT]: legacyScenarioToPlan(scenario, {boardRef, durationMs}) → {plan, notes}：旧场景 → 桌面 SimScenarioPlan
- *           （与 run_project_simulation_scenario 同一种），或抛 code=SCENARIO_UNCONVERTIBLE 的错误（逐条写明哪一步、为什么、怎么改写）。
+ *           （与桌面 run_simulation(action="scenario") 同一种），或抛 code=SCENARIO_UNCONVERTIBLE 的错误（逐条写明哪一步、为什么、怎么改写）。
  * [POS]: sim 的旧格式兼容层，只做格式转换，不做判定；判定只在 cli-core iterbScenarioResult。
  *        能精确对应的才转换：按键 press/release/click、串口输入、主控引脚电平（时刻 / 窗口内曾达到）、串口子串；
  *        没有对应语义的（任意引脚驱动 pin、模拟电压 analog、@iterx-sim 遥测、正则串口）拒绝并给出 SimScenarioPlan 写法，不近似。

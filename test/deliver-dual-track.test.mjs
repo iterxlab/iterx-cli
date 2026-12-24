@@ -15,7 +15,7 @@ import { main } from '../src/cli.mjs';
 import { DELIVERY_CHECKLIST_ITEM_IDS } from '../src/generated/cli-core.generated.js';
 import { callTool } from '../src/mcp/tools.mjs';
 import { gateEnv } from './helpers/auth.mjs';
-import { AUTH, createProject, deliver, writeJson, confirmOnDesktop, FIXTURE_PINS } from './helpers/delivery-project.mjs';
+import { AUTH, createProject, deliver, writeJson, confirmOnDesktop, confirmAllOnDesktop, FIXTURE_PINS } from './helpers/delivery-project.mjs';
 import { makeFakeRuntime } from './helpers/fake-runtime.mjs';
 
 const rmRetry = (dir) => rm(dir, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
@@ -183,9 +183,12 @@ test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards,
   assert.equal(pinTrackHumanOnly.human.confirmed, true);
   assert.equal(pinTrackHumanOnly.ai.verdict, null);
 
-  // 7. 其余未过项全部用 AI 验证通过后，整份交付门禁 exit 0 放行
-  for (const item of resetAi.data.report.items) {
-    if (item.status === 'passed') continue;
+  // 7. 其余未过项 AI 可以逐项核对（只有用户能决定的项被拒），但门禁仍等用户本人确认
+  const rest = resetAi.data.report.items.filter((item) => item.status !== 'passed');
+  assert.ok(rest.some((item) => item.userOnly));
+  for (const item of rest) {
+    const prepared = await deliver(root, ['ai-prepare', '--target', `checklist:${item.id}`]);
+    assert.equal(prepared.data.canVerify, !item.userOnly, item.id);
     const res = await deliver(root, [
       'ai-verify',
       '--target', `checklist:${item.id}`,
@@ -195,8 +198,17 @@ test('dual-track Group A ai-verify (passed & failed), evidence/hard-fail guards,
       '--summary', `已查验 ${item.id} 全部相关项目资料与渲染实图`,
       '--evidence', `image:docs/renders/model-iso.png:核对 ${item.id} 实物与渲染视觉一致`,
     ]);
-    assert.equal(res.ok, true, `${item.id}: ${JSON.stringify(res.error)}`);
+    if (item.userOnly) {
+      assert.equal(res.ok, false, item.id);
+      assert.equal(res.error.code, 'DELIVERY_ITEM_NOT_CONFIRMABLE', item.id);
+    } else {
+      assert.equal(res.ok, true, `${item.id}: ${JSON.stringify(res.error)}`);
+    }
   }
+  const aiOnly = await deliver(root, ['check']);
+  assert.equal(aiOnly.exitCode, 4);
+  assert.equal(aiOnly.data.ready, false);
+  await confirmAllOnDesktop(root, aiOnly.data.report);
   const allReady = await deliver(root, ['check']);
   assert.equal(allReady.ok, true, JSON.stringify(allReady.error));
   assert.equal(allReady.data.ready, true);
@@ -313,9 +325,11 @@ test('Group B (web-geometry, unverified-pads + superseded guard, network-design-
     '--evidence', 'image:docs/renders/web-drawing.png:逐孔核对尺寸图与板图封装完全一致',
   ]);
   assert.equal(webPass.ok, true, JSON.stringify(webPass.error));
-  assert.equal(webPass.data.boardConfirmations['web-geometry'].confirmed, true);
+  // AI 核对记下了，放行只认用户本人
+  assert.equal(webPass.data.boardConfirmations['web-geometry'].confirmed, false);
+  assert.equal(webPass.data.boardConfirmations['web-geometry'].ai.verdict, 'passed');
   assert.equal(webPass.data.boardConfirmations['web-geometry'].verifiedByTrack, 'ai');
-  assert.equal(webPass.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
+  assert.notEqual(webPass.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
 
   assert.equal((await pendingEntry(webRoot, 'web-geometry'))?.aiVerdict, 'passed', 'AI 核对过仍要用户确认');
 
@@ -323,6 +337,7 @@ test('Group B (web-geometry, unverified-pads + superseded guard, network-design-
   assert.equal(webReset.ok, true);
   assert.equal(webReset.data.boardConfirmations['web-geometry'].confirmed, false);
   assert.equal(webReset.data.boardConfirmations['web-geometry'].verifiedByTrack, 'none');
+  assert.equal(webReset.data.boardConfirmations['web-geometry'].ai.verdict, null);
 
   // B2: unverified-pads + superseded 禁止绕过
   const padRoot = createProject();
@@ -346,9 +361,11 @@ test('Group B (web-geometry, unverified-pads + superseded guard, network-design-
     '--evidence', 'image:选型/btn/photo.jpg:实测三针2.54mm单排与名义焊盘吻合',
   ]);
   assert.equal(padPass.ok, true, JSON.stringify(padPass.error));
-  assert.equal(padPass.data.boardConfirmations['unverified-pads'].accepted, true);
+  // AI 核对记下了，放行只认用户本人
+  assert.equal(padPass.data.boardConfirmations['unverified-pads'].accepted, false);
+  assert.equal(padPass.data.boardConfirmations['unverified-pads'].ai.verdict, 'passed');
   assert.equal(padPass.data.boardConfirmations['unverified-pads'].verifiedByTrack, 'ai');
-  assert.equal(padPass.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
+  assert.notEqual(padPass.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
 
   // superseded 焊盘不可绕过
   padBoard.drcResult.issues.push({
@@ -409,13 +426,16 @@ test('Group B (web-geometry, unverified-pads + superseded guard, network-design-
     '--evidence', 'document:board/netlist.json:确认 n2 走板外杜邦飞线不影响载板铜层',
   ]);
   assert.equal(netPass.ok, true, JSON.stringify(netPass.error));
-  assert.equal(netPass.data.boardConfirmations['network-design-risk'].overrideValid, true);
+  // AI 核对记下了，放行只认用户本人
+  assert.equal(netPass.data.boardConfirmations['network-design-risk'].overrideValid, false);
+  assert.equal(netPass.data.boardConfirmations['network-design-risk'].ai.verdict, 'passed');
   assert.equal(netPass.data.boardConfirmations['network-design-risk'].verifiedByTrack, 'ai');
-  assert.equal(netPass.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
+  assert.notEqual(netPass.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
 
   const netReset = await deliver(netRoot, ['reset', '--target', 'network-design-risk', '--track', 'ai']);
   assert.equal(netReset.ok, true);
   assert.equal(netReset.data.boardConfirmations['network-design-risk'].overrideValid, false);
+  assert.equal(netReset.data.boardConfirmations['network-design-risk'].ai.verdict, null);
 
   for (const d of [webRoot, padRoot, netRoot]) await rmRetry(d);
 });
@@ -617,7 +637,9 @@ test('offline deliver ai-prepare (--target & --all) collects local photos/docs/U
       '--pin', 'RTC1=straight-down',
     ]);
     assert.equal(verifyPin.ok, true, JSON.stringify(verifyPin.error));
-    assert.equal(verifyPin.data.report.items.find((i) => i.id === 'pin-orientation').status, 'passed');
+    const pinItem = verifyPin.data.report.items.find((i) => i.id === 'pin-orientation');
+    assert.equal(pinItem.aiVerification?.verdict, 'passed');
+    assert.equal(pinItem.status, 'needs_confirmation', 'AI 核对过仍要用户确认');
 
     // 批量 --all 模式：覆盖全部 10 个目标且不重复膨胀每项素材表
     const prepAll = await deliver(root, ['ai-prepare', '--all']);

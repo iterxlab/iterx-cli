@@ -22,7 +22,7 @@ import {
 import { firmwareSpecOf } from '../core/boards.mjs';
 import { fail, EXIT } from '../core/output.mjs';
 
-/** 闸门问题里“去哪里找替代”的 CLI 写法（桌面写 get_catalog_part(...)；规则文本只有 shared 一份）。 */
+/** 闸门问题里“去哪里找替代”的 CLI 写法（桌面写 find_parts(action="get")；规则文本只有 shared 一份）。 */
 export const CLI_FIRMWARE_DEPENDENCY_HINTS = Object.freeze({
   directDriver: '`iterx rules firmware` (data.directDrivers)',
   directDriverForMissingHeader: '`iterx rules firmware` (data.directDrivers) or `iterx parts get <part-id> --facts lib`',

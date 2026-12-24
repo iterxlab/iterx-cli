@@ -75,7 +75,7 @@ const WALL_CLOCK_BOOT_ALLOWANCE_MS = 1200;
 const MINIMAL_PLAN = '{"steps":[{"action":"wait","duration_ms":3000,"expect":[{"ref":"U1","path":"serial.text","contains":"ready"}]}],"serial_expect":[{"text":"ready","count":1}]}  (controller U1: only pins.<PIN> equals true/false with ever:true, or serial.text contains; devices: their own paths such as D1.display_on, see iterx sim devices --type <name>)';
 const planIssues = (error) => error.issues.map((i) => `${i.path.join('.') || 'plan'}: ${i.message}`);
 
-/** 模型/agent 直接给的计划：桌面 run_project_simulation_scenario 同一合同（至少一个原生输出断言）。 */
+/** 模型/agent 直接给的计划：桌面 run_simulation(action="scenario") 同一合同（至少一个原生输出断言）。 */
 export function validatePlan(raw, source = 'plan') {
   const parsed = SimScenarioPlanSchema.safeParse(raw);
   if (parsed.success) return { plan: parsed.data };
@@ -318,20 +318,12 @@ export async function runSimulation(o) {
               }, { onEvent })
             : null;
         }
-        // 醒着计量（主控深睡被快进时 shared 才给 events.signal / events.progress）：它的 signal 并入交给 iterb 的 signal，
-        // 醒着超限时以字符串原因停住这一跑（iterb 原样写进 stoppedBy）；iterb simtime 的虚拟毫秒交给 events.progress。
-        const runSignal = events.signal && signal ? AbortSignal.any([signal, events.signal]) : (events.signal ?? signal);
         return simulate(env, {
           ...run,
           ...(artifact ? { artifact } : { sketch: staged.sketchDir, fqbn: board.fqbn, platformVersion: board.coreVersion ?? undefined, buildDir, lockedLibraries }),
-          ...(runSignal ? { signal: runSignal } : {}),
+          ...(signal ? { signal } : {}),
           onDeviceEvent: events.attempt(),
-        }, {
-          onEvent: (event) => {
-            if (event.type === 'simtime') events.progress?.(event.virtualMs);
-            onEvent?.(event);
-          },
-        });
+        }, { onEvent });
       },
     };
     let run;
@@ -339,9 +331,9 @@ export async function runSimulation(o) {
       // 运行种子（HOST_CONTRACT §17）是 shared 请求的必填部分：CLI 的受控场景与桌面验收用同一个显式值，不依赖 iterb 缺省。
       run = await runIterbScenario({ ports, netlist: prepared.netlist, circuit, controls, plan, sessionId: randomUUID(), bootId: randomUUID(), seed: SIMULATION_VERIFICATION_SEED });
     } catch (e) { return iterbError(e, board); }
-    if (!('scenario' in run)) return rejected(run.reason, { mode, plan, engineCodes: run.engineCodes, awake: run.awake });
-    const { scenario, result, wifiAlignment, circuit: runCircuit, awake } = run;
-    return envelope({ mode, plan, scenario, result, awake, capabilities, circuit: runCircuit, wifiAlignment, warnings, board, lockedLibraries, judged });
+    if (!('scenario' in run)) return rejected(run.reason, { mode, plan, engineCodes: run.engineCodes });
+    const { scenario, result, wifiAlignment, circuit: runCircuit } = run;
+    return envelope({ mode, plan, scenario, result, capabilities, circuit: runCircuit, wifiAlignment, warnings, board, lockedLibraries, judged });
   } finally {
     await staged.cleanup();
   }
@@ -452,7 +444,7 @@ async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries,
     serial: { lines, truncated: false, assertions: [] },
   };
   return envelope({
-    mode, plan, scenario, result, awake: undefined, capabilities, circuit,
+    mode, plan, scenario, result, capabilities, circuit,
     wifiAlignment: null, warnings, board, lockedLibraries, judged: false,
   });
 }
@@ -467,23 +459,14 @@ const FIRMWARE_RUN_FAILURES = new Map([
   [SIM_SCENARIO_REJECTION.firmwareFault, 'SIM_FIRMWARE_FAULT'],
 ]);
 
-function rejected(reason, { mode, plan, engineCodes, awake }) {
+function rejected(reason, { mode, plan, engineCodes }) {
   const code = String(reason).split(':')[0].trim();
   const firmware = FIRMWARE_RUN_FAILURES.get(code);
   if (firmware) {
     return fail(firmware, `the firmware ran but this run is invalid: ${reason}`, {
       fix: 'fix the firmware at the reported cause (reason, pc and backtrace when given; addr2line on the ELF), then rerun; do not change the assertions, wiring or requirement to make it pass',
-      details: { reason, rejection: code, ...(awake ? { awake } : {}) },
+      details: { reason, rejection: code },
       data: { mode, plan },
-      exit: EXIT.CHECK,
-    });
-  }
-  // 醒着超限不是运行前的拒绝：固件已经跑了，被醒着上限停在中途（shared IterbAwakeMeter），之后的断言没有走到。
-  if (code === SIM_SCENARIO_REJECTION.awakeBudgetExceeded) {
-    return fail('SIM_AWAKE_BUDGET_EXCEEDED', `the run was stopped by the awake-time budget: ${reason}`, {
-      fix: 'check that the firmware enters esp_deep_sleep_start() as the requirement says; if the requirement really keeps the controller awake this long, do not shorten it — report it as unverifiable (DURATION_EXCEEDS_WINDOW)',
-      details: { reason, rejection: code, ...(awake ? { awake } : {}) },
-      data: { mode, plan, ...(awake ? { awake } : {}) },
       exit: EXIT.CHECK,
     });
   }
@@ -531,7 +514,7 @@ const FREE_RUN_NOTE = '只运行、未判定：没有计划也就没有断言，
 const OBSERVE_ONLY_NOTE = '只记录、未判定：本场景只有 observe，回执给出的是各步读到的值，不是通过结论；要判定写 equals/contains/near/between/runs/changes。';
 
 /** 运行回执：SimScenarioResult 为核心，附 iterb 的运行事实（引擎、时钟、固件指纹、启动、屏上文字、接不上的设备）。 */
-function envelope({ mode, plan, scenario, result, awake, capabilities, circuit, wifiAlignment, warnings, board, lockedLibraries, judged }) {
+function envelope({ mode, plan, scenario, result, capabilities, circuit, wifiAlignment, warnings, board, lockedLibraries, judged }) {
   const unjudged = judged ? null : mode === 'free' ? FREE_RUN_NOTE : OBSERVE_ONLY_NOTE;
   const verdict = mode === 'free' && scenario.verdict === 'passed' ? 'not_judged' : scenario.verdict;
   const data = {
@@ -542,8 +525,6 @@ function envelope({ mode, plan, scenario, result, awake, capabilities, circuit, 
       engine: result.engine, fqbn: result.fqbn, simulatedMs: result.simulatedMs, stoppedBy: result.stoppedBy, clock: result.clock,
       firmware: result.firmware, boot: result.boot ?? null, text: result.text ?? null, unsupported: result.unsupported ?? [],
       warnings: result.warnings ?? [], ...(result.radio ? { radio: result.radio } : {}),
-      // 主控深睡被快进、这一跑按醒着时间计量时 shared 交回的醒着/快进睡眠合计（含热点对齐前那次调用）
-      ...(awake ? { awake } : {}),
     },
     circuit: { boardRef: circuit.boardRef, devices: circuit.devices.map((d) => ({ id: d.id, type: d.type })), ...(wifiAlignment ? { wifiAlignment } : {}) },
     capabilities: { engine: capabilities.engine, clock: capabilities.clock, circuit: capabilities.circuit },

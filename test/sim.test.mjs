@@ -379,54 +379,36 @@ test('sim run: a run the emulator stopped on a firmware CPU fault is a firmware 
   assert.equal(run.result.stoppedBy, 'fault');
 });
 
-// ---------------------------------------------------------------- 主控深睡快进：开销按醒着时间计
+// ---------------------------------------------------------------- 长时间运行：仿真不限时长
 
-/** 能力表声明深睡按定时器快进（esp-emu 接电路时 iterb 报的 lifecycle.deepSleep）；时长预算与醒着计量只按这条事实。 */
-const FAST_FORWARD_CAPABILITIES = { lifecycle: { ...FAKE_CAPABILITIES.lifecycle, deepSleep: FAST_FORWARD_DEEP_SLEEP } };
 const displayPlan = (durationMs) => ({ steps: [{ action: 'wait', duration_ms: durationMs, expect: [{ ref: 'oled-ssd1306', path: 'display_on', equals: true }] }] });
 
-test('sim run: firmware that never sleeps is stopped once it is awake past the step limit; the reason is structured', async (t) => {
+/** 计划写多长就跑多长：不中途停、不截短，断言照常判定。 */
+async function assertRunsFully(t, world, durationMs, options) {
   const dir = await nanoProject();
-  const fake = fakeSimulation(counterWorld(), { capabilities: FAST_FORWARD_CAPABILITIES });
+  const fake = fakeSimulation(world, options);
   t.after(fake.restore);
-  const r = await runCli(['sim', 'run', '--plan', writePlan(dir, displayPlan(400_000)), '--cwd', dir]);
-  assert.equal(r.code, 4, JSON.stringify(r.env));
-  assert.equal(r.env.error.code, 'SIM_AWAKE_BUDGET_EXCEEDED');
-  assert.equal(r.env.error.details.rejection, SIM_SCENARIO_REJECTION.awakeBudgetExceeded);
-  assert.match(r.env.error.details.reason, /第 1 步醒着执行超过上限 300000ms/);
-  // iterb 收到的是并入了醒着计量的 signal：停在越过上限后的第一次 simtime，原因原样进 stoppedBy
-  const [run] = fake.calls.filter((c) => c.kind === 'simulate');
-  assert.equal(run.req.signal.aborted, true);
-  assert.equal(run.result.stoppedBy, 'awake-budget-exceeded');
-  assert.ok(run.result.simulatedMs > 300_000 && run.result.simulatedMs < 400_000, String(run.result.simulatedMs));
-  assert.equal(r.env.error.details.awake.sleptMs, 0);
-  assert.ok(r.env.error.details.awake.awakeMs > 300_000, JSON.stringify(r.env.error.details.awake));
-});
-
-test('sim run: fast-forwarded deep sleep is not awake time — an hour of mostly sleeping firmware passes', async (t) => {
-  const dir = await nanoProject();
-  // 每分钟醒 1 s，其余深睡（定时器唤醒）：虚拟一小时，醒着约 60 s
-  const sleeps = Array.from({ length: 60 }, (_, k) => ({ fromMs: k * 60_000 + 1000, toMs: (k + 1) * 60_000 }));
-  const fake = fakeSimulation({ ...counterWorld(), sleeps }, { capabilities: FAST_FORWARD_CAPABILITIES });
-  t.after(fake.restore);
-  const plan = writePlan(dir, displayPlan(3_600_000));
-  const r = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
+  const r = await runCli(['sim', 'run', '--plan', writePlan(dir, displayPlan(durationMs)), '--cwd', dir]);
   assert.equal(r.code, 0, JSON.stringify(r.env));
   assert.equal(r.env.data.verdict, 'passed');
   const [run] = fake.calls.filter((c) => c.kind === 'simulate');
   assert.equal(run.result.stoppedBy, 'duration');
-  assert.equal(run.req.signal.aborted, false);
-  const { awakeMs, sleptMs } = r.env.data.run.awake;
-  assert.equal(sleptMs, 60 * 59_000);
-  assert.equal(awakeMs, run.result.simulatedMs - sleptMs);
-  assert.ok(awakeMs < 300_000, String(awakeMs));
-  // 同一计划在不能快进深睡的引擎上按虚拟时间口径，运行前就被时长上限拒绝
+  assert.ok(run.result.simulatedMs >= durationMs, String(run.result.simulatedMs));
+  assert.ok(!run.req.signal?.aborted);
+  assert.ok(r.env.data.scenario.elapsedMs >= durationMs);
   fake.restore();
-  const plain = fakeSimulation({ ...counterWorld(), sleeps });
-  t.after(plain.restore);
-  const refused = await runCli(['sim', 'run', '--plan', plan, '--cwd', dir]);
-  assert.equal(refused.env.error.code, 'SIM_SCENARIO_REJECTED', JSON.stringify(refused.env));
-  assert.equal(plain.calls.filter((c) => c.kind === 'simulate').length, 0);
+}
+
+test('sim run: firmware that never sleeps runs the whole plan — there is no awake or duration limit', async (t) => {
+  await assertRunsFully(t, counterWorld(), 700_000);
+});
+
+test('sim run: an hour of mostly sleeping firmware runs fully, with or without deep-sleep fast forward', async (t) => {
+  // 每分钟醒 1 s，其余深睡（定时器唤醒）
+  const sleeps = Array.from({ length: 60 }, (_, k) => ({ fromMs: k * 60_000 + 1000, toMs: (k + 1) * 60_000 }));
+  const fastForward = { lifecycle: { ...FAKE_CAPABILITIES.lifecycle, deepSleep: FAST_FORWARD_DEEP_SLEEP } };
+  await assertRunsFully(t, { ...counterWorld(), sleeps }, 3_600_000, { capabilities: fastForward });
+  await assertRunsFully(t, { ...counterWorld(), sleeps }, 3_600_000);
 });
 
 // ---------------------------------------------------------------- 反复失败与桌面场景服务

@@ -56,10 +56,22 @@ const NOT_PASSED = [
   ['blocked', () => verificationRun('simulation', 'blocked'), 'PROJECT_VERIFICATION_BLOCKED'],
   ['partial', () => verificationRun('simulation', 'partial'), 'PROJECT_VERIFICATION_PARTIAL'],
   ['unverifiable', () => verificationRun('simulation', 'unverifiable'), 'PROJECT_VERIFICATION_UNVERIFIABLE'],
-  ['repeated failure stop', () => verificationRun('simulation', 'failed', { repeated: { code: 'REPEATED_FAILURE_STOP', instruction: '已连续第 2 次同样失败，停止重试。' } }), 'PROJECT_VERIFICATION_REPEATED_FAILURE_STOP'],
-  ['repeated failure refused', () => verificationRun('simulation', 'blocked', { repeated: { code: 'REPEATED_FAILURE_REFUSED', instruction: '没有改动，拒绝再执行。' } }), 'PROJECT_VERIFICATION_REPEATED_FAILURE_REFUSED'],
   ['assertion property unknown', () => verificationRun('simulation', 'blocked', { checks: [{ check: 'simulation', status: 'blocked', reasonCode: 'ASSERTION_PROPERTY_UNKNOWN', summary: '断言写了元件没有的属性' }] }), 'PROJECT_VERIFICATION_ASSERTION_PROPERTY_UNKNOWN'],
 ];
+
+/** 旧版桌面端“同样失败两次就停”的报告；现行合同已删掉该字段和停手结论码。 */
+const OLD_REPEATED = [
+  verificationRun('simulation', 'failed', { repeated: { code: 'REPEATED_FAILURE_STOP', instruction: '已连续第 2 次同样失败，停止重试。' } }),
+  verificationRun('simulation', 'blocked', { repeated: { code: 'REPEATED_FAILURE_REFUSED', instruction: '没有改动，拒绝再执行。' } }),
+];
+
+/** 旧报告照样读得出来：按结论给码和下一步、退出 4，不再叫停；原结论码留在 data.report.verdict_code。 */
+function assertOldRepeated(json, run) {
+  const { repeated_failure: _removed, ...report } = run.report;
+  assert.equal(json.error.code, `PROJECT_VERIFICATION_${report.verdict.toUpperCase()}`);
+  assert.equal(json.error.fix, verificationDecision(report).next);
+  assert.deepEqual(json.data.report, report);
+}
 
 /* ------------------------------------------------------------------ *
  * 唯一判定：同一份报告 → CLI 信封、退出码、MCP isError
@@ -126,6 +138,12 @@ test('verify via project.verify-report: every non-passing verdict exits 4 with t
       assert.ok(r.json.error.fix, name);
       assert.equal(r.json.data.report.verdict_code, code);
       assert.deepEqual(r.json.data.changedFiles, ['.iterx/verification/simulation.json']);
+    }
+    for (const run of OLD_REPEATED) {
+      reply = reportReply(project, 'simulation', run);
+      const r = await cli(['verify', 'simulation', '--json'], { ITERX_HOME: home }, project);
+      assert.equal(r.code, 4, JSON.stringify(r.json));
+      assertOldRepeated(r.json, run);
     }
     reply = { __status: 400, __envelope: { ok: false, status: 'error', data: null, error: { code: 'BAD_REQUEST', message: 'target: Invalid enum value', fix: 'pass {...}' }, warnings: [] } };
     const bad = await cli(['verify', 'everything', '--json'], { ITERX_HOME: home }, project);
@@ -250,6 +268,12 @@ test('verify via runtime: non-passing verdicts 4, not executed 2, protocol-2 env
       assert.equal(r.code, 4, `${name}: ${JSON.stringify(r.json)}`);
       assert.equal(r.json.error.code, code);
       assert.equal(r.json.data.via, 'runtime');
+    }
+    for (const run of OLD_REPEATED) {
+      s.rt.scriptIpc(s.home, { 'project:verify': runtimeReply(run) });
+      const r = await cli(['verify', 'simulation', '--json'], env, s.project);
+      assert.equal(r.code, 4, JSON.stringify(r.json));
+      assertOldRepeated(r.json, run);
     }
     s.rt.scriptIpc(s.home, { 'project:verify': runtimeReply({ execution: { notExecuted: true, code: 'PROJECT_VERIFICATION_TARGET_REQUIRED', message: 'target 必须明确' } }) });
     const bad = await cli(['verify', 'everything', '--json'], env, s.project);

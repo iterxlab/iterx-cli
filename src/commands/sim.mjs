@@ -34,7 +34,7 @@ export const command = {
     'iterx sim devices [--type <substring of device type or chip>] [--json]',
     'iterx sim capabilities [--board <id>] [--json]',
     '  run           build once, then simulate from power-on with the project circuit (board/netlist.json + 选型 snapshots)',
-    '  --plan        SimScenarioPlan JSON (same contract as the desktop run_project_simulation_scenario): steps[{action, duration_ms, expect[]}], serial_expect, eeprom;',
+    '  --plan        SimScenarioPlan JSON (same contract as the desktop run_simulation(action="scenario")): steps[{action, duration_ms, expect[]}], serial_expect, eeprom;',
     '                with the desktop app online (bridge feature sim.scenario) the desktop runs it windowless and records the outcome',
     '  --local       run here even when the desktop app is online (same iterb, same shared translation)',
     '  --scenario    legacy YAML/JSON scenario (steps {at, input, expect:{serial, gpio, within}}), converted to a SimScenarioPlan',

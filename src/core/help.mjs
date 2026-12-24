@@ -200,7 +200,7 @@ export const COMMAND_HELP = {
   },
   project: {
     options: [
-      ['write|patch|delete|mutate', 'one atomic project transaction (1–32 operations); same entry schema and pre-processing as the desktop AI write_project_files / patch_project_files / delete_project_files'],
+      ['write|patch|delete|mutate', 'one atomic project transaction (1–32 operations); same entry schema and pre-processing as the desktop project transaction'],
       ["--args '<json>' | --args-file <file> | --file <file> | --args -", 'the JSON payload: write {files,pin_assignment?}, patch {patches}, delete {paths}, mutate {files?,patches?,deletes?,pin_assignment?}'],
       ['--put <rel>=<local file>', 'write: add one whole file from a local file (repeatable; no JSON escaping)'],
       ['--project <dir>', 'project directory (default: the project containing the cwd)'],
@@ -240,7 +240,7 @@ export const COMMAND_HELP = {
     ],
     notes: [
       'Exit 0 = passed (or trial completed); 4 = failed / blocked / partial / unverifiable (error.code PROJECT_VERIFICATION_* or VERIFY_ALL_BLOCKED; data.report / data.blockers carries the full receipt). unverifiable is not a pass and not a failure: tell the user which checks cannot be verified and why.',
-      'Runs headless in the desktop engine (same implementation and receipts as the desktop AI verify_iterx_project, including assembly): desktop app open with bridge feature project.verify-report → the desktop; desktop closed → the IterxAI runtime (IPC project:verify, installed/started on demand; per-check progress on stderr).',
+      'Runs headless in the desktop engine (same implementation and receipts as the desktop AI check_project(action="verify"), including assembly): desktop app open with bridge feature project.verify-report → the desktop; desktop closed → the IterxAI runtime (IPC project:verify, installed/started on demand; per-check progress on stderr).',
       '--trial routes through desktop/runtime workspace IPC (project:trial-simulation) and writes no receipt; cannot be combined with --require-simulation-change.',
       '--timeout cancels the verification on the host (VERIFY_TIMEOUT, exit 3).',
     ],
@@ -322,7 +322,7 @@ export const COMMAND_HELP = {
       ['iterx sim devices --type ssd1306', 'iterb device models (types, pins, actions, params)'],
     ],
     notes: [
-      'Plan step: {"action":"press","component_ref":"SW1","duration_ms":300,"expect":[{"ref":"OLED1","path":"display_text","contains":"1"}]}; actions wait (supports until_serial)|press|release|set|serial|power-off|power-on|http-request|channel|repeat; top-level supports long_run (extended/deep-sleep budget), serial_expect, eeprom, peers.',
+      'Plan step: {"action":"press","component_ref":"SW1","duration_ms":300,"expect":[{"ref":"OLED1","path":"display_text","contains":"1"}]}; actions wait (supports until_serial)|press|release|set|serial|power-off|power-on|http-request|channel|repeat; no duration limit; top-level supports serial_expect, eeprom, peers.',
       'Assertions: equals|contains|near|between|runs|changes (supports changes.anchor)|observe; assert a board pin with {"ref":"<core board ref>","path":"pins.D13","equals":true}. serial_expect [{"text","count"}] only adds conditions. Observe-only plans emit judged:false; a run without a plan has data.verdict not_judged (nothing asserted, not a pass).',
       'data.scenario is the desktop SimScenarioResult (verdict passed|failed|blocked, steps[].assertions expected vs actual, serial); data.run has the iterb engine, clock, firmware fingerprint, boot and screen-text facts.',
       'Same engine and translation as the desktop app (iterb + shared rules); the desktop app is not needed. With the desktop online (bridge feature sim.scenario) --plan runs there windowless; --local forces this machine.',

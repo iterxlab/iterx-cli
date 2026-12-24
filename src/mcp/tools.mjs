@@ -375,7 +375,7 @@ export const TOOLS = [
   },
   {
     name: 'write_project_files',
-    description: 'LAST RESORT for parts and wiring (use add_part and connect_pins first; they write the selection, netlist and adoption snapshots correctly). Write whole canonical project files (docs/00-requirement.md, docs/01-selection.json, board/netlist.json, design/constraints.json, src/main.ino, iterx.json…) as ONE atomic IterxAI project transaction — same entry schema, pre-processing and validation as the desktop AI write_project_files. Never write these files any other way. .json content may be an object. ok with warnings = written; error = nothing written (fix error.details and resubmit the whole batch). Runs in the desktop app when it is open (bridge feature project.mutate), otherwise headless in the IterxAI runtime.',
+    description: 'LAST RESORT for parts and wiring (use add_part and connect_pins first; they write the selection, netlist and adoption snapshots correctly). Write whole canonical project files (docs/00-requirement.md, docs/01-selection.json, board/netlist.json, design/constraints.json, src/main.ino, iterx.json…) as ONE atomic IterxAI project transaction — same entry schema, pre-processing and validation as the desktop project transaction. Never write these files any other way. .json content may be an object. ok with warnings = written; error = nothing written (fix error.details and resubmit the whole batch). Runs in the desktop app when it is open (bridge feature project.mutate), otherwise headless in the IterxAI runtime.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -392,7 +392,7 @@ export const TOOLS = [
   },
   {
     name: 'patch_project_files',
-    description: 'Edit canonical project files in ONE atomic IterxAI project transaction (same schema as the desktop AI patch_project_files): JSON files with {path, json_edits:[{op:"set"|"merge"|"remove", pointer, value?}]}, text files with {path, oldText, newText, allowMultiple?}. error = nothing written.',
+    description: 'Edit canonical project files in ONE atomic IterxAI project transaction (same schema as the desktop project transaction): JSON files with {path, json_edits:[{op:"set"|"merge"|"remove", pointer, value?}]}, text files with {path, oldText, newText, allowMultiple?}. error = nothing written.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -408,7 +408,7 @@ export const TOOLS = [
   },
   {
     name: 'delete_project_files',
-    description: 'Delete project files in ONE atomic IterxAI project transaction (same rules as the desktop AI delete_project_files; iterx.json cannot be deleted). Only delete when really needed.',
+    description: 'Delete project files in ONE atomic IterxAI project transaction (same rules as the desktop project transaction; iterx.json cannot be deleted). Only delete when really needed.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -461,7 +461,7 @@ export const TOOLS = [
   },
   {
     name: 'verify_project',
-    description: 'Formal stage verification (or full-chain target="all" orchestration, or non-receipt simulation trial) by the IterxAI desktop/runtime engine (verify_iterx_project): target all (runs requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check and returns stages[], visualManifest, blockers[]; exits 4 unless every stage passes and deliver check is online-ready), firmware (consistency + real compile), simulation (compile + interactive simulation against the requirement), board (consistency + DRC), connection, selection, requirements, prototype, procurement, pin-consistency, assembly, project (whole-project consistency). Formal runs write the official report to .iterx/verification/<target>.json; verdict, exit code and next step come only from cli-core verificationDecision (ok = passed; error PROJECT_VERIFICATION_FAILED/BLOCKED/PARTIAL/UNVERIFIABLE exit 4 carries data.report — unverifiable is neither pass nor failure). With trial:true (target="simulation" only, optional test_ids subset), runs a non-receipt trial via project:trial-simulation that writes no official receipt. Runs headless when the desktop app is closed (including OCCT assembly checks; raster review stays in pendingChecks). Pass a progressToken for per-check progress; on timeout the host cancels it (VERIFY_TIMEOUT).',
+    description: 'Formal stage verification (or full-chain target="all" orchestration, or non-receipt simulation trial) by the IterxAI desktop/runtime engine (check_project(action="verify")): target all (runs requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check and returns stages[], visualManifest, blockers[]; exits 4 unless every stage passes and deliver check is online-ready), firmware (consistency + real compile), simulation (compile + interactive simulation against the requirement), board (consistency + DRC), connection, selection, requirements, prototype, procurement, pin-consistency, assembly, project (whole-project consistency). Formal runs write the official report to .iterx/verification/<target>.json; verdict, exit code and next step come only from cli-core verificationDecision (ok = passed; error PROJECT_VERIFICATION_FAILED/BLOCKED/PARTIAL/UNVERIFIABLE exit 4 carries data.report — unverifiable is neither pass nor failure). With trial:true (target="simulation" only, optional test_ids subset), runs a non-receipt trial via project:trial-simulation that writes no official receipt. Runs headless when the desktop app is closed (including OCCT assembly checks; raster review stays in pendingChecks). Pass a progressToken for per-check progress; on timeout the host cancels it (VERIFY_TIMEOUT).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -496,7 +496,7 @@ export const TOOLS = [
   },
   {
     name: 'tool_run',
-    description: 'Run one desktop product tool that the desktop marks bridgeRunnable (read-only queries, software simulation) — e.g. get_project_issues, control_project_simulation. verify_iterx_project is refused here (use verify_project). Tools that write files, flash or need user approval are refused (TOOL_ROUTE_UNAVAILABLE) without running. Needs the desktop app; project tools open the project in a desktop window.',
+    description: 'Run one desktop product tool that the desktop marks bridgeRunnable (read-only queries, software simulation); pass the name exactly as tool_list shows it. Desktop verification is refused here (use verify_project). Tools that write files, flash or need user approval are refused (TOOL_ROUTE_UNAVAILABLE) without running. Needs the desktop app; project tools open the project in a desktop window.',
     inputSchema: {
       type: 'object',
       properties: {

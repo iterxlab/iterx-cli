@@ -56,7 +56,7 @@
 | `PROJECT_VERIFICATION_BLOCKED` | 缺输入或环境：补齐回执指出的缺口，不降低需求与验收条件 |
 | `PROJECT_VERIFICATION_PARTIAL` | 只验证了一部分（如需求输出没被断言、`--require-simulation-change false`）：按 `uncovered_outputs`/`requirement_coverage` 补断言后重验，或如实报告部分验证 |
 | `PROJECT_VERIFICATION_UNVERIFIABLE` | 没有失败，但部分检查因引擎/元件库能力无法验证（`data.report.unverifiable` 列原因码）：逐项告诉用户，不改项目、不换元件、不重复验证 |
-| `PROJECT_VERIFICATION_REPEATED_FAILURE_STOP`、`PROJECT_VERIFICATION_REPEATED_FAILURE_REFUSED` | 只有旧版桌面端才会返回：升级桌面端后可继续修改并重验 |
+| `PROJECT_VERIFICATION_REPEATED_FAILURE_STOP`、`PROJECT_VERIFICATION_REPEATED_FAILURE_REFUSED` | 只出现在旧版桌面端报告的 `data.report.verdict_code` 里，命令行按结论给 `PROJECT_VERIFICATION_FAILED/BLOCKED`：升级桌面端后可继续修改并重验 |
 | `PROJECT_VERIFICATION_ASSERTION_PROPERTY_UNKNOWN` | 断言写了元件没有的属性（不是行为失败）：按回执列出的可断言属性改写后重验 |
 | `PROJECT_VERIFICATION_TARGET_REQUIRED` | target 不对（退出码 2）：`iterx help verify` 列出的目标之一 |
 | `VERIFY_REPORT_INVALID`、`TRIAL_RESULT_INVALID` | 桌面端或运行时交回的验收回执或仿真试跑回执不是这版 iterx 认得的类型化结构（版本不匹配，退出码 3）：更新桌面端，或 `iterx runtime install` 装协议匹配的运行时后重试 |
@@ -121,8 +121,7 @@
 | `SIMULATION_SCENARIO_FAILED`、`SIMULATION_SCENARIO_BLOCKED`、`SIMULATION_ASSERTION_PROPERTY_UNKNOWN`（桌面端执行 `sim run --plan` 时） | 桌面端在线时计划交给桌面无窗口场景服务（`data.via:"desktop"`），含义同 `SIM_ASSERTION_FAILED` / `SIM_SCENARIO_BLOCKED` / 断言写了不存在的属性；`--local` 在本机跑 |
 | `SIM_SCENARIO_BLOCKED`（退出码 4） | 结论是“无法验证”：原因码写在 `reason`（联网边界、输出不可观测等）。如实报告这一项，需要时真机验证；不要为让仿真通过改需求或加只为观测的行为 |
 | `SIM_FIRMWARE_NOT_REACHED_SETUP`、`SIM_FIRMWARE_RESTARTED`、`SIM_FIRMWARE_FAULT`（退出码 4） | 固件跑了但这一跑无效（与桌面验收诊断同名，`details.rejection` 是桌面同一原因码）：没进 setup()（卡在引导或全局构造函数）、意外重启/崩溃（时刻、panic 原因与 pc）、模拟器因固件 CPU 故障停机（时刻、故障原因、pc 与回溯，运行停在那一刻，之后的步骤没走到）→ 按 `details.reason` 里的原因、pc 与回溯修固件后重跑；不要改断言、接线或需求来迎合 |
-| `SIM_AWAKE_BUDGET_EXCEEDED`（退出码 4） | 主控深睡被快进时开销按醒着时间计：固件单步醒着超过 300 s 或整跑超过 600 s，这一跑被停在中途（`details.rejection` 为 `scenario-awake-budget-exceeded`，`details.awake` 是醒着/快进睡眠毫秒），之后的断言没有走到 → 核对固件是否按需求进了 `esp_deep_sleep_start()`；需求本来就要醒着这么久的，不得缩短需求时长，如实列为无法验证（DURATION_EXCEEDS_WINDOW） |
-| `SIM_SCENARIO_REJECTED` | 计划运行前被拒（`details.rejection` 是桌面同一原因码）：断言了网表里没有的 ref/属性、按键没有正式控件（在 `design/constraints.json` 声明 `digitalInputs`）、时长超预算等 → 改计划或补声明；`firmware-cycle-scenario-unsupported`、`scenario-engine-input-unsupported` 等是引擎能力边界（退出码 3），列为无法验证 |
+| `SIM_SCENARIO_REJECTED` | 计划运行前被拒（`details.rejection` 是桌面同一原因码）：断言了网表里没有的 ref/属性、按键没有正式控件（在 `design/constraints.json` 声明 `digitalInputs`）等 → 改计划或补声明；`firmware-cycle-scenario-unsupported`、`scenario-engine-input-unsupported` 等是引擎能力边界（退出码 3），列为无法验证 |
 | `SIM_ENGINE_UNAVAILABLE` | 这块板没有 iterb 模拟器（如 ESP32-S2、ESP8266）：编译与烧录照常；行为只能真机验证。`iterx sim capabilities --board <id>` 看能力 |
 | `SIM_CAPABILITIES_UNAVAILABLE`（告警）、`ITERB_CAPABILITIES_INCOMPATIBLE` | 读不到 iterb 能力表：多为平台尚未下载（联网后 `iterx sim capabilities --board <id>`）；`ITERB_CAPABILITIES_INCOMPATIBLE` 是 iterb 版本不配，重装 CLI |
 | `SIM_UNSUPPORTED`、`SIM_FIRMWARE_UNSUPPORTED`、`SIM_ARTIFACT_STALE`、`SIM_CIRCUIT_INVALID`、`SIM_PIN_UNKNOWN` | iterb 自身的错误码，按 `error.fix` 与 `details.iterb` 处理；`SIM_ARTIFACT_STALE` 重跑即可（每次运行都重新准备产物） |

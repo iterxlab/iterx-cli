@@ -249,20 +249,20 @@ export function createProject({ drcError = false, emptyMounting = false, withFir
 
 export const deliver = (cwd, argv) => run({ cwd, argv: [...argv, '--offline', '--json'], env: AUTH });
 
-/** 照桌面端的规则写一条用户确认；命令行没有这条路。confirmedBy 传 'cli-user' 可造出旧版命令行留下的记录。 */
+/** 照桌面端的规则写一条用户确认；命令行没有这条路。confirmedBy 传 'cli-user' 可造出旧版命令行留下的记录（现行规则已拒写，照旧格式直接落盘）。 */
 export async function confirmOnDesktop(root, { itemId, note, moduleOrientations, confirmedBy = 'desktop-ui' }) {
   const report = await evaluateDeliveryChecklistOffline(root);
   const checked = validateDeliveryConfirmation(report, {
     itemId,
     fingerprint: report.deliveryFingerprint,
-    confirmedBy,
+    confirmedBy: 'desktop-ui',
     note,
     ...(moduleOrientations ? { moduleOrientations } : {}),
   });
   if (!checked.ok) throw new Error(`${itemId}: ${checked.code} ${checked.message}`);
   const file = join(root, DELIVERY_CHECKLIST_PATH);
   const saved = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
-  writeJson(root, DELIVERY_CHECKLIST_PATH, applyDeliveryConfirmation(saved, report.deliveryFingerprint, checked.entry));
+  writeJson(root, DELIVERY_CHECKLIST_PATH, applyDeliveryConfirmation(saved, report.deliveryFingerprint, { ...checked.entry, confirmedBy }));
 }
 
 /** 夹具工程三个插针模块的排针形态。 */

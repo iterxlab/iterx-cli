@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 node:http（agent:false 直连回环）、core/config 的 bridgeFile、core/output 的信封构造。
- * [OUTPUT]: 对外提供 isBridgeDisabled、bridgeDisabledError、pidAlive、readConnection、post、discover、isAvailable、call、waitForBridge、WIRING_V2_FEATURE 与 PING_TIMEOUT_MS。
+ * [OUTPUT]: 对外提供 isBridgeDisabled、bridgeDisabledError、pidAlive、readConnection、post、discover、isAvailable、call、waitForBridge、WIRING_V2_FEATURE、PING_TIMEOUT_MS 与 FULL_REPORT_HEADERS。
  * [POS]: bridge 的协议客户端（协议见 SPEC.md「桌面端桥接协议」），被 open/preview/sim/tool/build/check 等命令与 desktop.mjs 消费。
  *   - ITERX_NO_BRIDGE=1 闸门：discover / isAvailable / call / waitForBridge 统一跳过桌面桥接探测与调用，直接返回 BRIDGE_DISABLED（退出码 3），避免旧桌面进程触发 DESKTOP_TOO_OLD 或阻断无头 runtime 回落（CLI-068）。
  *   - discover()：读 $ITERX_HOME/bridge/desktop.json → 校验属主/0600、pid 是本用户的活进程 → ping（默认 1.5s）→
@@ -23,6 +23,8 @@ import { bridgeFile } from '../core/config.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 
 export const PING_TIMEOUT_MS = 1500;
+/** 声明本版读得全新版验收报告（与 cli-core ITERX_CLI_FULL_REPORT_HEADERS 同值）；不带的话桌面端按已发布的旧版改写回执。 */
+export const FULL_REPORT_HEADERS = Object.freeze({ 'x-iterx-full-report': '1' });
 /** 设计二：桌面端按“网表是唯一接线真相”读写项目（constraints version 2）。旧桌面端会误读迁移后的项目，项目动作一律拒绝。 */
 export const WIRING_V2_FEATURE = 'project.wiring-v2';
 const DESKTOP_APP = 'iterx-desktop';
@@ -117,7 +119,7 @@ function transportFailure(action, url, timeoutMs, e, { cancelled, timedOut }) {
 export async function post(info, action, body, opts = {}) {
   const timeoutMs = opts.timeoutMs ?? null;
   const url = `http://127.0.0.1:${info.port}/v1/${action}`;
-  const headers = { 'content-type': 'application/json', authorization: `Bearer ${info.token}` };
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${info.token}`, ...FULL_REPORT_HEADERS };
   if (opts.onProgress) headers.accept = 'application/x-ndjson, application/json';
   const timer = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs);
   const signal = timer && opts.signal ? AbortSignal.any([timer, opts.signal]) : timer ?? opts.signal;

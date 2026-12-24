@@ -153,8 +153,10 @@ test('没有待确认项时 confirm 正常退出，硬失败另外说明', async
 
   const broken = await deliver(createProject({ drcError: true, emptyMounting: true }), ['confirm']);
   assert.ok(broken.data.unconfirmable.includes('board-manufacturing'));
-  assert.ok(broken.data.unconfirmable.includes('pin-connections'));
   assert.equal(broken.data.pending.some((entry) => entry.target === 'checklist:board-manufacturing'), false);
+  // 硬失败项只另外说明，一项都不混进待确认；板上插针元件默认直焊，连接项不再因此硬失败
+  assert.equal(broken.data.pending.some((entry) => broken.data.unconfirmable.includes(entry.target.slice('checklist:'.length))), false);
+  assert.equal(broken.data.unconfirmable.includes('pin-connections'), false);
 });
 
 test('reset 不能撤用户本人的确认', async () => {
@@ -198,10 +200,10 @@ test('offline deliver check fails closed on missing firmware verification and co
   assert.equal(check.ok, false);
   assert.equal(check.exitCode, 4);
 
-  const boardItem = check.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(boardItem.status, 'blocked');
-  assert.equal(boardItem.canConfirm, false);
-  assert.ok(boardItem.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_MISSING'));
+  const fwItem = check.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(fwItem.status, 'blocked');
+  assert.equal(fwItem.canConfirm, false);
+  assert.ok(fwItem.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_MISSING'));
 
   const modelItem = check.data.report.items.find((i) => i.id === 'model-structure');
   assert.equal(modelItem.status, 'failed');
@@ -219,19 +221,20 @@ test('offline deliver check fails closed on stale firmware evidence, missing has
   assert.equal(staleCheck.ok, false);
   assert.equal(staleCheck.exitCode, 4);
   assert.equal(staleCheck.error.details.mode, 'offline');
-  const staleBoard = staleCheck.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(staleBoard.status, 'blocked');
-  assert.equal(staleBoard.canConfirm, false);
-  assert.ok(staleBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
+  const staleFw = staleCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(staleFw.status, 'blocked');
+  assert.equal(staleFw.canConfirm, false);
+  assert.ok(staleFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
 
   // 2. 固件验证报告缺少文件哈希证据 → 离线无法证明新鲜度，必须 fail-closed 受阻
   const unprovableRoot = createProject({ withFirmwareVerified: false });
   writeFirmwareVerificationEvidence(unprovableRoot, { includeEvidenceFiles: false });
   const unprovableCheck = await deliver(unprovableRoot, ['check']);
-  const unprovableBoard = unprovableCheck.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(unprovableBoard.status, 'blocked');
-  assert.equal(unprovableBoard.canConfirm, false);
-  assert.ok(unprovableBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
+  assert.equal(unprovableCheck.ok, false);
+  const unprovableFw = unprovableCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(unprovableFw.status, 'blocked');
+  assert.equal(unprovableFw.canConfirm, false);
+  assert.ok(unprovableFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
 
   // 3. design/constraints.json 修改板图相关约束（如 boardOutline）→ 旧 board.drcResult 失效，必须报 BOARD_DRC_NOT_RUN
   const driftRoot = createProject();
@@ -277,26 +280,27 @@ test('offline deliver check fails closed on stale firmware evidence, missing has
     .digest('hex');
   writeFirmwareVerificationEvidence(catalogDriftRoot, { catalogDigest: beforeCatalogDigest });
   const freshCheck = await deliver(catalogDriftRoot, ['check']);
-  assert.equal(freshCheck.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
+  const freshFw = freshCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(freshFw.findings.some((f) => f.code.startsWith('FIRMWARE_VERIFICATION_')), false);
   // 改动 选型/ 下的快照
   const snapPath = join(catalogDriftRoot, '选型/ds3231-rtc/skus/yx-55834.json');
   const snapData = JSON.parse(readFileSync(snapPath, 'utf8'));
   snapData.source_note = '修改了快照内容但未动 docs/01-selection.json';
   writeFileSync(snapPath, JSON.stringify(snapData, null, 2));
   const afterSnapEdit = await deliver(catalogDriftRoot, ['check']);
-  const afterSnapBoard = afterSnapEdit.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(afterSnapBoard.status, 'blocked');
-  assert.equal(afterSnapBoard.canConfirm, false);
-  assert.ok(afterSnapBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
+  const afterSnapFw = afterSnapEdit.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(afterSnapFw.status, 'blocked');
+  assert.equal(afterSnapFw.canConfirm, false);
+  assert.ok(afterSnapFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
 
   // 7. firmware.json 缺少 input_digest（null）→ 必须 fail-closed 报 FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED
   const nullDigestRoot = createProject({ withFirmwareVerified: false });
   writeFirmwareVerificationEvidence(nullDigestRoot, { inputDigest: null });
   const nullDigestCheck = await deliver(nullDigestRoot, ['check']);
-  const nullDigestBoard = nullDigestCheck.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(nullDigestBoard.status, 'blocked');
-  assert.equal(nullDigestBoard.canConfirm, false);
-  assert.ok(nullDigestBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
+  const nullDigestFw = nullDigestCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(nullDigestFw.status, 'blocked');
+  assert.equal(nullDigestFw.canConfirm, false);
+  assert.ok(nullDigestFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
 
   // 8. jlc-workflow.json 标 ok=false（即便无 blockers 列表）→ 必须硬失败 BOARD_JLC_PREFLIGHT_BLOCKED
   const jlcFailRoot = createProject();

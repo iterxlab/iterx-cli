@@ -1,8 +1,8 @@
 /**
  * [INPUT]: 依赖 bridge/client 的 call/discover、bridge/args 的参数与超时解析、project/load 的项目根查找。
- * [OUTPUT]: 对外提供 command、run(ctx)、STANDALONE_EQUIVALENT（桌面产品工具到独立 iterx 命令的完整映射）；
+ * [OUTPUT]: 对外提供 command、run(ctx)、STANDALONE_EQUIVALENT（桌面产品工具到独立 iterx 命令的完整映射，键是现行标识，旧名经 currentToolId 认回）；
  *           参数可来自 --args、--args-file <file> 或 stdin（--args - / --args-file -）；ctx.signal 中止桥接调用，ctx.onProgress 接收桌面端逐行进度。
- * [POS]: commands 的桌面工具入口（tool list / tool run）；verify_iterx_project 一律拒绝（TOOL_ROUTE_UNAVAILABLE，退出码 2，fix 指向 iterx verify <target>，设计一）。
+ * [POS]: commands 的桌面工具入口（tool list / tool run）；桌面端验收工具（新旧名同样）一律拒绝（TOOL_ROUTE_UNAVAILABLE，退出码 2，fix 指向 iterx verify <target>，设计一）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 /**
@@ -13,6 +13,7 @@
  *   iterx tool <name> --args '<json>'   （SPEC 简写，等价于 run）
  * projectPath 默认取 --project，否则从 cwd 向上找到的含 iterx.json 的项目根；统一 realpath 后发给桌面端。
  */
+import { currentToolId } from '../generated/cli-core.generated.js';
 import { resolve } from 'node:path';
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -22,10 +23,10 @@ import { parse, usage, timeoutFlag } from '../bridge/args.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 
 /**
- * 不经 tool run 的产品工具 → 唯一入口。verify_iterx_project 的结论只由验收报告判定（设计一）：经 tool run 拿到的是给模型的信封，
+ * 不经 tool run 的产品工具 → 唯一入口。桌面端验收工具的结论只由验收报告判定（设计一）：经 tool run 拿到的是给模型的信封，
  * 跑完的验收恒为 ok，退出码会把 failed 当成 0；正式验收只走 iterx verify。
  */
-const REFUSED = { verify_iterx_project: 'iterx verify <target> --json' };
+const REFUSED = { check_project_verify: 'iterx verify <target> --json' };
 
 export const command = {
   name: 'tool',
@@ -67,7 +68,8 @@ export async function run(ctx) {
 
   const name = first === 'run' ? rest[0] : first;
   if (!name) return usage('missing tool name', command.usage);
-  if (REFUSED[name]) return fail('TOOL_ROUTE_UNAVAILABLE', `${name} is not run through iterx tool run: its verdict, exit code and next step come only from the verification report`, { fix: REFUSED[name], exit: EXIT.USAGE });
+  const id = currentToolId(name);
+  if (REFUSED[id]) return fail('TOOL_ROUTE_UNAVAILABLE', `${name} is not run through iterx tool run: its verdict, exit code and next step come only from the verification report`, { fix: REFUSED[id], exit: EXIT.USAGE });
   if (values.args !== undefined && values['args-file'] !== undefined) return usage('use either --args or --args-file, not both', command.usage);
   let args = {};
   // --args-file <path>（或 --args -、--args-file - 读 stdin）：Windows 的 cmd/PowerShell 会吃掉命令行 JSON 的引号。
@@ -101,8 +103,8 @@ export async function run(ctx) {
   const res = await call('tool.run', { name, args, projectPath }, { env: ctx.env, timeoutMs, onProgress, signal: ctx.signal });
   if (!res.ok) {
     if ((res.error.code === 'TOOL_NOT_FOUND' || res.error.code === 'UNKNOWN_TOOL') && !res.error.fix) res.error.fix = 'iterx tool list';
-    if (res.error.code === 'TOOL_ROUTE_UNAVAILABLE' && STANDALONE_EQUIVALENT[name]) {
-      res.error.fix = `${STANDALONE_EQUIVALENT[name]}  # standalone equivalent; desktop product tools only run inside a desktop AI chat thread`;
+    if (res.error.code === 'TOOL_ROUTE_UNAVAILABLE' && STANDALONE_EQUIVALENT[id]) {
+      res.error.fix = `${STANDALONE_EQUIVALENT[id]}  # standalone equivalent; desktop product tools only run inside a desktop AI chat thread`;
     }
     return res;
   }
@@ -123,34 +125,34 @@ async function readStream(stream) {
 
 /** 桌面端产品工具 → 等价的独立 iterx 命令（桥接 tool.run 被拒 TOOL_ROUTE_UNAVAILABLE 时给 agent 的下一步）。 */
 export const STANDALONE_EQUIVALENT = {
-  get_account_profile: 'iterx whoami --json',
-  create_project: 'iterx create <dir> --json',
-  get_agent_rules: 'iterx rules [topic] --json',
-  get_project_info: 'iterx status --json',
-  get_project_issues: 'iterx check --json',
-  verify_iterx_project: 'iterx verify <target> --json',
-  write_project_files: 'iterx project write --args-file <file> --json',
-  stage_project_file: 'iterx project write --args-file <file> --json',
-  commit_staged_project_files: 'iterx project write --args-file <file> --json',
-  patch_project_files: 'iterx project patch --args-file <file> --json',
-  delete_project_files: 'iterx project delete <path...> --json',
-  write_simulation_tests: 'iterx project patch --args-file <file> --json',
-  search_catalog_parts: "iterx parts search '<query>' --json",
-  get_catalog_part: 'iterx parts get <id> --json',
-  compile_current_project: 'iterx build --json',
-  flash_current_project: 'iterx flash --port auto --json',
-  control_project_simulation: 'iterx sim run --plan <plan.json> --json',
-  run_project_simulation_scenario: 'iterx sim run --plan <plan.json> --json',
-  inspect_programming_environment: 'iterx toolchain ensure --check --json',
-  install_programming_environment: 'iterx toolchain ensure --json',
+  manage_app_account: 'iterx whoami --json',
+  manage_project_create: 'iterx create <dir> --json',
+  get_format_reference: 'iterx rules [topic] --json',
+  get_app_context_project: 'iterx status --json',
+  check_project_issues: 'iterx check --json',
+  check_project_verify: 'iterx verify <target> --json',
+  apply_patch_write: 'iterx project write --args-file <file> --json',
+  apply_patch_stage: 'iterx project write --args-file <file> --json',
+  apply_patch_commit: 'iterx project write --args-file <file> --json',
+  apply_patch_patch: 'iterx project patch --args-file <file> --json',
+  apply_patch_delete: 'iterx project delete <path...> --json',
+  run_simulation_tests: 'iterx project patch --args-file <file> --json',
+  find_parts_search: "iterx parts search '<query>' --json",
+  find_parts_get: 'iterx parts get <id> --json',
+  compile_firmware_project: 'iterx build --json',
+  flash_firmware: 'iterx flash --port auto --json',
+  run_simulation_control: 'iterx sim run --plan <plan.json> --json',
+  run_simulation_scenario: 'iterx sim run --plan <plan.json> --json',
+  programming_environment_inspect: 'iterx toolchain ensure --check --json',
+  programming_environment_install: 'iterx toolchain ensure --json',
   generate_board: 'iterx board generate --json',
-  generate_product_assembly: 'iterx assembly generate --args-file <file> --json',
-  search_standard_parts: 'iterx assembly standard-parts --json',
-  prepare_delivery_verification: 'iterx deliver ai-prepare --target <target> --json',
-  submit_delivery_ai_verification: 'iterx deliver ai-verify --target <target> --verdict <passed|failed> --model <id> --summary "<conclusion>" --evidence-json \'[...]\' --json',
-  prepare_community_publication: 'iterx publish --dry-run --json',
-  publish_community_project: 'iterx publish --json',
-  report_issue: "iterx feedback report --category <category> --title '<title>' --json",
+  generate_enclosure_build: 'iterx assembly generate --args-file <file> --json',
+  find_parts_standard: 'iterx assembly standard-parts --json',
+  review_delivery_prepare: 'iterx deliver ai-prepare --target <target> --json',
+  review_delivery_submit: 'iterx deliver ai-verify --target <target> --verdict <passed|failed> --model <id> --summary "<conclusion>" --evidence-json \'[...]\' --json',
+  publish_community_prepare: 'iterx publish --dry-run --json',
+  publish_community_publish: 'iterx publish --json',
+  send_feedback_issue: "iterx feedback report --category <category> --title '<title>' --json",
 };
 
 /**
@@ -166,5 +168,6 @@ async function desktopToolsThreadOnly(env) {
 /** @param {any} t */
 function annotateThreadOnly(t) {
   if (t.bridgeRunnable === true) return t;
-  return { ...t, bridgeRunnable: false, ...(STANDALONE_EQUIVALENT[t.name] ? { standalone: STANDALONE_EQUIVALENT[t.name] } : {}) };
+  const standalone = STANDALONE_EQUIVALENT[currentToolId(t.name)];
+  return { ...t, bridgeRunnable: false, ...(standalone ? { standalone } : {}) };
 }

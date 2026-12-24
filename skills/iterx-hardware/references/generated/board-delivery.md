@@ -2,28 +2,56 @@
 
 ---
 name: board-delivery.md
-description: 成板交付：PCB 初版、自动布局布线、焊盘资料落地、Board 编辑、规则档与 Gerber/JLC 交接；不生成 CNC 刀路或 NC。
+description: 做电路板、改电路板、补焊盘资料、生成 Gerber 或下单文件时读。
 ---
 
-# 成板交付
+# 电路板
 
-## 本地生成、摆放与安装
+## 板子怎么来
 
-成板主线见 `project-delivery.md` 第 6 步；完整交付默认做到 PCB 初版与自动布线，Gerber/JLC 按用户请求生成。生成、重新摆放与布线一律用 `iterx board generate`（prototype 摆放，layout 布线）；禁手写 `board/board.json` 坐标/焊盘/走线或整份改写，仅用户明确改某孔位/元件位置时用 `iterx project patch` 精确修改那一处。紧凑新板先 `iterx board generate --mode plan`→写 `boardOutline`→`prototype`。
+电路板由 `iterx board generate` 根据选型、接线和设计约束生成，在本机运行，不上传也不下单。你决定板形、摆放意图和元件资料，软件负责坐标、焊盘、走线和检查。
 
-- 外露件交 `productForm.exposed`，用户描述摆放才写 `placement`；优先顶面 `F.Cu`、USB 靠边、四角 M2.5/M3 `mountingHoles`。侧插弯针/端子靠边针朝外留侧凸净空。禁手写走线/过孔；XIAO ESP32-S3、DOIT ESP32 DevKit V1 30 针与 UNO R3 排针内置；资料缺且排针布不通可改焊线或外接并说明。省 `board_mounting` 即上板，外接 `"off_board"`，默认直焊。
+- `plan` 试排板框，只看放不放得下，不保存。手环、手持这类要做小的新板先用它。
+- `prototype` 放元件，得到初版。
+- `layout` 自动摆放和布线。`reroute` 保留摆放，只重新布线。
+- `board` 生成 Gerber 和下单文件，用户要下单时再用。
 
-## 修改已有板与焊盘落地
+想要的结果写在 `design/constraints.json`：
 
-已有 `board/board.json` 走修改路线保留板形与相对布局：摆放与布线用 `adjust`（`prototype_placement="adjust"`、`layout_placement="adjust"`，`search` 仅用于重设计）；缩放先 `plan` 再写 `boardOutline`→`adjust`；放不下按改动最小顺序（先只调整本次改动器件自己的位置→再挪其他器件/外露件→最后换造型/改尺寸）；换主控/模块先改 selection/netlist 再 `adjust`；按 `PROTOTYPE_ADJUST` 与 `changes` 汇报尺寸位移。
+- `boardOutline` 是板框，`productForm` 是产品形态和要露在外面的元件，`placement` 是摆放意图，例如“屏幕靠上居中”“按键挨着屏幕”。没有要求的元件由软件安排。
+- 摆放意图默认是尽量满足。写 `hard: true` 表示一定要满足，需要附上依据：需求原文、用户的决定或安装关系。
+- 安装孔默认不生成。外壳要用螺柱固定，或用户要安装孔时，写 `productForm.mountingHoles`。
+- 单面能走通的板子更好焊；模块可以放背面，不要压住传感器。USB 和供电口靠板边朝外。
 
-- **时机与查写**：初版回执报 `nominalGeometryRefs` 或 `PROTOTYPE_ESTIMATED_PAD_COORDINATES` 时在 `mode="layout"` 前补资料（赶时间可先布线并注明未核实）。
-  联网查卖家尺寸图或规格书，同一元件最多两组实质不同的查询；写进项目副本（SKU 写 `选型/<Part>/skus/<SKU>.json`，否则 `选型/<Part>/part.json`）：`footprint.coordinate_frame` 写 `module_front_bottom_left_v1`、`footprint.size_mm` 写长宽，`pin_groups[].pinout[]` 逐针写 `physical.x_mm/y_mm` 与 `physical.coordinate_source`（`drawing`/`seller`），针上 `source_note` 写 `web:<id>`，来源追加到 `meta_ext.web_sources`；用 `iterx project patch` 一次精确编辑。
-- **推算、重建与下单门禁**：有排数针序缺坐标可沿边等距推算并标估计；写完用 `prototype_placement="adjust"` 重建再 `layout`。网络来源（`web-pad-geometry-unconfirmed`）、名义/估计焊盘（`unverified-pad-geometry`）与过期网表阻断下单，AI 不能代替确认或裸改 `manufacturingOverride`。汇报分三类：图纸/卖家图（附链接确认后下单）、结构推算（须实物核对）、默认排针（不能下单）。
+## 焊盘资料
 
-## 恢复、权责与制造边界
+焊盘从元件资料来。回执里点名“名义”或“估计”的焊盘，是元件库没有准确尺寸，软件先按默认排针或推算值放上去。
 
-`iterx board generate` 独占 selection/netlist 与预检，首次直调；内嵌 `project_part` 直接复用；只验 `board` 不依次重验上游。布通看 `quality.state`；补制造用 `iterx board generate --mode board --resume-manufacturing true`；失败按归属修正重跑至 `ok=true` 且 0 阻断。不得用 `iterx project patch` 修改 netlist 中的投影副本。
+布线前先找尺寸图或规格书，把针脚坐标写进项目里的元件资料，再重新出初版。图上只有排数和针序时，可以沿边等距推算，注明是估计。都查不到时保留默认排针，继续做，并告诉用户哪几个元件的焊盘没有核实。
 
-本地包成功≠制造就绪（画布/SVG 不冒充封装事实）；固件/仿真非制造前置门（仿真不支持外设照常成板并告知需实物验证）。
-交付前核验 2.54mm 排针孔 ≥0.95mm/焊环 ≥0.25mm、板外件补 `design/mounting.json`，查 `pcb-top`/`bottom`/`drill`/`pinmap` 留 SHA-256。
+汇报时说清每个焊盘来自图纸、推算还是默认排针。没核实的焊盘会拦下单，由用户在打板页决定。
+
+`PAD_RULES_INFEASIBLE` 表示这种焊盘在当前制造规则下做不出来，重新布线没有用。先补准确资料；资料没错时，换封装、换元件还是在打板页换制造规则，由用户选。
+
+## 改已有的板子
+
+- 用 `adjust` 方式重新摆放和布线，保留板形和其他元件的位置。`search` 会整板重排，用在重新设计时。
+- 换元件先改选型和接线，再重新成板。
+- 用户说“小一点”，先等比缩小，再提一句还可以换造型。
+- 放不下时，先挪这次改动的元件，再把其他元件挪几毫米，用户自己摆的不动。还放不下，就告诉用户差多少，给出换位置、换造型或改尺寸的选项，由用户选。
+- 用户在成板页手动改过的板框会保留。
+- 板图里 `placement.userPlaced` 为 true 的元件是用户亲手摆的，软件不会擅自挪它，手动走线也一样。想挪或非挪不可时，先告诉用户是哪个、想怎么挪、为什么（说过都交给你也要问一次），等回答时其余部分照常做。同意后在 `iterx board generate` 传 `allow_user_changes`，只写点名的位号、网络名或过孔 id。
+- 改完说清尺寸和位置变了多少。
+
+## 外接的模块
+
+模块可以直接焊在板上、插在排母上，或用线外接。外接的模块在板上得到一个 `J_<位号>` 接插件。
+
+## 检查
+
+- 用 `iterx verify board` 检查。没有短路、焊盘对得上针脚、网络全部连通，板子才算做好。还有没连通的网络就说明没有布完。
+- 布不通时看回执里是哪些网络、哪些元件挡住了，先补元件资料，再微调摆放、重新布线。会动到用户自己走的线或摆的元件时，先说明原因并问用户。还不通，就把换引脚、动板框或挪接口、按键、屏幕这些办法告诉用户，由用户选。
+- 仿真不支持某个元件时照常做板，告诉用户这部分要用实物验证。
+- 打板规则默认是 `xpcb`；用户明确在嘉立创下单时用 `jlc`，并告诉用户用的是哪一套。
+- 板子已经保存、只是下单文件没生成时，按回执修好后续跑，不用整板重做。
+- 下单前的核对见 `project-delivery.md` 的“交付核对”。

@@ -4,6 +4,7 @@
  * [POS]: test 的元件目录检索与详情回归；不依赖真实网络。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import { CATALOG_POOL_RULE } from '../src/generated/cli-core.generated.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
@@ -110,7 +111,9 @@ test('search: every row carries pool (tier/facts/missing/note) and the result ca
     assert.ok(Array.isArray(p.pool.missing));
     assert.equal(typeof p.pool.note, 'string');
   }
-  assert.match(r.data.pool_rule, /软偏好/);
+  // 规则文字与桌面同一份，缺什么照列并写明
+  assert.equal(r.data.pool_rule, CATALOG_POOL_RULE);
+  assert.match(r.data.pool_rule, /pool\.facts.*pool\.missing/s);
 });
 
 test('maturity ladder is cumulative', () => {
@@ -541,7 +544,7 @@ test('regression: search-index sidecar preserves pin_groups shape without inject
   assert.deepEqual(fallbackErr.details.candidates, expectedOrder);
 });
 
-test('sales-driven ranking & procurement_heat parity: completeness-first beats high-sales incomplete, complete high-sales beats low-sales across both JSON and IXS5 V8 sidecars without leaking raw sales', async () => {
+test('sales-driven ranking & procurement_heat parity: higher sales rank first even without footprint or photo, readiness only breaks ties, across both JSON and IXS5 V8 sidecars without leaking raw sales', async () => {
   const { env } = fixture();
   const e2 = { ...env, ITERX_TOKEN: 'tok', ITERX_API_BASE: 'https://sales-parity.example.com/' };
   const verifiedFootprint = {
@@ -557,6 +560,7 @@ test('sales-driven ranking & procurement_heat parity: completeness-first beats h
     part('oled-complete-hot', { name: 'SSD1306 OLED模块 A', chip: 'SSD1306', library: 'U8g2' }),
     part('oled-complete-low', { name: 'SSD1306 OLED模块 B', chip: 'SSD1306', library: 'U8g2' }),
     part('oled-incomplete-hot', { name: 'SSD1306 OLED模块 C', chip: 'SSD1306', library: 'U8g2' }),
+    part('oled-incomplete-low', { name: 'SSD1306 OLED模块 D', chip: 'SSD1306', library: 'U8g2' }),
   ];
   const skus = [
     sku('yx-hot-1', 'oled-complete-hot', {
@@ -571,10 +575,15 @@ test('sales-driven ranking & procurement_heat parity: completeness-first beats h
       photoUrl: 'https://img.alicdn.com/real-low.jpg',
       footprint: verifiedFootprint,
     }),
-    // 缺少物理封装与实拍图的不完整件：即使 50,000 销量也绝不能反超完整件
+    // 缺少物理封装与实拍图的热销件：销量越高越优先，照样排前
     sku('yx-inc-3', 'oled-incomplete-hot', {
       url: 'https://item.taobao.com/item.htm?id=900003',
       salesMin: 50000,
+    }),
+    // 销量同样为 0 时，缺资料的排在完整件后面
+    sku('yx-inc-4', 'oled-incomplete-low', {
+      url: 'https://item.taobao.com/item.htm?id=900004',
+      salesMin: 0,
     }),
   ];
   const cloud = fakeCloud(buildCatalogPackage({ parts, skus }));
@@ -584,11 +593,9 @@ test('sales-driven ranking & procurement_heat parity: completeness-first beats h
   const res = await searchParts({ env: e2, query: 'ssd1306 oled', fetchImpl: cloud.fetch });
   assert.deepEqual(
     res.data.parts.map((p) => p.id),
-    ['oled-complete-hot', 'oled-complete-low', 'oled-incomplete-hot'],
+    ['oled-incomplete-hot', 'oled-complete-hot', 'oled-complete-low', 'oled-incomplete-low'],
   );
-  assert.equal(res.data.parts[0].procurement_heat, 'hot');
-  assert.equal(res.data.parts[1].procurement_heat, 'low');
-  assert.equal(res.data.parts[2].procurement_heat, 'hot');
+  assert.deepEqual(res.data.parts.map((p) => p.procurement_heat), ['hot', 'hot', 'low', 'low']);
   const serialized = JSON.stringify(res.data);
   assert.doesNotMatch(serialized, /"sales_min"|"sales_effective"|"sales_shared_parts"|"sales_checked_at"/);
 });

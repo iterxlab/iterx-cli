@@ -14,6 +14,7 @@ import { catalogBundleSource, loadBundleIndex } from '../src/parts/bundle.mjs';
 import { searchParts, getPart, batchGetParts, openCatalog } from '../src/parts/service.mjs';
 import { openAdoptionCatalog } from '../src/parts/adopt.mjs';
 import { createSearcher } from '../src/parts/search.mjs';
+import { buildCatalogSelectionIndex } from '../src/generated/cli-core.generated.js';
 import { run } from '../src/commands/parts.mjs';
 import { TEST_KEYS, buildCatalogPackage, fakeCloud, part, sku, writeCatalogBundleDir } from './helpers/catalog-v5.mjs';
 
@@ -312,7 +313,7 @@ test('writeCacheWithRowOffsets newline framing + scanJsonRowsOffsets fast path, 
   }
 });
 
-test('IXS5 v3 V8 sidecar preserves admission, blocked exact-lookup stub, salesCompletenessDelta, exactLookupSalesBoost, and sku/part admission maps', () => {
+test('IXS5 v3 V8 sidecar preserves admission, bundled-reference exact lookup, salesDelta, and sku/part admission maps', () => {
   const dir = mkdtempSync(join(tmpdir(), 'iterx-ixs5-v3-'));
   try {
     const cFile = join(dir, 'cat.json');
@@ -415,35 +416,39 @@ test('IXS5 v3 V8 sidecar preserves admission, blocked exact-lookup stub, salesCo
     const fromV8 = readSearchSidecar(scFile, cFile, popFile, { base: meta.base, lane: meta.lane });
     assert.equal(fromV8.prebuiltIndex._lazyV8, true);
     assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.admission), fromJson.prebuiltIndex.docs.map((d) => d.admission));
-    assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.salesCompletenessDelta), fromJson.prebuiltIndex.docs.map((d) => d.salesCompletenessDelta));
-    assert.deepEqual(fromV8.prebuiltIndex.docs.map((d) => d.exactLookupSalesBoost), fromJson.prebuiltIndex.docs.map((d) => d.exactLookupSalesBoost));
+    // 与直接用原始行建的索引对照：sidecar 不能丢销量调分
+    const built = buildCatalogSelectionIndex(sampleRows);
+    const deltaOf = (docs) => Object.fromEntries(docs.map((d) => [d.identity, d.salesDelta]));
+    assert.deepEqual(deltaOf(fromV8.prebuiltIndex.docs), deltaOf(built.docs));
     assert.equal(fromV8.prebuiltIndex.skuAdmissionBySlug.size, fromJson.prebuiltIndex.skuAdmissionBySlug.size);
     assert.equal(fromV8.prebuiltIndex.partAdmissionByPartId.size, fromJson.prebuiltIndex.partAdmissionByPartId.size);
-    // 完好高销件带正调分、完好零销件带微弱负调分、随包参考板为 blocked
+    // 高销件带正调分、零销件带微弱负调分；随包参考板记为参考件，缺资料照列只排后
     const hotDoc = fromV8.prebuiltIndex.docs.find((d) => d.identity === 'p-hot');
     const lowDoc = fromV8.prebuiltIndex.docs.find((d) => d.identity === 'p-low');
     const blockedDoc = fromV8.prebuiltIndex.docs.find((d) => d.identity === 'local-iterx-board-demo');
-    assert.equal(hotDoc.admission.boardReady, true);
-    assert.ok(hotDoc.salesCompletenessDelta > 0);
-    assert.equal(lowDoc.admission.boardReady, true);
-    assert.ok(lowDoc.salesCompletenessDelta < 0);
-    assert.equal(blockedDoc.admission.blocked, true);
+    assert.equal(hotDoc.admission.bundledReferenceOnly, false);
+    assert.ok(hotDoc.salesDelta > 0);
+    assert.equal(lowDoc.admission.bundledReferenceOnly, false);
+    assert.ok(lowDoc.salesDelta < 0);
+    assert.equal(blockedDoc.admission.bundledReferenceOnly, true);
 
     const sJson = createSearcher(fromJson);
     const sV8 = createSearcher(fromV8);
-    // 普通检索：过滤 blocked 且绝不因 doc.raw 缺失崩毁；热销完整件排在零销完整件之前，分数/热度与 JSON 路径逐位一致
+    // 普通检索：参考板照列（缺销量为中性，排在核实零销件之前）；热销完整件排在零销完整件之前，分数/热度与 JSON 路径逐位一致
     const rJson = sJson('temp sensor', { limit: 10 });
     const rV8 = sV8('temp sensor', { limit: 10 });
+    const rRows = createSearcher({ rows: sampleRows, records: sampleRecs })('temp sensor', { limit: 10 });
+    assert.deepEqual(rV8.hits.map((h) => [h.rec.id, h.score]), rRows.hits.map((h) => [h.rec.id, h.score]));
     assert.deepEqual(rV8.hits.map((h) => [h.rec.id, h.score, h.procurementHeat]), rJson.hits.map((h) => [h.rec.id, h.score, h.procurementHeat]));
-    assert.deepEqual(rV8.hits.map((h) => h.rec.id), ['p-hot', 'p-low']);
+    assert.deepEqual(rV8.hits.map((h) => h.rec.id), ['p-hot', 'local-iterx-board-demo', 'p-low']);
     assert.equal(rV8.hits[0].procurementHeat, 'hot');
-    assert.equal(rV8.hits[1].procurementHeat, 'low');
-    assert.ok(Number.isFinite(rV8.hits[0].score) && Number.isFinite(rV8.hits[1].score));
+    assert.equal(rV8.hits[2].procurementHeat, 'low');
+    assert.ok(rV8.hits.every((h) => Number.isFinite(h.score)));
 
-    // 精确 ID 点名：blocked 随包参考板在懒加载 V8 索引下仍可检出（与 JSON 路径一致）
+    // 精确 ID 点名：随包参考板在懒加载 V8 索引下仍可检出（与 JSON 路径一致）
     const exJson = sJson('local-iterx-board-demo', { limit: 5 });
     const exV8 = sV8('local-iterx-board-demo', { limit: 5 });
-    assert.deepEqual(exV8.hits.map((h) => h.rec.id), ['local-iterx-board-demo']);
+    assert.equal(exV8.hits[0].rec.id, 'local-iterx-board-demo');
     assert.deepEqual(exV8.hits.map((h) => h.rec.id), exJson.hits.map((h) => h.rec.id));
   } finally {
     rmSync(dir, { recursive: true, force: true });

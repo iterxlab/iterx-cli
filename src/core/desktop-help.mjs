@@ -87,7 +87,7 @@ export const DESKTOP_HELP = {
       ['iterx tool run <name> --args-file args.json', 'same, with the arguments in a JSON file'],
     ],
     notes: [
-      'verify_iterx_project is refused locally (TOOL_ROUTE_UNAVAILABLE, exit 2): always use `iterx verify <target> --json` so verdict and exit code come from the verification report.',
+      'Desktop verification (by its current or old tool name) is refused locally (TOOL_ROUTE_UNAVAILABLE, exit 2): always use `iterx verify <target> --json` so verdict and exit code come from the verification report.',
       'Chat-thread-only tools return TOOL_ROUTE_UNAVAILABLE with error.fix pointing to their standalone iterx command.',
     ],
     related: ['bridge', 'verify'],
