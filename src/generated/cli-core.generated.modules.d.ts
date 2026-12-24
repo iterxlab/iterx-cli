@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 3d843e8738e81da88c1658fd21a269708cf174fa8d773661ac53a7dff8273e86.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 4680dfe59c8fd48511022bb66626dc8a4fb2ac4fc854e62cabaf5afdb9ed561d.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -4821,6 +4821,11 @@ export interface QueryPlan {
     powerTerms: boolean;
     identityTokens: string[];
 }
+/**
+ * 问的是执行器时不该拿传感器顶上：返回应当排后的大类。
+ * 反方向不管：不少传感器需求的合用件本身归在执行器里（阈值继电器板、触摸开关板）。
+ */
+export function catalogConflictingKind(query: string): 'SENSOR' | null;
 export function buildQueryPlan(query: string, tokens: string[], subcategoryTerms: ReadonlyMap<string, ReadonlySet<string>>, kind?: string): QueryPlan;
 }
 
