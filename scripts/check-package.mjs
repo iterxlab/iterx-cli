@@ -6,13 +6,15 @@
  *   - 默认（`npm run check:package`，面向所有外部贡献者与 CI）：无需私有桌面仓库，核对运行时文件齐全、create-iterx 依赖与 LICENSE/NOTICE 一致、
  *     @iterx/builder 为 github:iterxlab/iter-builder#(main|dev) 或已发布 npm semver（拒绝 file:/其他仓库/任意 git ref）、以及公开内容闸门（随包文件不含本机绝对路径与大模型服务端点）。
  *   - `--release`（`npm run check:release` / `prepublishOnly`，面向维护者发版）：额外执行 iterbReleaseGates，
- *     允许 github:iterxlab/iter-builder#(main|dev) 或精确 semver，并比对 ITERX_DESKTOP_REPO 中桌面端锁定的 @iterx/builder 同一来源/版本且无本地补丁。
+ *     允许 github:iterxlab/iter-builder#(main|dev) 或精确 semver，并比对 ITERX_DESKTOP_REPO 中桌面端锁定的 @iterx/builder 同一来源/版本；
+ *     桌面端带本地补丁时，命令行必须对公开版引擎仿不了的部分如实降级（见 patchDependencyProblem），否则拦下。
  * 刻意不挂在 prepack/prepare 上：npm 对带这些脚本的 git 依赖会先在克隆里 npm install，
  * 而 `npm install -g github:...` 在 npm 10 下因此装出空目录。
  * 打包内容白名单本身由 package.json "files" 决定，test/package.test.mjs 用 `npm pack --dry-run --json` 复核。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -149,6 +151,29 @@ export function publicContentProblems(files) {
 }
 
 /**
+ * 桌面端给 iterb 打了补丁时，命令行的用户装到的仍是不带补丁的公开版。能发的条件：命令行对公开版仿不了的部分如实降级。
+ * 两项实测：`sim run` 整条链上的降级回归通过；桌面端装好的补丁版引擎比公开版多出的器件、参数、取值、引脚全部摘得掉。
+ * 拿不到补丁版引擎（没装依赖、装的不是打过补丁的那份）就无从核对，照样拦。返回问题描述或 null。
+ */
+function patchDependencyProblem(desktop, patch, env) {
+  const engine = join(desktop, 'apps/desktop/node_modules/@iterx/builder');
+  const patchFile = join(desktop, patch);
+  const added = existsSync(patchFile)
+    ? [...readFileSync(patchFile, 'utf8').matchAll(/^diff --git a\/(\S+) b\/\S+\r?\nnew file mode/gm)].map((m) => m[1])
+    : null;
+  if (!added || !existsSync(join(engine, 'src/index.mjs')) || added.some((file) => !existsSync(join(engine, file)))) {
+    return `the patched engine cannot be inspected (need ${patch} and an installed, patched apps/desktop/node_modules/@iterx/builder; run pnpm install there)`;
+  }
+  const { NODE_TEST_CONTEXT, ...clean } = env; // 带着它，嵌套的 node --test 会直接当作通过
+  const run = (args) => spawnSync(process.execPath, args, { cwd: root, env: clean, encoding: 'utf8' });
+  const degrade = run(['--test', 'test/engine-fit.test.mjs']);
+  if (degrade.status !== 0) return 'the CLI no longer degrades unsupported devices (node --test test/engine-fit.test.mjs fails)';
+  const probe = run(['scripts/probe-engine-fit.mjs', engine]);
+  if (probe.status !== 0) return `the CLI would hand the published engine something only the patched one accepts: ${probe.stderr.trim().slice(0, 600)}`;
+  return null;
+}
+
+/**
  * iterb 发布闸门（仅 --release 启用）：CLI 与桌面端（含运行时）必须锁同一个来源/版本（github:iterxlab/iter-builder#(main|dev) 或精确 semver）。
  * 返回问题列表；每条以 ITERB_RELEASE_GATE 开头。
  */
@@ -171,8 +196,11 @@ export function iterbReleaseGates(pkgJson, env) {
   const desktopSpec = JSON.parse(readFileSync(desktopPkg, 'utf8')).dependencies?.['@iterx/builder'] ?? '';
   if (desktopSpec !== spec) gates.push(`ITERB_RELEASE_GATE: desktop locks @iterx/builder "${desktopSpec}" but the CLI locks "${spec}"; both must lock the exact same specifier`);
   const rootPkg = join(desktop, 'package.json');
-  const patched = existsSync(rootPkg) ? Object.keys(JSON.parse(readFileSync(rootPkg, 'utf8')).pnpm?.patchedDependencies ?? {}).filter((k) => k.startsWith('@iterx/builder@')) : [];
-  if (patched.length) gates.push(`ITERB_RELEASE_GATE: desktop still patches ${patched.join(', ')} (its runtime digest differs from the locked package); release after the desktop drops the patch`);
+  const patches = existsSync(rootPkg) ? Object.entries(JSON.parse(readFileSync(rootPkg, 'utf8')).pnpm?.patchedDependencies ?? {}).filter(([k]) => k.startsWith('@iterx/builder@')) : [];
+  for (const [name, patch] of patches) {
+    const problem = patchDependencyProblem(desktop, patch, env);
+    if (problem) gates.push(`ITERB_RELEASE_GATE: desktop patches ${name} and ${problem}`);
+  }
   return gates;
 }
 

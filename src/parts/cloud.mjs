@@ -41,8 +41,8 @@ async function getCliCoreAsync() {
 export const API_TTL_MS = 60 * 60 * 1000;
 /** 4：缓存投影行本身（型号行挂 v5 索引行、商品行原样），选型引擎与桌面端同一输入；条目读取时由行推出。 */
 const CACHE_VERSION = 4;
-/** 3：紧凑检索索引 sidecar 版本（仅含 searchParts 所需最小行与记录，保真还原 pin_groups 形状、准入摘要、安装姿态与销量索引字段，不含大体积 part_pins/part_model 全量树）。 */
-const SEARCH_INDEX_VERSION = 3;
+/** 5：紧凑检索索引 sidecar 版本（5 起存引擎的 salesDelta；含 searchParts 最小行/记录、pin_groups 形状、准入摘要、安装姿态、销量索引与 integration_role/DocFacets 消歧字段，不含大体积 part_pins/part_model 全量树）。 */
+const SEARCH_INDEX_VERSION = 5;
 /** 1：单件按需字节偏移索引 sidecar 版本（按 part_id / sku_id / 别名直查主缓存行字节区间，免全量解析 120MB JSON）。 */
 const GET_INDEX_VERSION = 1;
 const MAX_MEM_CACHE = 4;
@@ -50,10 +50,11 @@ const MEM_CACHE = new Map();
 const PRODUCTION_ORIGIN = 'https://api.iterx.ai';
 const CATALOG_CLIENT_CONTRACT = 'visual-pin-map-v3';
 const RELEASE_TIMEOUT_MS = 15_000;
-const PACKAGE_TIMEOUT_MS = 180_000;
+/** 下载不限总时长，只在这么久没有任何数据时判定卡死。 */
+const PACKAGE_IDLE_MS = 60_000;
 /** 精简包现行约 10MB；留足余量又挡住异常响应。 */
 const MAX_PACKAGE_BYTES = 256 * 1024 * 1024;
-/** 下载最长 3 分钟，锁过期留足余量；等别的进程拉完最多等到调用方预算。 */
+/** 持锁进程活着就不回收（下载多久都行），只防死进程留下的锁被复用的 pid 顶住。 */
 const LOCK_STALE_MS = 5 * 60_000;
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
@@ -172,6 +173,24 @@ function withUsage(rows, popularity) {
 
 /** 流式接收元件库包：边收边计数，超过版本记录的大小立即中断；收完核 SHA256。 */
 async function downloadPackage(release, { fetchImpl, signal, onProgress }) {
+  const total = release.pointer.package.bytes;
+  const idle = new AbortController();
+  let received = 0;
+  let timer;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => idle.abort(catalogError('PARTS_API_UNAVAILABLE', `catalog package download stalled: no data for ${PACKAGE_IDLE_MS / 1000} s after ${received}/${total} bytes`)), PACKAGE_IDLE_MS);
+  };
+  alive();
+  try {
+    return await readPackage(release, { fetchImpl, signal: signal ? AbortSignal.any([signal, idle.signal]) : idle.signal, onProgress: (p) => { received = p.received; alive(); onProgress?.(p); } });
+  } catch (e) {
+    throw idle.signal.aborted ? idle.signal.reason : e;
+  } finally { clearTimeout(timer); }
+}
+
+/** 逐块读满登记的字节数并核对摘要。 */
+async function readPackage(release, { fetchImpl, signal, onProgress }) {
   const expected = release.pointer.package;
   const res = await fetchImpl(release.package_url, { signal, redirect: 'error' });
   if (!res.ok || !res.body) throw catalogError('PARTS_API_UNAVAILABLE', `catalog package download failed: HTTP ${res.status}`, { status: res.status });
@@ -181,7 +200,7 @@ async function downloadPackage(release, { fetchImpl, signal, onProgress }) {
     if (received + chunk.byteLength > expected.bytes) throw catalogError('PARTS_CATALOG_UNTRUSTED', `catalog package is larger than its release record (${expected.bytes} bytes)`);
     bytes.set(chunk, received);
     received += chunk.byteLength;
-    onProgress?.({ received, total: expected.bytes });
+    onProgress({ received, total: expected.bytes });
   }
   if (received !== expected.bytes) throw catalogError('PARTS_CATALOG_UNTRUSTED', `catalog package size mismatch: ${received}/${expected.bytes}`);
   if (primitives.sha256(bytes) !== expected.sha256) throw catalogError('PARTS_CATALOG_UNTRUSTED', 'catalog package does not match its release record');
@@ -302,7 +321,7 @@ const SELECTION_INDEX_FIELDS = [
   'subcategory_name_en', 'aliases', 'chip', 'buses', 'search_text', 'star_specs',
   'input_v', 'logic_v', 'sku_count', 'default_sku', 'sales_min', 'sales_effective',
   'sales_shared_parts', 'sales_checked_at', 'pool_grade', 'can_wire', 'can_flash',
-  'can_simulate', 'has_3d', 'can_board', 'usage_users', 'board_src',
+  'can_simulate', 'has_3d', 'can_board', 'usage_users', 'board_src', 'integration_role',
 ];
 const SELECTION_MOUNT_META_FIELDS = [
   'mount', 'default_mount', 'pin_directions', 'default_pin_directions',
@@ -482,7 +501,11 @@ function buildCompactSearchSidecar(rows, records, meta, cacheStat, popStat) {
   };
 }
 
+/** 附属索引只为当前投影修订而写：旧投影的行若盖上当前修订号，过期缓存就会被当成最新，永远不再重建。 */
+const projectedByCurrentRev = (meta) => (meta.projectionRev ?? CATALOG_V5_PROJECTION_REV) === CATALOG_V5_PROJECTION_REV;
+
 export function writeSearchSidecar(sidecarFile, cacheFile, popularityFile, rows, records, meta) {
+  if (!projectedByCurrentRev(meta)) return;
   try {
     const cacheStat = fileStatSig(cacheFile);
     if (!cacheStat.exists) return;
@@ -543,9 +566,12 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
   if (!Number.isInteger(n) || n < 0 || !Number.isInteger(piCount) || piCount < 0 || !Number.isInteger(recCount) || recCount < 0) return null;
   if (!Number.isInteger(skCount) || skCount < 0 || !Number.isInteger(sdCount) || sdCount < 0) return null;
   if (!(s.flags instanceof Uint8Array) || !(s.qualities instanceof Float64Array) || !Array.isArray(s.kindList) || !(s.kindIds instanceof Uint16Array) || !Array.isArray(s.facetList) || !(s.facetIds instanceof Uint32Array)) return null;
+  for (let i = 0; i < s.facetList.length; i++) {
+    const f = s.facetList[i];
+    if (!f || typeof f !== 'object' || typeof f.integrationRole !== 'string' || typeof f.subtypeMask !== 'number' || typeof f.detailSubtypeMask !== 'number') return null;
+  }
   if (!Array.isArray(s.admissionList) || !(s.admissionIds instanceof Uint16Array) || s.admissionIds.length !== n) return null;
-  if (!(s.salesCompletenessDeltas instanceof Float64Array) || s.salesCompletenessDeltas.length !== n) return null;
-  if (!(s.exactLookupSalesBoosts instanceof Float64Array) || s.exactLookupSalesBoosts.length !== n) return null;
+  if (!(s.salesDeltas instanceof Float64Array) || s.salesDeltas.length !== n) return null;
   if (!(s.identityIds instanceof Int32Array) || s.identityIds.length !== n || !(s.sharedKeywordIds instanceof Int32Array) || s.sharedKeywordIds.length !== n || !(s.sharedDetailIds instanceof Int32Array) || s.sharedDetailIds.length !== n) return null;
   if (!(s.powerDocIds instanceof Int32Array)) return null;
   if (!(s.rawOffs instanceof Uint32Array) || !(s.partIndexOffs instanceof Uint32Array) || !(s.recOffs instanceof Uint32Array)) return null;
@@ -555,7 +581,7 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
 
   const {
     flags, qualities, kindList, kindIds, facetList, facetIds,
-    admissionList, admissionIds, salesCompletenessDeltas, exactLookupSalesBoosts,
+    admissionList, admissionIds, salesDeltas,
     identityIds, sharedKeywordIds, sharedDetailIds,
   } = s;
   const piBase = n * 8;
@@ -601,8 +627,7 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
       name: strs[o2 + i],
       info,
       admission,
-      salesCompletenessDelta: salesCompletenessDeltas[i],
-      exactLookupSalesBoost: exactLookupSalesBoosts[i],
+      salesDelta: salesDeltas[i],
       _i: i,
     };
   }
@@ -612,23 +637,6 @@ function readSearchV8Sidecar(v8File, cacheStat, popStat, expectedMeta) {
       docs[pair[0]]._rk = pair[1];
     }
   }
-  if (Array.isArray(s.blockedRawEntries)) {
-    for (let i = 0; i < s.blockedRawEntries.length; i++) {
-      const [docIdx, bSlug, bId, bSkuId, bPartId] = s.blockedRawEntries[i];
-      const stub = {};
-      if (bSlug) stub.slug = bSlug;
-      if (bId) stub.id = bId;
-      if (bSkuId) stub.sku_id = bSkuId;
-      if (bPartId) stub.part_id = bPartId;
-      docs[docIdx].raw = stub;
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    if (docs[i].admission?.blocked === true && !docs[i].raw) {
-      docs[i].raw = { slug: docs[i].slug, part_id: docs[i].identity };
-    }
-  }
-
   const tailBase = 8 + lightLen;
   let partIdxPos = null;
   const getPartIdxPos = () => {
@@ -777,9 +785,7 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
     const admissionList = [null];
     const admissionMap = new Map();
     const admissionIds = new Uint16Array(n);
-    const salesCompletenessDeltas = new Float64Array(n);
-    const exactLookupSalesBoosts = new Float64Array(n);
-    const blockedRawEntries = [];
+    const salesDeltas = new Float64Array(n);
     const rkEntries = [];
     const strCols = new Array(n * 8 + piCount + recCount + skCount + sdCount);
     const o1 = n;
@@ -845,18 +851,9 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
           admissionList.push(d.admission);
         }
         admissionIds[i] = aid;
-        if (d.admission.blocked === true) {
-          blockedRawEntries.push([
-            i,
-            typeof d.raw?.slug === 'string' ? d.raw.slug : '',
-            typeof d.raw?.id === 'string' ? d.raw.id : '',
-            typeof d.raw?.sku_id === 'string' ? d.raw.sku_id : '',
-            typeof d.raw?.part_id === 'string' ? d.raw.part_id : '',
-          ]);
-        }
       }
-      salesCompletenessDeltas[i] = typeof d.salesCompletenessDelta === 'number' ? d.salesCompletenessDelta : 0;
-      exactLookupSalesBoosts[i] = typeof d.exactLookupSalesBoost === 'number' ? d.exactLookupSalesBoost : 0;
+      // 引擎建索引时算好的分级与销量调分，第一段排序直接相加，漏存会让名次变成 NaN
+      salesDeltas[i] = d.salesDelta;
 
       putStr(i, d.identity);
       putStr(o1 + i, d.slug === d.identity ? '' : d.slug);
@@ -962,9 +959,7 @@ function writeSearchV8Sidecar(v8File, cacheStat, popStat, index, records, meta) 
       facetIds,
       admissionList,
       admissionIds,
-      salesCompletenessDeltas,
-      exactLookupSalesBoosts,
-      blockedRawEntries: blockedRawEntries.length ? blockedRawEntries : null,
+      salesDeltas,
       rkEntries: rkEntries.length ? rkEntries : null,
       subcategoryTerms: index.subcategoryTerms,
       segmentTerms: index.segmentTerms,
@@ -1322,6 +1317,7 @@ function buildCompactGetSidecar(rows, offsets, meta, cacheStat) {
 }
 
 export function writeGetSidecar(getIndexFile, cacheFile, rows, offsets, meta) {
+  if (!projectedByCurrentRev(meta)) return;
   try {
     if (!Array.isArray(offsets) || offsets.length !== rows.length) return;
     const cacheStat = fileStatSig(cacheFile);
@@ -1363,7 +1359,7 @@ export function indexOf(cache, extra = {}, popularity = null, source = 'api') {
  */
 export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadline = Infinity, refresh = false, onProgress, keys } = {}) {
   const p = apiCachePaths(env);
-  const left = () => (Number.isFinite(deadline) ? Math.max(1, deadline - Date.now()) : PACKAGE_TIMEOUT_MS);
+  const left = () => (Number.isFinite(deadline) ? Math.max(1, deadline - Date.now()) : Infinity);
   const run = async () => {
     const release = await fetchRelease(env, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, left()) });
     const popularityStatus = await refreshPopularity(env, p, { fetchImpl, timeoutMs: Math.min(RELEASE_TIMEOUT_MS, left()) });
@@ -1377,7 +1373,7 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
       const popSig = fileStatSig(p.popularityFile).sig;
       if (cacheSig !== '0:0') {
         memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, idx);
-        const meta = { base: p.base, lane: p.lane, manifestSha256: cache.manifestSha256, counts: cache.counts, fetchedAt: cache.fetchedAt };
+        const meta = { base: p.base, lane: p.lane, manifestSha256: cache.manifestSha256, projectionRev: cache.projectionRev, counts: cache.counts, fetchedAt: cache.fetchedAt };
         writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, idx.rows, idx.records, meta);
         if (!readGetSidecar(p.getIndexFile, p.cacheFile, { base: p.base, lane: p.lane }, 'api')) {
           writeGetSidecar(p.getIndexFile, p.cacheFile, cache.rows, scanJsonRowsOffsets(raw.rawBuf, cache.rows.length), meta);
@@ -1386,7 +1382,7 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
       return idx;
     }
     const [bytes, { openCatalogPackage }] = await Promise.all([
-      downloadPackage(release, { fetchImpl, onProgress, signal: AbortSignal.timeout(Math.min(PACKAGE_TIMEOUT_MS, left())) }),
+      downloadPackage(release, { fetchImpl, onProgress, signal: Number.isFinite(deadline) ? AbortSignal.timeout(left()) : undefined }),
       getCliCoreAsync(),
     ]);
     const { trust, bundle } = openCatalogPackage(bytes, { lane: p.lane, primitives, keys });
@@ -1403,14 +1399,14 @@ export async function syncApiCatalog(env, { fetchImpl = globalThis.fetch, deadli
     const popSig = fileStatSig(p.popularityFile).sig;
     if (cacheSig !== '0:0') {
       memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`, idx);
-      const meta = { base: p.base, lane: p.lane, manifestSha256: fresh.manifestSha256, counts: fresh.counts, fetchedAt: fresh.fetchedAt };
+      const meta = { base: p.base, lane: p.lane, manifestSha256: fresh.manifestSha256, projectionRev: fresh.projectionRev, counts: fresh.counts, fetchedAt: fresh.fetchedAt };
       writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, idx.rows, idx.records, meta);
       if (offsets) writeGetSidecar(p.getIndexFile, p.cacheFile, rows, offsets, meta);
     }
     return idx;
   };
   try {
-    return await withLock(p.lockFile, run, { waitMs: Number.isFinite(deadline) ? left() : LOCK_STALE_MS, staleMs: LOCK_STALE_MS, pollMs: 250 });
+    return await withLock(p.lockFile, run, { waitMs: left(), staleMs: LOCK_STALE_MS, pollMs: 250 });
   } catch (e) {
     if (e.code === 'LOCK_TIMEOUT') throw catalogError('PARTS_CATALOG_SYNCING', 'another iterx process is downloading the parts catalog');
     throw e;
@@ -1456,7 +1452,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
       const raw = readCacheRaw(p);
       if (!raw) return null;
       const full = indexOf(raw.cache, { fetchedAt: raw.cache.fetchedAt, lane: raw.cache.lane, projectionRev: raw.cache.projectionRev }, readPopularity(p));
-      writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
+      writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, projectionRev: raw.cache.projectionRev, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
       return { rows: full.rows, records: full.records };
     };
     let base = cacheSig !== '0:0' ? memCacheGet(`api:full:${p.cacheFile}:${cacheSig}:${popSig}`) : undefined;
@@ -1496,7 +1492,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
           projectionRev: CATALOG_V5_PROJECTION_REV,
         };
         if (!sidecar.popularityApplied && !sidecar.prebuiltIndex?._lazyV8 && base.rows.length > 0 && base.records.length > 0) {
-          writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+          writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
         }
         memCacheSet(`api:search:${p.cacheFile}:${cacheSig}:${popSig}`, base);
       }
@@ -1507,7 +1503,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
       const rawCache = raw?.cache ?? null;
       if (rawCache) {
         const pop = readPopularity(p);
-        const meta = { base: p.base, lane: p.lane, manifestSha256: rawCache.manifestSha256, counts: rawCache.counts, fetchedAt: rawCache.fetchedAt };
+        const meta = { base: p.base, lane: p.lane, manifestSha256: rawCache.manifestSha256, projectionRev: rawCache.projectionRev, counts: rawCache.counts, fetchedAt: rawCache.fetchedAt };
         if (lazyEntries && !searchOnly) {
           const rows = withUsage(rawCache.rows, pop);
           const lookup = buildRowLookup(rows, 'api');
@@ -1563,7 +1559,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
               };
               if (cacheSig !== '0:0') {
                 if (!reloaded.popularityApplied && !reloaded.prebuiltIndex?._lazyV8 && base.rows.length > 0 && base.records.length > 0) {
-                  writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                  writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
                 }
                 memCacheSet(`api:search:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
               }
@@ -1576,7 +1572,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
                 if (cacheSig !== '0:0') {
                   memCacheSet(`api:full:${p.cacheFile}:${cacheSig}:${newPopSig}`, full);
                   if (full.rows.length > 0 && full.records.length > 0) {
-                    writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
+                    writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, full.rows, full.records, { base: p.base, lane: p.lane, manifestSha256: raw.cache.manifestSha256, projectionRev: raw.cache.projectionRev, counts: raw.cache.counts, fetchedAt: raw.cache.fetchedAt });
                   }
                 }
               }
@@ -1594,7 +1590,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
                 const { buildCatalogSelectionIndex } = getCliCoreSync();
                 nextPrebuilt = buildCatalogSelectionIndex(rows);
                 if (cacheSig !== '0:0' && Array.isArray(base.records) && base.records.length > 0) {
-                  writeSearchV8Sidecar(v8SidecarPath(p.searchIndexFile), fileStatSig(p.cacheFile), fileStatSig(p.popularityFile), nextPrebuilt, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                  writeSearchV8Sidecar(v8SidecarPath(p.searchIndexFile), fileStatSig(p.cacheFile), fileStatSig(p.popularityFile), nextPrebuilt, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
                 }
               }
               base = {
@@ -1608,7 +1604,7 @@ export async function loadApiIndex(env, { refresh = false, fetchImpl, budgetMs =
               const tag = base.entries ? 'full' : (base.lookup ? 'lazy' : 'search');
               memCacheSet(`api:${tag}:${p.cacheFile}:${cacheSig}:${newPopSig}`, base);
               if (base.records?.length > 0 && !base.lookup) {
-                writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, counts: base.counts, fetchedAt: base.fetchedAt });
+                writeSearchSidecar(p.searchIndexFile, p.cacheFile, p.popularityFile, base.rows, base.records, { base: p.base, lane: p.lane, manifestSha256: base.manifestSha256, projectionRev: base.projectionRev, counts: base.counts, fetchedAt: base.fetchedAt });
               }
             }
           }

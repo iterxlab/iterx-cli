@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 commands/deliver 的 command 元数据、bridge/workspace（桌面/运行时工作区 IPC）、bridge/args、project/delivery-offline、
+ * [INPUT]: 依赖 commands/deliver 的 command 元数据、bridge/workspace（桌面/运行时工作区 IPC）、bridge/args、project/authored-files、project/delivery-offline、
  *          project/delivery-prepare-offline、project/delivery-cli-helpers、core/output、core/fsx 与 generated/cli-core.generated.js 的双轨确认引擎。
- * [OUTPUT]: 对外提供 runDeliverSubcommand(ctx, sub, root, offline, values)：执行 check|ai-prepare|confirm|ai-verify|reset 的在线/离线双轨门禁流程。
+ * [OUTPUT]: 对外提供 runDeliverSubcommand(ctx, sub, root, offline, values)：执行 check|ai-prepare|confirm|ai-verify|reset 的在线/离线门禁流程；confirm 只列待用户确认的项，用户确认只能由本人在桌面端做。
  * [POS]: project 的交付命令重型执行器，由 commands/deliver.mjs 按需懒加载，使 deliver 命令模块导入与参数/项目根校验零 cli-core 开销。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,9 +9,11 @@ import { mkdir, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { usage } from '../bridge/args.mjs';
 import { command } from '../commands/deliver.mjs';
+import { unknownFieldWarnings } from './authored-files.mjs';
 import {
   evaluateDeliveryChecklistOffline,
   inspectBoardConfirmationsOffline,
+  inspectDeliveryChecklistOffline,
   readOptionalJson,
   resetBoardConfirmationOffline,
   submitBoardAiVerificationOffline,
@@ -32,7 +34,6 @@ import {
   parseConcernsFlag,
   parseEvidencesFlags,
   parsePinFlags,
-  parseTrackFlag,
   parseVerificationTarget,
   validateAiVerificationEvidence,
 } from './delivery-cli-helpers.mjs';
@@ -41,7 +42,6 @@ import { withLock, writeAtomic } from '../core/fsx.mjs';
 import {
   AiVerificationVerdictSchema,
   applyDeliveryAiVerification,
-  applyDeliveryConfirmation,
   BoardResetNetworkDesignRiskResSchema,
   BoardResetUnverifiedPadsResSchema,
   BoardResetWebGeometryResSchema,
@@ -52,17 +52,15 @@ import {
   DeliveryChecklistReportSchema,
   deliveryVerificationTargetKey,
   parseDeliveryChecklistRecord,
-  ProjectConfirmDeliveryChecklistResSchema,
   ProjectPrepareDeliveryVerificationResSchema,
   ProjectResetDeliveryChecklistResSchema,
   ProjectSubmitDeliveryAiVerificationResSchema,
   resetDeliveryConfirmationRecord,
+  toForwardCompatibleReadSchema,
   validateDeliveryAiVerification,
-  validateDeliveryConfirmation,
 } from '../generated/cli-core.generated.js';
 
 const INSPECT_CHANNEL = 'project:inspect-delivery-checklist';
-const CONFIRM_CHANNEL = 'project:confirm-delivery-checklist';
 const RESET_CHANNEL = 'project:reset-delivery-checklist';
 const PREPARE_AI_CHANNEL = 'project:prepare-delivery-verification';
 const SUBMIT_AI_CHANNEL = 'project:submit-delivery-ai-verification';
@@ -72,11 +70,19 @@ const GROUP_B_RESET_CHANNELS = {
   'network-design-risk': { channel: 'board:reset-network-design-risk', schema: BoardResetNetworkDesignRiskResSchema },
 };
 
+const DESKTOP_CONFIRM_HINT = '请在 IterxAI 桌面端打开这个项目的交付页，点导出或下单，在弹出的清单里确认。';
+const AI_ONLY_NOTE = 'AI 核对过，用户还没确认';
 
 async function writeAtomicJson(root, rel, value) {
   const target = join(root, rel);
   await mkdir(dirname(target), { recursive: true });
   writeAtomic(target, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** 命令行只改 AI 核对；用户确认照文件原样写回，不认识的新字段也不丢。 */
+function writeAiTrack(root, saved, next) {
+  const confirmations = saved?.confirmations;
+  return writeAtomicJson(root, DELIVERY_CHECKLIST_PATH, { ...next, ...(confirmations ? { confirmations } : {}) });
 }
 
 function withProjectLock(root, fn) {
@@ -171,7 +177,7 @@ function checkOutcome(report, via, boardConfirmations, warnings = []) {
   if (blockedHardIds.length) fixParts.push(`resolve automated blockers: ${blockedHardIds.join(', ')}`);
   if (confirmableIds.length) {
     fixParts.push(
-      `verify each item with evidence via \`iterx deliver ai-verify --target checklist:<id> --verdict passed|failed --model <id> --summary "<conclusion>" --evidence-json '<json>' --fingerprint ${report.deliveryFingerprint}\` or human \`iterx deliver confirm --item <id> --fingerprint ${report.deliveryFingerprint} --note "<evidence>"\` (${confirmableIds.join(', ')})`,
+      `only the user can confirm these, in the desktop app: ${confirmableIds.join(', ')} (${DESKTOP_CONFIRM_HINT}); \`iterx deliver ai-verify\` records an AI check for the user's reference and does not replace that confirmation`,
     );
   }
   const code = failedIds.length ? 'DELIVERY_GATE_FAILED' : 'DELIVERY_GATE_BLOCKED';
@@ -195,35 +201,47 @@ function checkOutcome(report, via, boardConfirmations, warnings = []) {
   return out;
 }
 
-async function handleCheck(ctx, root, offline) {
+/** 读一次交付状态，check 与 confirm 共用；读不到时 failure 带真实原因。 */
+async function readDeliveryState(ctx, root, offline, sub) {
   if (offline || ctx.env?.ITERX_DELIVER_OFFLINE === '1') {
-    const [report, boardConfirmations] = await Promise.all([
-      evaluateDeliveryChecklistOffline(root),
+    const [{ report, notices }, boardConfirmations] = await Promise.all([
+      inspectDeliveryChecklistOffline(root),
       inspectBoardConfirmationsOffline(root),
     ]);
-    return checkOutcome(report, 'local-offline', boardConfirmations, []);
+    return { report, via: 'local-offline', boardConfirmations, warnings: unknownFieldWarnings(notices) };
   }
   const remote = await withWorkspaceSession(ctx, root, false, (ws) => ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
-  if (!remote.available) {
-    return runtimeUnavailableError('check', remote.connectError);
-  }
-  const boardConfirmations = await inspectBoardConfirmationsOffline(root);
+  if (!remote.available) return { failure: runtimeUnavailableError(sub, remote.connectError) };
   if (remote.error) {
-    return fail('DELIVERY_HOST_FAILED', remote.error instanceof Error ? remote.error.message : String(remote.error), {
-      fix: 'retry `iterx deliver check`, or pass --offline explicitly for local read-only diagnosis',
-      details: { mode: 'online', via: remote.via },
-      exit: EXIT.CHECK,
-    });
+    return {
+      failure: fail('DELIVERY_HOST_FAILED', remote.error instanceof Error ? remote.error.message : String(remote.error), {
+        fix: `retry \`iterx deliver ${sub}\`, or pass --offline explicitly for local read-only diagnosis`,
+        details: { mode: 'online', via: remote.via },
+        exit: EXIT.CHECK,
+      }),
+    };
   }
-  const parsed = DeliveryChecklistReportSchema.safeParse(remote.value);
+  const parsed = toForwardCompatibleReadSchema(DeliveryChecklistReportSchema).safeParse(remote.value);
   if (!parsed.success) {
-    return fail('DELIVERY_HOST_INVALID_RESPONSE', parsed.error.issues[0]?.message ?? 'host returned invalid delivery checklist report', {
-      fix: 'upgrade IterxAI desktop/runtime or pass --offline explicitly for local read-only diagnosis',
-      details: { mode: 'online', via: remote.via },
-      exit: EXIT.CHECK,
-    });
+    return {
+      failure: fail('DELIVERY_HOST_INVALID_RESPONSE', parsed.error.issues[0]?.message ?? 'host returned invalid delivery checklist report', {
+        fix: 'update iterx-cli and the IterxAI desktop app to matching versions, or pass --offline explicitly for local read-only diagnosis',
+        details: { mode: 'online', via: remote.via },
+        exit: EXIT.CHECK,
+      }),
+    };
   }
-  return checkOutcome(parsed.data, remote.via, boardConfirmations, remote.warnings);
+  return {
+    report: parsed.data,
+    via: remote.via,
+    boardConfirmations: await inspectBoardConfirmationsOffline(root),
+    warnings: remote.warnings,
+  };
+}
+
+async function handleCheck(ctx, root, offline) {
+  const state = await readDeliveryState(ctx, root, offline, 'check');
+  return state.failure ?? checkOutcome(state.report, state.via, state.boardConfirmations, state.warnings);
 }
 
 async function handleAiPrepare(ctx, root, offline, values) {
@@ -264,7 +282,7 @@ async function handleAiPrepare(ctx, root, offline, values) {
     }
     const parsedList = [];
     for (const rawItem of remote.value ?? []) {
-      const checked = ProjectPrepareDeliveryVerificationResSchema.safeParse(rawItem);
+      const checked = toForwardCompatibleReadSchema(ProjectPrepareDeliveryVerificationResSchema).safeParse(rawItem);
       if (!checked.success) {
         return fail('DELIVERY_HOST_INVALID_RESPONSE', checked.error.issues[0]?.message ?? 'host returned invalid AI verification preparation payload', {
           fix: 'upgrade IterxAI desktop/runtime or pass --offline for local-only preparation',
@@ -281,136 +299,97 @@ async function handleAiPrepare(ctx, root, offline, values) {
     return ok(data, remote.warnings);
   }
 
-  const warnings = remote.warning ? [remote.warning] : [];
+  const { report, notices } = await inspectDeliveryChecklistOffline(root);
+  const warnings = [...(remote.warning ? [remote.warning] : []), ...unknownFieldWarnings(notices)];
   if (wantAll) {
-    const preparedList = await prepareAllDeliveryVerificationsOffline(root);
+    const preparedList = await prepareAllDeliveryVerificationsOffline(root, report);
     return ok(await buildPrepareAllData({ root, via: 'local-offline', preparedList }), warnings);
   }
-  const prepared = await prepareDeliveryVerificationOffline(root, parsedTarget.target);
+  const prepared = await prepareDeliveryVerificationOffline(root, parsedTarget.target, { report });
   return ok(await buildPrepareSingleData({ root, via: 'local-offline', prepared }), warnings);
 }
 
+/** 等用户本人确认的项：AI 核对过的、旧版命令行代签的都还算没确认。 */
+function pendingUserConfirmations(report, board) {
+  const checklist = report.items
+    .filter((item) => item.canConfirm && item.confirmation?.confirmedBy !== 'desktop-ui')
+    .map((item) => ({
+      target: `checklist:${item.id}`,
+      title: item.title,
+      summary: item.summary,
+      findings: item.findings.map((finding) => finding.message),
+      aiVerdict: item.aiVerification?.verdict ?? null,
+    }));
+  const web = board['web-geometry'];
+  const pads = board['unverified-pads'];
+  const net = board['network-design-risk'];
+  const boardItems = [
+    { target: 'web-geometry', open: web.required && !web.human.confirmed, state: web, title: '网络来源焊盘', findings: web.items.map((item) => item.ref) },
+    // 已被新尺寸取代的焊盘要先更新，用户确认不了。
+    { target: 'unverified-pads', open: pads.required && !pads.human.accepted && pads.supersededRefs.length === 0, state: pads, title: '未核实焊盘', findings: pads.items.map((item) => item.ref) },
+    { target: 'network-design-risk', open: net.required && !net.human.acknowledged, state: net, title: '网表改过，板图还是旧的', findings: net.staleNetworkIds },
+  ];
+  return [
+    ...checklist,
+    ...boardItems
+      .filter((item) => item.open)
+      .map(({ target, title, findings, state }) => ({
+        target,
+        title,
+        summary: `${title}：${findings.join('、')}`,
+        findings,
+        aiVerdict: state.ai.verdict,
+      })),
+  ];
+}
+
+const SIGNING_FLAGS = ['item', 'target', 'note', 'pin', 'fingerprint'];
+
+/** 只读：列出等用户确认的项，告诉用户去桌面端哪里点。 */
 async function handleConfirm(ctx, root, offline, values) {
-  if (!values.item) return usage('--item is required for `iterx deliver confirm`', command.usage);
-  const parsedItem = DeliveryChecklistItemIdSchema.safeParse(values.item);
-  if (!parsedItem.success) {
-    return usage(`invalid --item "${values.item}" (expected one of: ${DELIVERY_CHECKLIST_ITEM_IDS.join(', ')})`, command.usage);
-  }
-  const note = String(values.note ?? '').trim();
-  if (note.length < 4) {
-    return fail('DELIVERY_CONFIRM_NOTE_TOO_SHORT', '--note must contain concrete verification evidence (at least 4 characters)', {
-      fix: `iterx deliver confirm --item ${parsedItem.data} --note "verified physical pin header orientation against product photos"`,
-      exit: EXIT.USAGE,
-    });
-  }
-  const pins = parsePinFlags(values.pin);
-  if (!pins.ok) return usage(pins.message, command.usage);
-
-  // 单次工作区会话先检查（补齐默认指纹）再确认，绝不在宿主报错时静默回退离线写盘。
-  const remote = await withWorkspaceSession(ctx, root, offline, async (ws) => {
-    let fingerprint = values.fingerprint;
-    if (!fingerprint) {
-      const live = DeliveryChecklistReportSchema.parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
-      fingerprint = live.deliveryFingerprint;
-    }
-    return ws.invoke(CONFIRM_CHANNEL, {
-      projectPath: root,
-      itemId: parsedItem.data,
-      fingerprint,
-      confirmedBy: 'cli-user',
-      note,
-      ...(pins.value ? { moduleOrientations: pins.value } : {}),
-    });
-  });
-  if (remote.available) {
-    if (remote.error) {
-      return fail('DELIVERY_HOST_FAILED', remote.error instanceof Error ? remote.error.message : String(remote.error), {
-        fix: 'run `iterx deliver check --json` to inspect current host state and fingerprint',
-        details: { mode: 'online', via: remote.via },
-        exit: EXIT.CHECK,
-      });
-    }
-    const parsedRes = ProjectConfirmDeliveryChecklistResSchema.safeParse(remote.value);
-    if (!parsedRes.success) {
-      return fail('DELIVERY_HOST_INVALID_RESPONSE', parsedRes.error.issues[0]?.message ?? 'host returned invalid confirmation response', {
-        fix: 'upgrade IterxAI desktop/runtime and retry',
-        details: { mode: 'online', via: remote.via },
-        exit: EXIT.CHECK,
-      });
-    }
-    if (!parsedRes.data.ok) {
-      return fail(parsedRes.data.code, parsedRes.data.message, {
-        fix: 'run `iterx deliver check --json` to inspect current blockers and fingerprint',
-        details: { mode: 'online', via: remote.via, itemId: parsedItem.data },
-        data: { mode: 'online', via: remote.via, report: parsedRes.data.report },
-        exit: EXIT.CHECK,
-      });
-    }
-    return ok(
-      {
-        mode: 'online',
-        via: remote.via,
-        confirmedItem: parsedItem.data,
-        ready: parsedRes.data.report.ready,
-        verdict: parsedRes.data.report.verdict,
-        deliveryFingerprint: parsedRes.data.report.deliveryFingerprint,
-        report: parsedRes.data.report,
-        checklistTracks: buildChecklistTracks(parsedRes.data.report),
-        text: `confirmed ${parsedItem.data} (${parsedRes.data.report.summary.passed}/${parsedRes.data.report.summary.total} passed)`,
-      },
-      remote.warnings,
+  const given = SIGNING_FLAGS.filter((flag) => values[flag] !== undefined);
+  if (given.length) {
+    return usage(
+      `\`iterx deliver confirm\` 只列出待确认项，不接受 ${given.map((flag) => `--${flag}`).join('、')}；确认只能由用户本人在桌面端做，什么都没有写入。${DESKTOP_CONFIRM_HINT}`,
+      command.usage,
     );
   }
+  const state = await readDeliveryState(ctx, root, offline, 'confirm');
+  if (state.failure) return state.failure;
 
-  if (!remote.available && !remote.explicitOffline) {
-    return runtimeUnavailableError('confirm', remote.connectError);
-  }
-
-  // 离线受锁写盘
-  const res = await withProjectLock(root, async () => {
-    const report = await evaluateDeliveryChecklistOffline(root);
-    const fingerprint = values.fingerprint ?? report.deliveryFingerprint;
-    const validation = validateDeliveryConfirmation(report, {
-      itemId: parsedItem.data,
-      fingerprint,
-      confirmedBy: 'cli-user',
-      note,
-      ...(pins.value ? { moduleOrientations: pins.value } : {}),
-    });
-    if (!validation.ok) return { ok: false, code: validation.code, message: validation.message, report };
-    const existingRaw = await readOptionalJson(root, DELIVERY_CHECKLIST_PATH);
-    const existing = existingRaw ? parseDeliveryChecklistRecord(existingRaw) : null;
-    const next = DeliveryChecklistRecordSchema.parse(
-      applyDeliveryConfirmation(existing, report.deliveryFingerprint, validation.entry),
-    );
-    await writeAtomicJson(root, DELIVERY_CHECKLIST_PATH, next);
-    const updated = await evaluateDeliveryChecklistOffline(root);
-    return { ok: true, report: updated };
-  });
-
-  if (!res.ok) {
-    return fail(res.code, res.message, {
-      fix: 'run `iterx deliver check --json` to inspect current blockers and fingerprint',
-      details: { mode: 'offline', via: 'local-offline', itemId: parsedItem.data },
-      data: { mode: 'offline', via: 'local-offline', report: res.report },
-      exit: EXIT.CHECK,
-    });
-  }
-  return ok(
-    {
-      mode: 'offline',
-      via: 'local-offline',
-      offlineOnly: true,
-      confirmedItem: parsedItem.data,
-      ready: res.report.ready,
-      verdict: res.report.verdict,
-      deliveryFingerprint: res.report.deliveryFingerprint,
-      report: res.report,
-      checklistTracks: buildChecklistTracks(res.report),
-      text: `confirmed ${parsedItem.data} (${res.report.summary.passed}/${res.report.summary.total} passed)`,
-    },
-    remote.warning ? [remote.warning] : [],
+  const { report, via, boardConfirmations, warnings } = state;
+  const pending = pendingUserConfirmations(report, boardConfirmations);
+  const unconfirmable = report.items.filter((item) => item.status !== 'passed' && !item.canConfirm).map((item) => item.id);
+  const lines = pending.map(
+    (item) => `  [${item.target}] ${item.title}${item.aiVerdict === 'passed' ? `（${AI_ONLY_NOTE}）` : ''}：${item.summary}`,
   );
+  const blockedLine = unconfirmable.length ? [`还有问题要先修，用户确认不了：${unconfirmable.join('、')}`] : [];
+  const data = {
+    mode: modeForVia(via),
+    via,
+    written: false,
+    deliveryFingerprint: report.deliveryFingerprint,
+    pending,
+    unconfirmable,
+    howToConfirm: DESKTOP_CONFIRM_HINT,
+    text: pending.length
+      ? [`等用户确认 ${pending.length} 项（这里没有写入任何确认）：`, ...lines, ...blockedLine, DESKTOP_CONFIRM_HINT].join('\n')
+      : ['没有等用户确认的项。', ...blockedLine].join('\n'),
+  };
+  if (!pending.length) return ok(data, warnings);
+  const out = fail('DELIVERY_USER_CONFIRMATION_PENDING', `${pending.length} item(s) are waiting for the user's own confirmation; nothing was written`, {
+    fix: DESKTOP_CONFIRM_HINT,
+    details: { mode: data.mode, via, pendingTargets: pending.map((item) => item.target), unconfirmable },
+    data,
+    exit: EXIT.CHECK,
+  });
+  out.warnings = warnings;
+  return out;
+}
+
+function aiOnlySuffix(targetKey, verdict, report, board) {
+  const waiting = pendingUserConfirmations(report, board).some((item) => item.target === targetKey);
+  return verdict === 'passed' && waiting ? `；${AI_ONLY_NOTE}` : '';
 }
 
 async function handleAiVerify(ctx, root, offline, values) {
@@ -481,13 +460,13 @@ async function handleAiVerify(ctx, root, offline, values) {
     let fingerprint = values.fingerprint;
     if (!fingerprint) {
       try {
-        const prepared = ProjectPrepareDeliveryVerificationResSchema.parse(
+        const prepared = toForwardCompatibleReadSchema(ProjectPrepareDeliveryVerificationResSchema).parse(
           await ws.invoke(PREPARE_AI_CHANNEL, { projectPath: root, target }),
         );
         fingerprint = prepared.fingerprint;
       } catch (err) {
         if (isUnsupportedChannelError(err) && target.group === 'checklist') {
-          const live = DeliveryChecklistReportSchema.parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
+          const live = toForwardCompatibleReadSchema(DeliveryChecklistReportSchema).parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
           fingerprint = live.deliveryFingerprint;
         } else {
           throw err;
@@ -516,7 +495,7 @@ async function handleAiVerify(ctx, root, offline, values) {
         exit: EXIT.CHECK,
       });
     }
-    const parsedRes = ProjectSubmitDeliveryAiVerificationResSchema.safeParse(remote.value);
+    const parsedRes = toForwardCompatibleReadSchema(ProjectSubmitDeliveryAiVerificationResSchema).safeParse(remote.value);
     if (!parsedRes.success) {
       return fail('DELIVERY_HOST_INVALID_RESPONSE', parsedRes.error.issues[0]?.message ?? 'host returned invalid AI verification response', {
         fix: 'upgrade IterxAI desktop/runtime and retry',
@@ -553,7 +532,7 @@ async function handleAiVerify(ctx, root, offline, values) {
         report: parsedRes.data.checklistReport,
         checklistTracks: buildChecklistTracks(parsedRes.data.checklistReport),
         boardConfirmations,
-        text: `recorded AI verification (${parsedRes.data.record.verdict}) for ${targetKey} via ${parsedRes.data.record.modelId} (${parsedRes.data.checklistReport.summary.passed}/${parsedRes.data.checklistReport.summary.total} passed)`,
+        text: `recorded AI verification (${parsedRes.data.record.verdict}) for ${targetKey} via ${parsedRes.data.record.modelId} (${parsedRes.data.checklistReport.summary.passed}/${parsedRes.data.checklistReport.summary.total} passed)${aiOnlySuffix(targetKey, parsedRes.data.record.verdict, parsedRes.data.checklistReport, boardConfirmations)}`,
       },
       remote.warnings,
     );
@@ -586,12 +565,12 @@ async function handleAiVerify(ctx, root, offline, values) {
       const next = DeliveryChecklistRecordSchema.parse(
         applyDeliveryAiVerification(existing, report.deliveryFingerprint, target.itemId, validation.entry),
       );
-      await writeAtomicJson(root, DELIVERY_CHECKLIST_PATH, next);
+      await writeAiTrack(root, existingRaw, next);
       const [updated, boardConfirmations] = await Promise.all([
-        evaluateDeliveryChecklistOffline(root),
+        inspectDeliveryChecklistOffline(root),
         inspectBoardConfirmationsOffline(root),
       ]);
-      return { ok: true, record: validation.entry, report: updated, boardConfirmations };
+      return { ok: true, record: validation.entry, ...updated, boardConfirmations };
     }
 
     const boardRes = await submitBoardAiVerificationOffline(root, {
@@ -608,10 +587,10 @@ async function handleAiVerify(ctx, root, offline, values) {
       return { ok: false, code: boardRes.code, message: boardRes.message, report };
     }
     const [updated, boardConfirmations] = await Promise.all([
-      evaluateDeliveryChecklistOffline(root),
+      inspectDeliveryChecklistOffline(root),
       inspectBoardConfirmationsOffline(root),
     ]);
-    return { ok: true, record: boardRes.record, report: updated, boardConfirmations };
+    return { ok: true, record: boardRes.record, ...updated, boardConfirmations };
   });
 
   if (!res.ok) {
@@ -639,9 +618,9 @@ async function handleAiVerify(ctx, root, offline, values) {
       report: res.report,
       checklistTracks: buildChecklistTracks(res.report),
       boardConfirmations: res.boardConfirmations,
-      text: `recorded AI verification (${res.record.verdict}) for ${targetKey} via ${res.record.modelId} (${res.report.summary.passed}/${res.report.summary.total} passed)`,
+      text: `recorded AI verification (${res.record.verdict}) for ${targetKey} via ${res.record.modelId} (${res.report.summary.passed}/${res.report.summary.total} passed)${aiOnlySuffix(targetKey, res.record.verdict, res.report, res.boardConfirmations)}`,
     },
-    remote.warning ? [remote.warning] : [],
+    [...(remote.warning ? [remote.warning] : []), ...unknownFieldWarnings(res.notices)],
   );
 }
 
@@ -649,9 +628,10 @@ async function handleReset(ctx, root, offline, values) {
   if (values.target !== undefined && values.item !== undefined) {
     return usage('cannot combine --target and --item; use --target <...> (or legacy --item <id>)', command.usage);
   }
-  const parsedTrack = parseTrackFlag(values.track);
-  if (!parsedTrack.ok) return usage(parsedTrack.message, command.usage);
-  const track = parsedTrack.value;
+  const track = values.track ?? 'ai';
+  if (track !== 'ai') {
+    return usage(`\`iterx deliver reset\` 只撤 AI 核对，不接受 --track ${track}；用户本人的确认只能在桌面端交付页撤`, command.usage);
+  }
 
   let target = null;
   if (values.target !== undefined) {
@@ -674,8 +654,8 @@ async function handleReset(ctx, root, offline, values) {
   const remoteReset = await withWorkspaceSession(ctx, root, offline, async (ws) => {
     if (isGroupB) {
       const spec = GROUP_B_RESET_CHANNELS[target.group];
-      const boardRes = spec.schema.parse(await ws.invoke(spec.channel, { projectPath: root, track }));
-      const report = DeliveryChecklistReportSchema.parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
+      const boardRes = toForwardCompatibleReadSchema(spec.schema).parse(await ws.invoke(spec.channel, { projectPath: root, track }));
+      const report = toForwardCompatibleReadSchema(DeliveryChecklistReportSchema).parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
       return { ok: true, report, boardRes };
     }
     return ws.invoke(RESET_CHANNEL, {
@@ -697,7 +677,7 @@ async function handleReset(ctx, root, offline, values) {
     if (isGroupB) {
       report = remoteReset.value.report;
     } else {
-      const parsedRes = ProjectResetDeliveryChecklistResSchema.safeParse(remoteReset.value);
+      const parsedRes = toForwardCompatibleReadSchema(ProjectResetDeliveryChecklistResSchema).safeParse(remoteReset.value);
       if (!parsedRes.success) {
         return fail('DELIVERY_HOST_INVALID_RESPONSE', parsedRes.error.issues[0]?.message ?? 'host returned invalid reset response', {
           fix: 'upgrade IterxAI desktop/runtime and retry',
@@ -741,7 +721,7 @@ async function handleReset(ctx, root, offline, values) {
       if (!next) {
         await unlink(file).catch((e) => { if (e?.code !== 'ENOENT') throw e; });
       } else {
-        await writeAtomicJson(root, DELIVERY_CHECKLIST_PATH, next);
+        await writeAiTrack(root, existingRaw, next);
       }
     }
     const [nextReport, nextBoard] = await Promise.all([

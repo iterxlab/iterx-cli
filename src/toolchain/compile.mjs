@@ -59,8 +59,8 @@ function iterbFailure(e, { staged, board, firmware }) {
     const errors = parseCompilerErrors(diagText, staged.mapFile).filter((d) => d.severity === 'error');
     const first = errors[0];
     return fail('BUILD_FAILED', first ? `${errors.length} compile error(s); first: ${first.file}:${first.line}:${first.col ?? 0} ${first.message}` : e.message, {
-      fix: first ? `${first.fix}; then rerun: iterx build --json` : 'inspect details.log, fix the sources, then rerun: iterx build --json',
-      details: { errors, log: diagText.slice(-4000) }, data: { boardId: board.id, fqbn: board.fqbn, errors },
+      fix: first ? `${first.fix}; then rerun: iterx build --json` : 'read details.firstError and details.log (complete output; details.logPath has it on disk), fix the sources, then rerun: iterx build --json',
+      details: { errors, log: diagText, ...(e.details.firstError ? { firstError: e.details.firstError } : {}), ...(e.details.logPath ? { logPath: e.details.logPath } : {}) }, data: { boardId: board.id, fqbn: board.fqbn, errors },
     });
   }
   return fail(e.code, e.message, { fix: e.fix, exit: e.exit, details: e.details });

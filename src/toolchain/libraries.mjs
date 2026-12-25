@@ -22,7 +22,7 @@ import {
 import { firmwareSpecOf } from '../core/boards.mjs';
 import { fail, EXIT } from '../core/output.mjs';
 
-/** 闸门问题里“去哪里找替代”的 CLI 写法（桌面写 get_catalog_part(...)；规则文本只有 shared 一份）。 */
+/** 闸门问题里“去哪里找替代”的 CLI 写法（桌面写 find_parts(action="get")；规则文本只有 shared 一份）。 */
 export const CLI_FIRMWARE_DEPENDENCY_HINTS = Object.freeze({
   directDriver: '`iterx rules firmware` (data.directDrivers)',
   directDriverForMissingHeader: '`iterx rules firmware` (data.directDrivers) or `iterx parts get <part-id> --facts lib`',
@@ -53,7 +53,7 @@ export function projectFirmware(manifest, board) {
   const candidate = { ...target, dependencies: raw && typeof raw === 'object' && raw.dependencies !== undefined ? raw.dependencies : [] };
   const parsed = FirmwareSpecSchema.safeParse(candidate);
   if (!parsed.success) {
-    return { error: fail('FIRMWARE_SPEC_INVALID', `iterx.json firmware.dependencies does not match the desktop firmware contract: ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'firmware'}: ${i.message}`).join('; ')}`, { fix: 'run `iterx sync` (rewrites firmware.dependencies as exact registry locks from #include and the selection), then `iterx check`', exit: EXIT.ERROR }) };
+    return { error: fail('FIRMWARE_SPEC_INVALID', `iterx.json firmware.dependencies does not match the desktop firmware contract: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'firmware'}: ${i.message}`).join('; ')}`, { fix: 'run `iterx sync` (rewrites firmware.dependencies as exact registry locks from #include and the selection), then `iterx check`', exit: EXIT.ERROR }) };
   }
   return { firmware: parsed.data };
 }

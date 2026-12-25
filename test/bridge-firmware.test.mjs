@@ -58,6 +58,24 @@ describe('firmware delivery', () => {
     }
   });
 
+  test('desktop tools and scenarios: iterx waits for the desktop to finish, and a caller deadline never advises a blind rerun', async (t) => {
+    const home = tmpHome();
+    const fb = await startFakeBridge({ home, handlers: { 'tool.run': (b) => ({ name: b.name, projectPath: null, result: 'done' }) } });
+    try {
+      const timeout = t.mock.method(AbortSignal, 'timeout');
+      const ran = await cli(['tool', 'run', 'get_project_info', '--json'], { ITERX_HOME: home });
+      assert.equal(ran.code, 0, ran.out + ran.err);
+      assert.deepEqual(timeout.mock.calls.map((c) => c.arguments[0]).filter((ms) => ms > 10_000), [], 'no deadline of our own on a running desktop tool');
+    } finally { await fb.close(); }
+    const slow = await startFakeBridge({ home, handlers: { 'tool.run': () => new Promise(() => {}) } });
+    try {
+      const r = await call('tool.run', { name: 'x' }, { env: { ITERX_HOME: home }, timeoutMs: 50 });
+      assert.equal(r.error.code, 'BRIDGE_TIMEOUT');
+      assert.match(r.error.fix, /may still be running/);
+      assert.doesNotMatch(r.error.fix, /retry with a larger/);
+    } finally { await slow.close(); }
+  });
+
   test('local flash: a quiet upload keeps running without a five-minute cutoff', { skip: process.platform === 'win32' && 'serial discovery fake requires a POSIX script' }, async (t) => {
     const home = tmpHome();
     const proj = await projectWithReceipt();

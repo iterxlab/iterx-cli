@@ -3,7 +3,7 @@
  *          core/output 的信封。
  * [OUTPUT]: 对外提供 mutateProject(ctx, root, request) → 信封、PROJECT_MUTATE_FEATURE、PROJECT_MUTATE_MAX_OPERATIONS、
  *           mutationOperationCount、applyToolMutationRequest 与 projectMutateEnvelope（运行时回执 → 与桥接 project.mutate 同形的信封）。
- * [POS]: bridge 的项目写入接缝：canonical 项目文件只经桌面端同一份写入前处理与原子事务（与桌面 AI 的 write/patch/delete_project_files 同一服务），
+ * [POS]: bridge 的项目写入接缝：canonical 项目文件只经桌面端同一份写入前处理与原子事务（与桌面端项目事务同一服务），
  *        CLI 自己从不写这些文件。路由：桌面端在线且 ping 声明 feature project.mutate → 桥接 project.mutate；桌面端在线但未声明 → DESKTOP_TOO_OLD；
  *        桌面端不在线（或 ITERX_NO_BRIDGE=1）→ IterxAI 运行时网页会话调 IPC project:apply-tool-mutation（origin 'cli'，action 'project.mutate'）。
  *        两条路都由宿主写队列持有 <root>/.iterx/project.lock，所以这里绝不持有 CLI 自己的项目写锁（否则宿主等到 20 分钟超时报 PROJECT_LOCKED）。
@@ -20,8 +20,6 @@ import { ok, fail, EXIT } from '../core/output.mjs';
 export const PROJECT_MUTATE_FEATURE = 'project.mutate';
 /** 一次事务的操作上限（files + patches + deletes + pin_assignment），与桌面合同同一数值。 */
 export const PROJECT_MUTATE_MAX_OPERATIONS = 32;
-/** 宿主等锁最长 20 分钟，自动选脚/联合布线还要几分钟：桥接调用按 30 分钟封顶，取消走 ctx.signal。 */
-const MUTATE_TIMEOUT_MS = 30 * 60_000;
 const IPC_CHANNEL = 'project:apply-tool-mutation';
 
 /** @param {{files?:any[], patches?:any[], deletes?:any[], pin_assignment?:any}} m */
@@ -142,7 +140,7 @@ function withVia(env, via, extraWarnings = []) {
 }
 
 async function viaDesktop(ctx, root, r) {
-  const res = await call('project.mutate', projectMutateArgs(root, r), { env: ctx.env, timeoutMs: MUTATE_TIMEOUT_MS, signal: ctx.signal });
+  const res = await call('project.mutate', projectMutateArgs(root, r), { env: ctx.env, signal: ctx.signal });
   return withVia(settleExit(res), 'desktop');
 }
 
@@ -168,7 +166,7 @@ async function viaRuntime(ctx, root, r, report) {
   } catch (e) {
     if (!e.code) throw e;
     const issues = e.code === 'WORKSPACE_IPC_FAILED' ? zodIssues(e.message) : null;
-    if (issues) return withVia(fail('BAD_REQUEST', issues.map((i) => `${(i.path ?? []).join('.') || '(root)'}: ${i.message}`).join('; '), { fix: 'fix the listed fields (same entry schema as the desktop write_project_files / patch_project_files / delete_project_files), then resubmit', details: { issues }, exit: EXIT.USAGE }), ws.host, ws.warnings);
+    if (issues) return withVia(fail('BAD_REQUEST', issues.map((i) => `${(i.path ?? []).join('.') || '(root)'}: ${i.message}`).join('; '), { fix: 'fix the listed fields (same entry schema as the desktop project transaction), then resubmit', details: { issues }, exit: EXIT.USAGE }), ws.host, ws.warnings);
     const exit = e.code === 'PROJECT_LOCKED' || e.code === 'WORKSPACE_CHANNEL_UNSUPPORTED' ? EXIT.ENV : EXIT.ERROR;
     const fix = e.fix ?? (e.code === 'PROJECT_LOCKED' ? 'another iterx process holds .iterx/project.lock; wait for it to finish, then retry' : 'fix the reported cause, then retry');
     return withVia(fail(e.code, e.message, { fix, exit }), ws.host, ws.warnings);

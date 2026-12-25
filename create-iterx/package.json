@@ -1,6 +1,6 @@
 {
   "name": "create-iterx",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "npm create iterx — scaffold an IterxAI hardware project (delegates to `iterx create`)",
   "keywords": [
     "iterx",
@@ -34,6 +34,6 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@iterx/cli": "^0.11.0"
+    "@iterx/cli": "^0.12.0"
   }
 }

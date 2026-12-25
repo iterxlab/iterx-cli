@@ -9,6 +9,7 @@ import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, utimesSyn
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { syncApiCatalog, loadApiIndex, apiCachePaths, catalogLane, API_TTL_MS, readSearchSidecar, readGetSidecar, memCacheSet } from '../src/parts/cloud.mjs';
+import { CATALOG_V5_PROJECTION_REV } from '../src/generated/cli-core.generated.js';
 import { createSearcher } from '../src/parts/search.mjs';
 import { searchParts, getPart } from '../src/parts/service.mjs';
 import { run } from '../src/commands/parts.mjs';
@@ -31,6 +32,42 @@ test('lane follows the backend: only api.iterx.ai is product', () => {
   assert.equal(catalogLane({}), 'product');
   assert.equal(catalogLane({ ITERX_API_BASE: 'https://staging.example.test' }), 'dev');
   assert.equal(catalogLane({ ITERX_API_BASE: 'http://127.0.0.1:19876' }), 'dev');
+});
+
+/** 包按块到达，每块之前先走 gapMs（假时钟）；stallAfter 块之后不再有数据，直到被中止。 */
+function trickleCloud(t, gapMs, { stallAfter = Infinity } = {}) {
+  const cloud = fakeCloud(PKG);
+  return async (url, init) => {
+    const res = await cloud.fetch(url, init);
+    if (/release|popularity/.test(String(url))) return res;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const size = Math.ceil(bytes.length / 6);
+    async function* body() {
+      for (let i = 0; i * size < bytes.length; i += 1) {
+        if (i >= stallAfter) await new Promise((_, reject) => { init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true }); t.mock.timers.tick(gapMs); });
+        t.mock.timers.tick(gapMs);
+        init.signal?.throwIfAborted();
+        yield bytes.subarray(i * size, (i + 1) * size);
+      }
+    }
+    return { ok: true, status: 200, body: body() };
+  };
+}
+
+test('a slow download keeps going as long as data arrives; a stalled one says it stalled and how far it got', async (t) => {
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    const c = new AbortController();
+    setTimeout(() => c.abort(new DOMException('timed out', 'TimeoutError')), ms);
+    return c.signal;
+  });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const slow = await syncApiCatalog(env(), { fetchImpl: trickleCloud(t, 50_000), keys: TEST_KEYS });
+  assert.equal(slow.status, 'complete');
+  await assert.rejects(syncApiCatalog(env(), { fetchImpl: trickleCloud(t, 61_000, { stallAfter: 0 }), keys: TEST_KEYS }), (e) => {
+    assert.equal(e.code, 'PARTS_API_UNAVAILABLE');
+    assert.match(e.message, /no data for 60 s after 0\/\d+ bytes/);
+    return true;
+  });
 });
 
 test('sync downloads the signed package once, then only renews while the version is unchanged', async () => {
@@ -91,6 +128,32 @@ test('loadApiIndex: fresh cache answers offline; expired cache re-checks the ver
   assert.equal(changed.stale.reason, 'changed');
   assert.equal(changed.stale.background, false, 'injected fetch never spawns a background process');
   assert.equal(changed.records.length, 2, 'the cached catalog keeps answering until the new one is downloaded');
+});
+
+test('a cache projected by an older revision keeps answering, then sync rebuilds it although the catalog version is unchanged', async () => {
+  const e = env();
+  const cloud = fakeCloud(PKG);
+  await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  const { cacheFile, getIndexFile, getV8File, searchIndexFile, searchV8File } = apiCachePaths(e);
+  // 上一版 CLI 留下的缓存：投影修订 33，附属索引也是 33
+  const old = readFileSync(cacheFile, 'utf8').replace(/"projectionRev":\d+/, '"projectionRev":33');
+  writeFileSync(cacheFile, old);
+  utimesSync(cacheFile, new Date(), new Date(Date.now() - 5_000)); // 大小没变，换个时间，进程内缓存才认得出文件换过
+  for (const f of [getIndexFile, getV8File, searchIndexFile, searchV8File]) rmSync(f, { force: true });
+
+  const offline = await loadApiIndex(e, { fetchImpl: async () => { throw new Error('offline'); } });
+  assert.equal(offline.records.length, 2, 'no network: the old cache still answers');
+  assert.equal(offline.stale.reason, 'unverified');
+  const online = await loadApiIndex(e, { fetchImpl: cloud.fetch });
+  assert.equal(online.stale.reason, 'changed', 'same catalog version, older projection: rebuild is due');
+
+  for (const f of [getIndexFile, searchIndexFile]) assert.equal(existsSync(f), false, 'old rows must not be stamped with the current revision');
+
+  const rebuilt = await syncApiCatalog(e, { fetchImpl: cloud.fetch, keys: TEST_KEYS });
+  assert.equal(rebuilt.status, 'complete');
+  assert.equal(cloud.count('package'), 2);
+  assert.equal(JSON.parse(readFileSync(cacheFile, 'utf8')).projectionRev, CATALOG_V5_PROJECTION_REV);
+  assert.equal((await loadApiIndex(e, { fetchImpl: cloud.fetch })).stale, undefined);
 });
 
 test('untrusted packages are rejected and never cached', async () => {

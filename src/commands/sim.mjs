@@ -2,11 +2,11 @@
  * [INPUT]: 依赖 sim/iterb-sim 的 runSimulation/loadPlanFile/scenarioText、toolchain/iterb 的 simDevices/simCapabilities、toolchain/common 的参数与项目板卡解析、
  *          project/migrate 的项目写锁（锁内先做接线 v2 迁移，warning 并入回执）、project/load 的项目根查找、commands/project 的 readPayload、
  *          bridge/client 的 discover/call（桌面 sim.scenario）、bridge/workspace 的 openWorkspaceProject（project:preview-simulation-tests 与 project:simulation-facts）、
- *          bridge/desktop 的 realPath、cli-core 的 simScenarioStepMs / scenarioDurationBudget / scenarioPlanJudges /
- *          ProjectSimulationTestsPreviewReqSchema / ProjectSimulationTestsPreviewResSchema / ProjectSimulationFactsReqSchema / ProjectSimulationFactsResSchema、
+ *          bridge/desktop 的 realPath、cli-core 的 scenarioPlanJudges /
+ *          ProjectSimulationTestsPreviewReqSchema / ProjectSimulationTestsPreviewResSchema / ProjectSimulationFactsReqSchema / ProjectSimulationFactsResSchema / toForwardCompatibleReadSchema、
  *          core/progress 的 progressReporter。
- * [OUTPUT]: 提供仿真命令 `iterx sim run|preview-tests|facts|devices|capabilities` 及 desktopScenarioTimeoutMs。
- *           `run` 按真实工作目录校验计划文件边界，桌面 sim.scenario 超时按 simScenarioStepMs 与醒着预算计算并受 Node 32 位定时器上限封顶；
+ * [OUTPUT]: 提供仿真命令 `iterx sim run|preview-tests|facts|devices|capabilities`。
+ *           `run` 按真实工作目录校验计划文件边界，桌面 sim.scenario 等到桌面端跑完为止，不自设截止时间；
  *           `preview-tests` 经工作区 IPC `project:preview-simulation-tests` 只读预检 simulationTests 草稿；
  *           `facts` 经工作区 IPC `project:simulation-facts` 查询当前项目的可断言与可注入清单。
  * [POS]: commands 的仿真薄壳：run 参数解析后交给 sim/iterb-sim.mjs（本地）或桌面 sim.scenario；preview-tests 与 facts 经 bridge/workspace.mjs 走宿主同一 IPC 合同。
@@ -14,7 +14,6 @@
  */
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { ok, fail, EXIT } from '../core/output.mjs';
 import { progressReporter } from '../core/progress.mjs';
@@ -24,25 +23,6 @@ import { findProjectRoot, projectLockedFailure } from '../project/load.mjs';
 import { call, discover } from '../bridge/client.mjs';
 import { realPath } from '../bridge/desktop.mjs';
 import { readPayload } from './project.mjs';
-
-const req = createRequire(import.meta.url);
-
-/** 桌面端场景的等待基数：受控时钟会话启动 + 仿真变体构建（首次可能下载）。 */
-const DESKTOP_SCENARIO_BASE_MS = 15 * 60_000;
-/** Node setTimeout / AbortSignal.timeout 的 32 位有符号毫秒上限（2^31 - 1），超出会溢位回卷为 1ms。 */
-const MAX_NODE_TIMEOUT_MS = 0x7fff_ffff;
-
-/**
- * 桌面端 sim.scenario 桥接等待上限：按展开后步骤时长（含 repeat）计算，受醒着时长预算（深睡快进不占真实墙钟）
- * 与 Node 32 位定时器上限双重封顶，避免 long_run 或 24h 深睡快进计划溢位成 1ms。
- */
-export function desktopScenarioTimeoutMs(plan) {
-  const { simScenarioStepMs, scenarioDurationBudget } = req('../generated/cli-core.generated.js');
-  const planMs = (plan?.steps ?? []).reduce((t, step) => t + simScenarioStepMs(step), 0);
-  const awakeMaxMs = scenarioDurationBudget(null, Boolean(plan?.long_run)).totalMaxMs;
-  const billedMs = Math.min(planMs, awakeMaxMs);
-  return Math.min(MAX_NODE_TIMEOUT_MS, DESKTOP_SCENARIO_BASE_MS + billedMs * 20);
-}
 
 export const command = {
   name: 'sim',
@@ -54,9 +34,9 @@ export const command = {
     'iterx sim devices [--type <substring of device type or chip>] [--json]',
     'iterx sim capabilities [--board <id>] [--json]',
     '  run           build once, then simulate from power-on with the project circuit (board/netlist.json + 选型 snapshots)',
-    '  --plan        SimScenarioPlan JSON (same contract as the desktop run_project_simulation_scenario): steps[{action, duration_ms, expect[]}], serial_expect, eeprom;',
+    '  --plan        SimScenarioPlan JSON (same contract as the desktop run_simulation(action="scenario")): steps[{action, duration_ms, expect[]}], serial_expect, eeprom;',
     '                with the desktop app online (bridge feature sim.scenario) the desktop runs it windowless and records the outcome',
-    '  --local       run here even when the desktop app is online (same iterb, same shared translation, same repeated-failure ledger)',
+    '  --local       run here even when the desktop app is online (same iterb, same shared translation)',
     '  --scenario    legacy YAML/JSON scenario (steps {at, input, expect:{serial, gpio, within}}), converted to a SimScenarioPlan',
     '  --duration    free run length without a plan (default 5s), or the legacy scenario length',
     '  preview-tests read-only validation of a simulationTests draft via project:preview-simulation-tests (writes nothing, runs no simulation)',
@@ -70,7 +50,7 @@ export const command = {
 
 const USAGE_FIX = 'iterx sim run [--plan sim/smoke.plan.json] | iterx sim preview-tests --args-file tests.json | iterx sim facts | iterx sim devices | iterx sim capabilities [--board <id>]';
 
-const issueText = (error) => error.issues.slice(0, 6).map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+const issueText = (error) => error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
 
 function zodIssues(message) {
   try {
@@ -95,20 +75,19 @@ function factsSummaryText(facts) {
   const lines = [
     `controller: ${facts.controllerRef}; peers: ${peers}; inputs: ${facts.inputs.length}, observables: ${facts.observables.length}, displays: ${facts.displays.length}${facts.channels?.length ? `, channels: ${facts.channels.length}` : ''}${facts.unverifiable?.length ? `, unverifiable: ${facts.unverifiable.length}` : ''}`,
   ];
-  for (const input of facts.inputs.slice(0, 12)) {
+  for (const input of facts.inputs) {
     const range = input.kind === 'set' ? ` (${input.min ?? '?'}..${input.max ?? '?'}${input.unit ? ` ${input.unit}` : ''})` : '';
     lines.push(`  input  ${input.ref}.${input.control} [${input.kind}]${range}`);
   }
-  for (const obs of facts.observables.slice(0, 16)) {
+  for (const obs of facts.observables) {
     lines.push(`  obs    ${obs.ref}.${obs.path} (${obs.kind})  forms: ${obs.forms.join('|')}`);
   }
-  if (facts.observables.length > 16) lines.push(`  ... (${facts.observables.length - 16} more observables; pass --json for the full list)`);
   return lines.join('\n');
 }
 
 function previewSummaryText({ via, warnings }) {
   const lines = [`simulationTests preview (${via}): valid (persisted: false, ${warnings.length} warning(s))`];
-  for (const w of warnings.slice(0, 12)) {
+  for (const w of warnings) {
     lines.push(`  ! [${w.code}] ${w.path ? `${w.path}: ` : ''}${w.message}`);
   }
   return lines.join('\n');
@@ -120,7 +99,7 @@ async function runFacts(ctx, values, rest) {
   const found = await findProjectRoot(start);
   if (!found) return fail('PROJECT_NOT_FOUND', `no iterx.json at or above ${start}`, { fix: 'cd into an IterxAI project or pass --project <dir>', exit: EXIT.USAGE });
   const root = realPath(found);
-  const { ProjectSimulationFactsReqSchema, ProjectSimulationFactsResSchema } = await import('../generated/cli-core.generated.js');
+  const { ProjectSimulationFactsReqSchema, ProjectSimulationFactsResSchema, toForwardCompatibleReadSchema } = await import('../generated/cli-core.generated.js');
   const reqParsed = ProjectSimulationFactsReqSchema.safeParse({ projectPath: root });
   if (!reqParsed.success) {
     return fail('BAD_REQUEST', issueText(reqParsed.error), { fix: 'iterx sim facts [--project <dir>] [--json]', details: { issues: reqParsed.error.issues }, exit: EXIT.USAGE });
@@ -136,7 +115,7 @@ async function runFacts(ctx, values, rest) {
   }
   try {
     const raw = await ws.invoke('project:simulation-facts', reqParsed.data);
-    const parsed = ProjectSimulationFactsResSchema.safeParse(raw);
+    const parsed = toForwardCompatibleReadSchema(ProjectSimulationFactsResSchema).safeParse(raw);
     if (!parsed.success) {
       return fail('SIM_FACTS_INVALID', `the IterxAI ${ws.host} returned simulation facts this CLI cannot read: ${issueText(parsed.error)}`, {
         fix: ws.host === 'desktop' ? 'update the IterxAI desktop app and the CLI to matching versions, then retry' : 'iterx runtime install (protocol-matched runtime), then retry',
@@ -195,7 +174,7 @@ async function runPreviewTests(ctx, values, rest) {
   const root = realPath(found);
   const constraintsVersion = values['constraints-version'] ?? payloadVersion ?? await readConstraintsVersion(root);
 
-  const { ProjectSimulationTestsPreviewReqSchema, ProjectSimulationTestsPreviewResSchema } = await import('../generated/cli-core.generated.js');
+  const { ProjectSimulationTestsPreviewReqSchema, ProjectSimulationTestsPreviewResSchema, toForwardCompatibleReadSchema } = await import('../generated/cli-core.generated.js');
   const reqParsed = ProjectSimulationTestsPreviewReqSchema.safeParse({
     projectPath: root,
     constraintsVersion,
@@ -220,7 +199,7 @@ async function runPreviewTests(ctx, values, rest) {
   }
   try {
     const raw = await ws.invoke('project:preview-simulation-tests', reqParsed.data);
-    const parsed = ProjectSimulationTestsPreviewResSchema.safeParse(raw);
+    const parsed = toForwardCompatibleReadSchema(ProjectSimulationTestsPreviewResSchema).safeParse(raw);
     if (!parsed.success) {
       return fail('SIM_PREVIEW_INVALID', `the IterxAI ${ws.host} returned a simulationTests preview payload this CLI cannot read: ${issueText(parsed.error)}`, {
         fix: ws.host === 'desktop' ? 'update the IterxAI desktop app and the CLI to matching versions, then retry' : 'iterx runtime install (protocol-matched runtime), then retry',
@@ -334,7 +313,7 @@ export async function run(ctx) {
     const loaded = await loadPlanFile(a.values.plan, cwd);
     if (loaded.error) return loaded.error;
     plan = loaded.plan;
-    // 桌面端在线且声明 sim.scenario：交给桌面无窗口场景服务（同一计划合同、同一重复失败账本，由桌面写记录并持有项目写锁）。
+    // 桌面端在线且声明 sim.scenario：交给桌面无窗口场景服务（同一计划合同，由桌面持有项目写锁）。
     // 这里不能先拿本地项目写锁：桌面端会取同一把 <root>/.iterx/project.lock。--local 或 --board 覆盖板型时本地执行。
     if (!a.values.local && !a.values.board) {
       const desktop = await desktopScenario(ctx, env, pb.root, plan);
@@ -359,8 +338,7 @@ async function desktopScenario(ctx, env, root, plan) {
   if (env.ITERX_NO_BRIDGE === '1') return null;
   const found = await discover({ env, signal: ctx.signal });
   if (!found.ok || !(found.data.features ?? []).includes('sim.scenario')) return null;
-  // 桌面端编译仿真变体 + 跑完时间表：按展开后步骤时长与醒着预算留足余量，同时不超 Node 32 位定时器上限
-  const res = await call('sim.scenario', { path: root, plan }, { env, signal: ctx.signal, timeoutMs: desktopScenarioTimeoutMs(plan) });
+  const res = await call('sim.scenario', { path: root, plan }, { env, signal: ctx.signal });
   const { scenarioPlanJudges } = await import('../generated/cli-core.generated.js');
   const observeOnly = !scenarioPlanJudges(plan);
   const data = res.data && typeof res.data === 'object' && !Array.isArray(res.data)

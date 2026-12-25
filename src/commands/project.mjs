@@ -3,7 +3,7 @@
  *          bridge/desktop 的 realPath、project/load 的项目根查找、core/progress。
  * [OUTPUT]: 对外提供 command、run(ctx)：`iterx project write|patch|delete|mutate`，以及转出的 readPayload（--args / --args-file / --file / stdin 读取 JSON 对象）。
  * [POS]: commands 的项目事务入口：canonical 项目文件（需求、选型、网表、约束、main.ino、iterx.json 等）只经宿主的写入前处理与原子事务采用，
- *        与桌面 AI 的 write_project_files / patch_project_files / delete_project_files 同一份条目合同与服务；本文件只做参数投影，
+ *        与桌面端项目事务同一份条目合同与服务；本文件只做参数投影，
  *        不直接写任何项目文件，也不持有 CLI 项目写锁（宿主写队列持有同一把 <root>/.iterx/project.lock）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

@@ -236,7 +236,7 @@ export async function resolveRuntime(env, { report = () => {} } = {}) {
     try {
       await run('npm', ['install', '--prefix', dir, '--no-audit', '--no-fund', '--omit=dev', '--loglevel=error', installSpec], { timeout: 15 * 60_000, shell: process.platform === 'win32' });
     } catch (e) {
-      throw runtimeError('RUNTIME_INSTALL_FAILED', `npm install ${installSpec} failed: ${String(e.stderr || e.message).trim().split('\n').slice(-3).join(' ')}`, 'check network / npm access (and a C++ toolchain only if your platform has no prebuilt native modules), then retry');
+      throw runtimeError('RUNTIME_INSTALL_FAILED', `npm install ${installSpec} failed: ${String(e.stderr || e.message).trim()}`, 'check network / npm access (and a C++ toolchain only if your platform has no prebuilt native modules), then retry');
     }
   }, { waitMs: 15 * 60_000, staleMs: INSTALL_LOCK_STALE_MS });
   const manifest = manifestOf(root);

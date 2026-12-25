@@ -1,18 +1,18 @@
 /**
  * [INPUT]: 依赖离线交付工程夹具、CLI、MCP 和元件快照读取。
- * [OUTPUT]: 验证最终交付清单硬失败、人工确认、固件证据新鲜度和 MCP 只读检查。
+ * [OUTPUT]: 验证最终交付清单硬失败、命令行只列待确认项不代签、固件证据新鲜度、带走线要求 route 的装配文件照常核对、不认识的字段只提醒而像写错的仍不通过，以及 MCP 只读检查。
  * [POS]: 交付基础门禁回归，与 deliver-dual-track.test.mjs 共用工程夹具。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { main } from '../src/cli.mjs';
 import { callTool } from '../src/mcp/tools.mjs';
 import { readProjectComponentSnapshots } from '../src/project/catalog-snapshots.mjs';
-import { AUTH, createProject, deliver, writeFirmwareVerificationEvidence, writeJson } from './helpers/delivery-project.mjs';
+import { AUTH, confirmAllOnDesktop, confirmOnDesktop, createProject, deliver, writeFirmwareVerificationEvidence, writeJson } from './helpers/delivery-project.mjs';
 
 test('deliver check detects 90-deg bent pins, blocks until all 7 pass, and invalidates on design change', async () => {
   const root = createProject();
@@ -26,52 +26,8 @@ test('deliver check detects 90-deg bent pins, blocks until all 7 pass, and inval
   assert.equal(audit.find((e) => e.ref === 'LED1')?.riskLevel, 'high');
   assert.equal(audit.find((e) => e.ref === 'RTC1')?.riskLevel, 'medium');
 
-  // 完全省略 --pin 必须被拒（禁止绕过逐模块排针确认）
-  const omittedPins = await deliver(root, [
-    'confirm',
-    '--item', 'pin-orientation',
-    '--note', '试图完全不传 --pin 蒙混过关',
-  ]);
-  assert.equal(omittedPins.ok, false);
-  assert.equal(omittedPins.exitCode, 4);
-  assert.equal(omittedPins.error.code, 'DELIVERY_PIN_ORIENTATION_INCOMPLETE');
-
-  // 重复 --pin 必须报用法错误
-  const dupPins = await deliver(root, [
-    'confirm',
-    '--item', 'pin-orientation',
-    '--pin', 'BTN1=rework-planned',
-    '--pin', 'BTN1=straight-down',
-    '--note', '重复提交 BTN1',
-  ]);
-  assert.equal(dupPins.ok, false);
-  assert.equal(dupPins.exitCode, 2);
-
-  // 缺模块的 --pin 必须被拒
-  const badPins = await deliver(root, [
-    'confirm',
-    '--item', 'pin-orientation',
-    '--pin', 'BTN1=rework-planned',
-    '--note', '只写了 BTN1 漏了 LED1 和 RTC1',
-  ]);
-  assert.equal(badPins.ok, false);
-  assert.equal(badPins.error.code, 'DELIVERY_PIN_ORIENTATION_INCOMPLETE');
-
-  // 逐项合法确认
-  for (const item of initial.data.report.items) {
-    if (item.status === 'passed') continue;
-    const extraPins = item.id === 'pin-orientation'
-      ? ['--pin', 'BTN1=rework-planned', '--pin', 'LED1=rework-planned', '--pin', 'RTC1=straight-down']
-      : [];
-    const res = await deliver(root, [
-      'confirm',
-      '--item', item.id,
-      '--fingerprint', initial.data.deliveryFingerprint,
-      '--note', `已逐一核对 ${item.id} 实物与工艺要求`,
-      ...extraPins,
-    ]);
-    assert.equal(res.ok, true, `${item.id}: ${JSON.stringify(res.error)}`);
-  }
+  // 用户在桌面端逐项确认
+  await confirmAllOnDesktop(root, initial.data.report);
 
   // 全部通过后 exit 0 放行
   const ready = await deliver(root, ['check']);
@@ -93,13 +49,130 @@ test('deliver check detects 90-deg bent pins, blocks until all 7 pass, and inval
   assert.equal(afterEdit.exitCode, 4);
   assert.ok(afterEdit.data.report.staleConfirmationIds.length > 0);
 
-  // reset 清理
+  // 命令行只撤 AI 核对，用户在桌面端写下的确认原样留着
+  const before = readFileSync(join(root, 'design/delivery-checklist.json'), 'utf8');
   const reset = await deliver(root, ['reset']);
   assert.equal(reset.ok, true);
-  assert.equal(reset.data.report.staleConfirmationIds.length, 0);
+  assert.equal(reset.data.track, 'ai');
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(root, 'design/delivery-checklist.json'), 'utf8')).confirmations,
+    JSON.parse(before).confirmations,
+  );
 });
 
-test('deliver confirm refuses to bypass hard failures (DRC errors and missing pin connections)', async () => {
+test('deliver confirm 只列出待用户确认的项并指向桌面端，不写任何文件', async () => {
+  const root = createProject();
+  const listed = await deliver(root, ['confirm']);
+  assert.equal(listed.ok, false);
+  assert.equal(listed.exitCode, 4);
+  assert.equal(listed.error.code, 'DELIVERY_USER_CONFIRMATION_PENDING');
+  assert.equal(listed.data.written, false);
+  assert.match(listed.error.fix, /桌面端.*交付页/);
+  const ids = listed.data.pending.map((entry) => entry.target);
+  assert.ok(ids.includes('checklist:pin-orientation'), ids.join(', '));
+  assert.ok(listed.data.pending.every((entry) => entry.title && entry.summary));
+  assert.equal(existsSync(join(root, 'design/delivery-checklist.json')), false);
+});
+
+test('deliver confirm 收到代签参数一律拒绝，不写用户确认', async () => {
+  const root = createProject();
+  for (const extra of [
+    ['--item', 'assembleability', '--note', '已核对装机顺序'],
+    ['--note', '已核对装机顺序'],
+    ['--pin', 'BTN1=rework-planned'],
+    ['--fingerprint', 'fnv1a64:0000000000000000'],
+    ['--target', 'web-geometry'],
+  ]) {
+    const res = await deliver(root, ['confirm', ...extra]);
+    assert.equal(res.ok, false, extra.join(' '));
+    assert.equal(res.exitCode, 2, extra.join(' '));
+    assert.match(res.error.message, /用户本人/);
+    assert.match(res.error.message, /桌面端/);
+  }
+  assert.equal(existsSync(join(root, 'design/delivery-checklist.json')), false);
+});
+
+test('AI 核对过的项和旧版命令行代签的项，仍列为等用户确认', async () => {
+  const root = createProject();
+  writeJson(root, 'docs/renders/note.json', { ok: true });
+  writeFileSync(join(root, 'docs/renders/iso.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]));
+  const ai = await deliver(root, [
+    'ai-verify', '--target', 'checklist:structural-integrity', '--verdict', 'passed', '--model', 'test-model',
+    '--summary', '看过装配渲染图，结构连成一体', '--evidence', 'image:docs/renders/iso.png:装配渲染图',
+  ]);
+  assert.equal(ai.ok, true, JSON.stringify(ai.error));
+  assert.match(ai.data.text, /AI 核对过，用户还没确认/);
+  await confirmOnDesktop(root, { itemId: 'assembleability', note: '旧版命令行写下的确认', confirmedBy: 'cli-user' });
+
+  const listed = await deliver(root, ['confirm']);
+  const byTarget = new Map(listed.data.pending.map((entry) => [entry.target, entry]));
+  assert.equal(byTarget.get('checklist:structural-integrity')?.aiVerdict, 'passed');
+  assert.ok(byTarget.has('checklist:assembleability'));
+
+  await confirmOnDesktop(root, { itemId: 'assembleability', note: '用户在桌面端确认过' });
+  const again = await deliver(root, [
+    'ai-verify', '--target', 'checklist:assembleability', '--verdict', 'passed', '--model', 'test-model',
+    '--summary', '看过装配渲染图，装机顺序可行', '--evidence', 'image:docs/renders/iso.png:装配渲染图',
+  ]);
+  assert.equal(again.ok, true, JSON.stringify(again.error));
+  assert.doesNotMatch(again.data.text, /用户还没确认/);
+  const after = await deliver(root, ['confirm']);
+  assert.equal(after.data.pending.some((entry) => entry.target === 'checklist:assembleability'), false);
+});
+
+test('离线写 AI 核对或 reset 时，用户确认原样留着，新桌面端加的字段也不丢', async () => {
+  const root = createProject();
+  await confirmOnDesktop(root, { itemId: 'assembleability', note: '用户在桌面端确认过' });
+  const file = join(root, 'design/delivery-checklist.json');
+  const record = JSON.parse(readFileSync(file, 'utf8'));
+  Object.assign(record.confirmations.assembleability, { itemFingerprint: 'fnv1a64:0000000000000001', acknowledged: true });
+  writeFileSync(file, JSON.stringify(record));
+  writeFileSync(join(root, 'iso.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]));
+  const saved = () => JSON.parse(readFileSync(file, 'utf8'));
+
+  const ai = await deliver(root, [
+    'ai-verify', '--target', 'checklist:structural-integrity', '--verdict', 'passed', '--model', 'test-model',
+    '--summary', '看过装配渲染图，结构连成一体', '--evidence', 'image:iso.png:装配渲染图',
+  ]);
+  assert.equal(ai.ok, true, JSON.stringify(ai.error));
+  assert.deepEqual(saved().confirmations, record.confirmations);
+  assert.equal(saved().aiVerifications['structural-integrity'].verdict, 'passed');
+
+  assert.equal((await deliver(root, ['reset'])).ok, true);
+  assert.deepEqual(saved().confirmations, record.confirmations);
+  assert.equal(saved().aiVerifications?.['structural-integrity'], undefined);
+});
+
+test('没有待确认项时 confirm 正常退出，硬失败另外说明', async () => {
+  const root = createProject();
+  const initial = await deliver(root, ['check']);
+  await confirmAllOnDesktop(root, initial.data.report);
+  const done = await deliver(root, ['confirm']);
+  assert.equal(done.ok, true, JSON.stringify(done.error));
+  assert.deepEqual(done.data.pending, []);
+
+  const broken = await deliver(createProject({ drcError: true, emptyMounting: true }), ['confirm']);
+  assert.ok(broken.data.unconfirmable.includes('board-manufacturing'));
+  assert.equal(broken.data.pending.some((entry) => entry.target === 'checklist:board-manufacturing'), false);
+  // 硬失败项只另外说明，一项都不混进待确认；板上插针元件默认直焊，连接项不再因此硬失败
+  assert.equal(broken.data.pending.some((entry) => broken.data.unconfirmable.includes(entry.target.slice('checklist:'.length))), false);
+  assert.equal(broken.data.unconfirmable.includes('pin-connections'), false);
+});
+
+test('reset 不能撤用户本人的确认', async () => {
+  const root = createProject();
+  await confirmOnDesktop(root, { itemId: 'assembleability', note: '用户在桌面端确认过' });
+  const before = readFileSync(join(root, 'design/delivery-checklist.json'), 'utf8');
+  for (const track of ['human', 'all']) {
+    const res = await deliver(root, ['reset', '--track', track]);
+    assert.equal(res.ok, false, track);
+    assert.equal(res.exitCode, 2, track);
+    assert.match(res.error.message, /用户本人/);
+  }
+  assert.equal(readFileSync(join(root, 'design/delivery-checklist.json'), 'utf8'), before);
+});
+
+test('deliver check reports hard failures (DRC errors and missing pin connections)', async () => {
   const root = createProject({ drcError: true, emptyMounting: true });
   const check = await deliver(root, ['check']);
   assert.equal(check.ok, false);
@@ -108,24 +181,6 @@ test('deliver confirm refuses to bypass hard failures (DRC errors and missing pi
   assert.equal(check.error.details.mode, 'offline');
   assert.equal(check.error.details.via, 'local-offline');
   assert.equal(check.data.mode, 'offline');
-
-  const tryBoard = await deliver(root, [
-    'confirm',
-    '--item', 'board-manufacturing',
-    '--note', '试图强制确认绕过 DRC 错误',
-  ]);
-  assert.equal(tryBoard.ok, false);
-  assert.equal(tryBoard.exitCode, 4);
-  assert.equal(tryBoard.error.code, 'DELIVERY_ITEM_HARD_FAILED');
-
-  const tryPins = await deliver(root, [
-    'confirm',
-    '--item', 'pin-connections',
-    '--note', '试图强制确认绕过插针连接缺失',
-  ]);
-  assert.equal(tryPins.ok, false);
-  assert.equal(tryPins.exitCode, 4);
-  assert.equal(tryPins.error.code, 'DELIVERY_ITEM_HARD_FAILED');
 });
 
 test('MCP delivery_check invokes `iterx deliver check` read-only and preserves exit-4 error envelope', async () => {
@@ -145,10 +200,10 @@ test('offline deliver check fails closed on missing firmware verification and co
   assert.equal(check.ok, false);
   assert.equal(check.exitCode, 4);
 
-  const boardItem = check.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(boardItem.status, 'blocked');
-  assert.equal(boardItem.canConfirm, false);
-  assert.ok(boardItem.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_MISSING'));
+  const fwItem = check.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(fwItem.status, 'blocked');
+  assert.equal(fwItem.canConfirm, false);
+  assert.ok(fwItem.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_MISSING'));
 
   const modelItem = check.data.report.items.find((i) => i.id === 'model-structure');
   assert.equal(modelItem.status, 'failed');
@@ -166,19 +221,20 @@ test('offline deliver check fails closed on stale firmware evidence, missing has
   assert.equal(staleCheck.ok, false);
   assert.equal(staleCheck.exitCode, 4);
   assert.equal(staleCheck.error.details.mode, 'offline');
-  const staleBoard = staleCheck.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(staleBoard.status, 'blocked');
-  assert.equal(staleBoard.canConfirm, false);
-  assert.ok(staleBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
+  const staleFw = staleCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(staleFw.status, 'blocked');
+  assert.equal(staleFw.canConfirm, false);
+  assert.ok(staleFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
 
   // 2. 固件验证报告缺少文件哈希证据 → 离线无法证明新鲜度，必须 fail-closed 受阻
   const unprovableRoot = createProject({ withFirmwareVerified: false });
   writeFirmwareVerificationEvidence(unprovableRoot, { includeEvidenceFiles: false });
   const unprovableCheck = await deliver(unprovableRoot, ['check']);
-  const unprovableBoard = unprovableCheck.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(unprovableBoard.status, 'blocked');
-  assert.equal(unprovableBoard.canConfirm, false);
-  assert.ok(unprovableBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
+  assert.equal(unprovableCheck.ok, false);
+  const unprovableFw = unprovableCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(unprovableFw.status, 'blocked');
+  assert.equal(unprovableFw.canConfirm, false);
+  assert.ok(unprovableFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
 
   // 3. design/constraints.json 修改板图相关约束（如 boardOutline）→ 旧 board.drcResult 失效，必须报 BOARD_DRC_NOT_RUN
   const driftRoot = createProject();
@@ -224,26 +280,27 @@ test('offline deliver check fails closed on stale firmware evidence, missing has
     .digest('hex');
   writeFirmwareVerificationEvidence(catalogDriftRoot, { catalogDigest: beforeCatalogDigest });
   const freshCheck = await deliver(catalogDriftRoot, ['check']);
-  assert.equal(freshCheck.data.report.items.find((i) => i.id === 'board-manufacturing').status, 'passed');
+  const freshFw = freshCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(freshFw.findings.some((f) => f.code.startsWith('FIRMWARE_VERIFICATION_')), false);
   // 改动 选型/ 下的快照
   const snapPath = join(catalogDriftRoot, '选型/ds3231-rtc/skus/yx-55834.json');
   const snapData = JSON.parse(readFileSync(snapPath, 'utf8'));
   snapData.source_note = '修改了快照内容但未动 docs/01-selection.json';
   writeFileSync(snapPath, JSON.stringify(snapData, null, 2));
   const afterSnapEdit = await deliver(catalogDriftRoot, ['check']);
-  const afterSnapBoard = afterSnapEdit.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(afterSnapBoard.status, 'blocked');
-  assert.equal(afterSnapBoard.canConfirm, false);
-  assert.ok(afterSnapBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
+  const afterSnapFw = afterSnapEdit.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(afterSnapFw.status, 'blocked');
+  assert.equal(afterSnapFw.canConfirm, false);
+  assert.ok(afterSnapFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_STALE'));
 
   // 7. firmware.json 缺少 input_digest（null）→ 必须 fail-closed 报 FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED
   const nullDigestRoot = createProject({ withFirmwareVerified: false });
   writeFirmwareVerificationEvidence(nullDigestRoot, { inputDigest: null });
   const nullDigestCheck = await deliver(nullDigestRoot, ['check']);
-  const nullDigestBoard = nullDigestCheck.data.report.items.find((i) => i.id === 'board-manufacturing');
-  assert.equal(nullDigestBoard.status, 'blocked');
-  assert.equal(nullDigestBoard.canConfirm, false);
-  assert.ok(nullDigestBoard.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
+  const nullDigestFw = nullDigestCheck.data.report.items.find((i) => i.id === 'physical-simulation');
+  assert.equal(nullDigestFw.status, 'blocked');
+  assert.equal(nullDigestFw.canConfirm, false);
+  assert.ok(nullDigestFw.findings.some((f) => f.code === 'FIRMWARE_VERIFICATION_FRESHNESS_UNVERIFIED'));
 
   // 8. jlc-workflow.json 标 ok=false（即便无 blockers 列表）→ 必须硬失败 BOARD_JLC_PREFLIGHT_BLOCKED
   const jlcFailRoot = createProject();
@@ -253,4 +310,79 @@ test('offline deliver check fails closed on stale firmware evidence, missing has
   assert.equal(jlcFailBoard.status, 'failed');
   assert.equal(jlcFailBoard.canConfirm, false);
   assert.ok(jlcFailBoard.findings.some((f) => f.code === 'BOARD_JLC_PREFLIGHT_BLOCKED'));
+});
+
+test('deliver check --offline: mounting.json with harnesses[].route is read as a valid file, and a wrong route value still fails', async () => {
+  const root = createProject();
+  const file = join(root, 'design/mounting.json');
+  const mounting = JSON.parse(readFileSync(file, 'utf8'));
+  const end = (instanceRef) => ({ instanceRef, interfaceKind: 'pin-header', cableEnd: 'female' });
+  const harness = { id: 'h-led', kind: 'dupont-jumper', from: end('LED1'), to: end('RTC1'), wires: [{ fromPinId: '1', toPinId: '1', net: 'GND' }], evidenceRefs: [] };
+  const route = {
+    alongWall: 'right',
+    fixAt: [{ name: '右侧线夹', atMm: [76.5, 32, 20] }],
+    through: [{ name: '过线孔', centerMm: [75, 35, 50], sizeMm: [2, 10, 6] }],
+    avoid: [{ ref: 'BTN1' }],
+    slackMm: 15,
+  };
+  const check = async (value) => {
+    writeJson(root, 'design/mounting.json', { ...mounting, harnesses: [{ ...harness, ...(value ? { route: value } : {}) }] });
+    const { items } = (await deliver(root, ['check'])).data.report;
+    return { pins: items.find((i) => i.id === 'pin-connections'), all: items.flatMap((i) => i.findings.map((f) => f.code)) };
+  };
+
+  const plain = await check();
+  const routed = await check(route);
+  assert.equal(routed.pins.status, 'passed', JSON.stringify(routed.pins.findings));
+  assert.ok(plain.all.includes('ASSEMBLE_HARNESS_CLEARANCE_REVIEW'));
+  assert.deepEqual(routed.all, plain.all, 'the harness is still checked, not dropped with the file');
+
+  const wrong = await check({ slackMm: -3 });
+  assert.equal(wrong.pins.status, 'failed');
+  assert.ok(wrong.pins.findings.some((f) => f.code === 'MOUNTING_DOCUMENT_CORRUPT'));
+});
+
+test('deliver check --offline: a field this CLI does not know is a warning that names file and field; a misspelled one still fails', async () => {
+  const mountingBase = (root) => JSON.parse(readFileSync(join(root, 'design/mounting.json'), 'utf8'));
+  const root = createProject();
+  const before = (await deliver(root, ['check'])).data.report;
+  writeJson(root, 'design/mounting.json', { ...mountingBase(root), splices: [{ id: 'sp1' }], wall: 'right' });
+  const newer = await deliver(root, ['check']);
+  const unknown = newer.warnings.filter((w) => w.code === 'UNKNOWN_FIELD');
+  assert.deepEqual(unknown.map((w) => w.diagnostic.at), [
+    { path: 'design/mounting.json', jsonPath: ['splices'] },
+    { path: 'design/mounting.json', jsonPath: ['wall'] },
+  ]);
+  assert.match(unknown[1].message, /^design\/mounting\.json#wall：这个版本的 iterx-cli 不认识.*wall/u);
+  assert.match(unknown[1].fix, /升级 iterx-cli.*fasteners/u);
+  assert.equal(unknown[1].diagnostic.severity, 'warning');
+  assert.deepEqual(newer.data.report.items, before.items, 'everything else is checked exactly as before');
+
+  // 命令行原样输出与 MCP 都带着提醒
+  const mcp = await callTool('delivery_check', { projectPath: root, offline: true }, { env: AUTH });
+  assert.match(JSON.stringify(mcp), /UNKNOWN_FIELD/);
+
+  writeJson(root, 'design/mounting.json', { ...mountingBase(createProject()), fastners: [] });
+  const typo = await deliver(root, ['check']);
+  const pins = typo.data.report.items.find((i) => i.id === 'pin-connections');
+  assert.equal(pins.status, 'failed');
+  assert.ok(pins.findings.some((f) => f.code === 'MOUNTING_DOCUMENT_CORRUPT' && /mounting\.json#fastners.*fasteners/u.test(f.message)));
+});
+
+test('deliver check --offline: board, netlist, constraints and mechanical relations follow the same rule', async () => {
+  const root = createProject();
+  const edit = (rel, change) => {
+    const value = existsSync(join(root, rel)) ? JSON.parse(readFileSync(join(root, rel), 'utf8')) : {};
+    writeJson(root, rel, change(value));
+  };
+  edit('board/netlist.json', (v) => ({ ...v, source: { selectionDigest: 'fnv1a64:0123456789abcdef', planRevision: 3 } }));
+  edit('board/board.json', (v) => ({ ...v, components: v.components.map((c, i) => (i ? c : { ...c, accessUnassessed: [{ id: 'a', source: 'catalog-envelope', reason: 'unsupported-shape', torque: 1 }] })) }));
+  edit('design/constraints.json', () => ({ version: 2, thermalBudget: {} }));
+  edit('design/mechanical-relations.json', (v) => ({ schemaVersion: 1, version: 1, units: 'mm', angleUnits: 'rad', choices: [], relations: [], ...v, acoustics: {} }));
+  const newer = await deliver(root, ['check']);
+  assert.deepEqual(
+    newer.warnings.filter((w) => w.code === 'UNKNOWN_FIELD').map((w) => w.message.split('：')[0]).sort(),
+    ['board/board.json#components[0].accessUnassessed[0].torque', 'board/netlist.json#source.planRevision', 'design/constraints.json#thermalBudget', 'design/mechanical-relations.json#acoustics'],
+  );
+  assert.doesNotMatch(JSON.stringify(newer.data.report), /_CORRUPT/u);
 });

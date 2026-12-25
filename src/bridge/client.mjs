@@ -1,14 +1,14 @@
 /**
  * [INPUT]: 依赖 node:http（agent:false 直连回环）、core/config 的 bridgeFile、core/output 的信封构造。
- * [OUTPUT]: 对外提供 isBridgeDisabled、bridgeDisabledError、pidAlive、readConnection、post、discover、isAvailable、call、waitForBridge、WIRING_V2_FEATURE 与 PING_TIMEOUT_MS/DEFAULT_CALL_TIMEOUT_MS。
+ * [OUTPUT]: 对外提供 isBridgeDisabled、bridgeDisabledError、pidAlive、readConnection、post、discover、isAvailable、call、waitForBridge、WIRING_V2_FEATURE、PING_TIMEOUT_MS 与 FULL_REPORT_HEADERS。
  * [POS]: bridge 的协议客户端（协议见 SPEC.md「桌面端桥接协议」），被 open/preview/sim/tool/build/check 等命令与 desktop.mjs 消费。
  *   - ITERX_NO_BRIDGE=1 闸门：discover / isAvailable / call / waitForBridge 统一跳过桌面桥接探测与调用，直接返回 BRIDGE_DISABLED（退出码 3），避免旧桌面进程触发 DESKTOP_TOO_OLD 或阻断无头 runtime 回落（CLI-068）。
  *   - discover()：读 $ITERX_HOME/bridge/desktop.json → 校验属主/0600、pid 是本用户的活进程 → ping（默认 1.5s）→
  *     核对对端身份（ping 声明的 app 必须是 iterx-desktop）；data 带桌面端声明的 actions[] / features[]（能力协商）。
  *   - call(action, body, {timeoutMs, onProgress, signal})：POST http://127.0.0.1:<port>/v1/<action>，Bearer token；
- *     编译与烧录由桌面端依据真实进度判断停滞。未指定 timeoutMs 时只等终态、断线或调用方停止。
+ *     停滞由桌面端依据真实进度判断。未指定 timeoutMs 时只等终态、断线或调用方停止，不自设截止时间。
  *     传 onProgress 时带 `Accept: application/x-ndjson`，桌面端可逐行回 `{"progress":{...}}`，最后一行为信封。
- *     signal 中止 → CANCELLED；超时 → BRIDGE_TIMEOUT；连不上 → BRIDGE_UNREACHABLE。
+ *     signal 中止 → CANCELLED；调用方给的 timeoutMs 到时 → BRIDGE_TIMEOUT（桌面端可能还在执行，先读回状态，不提示重跑）；连不上 → BRIDGE_UNREACHABLE。
  *     接线 v2 闸门：请求体带项目路径（path / projectPath）的动作只发给 ping 声明 project.wiring-v2 的桌面端，否则 DESKTOP_TOO_OLD（退出码 3）；
  *     能力取自本进程对同一连接（端口 + 令牌）最近一次 discover，没有就先 ping 一次。
  *   - 传输永远直连：不经全局 fetch/http Agent，http(s)_proxy 与 NODE_USE_ENV_PROXY 都影响不到回环请求与令牌。
@@ -23,9 +23,10 @@ import { bridgeFile } from '../core/config.mjs';
 import { ok, fail, EXIT } from '../core/output.mjs';
 
 export const PING_TIMEOUT_MS = 1500;
+/** 声明本版读得全新版验收报告（与 cli-core ITERX_CLI_FULL_REPORT_HEADERS 同值）；不带的话桌面端按已发布的旧版改写回执。 */
+export const FULL_REPORT_HEADERS = Object.freeze({ 'x-iterx-full-report': '1' });
 /** 设计二：桌面端按“网表是唯一接线真相”读写项目（constraints version 2）。旧桌面端会误读迁移后的项目，项目动作一律拒绝。 */
 export const WIRING_V2_FEATURE = 'project.wiring-v2';
-export const DEFAULT_CALL_TIMEOUT_MS = 120_000;
 const DESKTOP_APP = 'iterx-desktop';
 const FIX_START = 'start the IterxAI desktop app (or run `iterx open --wait-for-bridge`), then retry; check with `iterx bridge status`';
 
@@ -104,7 +105,7 @@ async function readText(res) {
 /** 失败原因 → 信封：调用方取消 / 超时 / 连不上。 */
 function transportFailure(action, url, timeoutMs, e, { cancelled, timedOut }) {
   if (cancelled) return fail('CANCELLED', `bridge ${action} was cancelled`, { fix: 'retry the command when ready', exit: EXIT.ERROR });
-  if (timedOut) return fail('BRIDGE_TIMEOUT', `bridge ${action} timed out after ${timeoutMs}ms`, { fix: 'retry with a larger --timeout, or check the desktop app', exit: EXIT.ENV });
+  if (timedOut) return fail('BRIDGE_TIMEOUT', `bridge ${action} timed out after ${timeoutMs}ms`, { fix: 'the desktop may still be running it: read the current state back first (`iterx status --json`, or the desktop window) and do not start it again until you know it ended; omit --timeout to wait until it finishes', exit: EXIT.ENV });
   return fail('BRIDGE_UNREACHABLE', `cannot reach desktop bridge at ${url}: ${e?.code ?? e?.message}`, { fix: FIX_START, exit: EXIT.ENV });
 }
 
@@ -116,9 +117,9 @@ function transportFailure(action, url, timeoutMs, e, { cancelled, timedOut }) {
  * @param {{timeoutMs?:number, onProgress?:(p:any)=>void, signal?:AbortSignal}} [opts]
  */
 export async function post(info, action, body, opts = {}) {
-  const timeoutMs = opts.timeoutMs ?? (action === 'build' || action === 'flash' ? null : DEFAULT_CALL_TIMEOUT_MS);
+  const timeoutMs = opts.timeoutMs ?? null;
   const url = `http://127.0.0.1:${info.port}/v1/${action}`;
-  const headers = { 'content-type': 'application/json', authorization: `Bearer ${info.token}` };
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${info.token}`, ...FULL_REPORT_HEADERS };
   if (opts.onProgress) headers.accept = 'application/x-ndjson, application/json';
   const timer = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs);
   const signal = timer && opts.signal ? AbortSignal.any([timer, opts.signal]) : timer ?? opts.signal;

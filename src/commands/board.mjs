@@ -28,10 +28,6 @@ const PROCESS = ['double', 'single-top'];
 export const PLACEMENT = ['preserve', 'search', 'adjust'];
 export const LAYOUT_PLACEMENT = ['optimize', 'adjust'];
 
-const MAX_BLOCKING_ISSUES = 12;
-const SHOWN_UNCONNECTED_NETS = 5;
-const SHOWN_RULE_ISSUES = 8;
-
 export const command = {
   name: 'board',
   summary: 'Generate the PCB with the desktop engine: prototype → layout → autoroute → DRC → Gerber/drill/JLC package (same code as the desktop "成板")',
@@ -135,18 +131,14 @@ async function readBoardMounting(root) {
   });
 }
 
-/** 提取板上真实阻断级错误条目（最多 12 条，与桌面 tool-board-tools.ts blockingIssues 同一投影）。 */
+/** 板上全部阻断级错误：回执带整板时从板里取全；旧桌面端只给了前几条又没带板时，如实说还缺几条。 */
 function extractBlockingIssues(result) {
-  if (Array.isArray(result.blockingIssues)) {
-    return {
-      shown: result.blockingIssues,
-      omitted: typeof result.omittedBlockingIssues === 'number' ? result.omittedBlockingIssues : 0,
-    };
-  }
   const issues = result.board?.drcResult?.issues;
+  const given = result.blockingIssues;
+  const missing = typeof result.omittedBlockingIssues === 'number' ? result.omittedBlockingIssues : 0;
+  if (Array.isArray(given) && !(missing > 0 && Array.isArray(issues))) return { shown: given, omitted: missing };
   if (!Array.isArray(issues)) return { shown: [], omitted: 0 };
-  const errors = issues.filter((issue) => issue?.severity === 'error');
-  const shown = errors.slice(0, MAX_BLOCKING_ISSUES).map(({ domain, code, message, location, path, fix }) => ({
+  const shown = issues.filter((issue) => issue?.severity === 'error').map(({ domain, code, message, location, path, fix }) => ({
     ...(domain !== undefined ? { domain } : {}),
     code,
     message,
@@ -154,10 +146,10 @@ function extractBlockingIssues(result) {
     ...(path !== undefined ? { path } : {}),
     ...(fix !== undefined ? { fix } : {}),
   }));
-  return { shown, omitted: Math.max(0, errors.length - shown.length) };
+  return { shown, omitted: 0 };
 }
 
-/** 从 board:generate 回执构建有界、版本绑定的质量交接摘要（与桌面 boardQualityHandoff 对齐）。 */
+/** 从 board:generate 回执构建版本绑定的质量交接摘要（字段与桌面 boardQualityHandoff 对齐，条目全列）。 */
 function buildQualityHandoff(result) {
   if (result.qualityHandoff) return result.qualityHandoff;
   if (result.mode === 'prototype') return undefined;
@@ -207,11 +199,11 @@ function buildQualityHandoff(result) {
       candidateCount: Array.isArray(report.candidates) ? report.candidates.length : 0,
       unconnected: {
         total: unconnectedNets.length,
-        omitted: Math.max(0, unconnectedNets.length - SHOWN_UNCONNECTED_NETS),
-        truncated: unconnectedNets.length > SHOWN_UNCONNECTED_NETS,
+        omitted: 0,
+        truncated: false,
         netCount: nets.length,
         connectedNets: nets.length - unconnectedNets.length,
-        shown: unconnectedNets.slice(0, SHOWN_UNCONNECTED_NETS).map((n) => ({
+        shown: unconnectedNets.map((n) => ({
           name: n.name,
           kind: n.kind,
           priority: n.priority,
@@ -221,11 +213,11 @@ function buildQualityHandoff(result) {
       },
       ruleIssues: {
         total: issues.length,
-        omitted: Math.max(0, issues.length - SHOWN_RULE_ISSUES),
-        truncated: issues.length > SHOWN_RULE_ISSUES,
+        omitted: 0,
+        truncated: false,
         errorCount: issues.filter((i) => i.severity === 'error').length,
         warningCount: issues.filter((i) => i.severity === 'warn').length,
-        shown: issues.slice(0, SHOWN_RULE_ISSUES).map((i) => ({
+        shown: issues.map((i) => ({
           code: i.code,
           severity: i.severity,
           domain: i.domain ?? null,
@@ -405,8 +397,8 @@ function text(data, host) {
     lines.push(`  manufacturing: ${data.manufacturingContinuation.status} (${data.manufacturingContinuation.continuation})`);
   }
   if (data.blockingIssues?.length) {
-    const first = data.blockingIssues[0];
-    lines.push(`  blockingIssues: ${data.blockingIssues.length} error(s)${data.omittedBlockingIssues ? ` (+${data.omittedBlockingIssues} more)` : ''}${first?.code ? ` — ${first.code}: ${first.message}` : ''}`);
+    lines.push(`  blockingIssues: ${data.blockingIssues.length} error(s)${data.omittedBlockingIssues ? ` (+${data.omittedBlockingIssues} more not in the receipt; run iterx check --json)` : ''}`);
+    for (const i of data.blockingIssues) lines.push(`    - ${i.code}: ${i.message}${i.location ? ` @ ${typeof i.location === 'string' ? i.location : JSON.stringify(i.location)}` : ''}`);
   }
   if (data.webGeometryConfirmation?.required && !data.webGeometryConfirmation.confirmed) {
     const refs = (data.webGeometryConfirmation.items ?? []).map((i) => i.ref).join(', ');

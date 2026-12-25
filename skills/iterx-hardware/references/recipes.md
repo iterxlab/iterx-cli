@@ -74,7 +74,7 @@
 1. 读 `error.details` 里的编译器输出（文件:行:列）。只改指出的地方，然后再 build 一次。
 2. `LIBRARY_MISSING` / `LIBRARIES_REQUIRED`：确认库名来自 `parts get --facts lib`，然后跑 `iterx toolchain ensure --json`（它会安装项目库）。
 3. 退出码 3（`TOOLCHAIN_*` / `CORE_*`）：跑 `iterx toolchain ensure --board <id> --json`。仍然失败就跑 `iterx doctor --json`，按失败那一项的 fix 处理。
-4. 同一个错误连续两次没有新证据，就停下，把完整错误告诉用户。
+4. 错误没变就换个方向查原因，不要原样重跑；需要用户决定或动手时，把完整错误告诉用户。
 
 ## 5. 仿真不通过
 

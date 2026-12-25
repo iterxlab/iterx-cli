@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 projectPath 属性 schema 和参数构造器；静态镜像 cli-core 的 7 项交付目标枚举（由 test/usage-hints.test.mjs 守卫一致性），避免 MCP 启动时提前加载 2 MB cli-core。
  * [OUTPUT]: 提供 DELIVERY_CHECKLIST_ITEM_IDS 与交付状态检查、AI 查证准备和受控 AI 轨验证的 MCP 工具定义。
- * [POS]: tools.mjs 的交付工具表。人工确认与撤回由 CLI 和桌面界面提供。
+ * [POS]: tools.mjs 的交付工具表。用户确认与撤回只在桌面界面。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 export const DELIVERY_CHECKLIST_ITEM_IDS = Object.freeze([
@@ -18,7 +18,7 @@ export function createDeliveryTools({ projectPath, opt }) {
   return [
     {
       name: 'delivery_check',
-      description: 'Run the strict final pre-delivery dual-track blocking check: Group A 7-domain checklist (pin header orientation & factory bent/unsoldered clues, pin connections & male/female pairing, PCB DRC/ERC/pads, 3D model structure, physics/electrical simulation, assembleability, structural integrity) plus Group B board confirmations (web-geometry, unverified-pads, network-design-risk), reporting both human and AI track status, evidence counts, staleness, and fingerprints. Read-only: any failed, blocked, or unconfirmed item exits 4. Never forge human confirmations; use delivery_ai_verify only after actually inspecting evidence, while human sign-off stays exclusive to `iterx deliver confirm` / Desktop Make page.',
+      description: 'Run the strict final pre-delivery dual-track blocking check: Group A 7-domain checklist (pin header orientation & factory bent/unsoldered clues, pin connections & male/female pairing, PCB DRC/ERC/pads, 3D model structure, physics/electrical simulation, assembleability, structural integrity) plus Group B board confirmations (web-geometry, unverified-pads, network-design-risk), reporting both human and AI track status, evidence counts, staleness, and fingerprints. Read-only: any failed, blocked, or unconfirmed item exits 4. Never forge human confirmations; use delivery_ai_verify only after actually inspecting evidence, while user confirmation happens only in the desktop Make page (`iterx deliver confirm` just lists what is waiting).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -68,7 +68,7 @@ export function createDeliveryTools({ projectPath, opt }) {
     },
     {
       name: 'delivery_ai_verify',
-      description: 'Submit a controlled AI verification verdict ("passed" or "failed") for one final-delivery target (Group A checklist:<id> or Group B web-geometry / unverified-pads / network-design-risk) via `iterx deliver ai-verify`. Writes ONLY to the isolated AI verification track (verifiedBy: "cli-ai") and NEVER impersonates human `iterx deliver confirm` (which is never exposed to MCP). Before calling this tool, the AI MUST actually inspect primary visual/file evidence (product photos, board/3D renders, simulation frames) and submit an honest passed/failed verdict. Every local file evidence is verified to exist on disk, be non-empty, and match sha256 (AI_EVIDENCE_FILE_NOT_FOUND / AI_EVIDENCE_HASH_MISMATCH); visual-required targets reject verdict="passed" without kind="image" (AI_VISUAL_EVIDENCE_REQUIRED) and forbid circular self-attestation using only docs/01-selection.json, board/board.json, or 选型/*.json (AI_CIRCULAR_EVIDENCE_FORBIDDEN). For checklist:pin-orientation with verdict="passed", pinOrientations MUST cover EVERY pinned module and any matchesCatalog=false is rejected (AI_PIN_CATALOG_MISMATCH). Hard failures, non-confirmable automated blockers, superseded pads, stale fingerprints, and empty evidence are strictly rejected (exit 4).',
+      description: 'Submit a controlled AI verification verdict ("passed" or "failed") for one final-delivery target (Group A checklist:<id> or Group B web-geometry / unverified-pads / network-design-risk) via `iterx deliver ai-verify`. Writes ONLY to the isolated AI verification track (verifiedBy: "cli-ai") and does NOT count as user confirmation, which only the user can give in the desktop app (`iterx deliver confirm` just lists what is waiting). Before calling this tool, the AI MUST actually inspect primary visual/file evidence (product photos, board/3D renders, simulation frames) and submit an honest passed/failed verdict. Every local file evidence is verified to exist on disk, be non-empty, and match sha256 (AI_EVIDENCE_FILE_NOT_FOUND / AI_EVIDENCE_HASH_MISMATCH); visual-required targets reject verdict="passed" without kind="image" (AI_VISUAL_EVIDENCE_REQUIRED) and forbid circular self-attestation using only docs/01-selection.json, board/board.json, or 选型/*.json (AI_CIRCULAR_EVIDENCE_FORBIDDEN). For checklist:pin-orientation with verdict="passed", pinOrientations MUST cover EVERY pinned module and any matchesCatalog=false is rejected (AI_PIN_CATALOG_MISMATCH). Hard failures, non-confirmable automated blockers, superseded pads, stale fingerprints, and empty evidence are strictly rejected (exit 4).',
       inputSchema: {
         type: 'object',
         properties: {

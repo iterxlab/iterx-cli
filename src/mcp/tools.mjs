@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 commands/index 的 loadCommand/registry/getCommandMeta/listCommandMeta、core/capabilities 的登录关卡、feedback/report、./delivery-tools.mjs 、./assembly-tools.mjs 与 ./desktop-tools.mjs；按需懒加载 project/load、core/help、core/usage 与 feedback/auto 以加快 MCP 启动。
- * [OUTPUT]: 对外提供 TOOLS（56 个 MCP 工具定义，含只读 delivery_check、只读查证准备 delivery_ai_prepare、受控 AI 交付验证 delivery_ai_verify（绝不暴露人类 deliver confirm/reset）、多模态核验出图 render_verification_visuals、全链路验收 verify_project(target="all")、元件移除/网表断线、仿真试跑/预检/事实、成板、11 个三维装配与标准件库工具、窗口录屏与界面操控）、REPORT_ISSUE_DESCRIPTION、validateArgs、toResult、listTools 与 callTool(name, args, opts)。
+ * [OUTPUT]: 对外提供 TOOLS（56 个 MCP 工具定义，含只读 delivery_check、只读查证准备 delivery_ai_prepare、受控 AI 交付验证 delivery_ai_verify（不暴露 deliver confirm/reset）、多模态核验出图 render_verification_visuals、全链路验收 verify_project(target="all")、元件移除/网表断线、仿真试跑/预检/事实、成板、11 个三维装配与标准件库工具、窗口录屏与界面操控）、REPORT_ISSUE_DESCRIPTION、validateArgs、toResult、listTools 与 callTool(name, args, opts)。
  * [POS]: mcp 的工具投影层：把 CLI 命令投影为 stdio MCP tools，参数统一将用户值置于 `--` 之后或 `--opt=value` 防止注入，自身不调用模型。桌面聊天由应用执行，按应用所选通道计费。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -375,7 +375,7 @@ export const TOOLS = [
   },
   {
     name: 'write_project_files',
-    description: 'LAST RESORT for parts and wiring (use add_part and connect_pins first; they write the selection, netlist and adoption snapshots correctly). Write whole canonical project files (docs/00-requirement.md, docs/01-selection.json, board/netlist.json, design/constraints.json, src/main.ino, iterx.json…) as ONE atomic IterxAI project transaction — same entry schema, pre-processing and validation as the desktop AI write_project_files. Never write these files any other way. .json content may be an object. ok with warnings = written; error = nothing written (fix error.details and resubmit the whole batch). Runs in the desktop app when it is open (bridge feature project.mutate), otherwise headless in the IterxAI runtime.',
+    description: 'LAST RESORT for parts and wiring (use add_part and connect_pins first; they write the selection, netlist and adoption snapshots correctly). Write whole canonical project files (docs/00-requirement.md, docs/01-selection.json, board/netlist.json, design/constraints.json, src/main.ino, iterx.json…) as ONE atomic IterxAI project transaction — same entry schema, pre-processing and validation as the desktop project transaction. Never write these files any other way. .json content may be an object. ok with warnings = written; error = nothing written (fix error.details and resubmit the whole batch). Runs in the desktop app when it is open (bridge feature project.mutate), otherwise headless in the IterxAI runtime.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -392,7 +392,7 @@ export const TOOLS = [
   },
   {
     name: 'patch_project_files',
-    description: 'Edit canonical project files in ONE atomic IterxAI project transaction (same schema as the desktop AI patch_project_files): JSON files with {path, json_edits:[{op:"set"|"merge"|"remove", pointer, value?}]}, text files with {path, oldText, newText, allowMultiple?}. error = nothing written.',
+    description: 'Edit canonical project files in ONE atomic IterxAI project transaction (same schema as the desktop project transaction): JSON files with {path, json_edits:[{op:"set"|"merge"|"remove", pointer, value?}]}, text files with {path, oldText, newText, allowMultiple?}. error = nothing written.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -408,7 +408,7 @@ export const TOOLS = [
   },
   {
     name: 'delete_project_files',
-    description: 'Delete project files in ONE atomic IterxAI project transaction (same rules as the desktop AI delete_project_files; iterx.json cannot be deleted). Only delete when really needed.',
+    description: 'Delete project files in ONE atomic IterxAI project transaction (same rules as the desktop project transaction; iterx.json cannot be deleted). Only delete when really needed.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -461,17 +461,17 @@ export const TOOLS = [
   },
   {
     name: 'verify_project',
-    description: 'Formal stage verification (or full-chain target="all" orchestration, or non-receipt simulation trial) by the IterxAI desktop/runtime engine (verify_iterx_project): target all (runs requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check and returns stages[], visualManifest, blockers[]; exits 4 unless every stage passes and deliver check is online-ready), firmware (consistency + real compile), simulation (compile + interactive simulation against the requirement), board (consistency + DRC), connection, selection, requirements, prototype, procurement, pin-consistency, assembly, project (whole-project consistency). Formal runs write the official report to .iterx/verification/<target>.json and update the repeated-failure ledger; verdict, exit code and next step come only from cli-core verificationDecision (ok = passed; error PROJECT_VERIFICATION_FAILED/BLOCKED/PARTIAL/UNVERIFIABLE exit 4 carries data.report — unverifiable is neither pass nor failure). With trial:true (target="simulation" only, optional test_ids subset), runs a non-receipt trial via project:trial-simulation that writes no official receipt and does not touch .iterx/verification-repeat-failures.json. Runs headless when the desktop app is closed (including OCCT assembly checks; raster review stays in pendingChecks). Pass a progressToken for per-check progress; on timeout the host cancels it (VERIFY_TIMEOUT).',
+    description: 'Formal stage verification (or full-chain target="all" orchestration, or non-receipt simulation trial) by the IterxAI desktop/runtime engine (check_project(action="verify")): target all (runs requirements -> selection -> connection -> project -> firmware -> pin-consistency -> simulation -> board -> assembly -> procurement -> render all-verify -> deliver check and returns stages[], visualManifest, blockers[]; exits 4 unless every stage passes and deliver check is online-ready), firmware (consistency + real compile), simulation (compile + interactive simulation against the requirement), board (consistency + DRC), connection, selection, requirements, prototype, procurement, pin-consistency, assembly, project (whole-project consistency). Formal runs write the official report to .iterx/verification/<target>.json; verdict, exit code and next step come only from cli-core verificationDecision (ok = passed; error PROJECT_VERIFICATION_FAILED/BLOCKED/PARTIAL/UNVERIFIABLE exit 4 carries data.report — unverifiable is neither pass nor failure). With trial:true (target="simulation" only, optional test_ids subset), runs a non-receipt trial via project:trial-simulation that writes no official receipt. Runs headless when the desktop app is closed (including OCCT assembly checks; raster review stays in pendingChecks). Pass a progressToken for per-check progress; on timeout the host cancels it (VERIFY_TIMEOUT).',
     inputSchema: {
       type: 'object',
       properties: {
         projectPath,
         target: { type: 'string', description: 'Verification target: all (full chain + visuals + deliver check), firmware, simulation, board, assembly, pin-consistency, project, etc.' },
         requireSimulationChange: { type: 'boolean', description: 'Formal simulation only: omit/true = behaviour verification; false = run-only (at most partial). Not allowed with trial:true or target="all".' },
-        trial: { type: 'boolean', description: 'simulation only: run a non-receipt trial via project:trial-simulation without overwriting the official receipt or touching the repeated-failure ledger.' },
+        trial: { type: 'boolean', description: 'simulation only: run a non-receipt trial via project:trial-simulation without overwriting the official receipt.' },
         test_ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 64, description: 'simulation + trial:true only: 1–64 unique simulationTests IDs to run.' },
         renderVisuals: { type: 'boolean', description: 'target="all" only: whether to render `all-verify` verification visuals into exports/verify before deliver check (default true).' },
-        timeout: { type: 'string', description: 'Wait limit, e.g. "20m" (default 21m: the host allows one verification 20 minutes). When it runs out the verification is cancelled on the host and VERIFY_TIMEOUT is returned.' },
+        timeout: { type: 'string', description: 'Wait limit, e.g. "20m". Omit it to wait until the host finishes. When it runs out the verification is cancelled on the host and VERIFY_TIMEOUT is returned.' },
       },
       required: ['target'],
       additionalProperties: false,
@@ -496,14 +496,14 @@ export const TOOLS = [
   },
   {
     name: 'tool_run',
-    description: 'Run one desktop product tool that the desktop marks bridgeRunnable (read-only queries, software simulation) — e.g. get_project_issues, control_project_simulation. verify_iterx_project is refused here (use verify_project). Tools that write files, flash or need user approval are refused (TOOL_ROUTE_UNAVAILABLE) without running. Needs the desktop app; project tools open the project in a desktop window.',
+    description: 'Run one desktop product tool that the desktop marks bridgeRunnable (read-only queries, software simulation); pass the name exactly as tool_list shows it. Desktop verification is refused here (use verify_project). Tools that write files, flash or need user approval are refused (TOOL_ROUTE_UNAVAILABLE) without running. Needs the desktop app; project tools open the project in a desktop window.',
     inputSchema: {
       type: 'object',
       properties: {
         projectPath,
         name: { type: 'string', description: 'Tool name from tool_list (bridgeRunnable:true).' },
         args: { type: 'object', description: 'The tool arguments (its inputSchema from tool_list).' },
-        timeout: { type: 'string', description: 'Wait limit, e.g. "120s" or "2m" (default 2 min).' },
+        timeout: { type: 'string', description: 'Optional wait limit, e.g. "120s" or "10m". Omit it to wait until the desktop finishes. When it runs out the desktop may still be running the tool: read the state back before calling again.' },
       },
       required: ['name'],
       additionalProperties: false,

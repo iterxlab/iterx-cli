@@ -5,7 +5,7 @@
 总原则：
 1. **先照 `error.fix` 做。** 它是针对这次失败生成的具体命令或修改。
 2. 按退出码决定改什么：`1`/`4` 改项目文件，`3` 只补环境、不改项目，`2` 看 `iterx help <cmd> --json`。
-3. 同一失败没有新证据时不要重复调用。连续两次失败就停下，把 `error.code`、`message` 和 `fix` 原样告诉用户。
+3. 失败后先读完整的 `error.code`、`message`、`details` 找原因，改了再试；原样重跑得不到新信息。确实需要用户决定或动手时，把 `error.code`、`message` 和 `fix` 原样告诉用户。
 4. `warnings` 表示命令已经执行完成，记录风险后继续即可。
 
 ## 用法与命令
@@ -56,11 +56,11 @@
 | `PROJECT_VERIFICATION_BLOCKED` | 缺输入或环境：补齐回执指出的缺口，不降低需求与验收条件 |
 | `PROJECT_VERIFICATION_PARTIAL` | 只验证了一部分（如需求输出没被断言、`--require-simulation-change false`）：按 `uncovered_outputs`/`requirement_coverage` 补断言后重验，或如实报告部分验证 |
 | `PROJECT_VERIFICATION_UNVERIFIABLE` | 没有失败，但部分检查因引擎/元件库能力无法验证（`data.report.unverifiable` 列原因码）：逐项告诉用户，不改项目、不换元件、不重复验证 |
-| `PROJECT_VERIFICATION_REPEATED_FAILURE_STOP`、`PROJECT_VERIFICATION_REPEATED_FAILURE_REFUSED` | 同一失败已到停止次数，或没有任何改动又重验：停下，按 `data.report.repeated_failure` 如实汇报 |
+| `PROJECT_VERIFICATION_REPEATED_FAILURE_STOP`、`PROJECT_VERIFICATION_REPEATED_FAILURE_REFUSED` | 只出现在旧版桌面端报告的 `data.report.verdict_code` 里，命令行按结论给 `PROJECT_VERIFICATION_FAILED/BLOCKED`：升级桌面端后可继续修改并重验 |
 | `PROJECT_VERIFICATION_ASSERTION_PROPERTY_UNKNOWN` | 断言写了元件没有的属性（不是行为失败）：按回执列出的可断言属性改写后重验 |
 | `PROJECT_VERIFICATION_TARGET_REQUIRED` | target 不对（退出码 2）：`iterx help verify` 列出的目标之一 |
 | `VERIFY_REPORT_INVALID`、`TRIAL_RESULT_INVALID` | 桌面端或运行时交回的验收回执或仿真试跑回执不是这版 iterx 认得的类型化结构（版本不匹配，退出码 3）：更新桌面端，或 `iterx runtime install` 装协议匹配的运行时后重试 |
-| `VERIFY_TIMEOUT` | 验收在 `--timeout`（默认 21 分钟）内没结束，iterx 已请宿主取消（退出码 3，`data.report` 是取消时已形成的回执）：确认编译/仿真没卡住后用更大的 `--timeout` 重跑 |
+| `VERIFY_TIMEOUT` | 验收在你给的 `--timeout` 内没结束，iterx 已请宿主取消（退出码 3，`data.report` 是取消时已形成的回执）：不给 `--timeout` 重跑，会一直等到结束 |
 | `WORKSPACE_CHANNEL_UNSUPPORTED` | 正在用的 IterxAI 运行时版本早于这项能力（没有 `project:verify` / `project:trial-simulation` / `project:preview-simulation-tests` / `project:simulation-facts` 等通道）：`iterx runtime stop && iterx runtime install --json` 后重试 |
 | `DESKTOP_TOO_OLD`（verify） | 桌面端在运行但没有 `project.verify-report`（这版 iterx 需要的验收能力）：请用户更新桌面端，或退出桌面端让 iterx 改用运行时 |
 | `DESKTOP_WINDOW_UNAVAILABLE`、`PROJECT_NOT_ACTIVE`、`TOOL_RESULT_UNCONFIRMED` | 桌面端没能在显示该项目的窗口里运行目标动作（退出码 3）：`iterx open <dir> --json` 后重试；`TOOL_RESULT_UNCONFIRMED` 先 `iterx status --json` 读回状态再决定是否重跑 |
@@ -94,7 +94,7 @@
 | `PARTS_BUNDLE_INVALID` | `ITERX_CATALOG_V5_BUNDLE` 指向的本地制作验证包读不到 manifest.json 或核验不通过（数据文件与清单不符、记录不合规），整包拒收、不回退别的来源：重新解压/下载该版本目录，或去掉该变量（或设为 `remote`）改用云端 |
 | `PARTS_CLOUD_DISABLED` | `ITERX_CATALOG_V5_BUNDLE` 设成了 off/none/0/false 或 URL，云端元件库被关闭（auto 改用离线目录）：要用云端就去掉该变量或设为 `remote` |
 | `PARTS_API_UNAVAILABLE`、`PARTS_LOOKUP_UNAVAILABLE`、`PARTS_SOURCE_MISSING` | 网络或数据源问题。检查网络后重试，或加 `--source local` |
-| `PART_NOT_FOUND`、`NO_MATCH` | id 必须逐字取自本轮 `search` 结果。换一种说法再搜，最多两组不同的关键词 |
+| `PART_NOT_FOUND`、`NO_MATCH` | id 必须逐字取自本轮 `search` 结果。换一种说法再搜 |
 | `PARTIAL_MATCH`（warn） | 告警里列出的词，全库没有任何型号以它为名称/别名/芯片/子类/规格，结果只按其余词排。去掉或换掉这些词（写芯片型号或更短的中文词）再搜；仍然没有就当库里没有这类件，不要把部分命中当成满足需求 |
 | `AUTO_FEEDBACK`（info） | iterx 已把这个已知缺口（搜不到元件、板型无模板、引擎能力限制、同一工具连续失败 3 次）自动记到留言板 → 不要再 `report_issue`，直接继续原任务；`ITERX_AUTO_FEEDBACK=0` 关闭 |
 
@@ -115,19 +115,18 @@
 
 | 码 | 处理 |
 |---|---|
-| `SIM_ASSERTION_FAILED`（退出码 4） | 看 `data.scenario.steps[].assertions` 的 expected / actual / reason 与 `data.scenario.serial`，判断是固件错、接线错还是计划写错（断言要忠实于需求），然后定点修改。同一断言同样观测值连续失败 2 次就停下按需求核对 |
-| `SIM_SCENARIO_REPEATED_FAILURE_STOP`、`SIM_SCENARIO_REPEATED_FAILURE_REFUSED`、`SIM_SCENARIO_UNCHANGED_RERUN_REFUSED`（退出码 4）；桌面端执行时为 `SIMULATION_SCENARIO_REPEATED_FAILURE_STOP`/`SIMULATION_SCENARIO_REPEATED_FAILURE_REFUSED` | 同一断言已同样失败 2 次（与桌面端同一账本 `.iterx/verification-repeat-failures.json`）：立即停止改固件或断言重试，按 `data.repeatedFailure.honest_report` 如实汇报；之后同一断言在断言或需求（`docs/00-requirement.md`）有依据地修改前会被拒绝执行。不要把观测值反填成期望 |
+| `SIM_ASSERTION_FAILED`（退出码 4） | 看 `data.scenario.steps[].assertions` 的 expected / actual / reason 与 `data.scenario.serial`，判断是固件错、接线错还是计划写错（断言要忠实于需求），然后定点修改再跑，次数不限；观测值一直不变时先对照需求核对断言本身，不要把观测值反填成期望 |
+| `SIMULATION_SCENARIO_REPEATED_FAILURE_STOP`、`SIMULATION_SCENARIO_REPEATED_FAILURE_REFUSED` | 只有旧版桌面端才会返回：加 `--local` 在本机跑同一计划，或升级桌面端 |
 | `SIM_FACTS_INVALID`、`SIM_PREVIEW_INVALID`、`SIM_TESTS_PREVIEW_FAILED` | `iterx sim facts` / `iterx sim preview-tests` 失败：`SIM_FACTS_INVALID`/`SIM_PREVIEW_INVALID`（退出码 3）是桌面端或运行时返回了协议不匹配的载荷，更新桌面端或 `iterx runtime install` 重试；`SIM_TESTS_PREVIEW_FAILED`（退出码 1）是 `simulationTests` 草稿未通过写入合同校验，按 `error.details.failure` 修正后重新 `iterx sim preview-tests` |
-| `REPEAT_GATE_UNAVAILABLE`、`REPEAT_RECORD_FAILED`（告警） | 重复失败账本读不了或写不进（文件损坏、权限）：本次照常运行但没有计入/没有拦截，如实告知；修好 `.iterx/` 的权限后重跑 |
 | `SIMULATION_SCENARIO_FAILED`、`SIMULATION_SCENARIO_BLOCKED`、`SIMULATION_ASSERTION_PROPERTY_UNKNOWN`（桌面端执行 `sim run --plan` 时） | 桌面端在线时计划交给桌面无窗口场景服务（`data.via:"desktop"`），含义同 `SIM_ASSERTION_FAILED` / `SIM_SCENARIO_BLOCKED` / 断言写了不存在的属性；`--local` 在本机跑 |
 | `SIM_SCENARIO_BLOCKED`（退出码 4） | 结论是“无法验证”：原因码写在 `reason`（联网边界、输出不可观测等）。如实报告这一项，需要时真机验证；不要为让仿真通过改需求或加只为观测的行为 |
 | `SIM_FIRMWARE_NOT_REACHED_SETUP`、`SIM_FIRMWARE_RESTARTED`、`SIM_FIRMWARE_FAULT`（退出码 4） | 固件跑了但这一跑无效（与桌面验收诊断同名，`details.rejection` 是桌面同一原因码）：没进 setup()（卡在引导或全局构造函数）、意外重启/崩溃（时刻、panic 原因与 pc）、模拟器因固件 CPU 故障停机（时刻、故障原因、pc 与回溯，运行停在那一刻，之后的步骤没走到）→ 按 `details.reason` 里的原因、pc 与回溯修固件后重跑；不要改断言、接线或需求来迎合 |
-| `SIM_AWAKE_BUDGET_EXCEEDED`（退出码 4） | 主控深睡被快进时开销按醒着时间计：固件单步醒着超过 300 s 或整跑超过 600 s，这一跑被停在中途（`details.rejection` 为 `scenario-awake-budget-exceeded`，`details.awake` 是醒着/快进睡眠毫秒），之后的断言没有走到 → 核对固件是否按需求进了 `esp_deep_sleep_start()`；需求本来就要醒着这么久的，不得缩短需求时长，如实列为无法验证（DURATION_EXCEEDS_WINDOW） |
-| `SIM_SCENARIO_REJECTED` | 计划运行前被拒（`details.rejection` 是桌面同一原因码）：断言了网表里没有的 ref/属性、按键没有正式控件（在 `design/constraints.json` 声明 `digitalInputs`）、时长超预算等 → 改计划或补声明；`firmware-cycle-scenario-unsupported`、`scenario-engine-input-unsupported` 等是引擎能力边界（退出码 3），列为无法验证 |
+| `SIM_SCENARIO_REJECTED` | 计划运行前被拒（`details.rejection` 是桌面同一原因码）：断言了网表里没有的 ref/属性、按键没有正式控件（在 `design/constraints.json` 声明 `digitalInputs`）等 → 改计划或补声明；`firmware-cycle-scenario-unsupported`、`scenario-engine-input-unsupported` 等是引擎能力边界（退出码 3），列为无法验证 |
 | `SIM_ENGINE_UNAVAILABLE` | 这块板没有 iterb 模拟器（如 ESP32-S2、ESP8266）：编译与烧录照常；行为只能真机验证。`iterx sim capabilities --board <id>` 看能力 |
 | `SIM_CAPABILITIES_UNAVAILABLE`（告警）、`ITERB_CAPABILITIES_INCOMPATIBLE` | 读不到 iterb 能力表：多为平台尚未下载（联网后 `iterx sim capabilities --board <id>`）；`ITERB_CAPABILITIES_INCOMPATIBLE` 是 iterb 版本不配，重装 CLI |
 | `SIM_UNSUPPORTED`、`SIM_FIRMWARE_UNSUPPORTED`、`SIM_ARTIFACT_STALE`、`SIM_CIRCUIT_INVALID`、`SIM_PIN_UNKNOWN` | iterb 自身的错误码，按 `error.fix` 与 `details.iterb` 处理；`SIM_ARTIFACT_STALE` 重跑即可（每次运行都重新准备产物） |
 | `SIM_CIRCUIT_WARNING`、`DEVICE_CAPABILITY_MISSING`（告警）、`ITERB_*`/`DEVICE_*` 电路缺口码（告警） | 网表里有元件 iterb 接不上或不建模：涉及它的断言会是无法验证。如实报告，不改选型去迁就仿真 |
+| `COMPONENT_MODEL_UNAVAILABLE`（告警、`data.unverifiable`） | 装到的仿真引擎还仿不了这个器件或它的这项参数（回执写明位号与原因）：其余电路照常仿真，不要对它写断言或输入（运行前会被拒），这部分需求记为无法验证、上真机核对；不为仿真换型号或改参数 |
 | `SCENARIO_NOT_FOUND`、`SCENARIO_OUTSIDE_PROJECT`、`SCENARIO_INVALID` | 计划文件必须是项目内的 SimScenarioPlan JSON（`sim/*.plan.json`），按 `error.details.issues` 修；至少一步要有原生输出断言（equals/contains/near/between/runs/changes），`serial_expect` 只是附加条件。格式见 `commands.md`“仿真计划” |
 | `SCENARIO_UNCONVERTIBLE`、`LEGACY_SNAPSHOT_IGNORED`（告警）、`LEGACY_SERIAL_COUNT`（告警） | 旧 YAML 场景转成 SimScenarioPlan 时：引脚直驱、模拟电压、遥测、正则串口没有对应写法会被拒绝，改写成计划（`--plan`）；告警说明转换后语义（snapshot 忽略、串口改为整次运行恰好一行的计数） |
 | `CANCELLED` | 调用方（MCP `notifications/cancelled` 或客户端断开、Ctrl-C）中止了命令；需要时重跑原命令 |
@@ -151,7 +150,7 @@
 
 | 码 | 处理 |
 |---|---|
-| `BRIDGE_DISABLED`、`BRIDGE_NOT_RUNNING`、`BRIDGE_UNREACHABLE`、`BRIDGE_UNAVAILABLE`、`BRIDGE_TIMEOUT`、`BRIDGE_STALE`、`BRIDGE_PENDING`、`BRIDGE_WAIT_TIMEOUT`、`BRIDGE_ERROR`、`BRIDGE_BAD_RESPONSE`、`BRIDGE_VERSION_UNSUPPORTED`、`BRIDGE_FILE_INVALID`、`BRIDGE_FILE_INSECURE` | 先用 `iterx bridge status --json` 确认连接。只有具备独立实现的命令才能改走本地。写操作超时先核对实际结果，不自动重发。`BRIDGE_DISABLED` 表示设置了 `ITERX_NO_BRIDGE=1`；需要桌面端时取消该环境变量并打开或升级 IterxAI 桌面版 |
+| `BRIDGE_DISABLED`、`BRIDGE_NOT_RUNNING`、`BRIDGE_UNREACHABLE`、`BRIDGE_UNAVAILABLE`、`BRIDGE_TIMEOUT`、`BRIDGE_STALE`、`BRIDGE_PENDING`、`BRIDGE_WAIT_TIMEOUT`、`BRIDGE_ERROR`、`BRIDGE_BAD_RESPONSE`、`BRIDGE_VERSION_UNSUPPORTED`、`BRIDGE_FILE_INVALID`、`BRIDGE_FILE_INSECURE` | 先用 `iterx bridge status --json` 确认连接。只有具备独立实现的命令才能改走本地。`BRIDGE_TIMEOUT` 出现在你给了 `--timeout`，或开窗口、列设备这类本该秒回的动作没有回应时；桌面端可能还在执行，先读回实际状态，不要直接重跑。`BRIDGE_DISABLED` 表示设置了 `ITERX_NO_BRIDGE=1`；需要桌面端时取消该环境变量并打开或升级 IterxAI 桌面版 |
 | `DESKTOP_NOT_RUNNING`、`DESKTOP_LAUNCH_FAILED`、`DESKTOP_CHECK_UNAVAILABLE`、`DESKTOP_CHECK_FAILED`、`DESKTOP_BUILD_FAILED`、`DESKTOP_TOOLS_THREAD_ONLY` | 加 `--local` 走本地，或改用 `tool list` 中该项的 `standalone` 命令 |
 | `DESKTOP_TOO_OLD` | 正在运行的桌面端太旧，缺少对应桥接能力（如桌面操控 `ui.control`、网页工作台 `ui.serve` 或窗口录屏 `window.record`）：请用户更新并重启 IterxAI 桌面版；若是 `iterx preview` 可退出桌面端改用 IterxAI 运行时，只要静态接线图时用 `iterx render --out wiring.svg` |
 | `UI_CONTROL_DISABLED` | 用户已关闭本机操控。用 `iterx ui control status --json` 查开关状态。请用户决定是否在「设置 → 工具与连接 → MCP」重新开启 |
@@ -179,7 +178,7 @@
 | `RECEIPT_STALE`、`SNAPSHOT_INVALID` | 只发布已验证的项目：先 `iterx build`（要证明行为再 `iterx sim run --plan`）；快照缺核心文件或超过 5000 个/64 MB 时按消息补文件或删掉生成文件，不要为过限删需求、网表或固件 |
 | `ATTACHMENT_INVALID`、`ATTACHMENT_TOO_LARGE`、`TOO_MANY_ATTACHMENTS` | `--attach` 本地校验未过，没有联网：文件不存在/不是文件/为空、是图片（图片用 `--cover`、`--images`、Markdown 相对路径图片或 `iterx work edit --add-images`）、是 `.iterx-project.json`（工程快照由 publish 自己生成，去掉这个 `--attach`）、同一内容或同一文件名重复、超过 100 MB、超过 9 个。按 `error.fix` 改：目录先打 zip，多个小文件合成一个压缩包，过大的产物放别处并在 README.md 里给链接。上传时报 `ATTACHMENT_INVALID` 表示规划后文件被删了，补回后重试 |
 | `COMMUNITY_UNKNOWN` | 当前 `ITERX_API_BASE` 没有已知社区地址：请用户给出社区 API 地址并设置 `ITERX_COMMUNITY_API_BASE`，不要猜 |
-| `COMMUNITY_UNREACHABLE` | 网络问题，检查后重试一次；已建好的作品 id 已记录，重试不会重复建作品。本机走代理（如 Clash 7897）而直连超时：命令前加 `NODE_USE_ENV_PROXY=1` 让 Node 使用 `https_proxy` |
+| `COMMUNITY_UNREACHABLE` | 网络问题，检查后重试；已建好的作品 id 已记录，重试不会重复建作品。本机走代理（如 Clash 7897）而直连超时：命令前加 `NODE_USE_ENV_PROXY=1` 让 Node 使用 `https_proxy` |
 | `INVALID_CATEGORY`、`COMMUNITY_REQUEST_FAILED`、`VERSION_EXISTS` | `INVALID_CATEGORY` 时 `error.fix` 与 `error.details.categories` 已附合法作品分类名称与 `slug`（也可先跑 `iterx work categories --json`，注意 `--category` 传中文分类名称而非 `slug`）；其余请求错误按消息改字段后重试；创建版本时报请求体不认 `files`，说明社区服务端还不支持版本多文件，告诉用户等社区更新，不要自己改调接口；`VERSION_EXISTS` 表示同名版本已发布，先提升 iterx.json `version` 或传 `--label` |
 | `WORK_PENDING_REVIEW`、`WORK_METADATA_KEPT` | 告警：已提交，等待社区审核后公开；`publish` 对已提交作品只追加版本，标题/正文/标签/封面/图库要改就用 `iterx work edit`。把 `data.url` 交给用户 |
 | `STARTER_DESCRIPTION_FALLBACK` | 告警：未传 `--notes` 且 `iterx.json.description` 命中起步模板占位需求，`publish` 已自动改用项目摘要，避免占位文案外泄；可用 `--notes` 覆盖版本说明，并更新 `iterx.json.description` |
@@ -205,22 +204,23 @@
 | `ACCESS_DENIED`、`EXPIRED_TOKEN`、`INVALID_GRANT` | 验证码被拒绝、过期或已用过，本地保存的码已清掉。请用户重新 `iterx login` |
 | `ENV_TOKEN_SET`、`API_BASE_MISMATCH` | 环境变量里的令牌或后端地址不匹配，告诉用户，不要自己改 |
 | `RATE_LIMITED` | 请求太频繁，等一会儿再试 |
-| `NETWORK_ERROR`、`API_ERROR` | 检查网络后重试一次。登录等待期间的短暂断网会自动退避重试；最终失败时按 fix 用 `iterx login --continue` 续等 |
+| `NETWORK_ERROR`、`API_ERROR` | 检查网络后重试。登录等待期间的短暂断网会自动退避重试；最终失败时按 fix 用 `iterx login --continue` 续等 |
 
 ## 最终交付前强阻断确认（`iterx deliver`）
 
 | 码 | 处理 |
 |---|---|
 | `DELIVERY_GATE_FAILED` | 最终交付清单存在硬失败项（如 DRC/ERC 错误、插针公母错配/缺连接、3D 实体干涉、结构断开/孤立悬空防散架失败、重力倾倒或仿真失败），退出码 4；硬失败禁止人工确认绕过，按 `data.report.items` 逐项修复真实设计后重跑 `iterx deliver check --json` |
-| `DELIVERY_GATE_BLOCKED` | 最终交付清单存在受阻或待实物人工确认项（如 90° 弯针/未标明排针方向、离线未执行实时 3D OCCT 检查、裸板/占位模型、物理模拟未覆盖项、装机顺序与稳固性确认），退出码 4；连接桌面/运行时消除自动化受阻项后，由用户本人对照实物/商品图执行 `iterx deliver confirm --item <id> --note "<依据>"` 或在桌面交付页确认 |
-| `DELIVERY_CONFIRM_NOTE_TOO_SHORT` | `iterx deliver confirm` 的 `--note` 至少需要 4 个非空白字符，写明真实核对依据（如对照商品图确认排针形态或换针计划） |
-| `DELIVERY_FINGERPRINT_MISMATCH` | 设计文件在检查后已变化，原指纹对应的确认被拒绝；重跑 `iterx deliver check --json` 复核最新清单并使用新指纹确认 |
-| `DELIVERY_ITEM_HARD_FAILED`、`DELIVERY_ITEM_NOT_CONFIRMABLE` | 该项存在自动化硬失败或属于不可人工跳过的门禁，必须修复设计，不能靠 `deliver confirm` 放行 |
+| `DELIVERY_GATE_BLOCKED` | 最终交付清单存在受阻或待实物人工确认项（如 90° 弯针/未标明排针方向、离线未执行实时 3D OCCT 检查、裸板/占位模型、物理模拟未覆盖项、装机顺序与稳固性确认），退出码 4；连接桌面/运行时消除自动化受阻项后，运行 `iterx deliver confirm --json` 列出等用户确认的项，请用户本人对照实物或商品图在桌面端交付页确认 |
+| `DELIVERY_USER_CONFIRMATION_PENDING` | `iterx deliver confirm` 列出了等用户确认的项，没有写入任何确认；把 `data.pending` 说给用户，请用户在桌面端打开项目交付页，点导出或下单，在弹出的清单里确认 |
+| `DELIVERY_FINGERPRINT_MISMATCH` | 设计文件在检查后已变化，原指纹对应的 AI 核对被拒绝；重跑 `iterx deliver check --json` 看最新清单，用新指纹重新核对 |
+| `DELIVERY_ITEM_HARD_FAILED`、`DELIVERY_ITEM_NOT_CONFIRMABLE` | 该项存在自动化硬失败或属于不可人工跳过的门禁，必须修复设计，用户确认也不能放行 |
 | `DELIVERY_PIN_ORIENTATION_INCOMPLETE` | 确认或 AI 判定 `pin-orientation` 通过时必须通过 `--pin <REF>=<style>`（或 MCP `pinOrientations`）覆盖全部插针模块（且不能重复位号），补齐全部插针模块后重试 |
 | `AI_VERIFICATION_EVIDENCE_REQUIRED`、`AI_VERIFICATION_SUMMARY_TOO_SHORT` | `iterx deliver ai-verify`（或 MCP `delivery_ai_verify`）必须附带至少 1 条有效查证依据（`kind`/`ref`/`summary` ≥4 字符）且 `--summary` 至少 8 个字符；先查阅实物图/文档/网页/只读工具回执再提交 |
 | `BOARD_REQUIRED`、`NETLIST_REQUIRED`、`WEB_GEOMETRY_NOT_REQUIRED`、`UNVERIFIED_PADS_NOT_REQUIRED`、`NETWORK_DESIGN_NOT_STALE` | B 组板级 AI 验证前置条件不满足：缺少有效板图/网表，或当前板图不存在对应待确认项（网络来源焊盘、名义/估计未核实焊盘或网表变更过期项）；先运行 `iterx deliver check --json` 查看 `data.boardConfirmations` |
 | `DELIVERY_HOST_FAILED`、`DELIVERY_HOST_INVALID_RESPONSE` | 桌面端或运行时宿主执行交付清单 IPC 失败或返回不合规回执（CLI 绝不静默回退写入不兼容离线确认）：按 `error.message` 排查宿主状态或升级桌面端/运行时，只读离线自检可显式加 `--offline` |
 | `WEB_GEOMETRY_UNCONFIRMED`、`NOMINAL_PAD_GEOMETRY`、`ESTIMATED_PAD_GEOMETRY`、`SUPERSEDED_PAD_PROFILE_UNBYPASSABLE`、`NETWORK_DESIGN_STALE` | `iterx deliver ai-prepare` 产出的 B 组板级核对 findings 码：`SUPERSEDED_PAD_PROFILE_UNBYPASSABLE` 为不可绕过硬错误，必须重新 `iterx board generate` 升级封装；其余 4 项在对照实物图/规格书/网表核对后通过 `iterx deliver ai-verify --target <web-geometry\|unverified-pads\|network-design-risk>` 或桌面交付页人工确认 |
+| `UNKNOWN_FIELD`（提醒） | 工程文件里有这个版本的 iterx-cli 不认识的字段：没有核对它，其余内容照常核对。提醒写明文件和字段，`diagnostic` 是同一条的结构化内容。新版软件写的就升级 iterx-cli 再核对；自己写的就对照提醒里列出的字段名改正，写错名的内容不会生效 |
 | `RUNTIME_UNAVAILABLE`、`OFFLINE_DELIVERY_NON_AUTHORITATIVE`、`CATALOG_SNAPSHOT_CORRUPT` | 未显式传 `--offline` 时桌面端/无头运行时不可用会直接返回退出码 3（`RUNTIME_UNAVAILABLE`），拒绝静默降级；显式 `--offline` 附带 `OFFLINE_DELIVERY_NON_AUTHORITATIVE` 提示仅用于本地诊断，不可授权最终交付或发布；`CATALOG_SNAPSHOT_CORRUPT` 表示 `选型/` 下存在损坏 JSON 快照（fail-closed 阻断），需修复或重新采用 |
 | `VERIFICATION_RECEIPTS_INCOMPLETE`、`VERIFY_NOT_PASSED`、`ASSEMBLY_INTERFERENCE_FAILED`、`ASSEMBLY_VERIFICATION_FAILED`、`SIM_FREE_RUN_UNJUDGED` | `iterx publish` 与 `iterx dev-verify --strict` 的硬验收门禁码：阶段验收回执（`firmware`/`simulation`/`board` 及有 3D 时的 `assembly`）缺失/失败/过期报 `VERIFICATION_RECEIPTS_INCOMPLETE` 或 `VERIFY_NOT_PASSED`；3D 干涉或安装阻断报 `ASSEMBLY_INTERFERENCE_FAILED` / `ASSEMBLY_VERIFICATION_FAILED`；无 plan 的 2s 自由运行仿真报 `SIM_FREE_RUN_UNJUDGED`（`judged: false`）提示不能替代正式功能验收 |
 | `AI_EVIDENCE_FILE_NOT_FOUND`、`AI_EVIDENCE_HASH_MISMATCH`、`AI_VISUAL_EVIDENCE_REQUIRED`、`AI_CIRCULAR_EVIDENCE_FORBIDDEN`、`AI_SYNTHETIC_PART_IMAGE_FORBIDDEN`、`AI_PIN_CATALOG_MISMATCH` | `iterx deliver ai-verify` 的视觉与防篡改实证守卫码（退出码 4）：本地文件不存在/为空/越界报 `AI_EVIDENCE_FILE_NOT_FOUND`；SHA-256 与磁盘不符报 `AI_EVIDENCE_HASH_MISMATCH`；视觉必核目标提交 `passed` 缺真实 `kind="image"` 报 `AI_VISUAL_EVIDENCE_REQUIRED`；仅提交 `docs/01-selection.json` / `board/board.json` / `选型/*.json` 循环自证报 `AI_CIRCULAR_EVIDENCE_FORBIDDEN`；提交元件库程序/AI 合成示意图（如 `assets/virtual.*`、`placeholder*`、`generated-preview*`、`synthetic*`、`rendered-part*` 或其改名拷贝命中快照/磁盘 SHA-256 黑名单）冒充实物照片报 `AI_SYNTHETIC_PART_IMAGE_FORBIDDEN`（须改用真实商品实拍/背面丝印图/原厂规格书，或更换带实拍图的 SKU，缺实拍图时以非合成文档提交 `--verdict failed`）；模块实物核验 `matchesCatalog=false` 试图提交 `passed` 报 `AI_PIN_CATALOG_MISMATCH` |

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 node:fs/promises、node:path、core/fsx 的 writeAtomic、project/delivery-offline 的 readJsonTracked/readOptionalJson，以及 generated/cli-core.generated.js 的 B 组双轨验证纯函数（webGeometryConfirmationState、unverifiedPadAcceptanceState、networkDesignRiskVerificationState、buildAiVerificationRecord、applyAi*、reset*、inspectNominalAndEstimatedPadGeometry、BoardSchema、BoardNetlistSchema、networkDesignDocumentFromBoardNetlist）。
+ * [INPUT]: 依赖 node:fs/promises、node:path、core/fsx 的 writeAtomic、project/authored-files 的工程文件读法、project/delivery-offline 的 readJsonTracked/readOptionalJson，以及 generated/cli-core.generated.js 的 B 组双轨验证纯函数（webGeometryConfirmationState、unverifiedPadAcceptanceState、networkDesignRiskVerificationState、buildAiVerificationRecord、applyAi*、reset*、inspectNominalAndEstimatedPadGeometry、BoardSchema、BoardNetlistSchema、networkDesignDocumentFromBoardNetlist）。
  * [OUTPUT]: 对外提供 loadBoardDualTrackContext、inspectBoardConfirmationsOffline(root)、submitBoardAiVerificationOffline(root, req) 与 resetBoardConfirmationOffline(root, group, track)：离线评估 B 组三项（网络来源焊盘、未核实焊盘、网表变更风险）双轨状态、严格校验指纹/证据/superseded 不可绕过后原子写入 `verifiedBy: 'cli-ai'` 记录，并支持按轨（human/ai/all）重置。
  * [POS]: project 的 B 组板级双轨确认离线叶子，与 delivery-offline.mjs、delivery-prepare-offline.mjs 配合服务 commands/deliver.mjs，保持单文件职责清晰且 ≤800 行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 import { mkdir, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { writeAtomic } from '../core/fsx.mjs';
+import { problemsText, readAuthored } from './authored-files.mjs';
 import {
   applyAiNetworkDesignRiskVerification,
   applyAiUnverifiedPadVerification,
@@ -32,6 +33,13 @@ async function writeAtomicJsonFile(root, rel, value) {
   const target = join(root, rel);
   await mkdir(dirname(target), { recursive: true });
   writeAtomic(target, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** 写回整份板图原文，不认识的字段原样保留。 */
+async function writeBoard(root, rawBoard) {
+  const read = readAuthored(BoardSchema, rawBoard, 'board/board.json');
+  if (!read.ok) throw new Error(problemsText(read.problems));
+  await writeAtomicJsonFile(root, 'board/board.json', rawBoard);
 }
 
 function stableJson(value) {
@@ -195,10 +203,10 @@ export async function loadBoardDualTrackContext(root, readJsonTracked, readOptio
     readOptionalJson(root, UNVERIFIED_PAD_ACCEPTANCE_PATH),
   ]);
   const rawBoard = boardRead.status === 'ok' ? boardRead.data : null;
-  const parsedBoard = rawBoard ? BoardSchema.safeParse(rawBoard) : null;
-  const board = parsedBoard?.success ? parsedBoard.data : null;
-  const parsedNetlist = netlistRead.status === 'ok' ? BoardNetlistSchema.safeParse(netlistRead.data) : null;
-  const netlist = parsedNetlist?.success ? parsedNetlist.data : null;
+  const board = rawBoard ? readAuthored(BoardSchema, rawBoard, 'board/board.json').data ?? null : null;
+  const netlist = netlistRead.status === 'ok'
+    ? readAuthored(BoardNetlistSchema, netlistRead.data, 'board/netlist.json').data ?? null
+    : null;
 
   const parsedWebGeo = rawWebGeo ? WebGeometryConfirmationRecordSchema.safeParse(rawWebGeo) : null;
   const existingWebGeo = parsedWebGeo?.success ? parsedWebGeo.data : null;
@@ -408,8 +416,7 @@ export async function submitBoardAiVerificationOffline(root, req, { readJsonTrac
       manufacturingOverride: nextOverride,
     },
   };
-  BoardSchema.parse(nextRawBoard);
-  await writeAtomicJsonFile(root, 'board/board.json', nextRawBoard);
+  await writeBoard(root, nextRawBoard);
   return { ok: true, record: built.record };
 }
 
@@ -463,7 +470,6 @@ export async function resetBoardConfirmationOffline(root, group, track = 'all', 
     delete nextNetworkDesign.manufacturingOverride;
   }
   const nextRawBoard = { ...ctx.rawBoard, networkDesign: nextNetworkDesign };
-  BoardSchema.parse(nextRawBoard);
-  await writeAtomicJsonFile(root, 'board/board.json', nextRawBoard);
+  await writeBoard(root, nextRawBoard);
   return { ok: true, override: nextOverride ?? null };
 }

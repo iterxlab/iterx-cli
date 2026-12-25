@@ -84,7 +84,7 @@ function summarizeSim(d) {
   if (!d || typeof d !== 'object') return {};
   const s = {};
   for (const k of ['status', 'passed', 'durationMs', 'engine', 'boardId', 'scenario']) if (d[k] !== undefined) s[k] = d[k];
-  if (Array.isArray(d.assertions)) s.assertions = d.assertions.slice(0, 50).map((a) => ({ name: a.name ?? a.id ?? a.expect ?? '?', ok: a.ok ?? a.passed ?? null, message: a.message }));
+  if (Array.isArray(d.assertions)) s.assertions = d.assertions.map((a) => ({ name: a.name ?? a.id ?? a.expect ?? '?', ok: a.ok ?? a.passed ?? null, message: a.message }));
   const serial = d.serial ?? d.stdout ?? d.uart;
   if (typeof serial === 'string') s.serialTail = serial.split('\n').slice(-20).join('\n');
   return s;

@@ -408,7 +408,10 @@ export async function prepareDeliveryVerificationOffline(root, target, preloaded
     if (!item) {
       throw new Error(`DELIVERY_CHECKLIST_ITEM_NOT_FOUND: ${target.itemId}`);
     }
-    const blockedReason = item.canConfirm
+    // 只有用户能决定的项（如没有外壳要不要交付）AI 提交会被拒，准备阶段就照实说明。
+    const blockedReason = item.userOnly
+      ? `核对项「${item.title}」只能由用户本人在交付页决定，AI 不能代为确认。请告诉用户：${item.summary}`
+      : item.canConfirm
       ? undefined
       : item.status === 'failed'
         ? `核对项「${item.title}」存在自动校验硬失败，禁止直接 AI 放行，请先修复设计问题后再重新检验。`
@@ -416,7 +419,7 @@ export async function prepareDeliveryVerificationOffline(root, target, preloaded
     return ProjectPrepareDeliveryVerificationResSchema.parse({
       target,
       fingerprint: report.deliveryFingerprint,
-      canVerify: item.canConfirm,
+      canVerify: item.canConfirm && !item.userOnly,
       ...(blockedReason ? { blockedReason } : {}),
       title: item.title,
       summary: item.summary,
@@ -594,10 +597,9 @@ export async function prepareDeliveryVerificationOffline(root, target, preloaded
   });
 }
 
-/** 离线批量准备全部 10 个交付目标（A 组 7 项 + B 组 3 项），共用一次评估与素材扫描。 */
-export async function prepareAllDeliveryVerificationsOffline(root) {
-  const [report, boardCtx, baseAssets] = await Promise.all([
-    evaluateDeliveryChecklistOffline(root),
+/** 离线批量准备全部 10 个交付目标（A 组 7 项 + B 组 3 项），共用调用方给的一次评估与一次素材扫描。 */
+export async function prepareAllDeliveryVerificationsOffline(root, report) {
+  const [boardCtx, baseAssets] = await Promise.all([
     loadBoardDualTrackContext(root, readJsonTracked, readOptionalJson),
     collectDeliveryEvidenceAssets(root),
   ]);
@@ -694,7 +696,7 @@ export function formatPrepareText(prepared, via) {
   if (prepared.blockedReason) lines.push(`  blocked: ${prepared.blockedReason}`);
   if (prepared.findings.length) {
     lines.push(`  findings (${prepared.findings.length}):`);
-    for (const f of prepared.findings.slice(0, 12)) {
+    for (const f of prepared.findings) {
       lines.push(`    - [${f.severity}] ${f.code}${f.ref ? ` (${f.ref})` : ''}: ${f.message}`);
     }
   }

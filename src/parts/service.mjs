@@ -146,12 +146,12 @@ export function compactHit(h, full = false) {
     match: h.match,
   };
   if (r.subcategory) o.sub = r.subcategory;
-  // 推荐档位/替代/3.3V 兼容（shared catalogRowRecommendation，与桌面 search_catalog_parts 每行同一字段）；未收录为 {tier:'unlisted'}
+  // 推荐档位/替代/3.3V 兼容（shared catalogRowRecommendation，与桌面 find_parts(action="search") 每行同一字段）；未收录为 {tier:'unlisted'}
   if (h.recommendation) o.recommendation = h.recommendation;
   // 分级元件池（shared catalogRowPoolTier，与桌面同一字段）：tier 1-4 + facts + missing + note，只是软偏好与告知依据，不过滤。
   // 与 maturity 的关系：maturity 是 canonical Part 资料阶梯（L1-L5，离线目录与详情用），pool 是云端索引行事实（针脚/打板/仿真/编译/3D）推出的选型次序，两者各自独立，不互相替代。
   if (h.pool) o.pool = h.pool;
-  // 抽象采购热度档位（hot/popular/normal/low，shared salesHeatTier，与桌面 search_catalog_parts 同一字段；绝不暴露原始抓取销量数字）。
+  // 抽象采购热度档位（hot/popular/normal/low，shared salesHeatTier，与桌面 find_parts(action="search") 同一字段；绝不暴露原始抓取销量数字）。
   if (h.procurementHeat) o.procurement_heat = h.procurementHeat;
   if (h.compat !== 'unknown') o.board = h.compat;
   if (r.interfaces.length) o.if = r.interfaces;
@@ -319,14 +319,11 @@ export function resolveId(records, id) {
   const byPrefix = [];
   for (let i = 0; i < records.length; i += 1) {
     const x = records[i];
-    if (x.id.toLowerCase().startsWith(l)) {
-      byPrefix.push(x);
-      if (byPrefix.length >= 9) break;
-    }
+    if (x.id.toLowerCase().startsWith(l)) byPrefix.push(x);
   }
   if (byPrefix.length === 1) return { rec: byPrefix[0] };
   const cands = byAlias && byAlias.length ? byAlias : byPrefix;
-  return { rec: null, candidates: cands.slice(0, 8).map((x) => x.id) };
+  return { rec: null, candidates: cands.map((x) => x.id) };
 }
 
 const ALL_FACTS = ['pins', 'power', 'lib', 'interfaces', 'sim', 'specs', 'evidence', 'procurement'];
@@ -413,7 +410,7 @@ function resolveCatalogEntrySync(cat, lookupRecords, id, factList, full) {
       needsSearchSuggest: !candidates?.length,
       code: candidates?.length ? 'PART_AMBIGUOUS' : 'PART_NOT_FOUND',
       message: candidates?.length ? `"${id}" matches several parts` : `part not found: ${id}`,
-      fix: candidates?.length ? `iterx parts get ${candidates[0]} --json  # candidates: ${candidates.join(', ')}` : `iterx parts search "${id}" --json`,
+      fix: candidates?.length ? `iterx parts get ${candidates[0]} --json  # ${candidates.length} candidates, all listed in error.details.candidates` : `iterx parts search "${id}" --json`,
       details: { candidates: candidates ?? [] },
     };
   }

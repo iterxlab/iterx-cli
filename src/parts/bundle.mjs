@@ -154,7 +154,7 @@ export function loadBundleIndex(env, dir, { refresh = false, searchOnly = false,
     bundle = readCatalogV5BundleDir(dirReader(dir), primitives.sha256);
     rows = projectBundle(bundle);
   } catch (e) {
-    throw bundleError('PARTS_BUNDLE_INVALID', `catalog bundle ${dir} was rejected: ${String(e.message).slice(0, 600)}`, 'rebuild or re-download the catalog version directory (every data file must match manifest.json), or unset ITERX_CATALOG_V5_BUNDLE / set it to remote to use the cloud catalog');
+    throw bundleError('PARTS_BUNDLE_INVALID', `catalog bundle ${dir} was rejected: ${e.message}`, 'rebuild or re-download the catalog version directory (every data file must match manifest.json), or unset ITERX_CATALOG_V5_BUNDLE / set it to remote to use the cloud catalog');
   }
   const header = { version: CACHE_VERSION, dir, etag, manifestSha256: bundle.manifestSha256, counts: { parts: bundle.parts.length, skus: bundle.skus.length }, fetchedAt: new Date().toISOString() };
   const fresh = { ...header, rows };

@@ -19,7 +19,7 @@ import { encodeWire, decodeWire } from '../src/bridge/wire.mjs';
 import { stopRuntime } from '../src/bridge/runtime.mjs';
 import { main } from '../src/cli.mjs';
 import { TOOLS } from '../src/mcp/tools.mjs';
-import { boardGenerateRequest, boardPlanRequest, MODES } from '../src/commands/board.mjs';
+import { boardGenerateRequest, boardPlanRequest, summarizeBoardResult, MODES } from '../src/commands/board.mjs';
 import { gateEnv } from './helpers/auth.mjs';
 import { loadDesktopContract, issues } from './helpers/desktop-contract.mjs';
 import { makeFakeRuntime } from './helpers/fake-runtime.mjs';
@@ -274,13 +274,24 @@ test('board generate: manufacturing gate preserves continuation, webGeometryConf
     assert.deepEqual(r.json.data.manufacturingContinuation, continuation);
     assert.deepEqual(r.json.data.webGeometryConfirmation, webConfirm);
     assert.deepEqual(r.json.data.unverifiedPadAcceptance, padAccept);
-    assert.equal(r.json.data.blockingIssues.length, 12, 'bounded to 12 error issues like desktop');
-    assert.equal(r.json.data.omittedBlockingIssues, 2);
+    assert.equal(r.json.data.blockingIssues.length, 14, 'every blocking issue is listed');
+    assert.equal(r.json.data.omittedBlockingIssues, undefined);
     assert.equal(r.json.data.blockingIssues[0].code, 'DRC_CLEARANCE_0');
     assert.deepEqual(r.json.data.warnings, ['FIRMWARE_EVIDENCE: 固件编译=current，交互仿真=not-verified']);
   } finally {
     await s.cleanup();
   }
+});
+
+test('summarizeBoardResult: a desktop that trimmed its list is completed from the board it returned', () => {
+  const issues = Array.from({ length: 14 }, (_, k) => ({ domain: 'DRC', code: `DRC_${k}`, severity: 'error', message: `m${k}` }));
+  const base = { ok: false, mode: 'generate', files: [], blockingIssues: issues.slice(0, 12), omittedBlockingIssues: 2 };
+  const full = summarizeBoardResult('/p', { ...base, board: { drcResult: { issues } } });
+  assert.equal(full.blockingIssues.length, 14);
+  assert.equal(full.omittedBlockingIssues, undefined);
+  const trimmed = summarizeBoardResult('/p', base);
+  assert.equal(trimmed.blockingIssues.length, 12);
+  assert.equal(trimmed.omittedBlockingIssues, 2, 'when the rest is not in the receipt, say how many are missing');
 });
 
 test('board generate: a desktop rejection surfaces its controlled code once, with the next step', async () => {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 node:fs 临时目录、交付命令与独立测试登录态。
- * [OUTPUT]: 提供带元件快照、网表、板图、装配和固件证据的临时工程，以及离线交付调用。
+ * [OUTPUT]: 提供带元件快照、网表、板图、装配和固件证据的临时工程，离线交付调用，以及照桌面端规则写入的用户确认。
  * [POS]: 两组交付回归复用同一工程与输入证据，避免因夹具差异误判门禁。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,7 +9,13 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../../src/commands/deliver.mjs';
-import { PROJECT_TRUTH_PATHS_BY_TARGET } from '../../src/generated/cli-core.generated.js';
+import { evaluateDeliveryChecklistOffline } from '../../src/project/delivery-offline.mjs';
+import {
+  applyDeliveryConfirmation,
+  DELIVERY_CHECKLIST_PATH,
+  PROJECT_TRUTH_PATHS_BY_TARGET,
+  validateDeliveryConfirmation,
+} from '../../src/generated/cli-core.generated.js';
 import { loggedIn } from './auth.mjs';
 
 export const AUTH = loggedIn({ ...process.env, ITERX_HOME: '' });
@@ -242,3 +248,38 @@ export function createProject({ drcError = false, emptyMounting = false, withFir
 }
 
 export const deliver = (cwd, argv) => run({ cwd, argv: [...argv, '--offline', '--json'], env: AUTH });
+
+/** 照桌面端的规则写一条用户确认；命令行没有这条路。confirmedBy 传 'cli-user' 可造出旧版命令行留下的记录（现行规则已拒写，照旧格式直接落盘）。 */
+export async function confirmOnDesktop(root, { itemId, note, moduleOrientations, confirmedBy = 'desktop-ui' }) {
+  const report = await evaluateDeliveryChecklistOffline(root);
+  const checked = validateDeliveryConfirmation(report, {
+    itemId,
+    fingerprint: report.deliveryFingerprint,
+    confirmedBy: 'desktop-ui',
+    note,
+    ...(moduleOrientations ? { moduleOrientations } : {}),
+  });
+  if (!checked.ok) throw new Error(`${itemId}: ${checked.code} ${checked.message}`);
+  const file = join(root, DELIVERY_CHECKLIST_PATH);
+  const saved = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  writeJson(root, DELIVERY_CHECKLIST_PATH, applyDeliveryConfirmation(saved, report.deliveryFingerprint, { ...checked.entry, confirmedBy }));
+}
+
+/** 夹具工程三个插针模块的排针形态。 */
+export const FIXTURE_PINS = [
+  { ref: 'BTN1', actualPinStyle: 'rework-planned' },
+  { ref: 'LED1', actualPinStyle: 'rework-planned' },
+  { ref: 'RTC1', actualPinStyle: 'straight-down' },
+];
+
+/** 用户在桌面端把清单里没过的项逐项确认完。 */
+export async function confirmAllOnDesktop(root, report) {
+  for (const item of report.items) {
+    if (item.status === 'passed') continue;
+    await confirmOnDesktop(root, {
+      itemId: item.id,
+      note: `已逐一核对 ${item.id} 实物与工艺要求`,
+      ...(item.id === 'pin-orientation' ? { moduleOrientations: FIXTURE_PINS } : {}),
+    });
+  }
+}

@@ -95,7 +95,7 @@ test('iterb package & release gates allow github:iterxlab/iter-builder#(main|dev
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('iterb release gate compares the desktop lock and rejects a patched desktop iterb', async () => {
+test('iterb release gate compares the desktop lock and rejects a patched desktop iterb it cannot inspect', async () => {
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const dir = mkdtempSync(join(tmpdir(), 'iterx-desktop-'));
@@ -106,8 +106,43 @@ test('iterb release gate compares the desktop lock and rejects a patched desktop
     const r = checkPackage({ ...process.env, ITERX_DESKTOP_REPO: dir }, ['--release']);
     assert.equal(r.status, 1);
     assert.ok(r.problems.some((p) => /desktop locks @iterx\/builder "0.2.0" but the CLI locks/.test(p)), r.problems.join('\n'));
-    assert.ok(r.problems.some((p) => /desktop still patches @iterx\/builder@0.2.0/.test(p)), r.problems.join('\n'));
+    assert.ok(r.problems.some((p) => /desktop patches @iterx\/builder@0.2.0 and the patched engine cannot be inspected/.test(p)), r.problems.join('\n'));
     for (const p of r.problems) assert.match(p, /^ITERB_RELEASE_GATE: /, p);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('iterb release gate lets a patched desktop through only when the CLI degrades what the patch adds', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'iterx-desktop-'));
+  const engine = join(dir, 'apps/desktop/node_modules/@iterx/builder');
+  const spec = 'github:iterxlab/iter-builder#main';
+  const published = await (await import('@iterx/builder')).simDevices();
+  const gates = (catalog) => {
+    writeFileSync(join(engine, 'src/index.mjs'), `export const simDevices = () => ${JSON.stringify(catalog)};\n`);
+    // 每次换一个引擎内容都在子进程里加载，不受本进程模块缓存影响
+    return iterbReleaseGates({ dependencies: { '@iterx/builder': spec } }, { ...process.env, ITERX_DESKTOP_REPO: dir });
+  };
+  try {
+    mkdirSync(join(engine, 'src'), { recursive: true });
+    mkdirSync(join(dir, 'patches'), { recursive: true });
+    writeFileSync(join(dir, 'apps/desktop/package.json'), JSON.stringify({ dependencies: { '@iterx/builder': spec } }));
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ pnpm: { patchedDependencies: { '@iterx/builder@0.3.0': 'patches/x.patch' } } }));
+    writeFileSync(join(dir, 'patches/x.patch'), 'diff --git a/src/new.mjs b/src/new.mjs\nnew file mode 100644\n');
+
+    assert.match(gates(published)[0], /cannot be inspected/); // 补丁新增的文件没装上
+    writeFileSync(join(engine, 'src/new.mjs'), '');
+
+    // 补丁多出整种器件：命令行按目录摘得掉，放行
+    const extra = { type: 'only-patched', pins: ['a'], optionalPins: [], params: {} };
+    assert.deepEqual(gates([...published, extra]), []);
+
+    // 公开版认得这个参数、不认得这个取值，且目录没把它写成清单：命令行摘不掉，拦下
+    const servo = published.find((d) => d.type === 'servo');
+    const widened = { ...servo, params: { ...servo.params, range: { default: 180, hint: 'wide | narrow' } } };
+    const blocked = gates([widened]);
+    assert.equal(blocked.length, 1);
+    assert.match(blocked[0], /only the patched one accepts: servo range=wide, servo range=narrow/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -1,11 +1,10 @@
 /**
- * [INPUT]: 依赖 node:test、src/cli.mjs、src/commands/sim.mjs（desktopScenarioTimeoutMs）、src/sim/iterb-sim.mjs（scenarioText/validatePlan）、
+ * [INPUT]: 依赖 node:test、src/cli.mjs、src/sim/iterb-sim.mjs（scenarioText/validatePlan）、
  *          src/bridge/runtime.mjs（stopRuntime）、src/project/migrate.mjs、test/helpers/fake-bridge.mjs、test/helpers/fake-runtime.mjs、
  *          test/helpers/fake-iterb-sim.mjs 与 test/helpers/auth.mjs。
  * [OUTPUT]: 验证 `iterx sim` 与桌面端/运行时的桥接与工作区 IPC 契约：
  *           1) `iterx sim facts` / `iterx sim preview-tests` 经工作区 IPC（project:simulation-facts / project:preview-simulation-tests）路由与 cli-core Schema 校验；
  *           2) `iterx sim run --plan` 在线桥接 `sim.scenario`（不持本地项目写锁、`--local` 与旧桌面回落、终端短摘要与 `--json` 完整回执）；
- *           3) `desktopScenarioTimeoutMs` 计入 `repeat` 步长且对 `long_run` / 24h 深睡快进永不溢出 Node 32 位定时器上限；
  *           4) `scenarioText` / `validatePlan` 对 `runs` / `changes` 节奏断言经 `simRhythmSpecText` 格式化。
  * [POS]: test 的仿真桌面桥接与工作区 IPC 回归，从 sim.test.mjs 拆出以保持单文件 <= 800 行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 ../CLAUDE.md
@@ -17,7 +16,6 @@ import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from '../src/cli.mjs';
-import { desktopScenarioTimeoutMs } from '../src/commands/sim.mjs';
 import { validatePlan, scenarioText } from '../src/sim/iterb-sim.mjs';
 import { stopRuntime } from '../src/bridge/runtime.mjs';
 import { migrateProjectWiring } from '../src/project/migrate.mjs';
@@ -174,27 +172,9 @@ test('scenarioText & validatePlan: runs and changes rhythm assertions format wit
   assert.match(text, /200–400ms/);
 });
 
-test('desktopScenarioTimeoutMs: includes repeat step durations and never overflows 32-bit Node timer limit for long_run or 24h deep-sleep plans', () => {
-  const MAX_32BIT = 0x7fff_ffff;
-  const repeatPlan = {
-    steps: [
-      { action: 'repeat', times: 100, steps: [{ action: 'wait', duration_ms: 500 }], duration_ms: 0 },
-    ],
-  };
-  const repeatMs = desktopScenarioTimeoutMs(repeatPlan);
-  assert.equal(repeatMs, 15 * 60_000 + 50_000 * 20, 'repeat step contributes times * body duration');
-
-  const longRunPlan = { long_run: true, steps: [{ action: 'wait', duration_ms: 1_800_000 }] };
-  const longRunMs = desktopScenarioTimeoutMs(longRunPlan);
-  assert.ok(longRunMs > 15 * 60_000 && longRunMs <= MAX_32BIT, `long_run timeout=${longRunMs}`);
-
-  const deepSleep24h = { steps: [{ action: 'wait', duration_ms: 86_400_000 }] };
-  const sleepMs = desktopScenarioTimeoutMs(deepSleep24h);
-  assert.ok(sleepMs > 15 * 60_000 && sleepMs <= MAX_32BIT, `24h deep-sleep timeout=${sleepMs}`);
-
-  const deepSleepLong = { long_run: true, steps: [{ action: 'wait', duration_ms: 86_400_000 }] };
-  const sleepLongMs = desktopScenarioTimeoutMs(deepSleepLong);
-  assert.ok(sleepLongMs > 15 * 60_000 && sleepLongMs <= MAX_32BIT, `24h long_run timeout=${sleepLongMs}`);
+test('scenarioText lists every failed assertion, not just the first eight', () => {
+  const text = scenarioText({ head: 'h', scenario: { steps: [{ index: 0, assertions: Array.from({ length: 11 }, (_, k) => ({ ref: `LED${k}`, path: 'on', expected: true, actual: false, passed: false })) }], serial: { lines: [], assertions: [] } } });
+  assert.match(text, /LED10\.on/);
 });
 
 test('sim facts & sim preview-tests: route via workspace IPC and validate against cli-core schemas', async () => {
@@ -225,6 +205,30 @@ test('sim facts & sim preview-tests: route via workspace IPC and validate agains
     assert.equal(factsRes.env.data.via, 'runtime');
     assert.equal(factsRes.env.data.facts.controllerRef, 'nano-mcu');
     assert.equal(factsRes.env.data.facts.inputs.length, 1);
+
+    // 新桌面端多给的字段：能否按下、最短保持、上电稳定时间，以及没接好的输入
+    const newerFacts = {
+      ...sampleFacts,
+      inputs: [{ ...sampleFacts.inputs[0], pressable: true, minHoldMs: 220, readyAfterMs: 500 }],
+      unrouted: [{ ref: 'U2', control: 'motion', reason: '没有接到主控' }],
+      inputGaps: [{ ref: 'U3', reason: '没有供电' }],
+    };
+    rt.scriptIpc(home, {
+      'project:simulation-facts': { value: { facts: newerFacts } },
+      'project:preview-simulation-tests': { value: { ok: true, warnings: [{ code: 'SIM_TEST_HINT', message: 'check timing' }] } },
+    });
+    const newerRes = await runCli(['sim', 'facts', '--cwd', dir], env);
+    assert.equal(newerRes.code, 0, JSON.stringify(newerRes.env));
+    assert.deepEqual(newerRes.env.data.facts, newerFacts);
+
+    // 更新的桌面端再多带字段：忽略，不让整份清单读不了
+    rt.scriptIpc(home, {
+      'project:simulation-facts': { value: { facts: { ...newerFacts, thermal: [], inputs: [{ ...newerFacts.inputs[0], torque: 1 }] } } },
+      'project:preview-simulation-tests': { value: { ok: true, warnings: [{ code: 'SIM_TEST_HINT', message: 'check timing' }] } },
+    });
+    const futureRes = await runCli(['sim', 'facts', '--cwd', dir], env);
+    assert.equal(futureRes.code, 0, JSON.stringify(futureRes.env));
+    assert.deepEqual(futureRes.env.data.facts, newerFacts);
 
     // preview-tests: auto-computes sha256 constraintsVersion from design/constraints.json when omitted
     const draftPath = join(dir, 'sim', 'tests-draft.json');

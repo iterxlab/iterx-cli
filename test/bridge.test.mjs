@@ -12,13 +12,14 @@ import { join } from 'node:path';
 import http from 'node:http';
 import { startFakeBridge } from './helpers/fake-bridge.mjs';
 import { fakeIterbPlatform, fakeIterbSerial, FAKE_PORT } from './helpers/fake-iterb.mjs';
-import { discover, call, isAvailable, WIRING_V2_FEATURE } from '../src/bridge/client.mjs';
+import { discover, call, isAvailable, WIRING_V2_FEATURE, FULL_REPORT_HEADERS } from '../src/bridge/client.mjs';
 import { cli, tmpHome, projectWithReceipt } from './helpers/bridge-cli.mjs';
 import { gateEnv } from './helpers/auth.mjs';
 import { loadDesktopContract, issues } from './helpers/desktop-contract.mjs';
 import { flashArtifactArgs, BRIDGE_FLASH_ARTIFACT_FEATURE } from '../src/commands/flash.mjs';
 import { PROJECT_MUTATE_FEATURE } from '../src/bridge/project-mutation.mjs';
 import { STANDALONE_EQUIVALENT } from '../src/commands/tool.mjs';
+import { currentToolId, ITERX_CLI_FULL_REPORT_HEADERS } from '../src/generated/cli-core.generated.js';
 
 describe('client', () => {
   test('no bridge file → BRIDGE_NOT_RUNNING exit 3', async () => {
@@ -77,6 +78,9 @@ describe('client', () => {
       const last = fb.requests.at(-1);
       assert.equal(last.action, 'project.open');
       assert.equal(last.headers.authorization, `Bearer ${fb.token}`);
+      // 声明读得全新版验收报告；请求头与桌面合同同一份。
+      for (const [name, value] of Object.entries(ITERX_CLI_FULL_REPORT_HEADERS)) assert.equal(last.headers[name], value);
+      assert.deepEqual(FULL_REPORT_HEADERS, ITERX_CLI_FULL_REPORT_HEADERS);
     });
 
     test('unknown action → UNKNOWN_ACTION exit 3', async () => {
@@ -670,7 +674,7 @@ test('tool STANDALONE_EQUIVALENT covers desktop project/board/assembly/feedback/
     write_simulation_tests: /iterx project patch/,
   };
   for (const [toolName, pattern] of Object.entries(required)) {
-    assert.match(STANDALONE_EQUIVALENT[toolName] ?? '', pattern, `missing or wrong standalone equivalent for ${toolName}`);
+    assert.match(STANDALONE_EQUIVALENT[currentToolId(toolName)] ?? '', pattern, `missing or wrong standalone equivalent for ${toolName}`);
   }
   const home = tmpHome();
   const fb = await startFakeBridge({ home, handlers: {
@@ -688,6 +692,28 @@ test('tool STANDALONE_EQUIVALENT covers desktop project/board/assembly/feedback/
     const refused = await cli(['tool', 'run', 'generate_board', '--args', '{}', '--json'], { ITERX_HOME: home });
     assert.notEqual(refused.code, 0);
     assert.match(refused.json.error.fix, /iterx board generate/);
+  } finally {
+    await fb.close();
+  }
+});
+
+test('tool run refuses verification and suggests standalone commands for both old and new desktop tool ids', async () => {
+  const names = ['get_catalog_part', currentToolId('get_catalog_part')];
+  assert.notEqual(names[0], names[1]);
+  const home = tmpHome();
+  const fb = await startFakeBridge({ home, features: ['tool.run.threadless'], handlers: {
+    'tool.run': (b) => ({ ok: false, status: 'error', data: null, error: { code: 'TOOL_ROUTE_UNAVAILABLE', message: `${b.name} is thread-only` }, warnings: [] }),
+  } });
+  try {
+    for (const name of names) {
+      const r = await cli(['tool', 'run', name, '--args', '{}', '--json'], { ITERX_HOME: home });
+      assert.match(r.json.error.fix, /iterx parts get/, name);
+    }
+    for (const name of ['verify_iterx_project', currentToolId('verify_iterx_project')]) {
+      const r = await cli(['tool', 'run', name, '--args', '{}', '--json'], { ITERX_HOME: home });
+      assert.equal(r.code, 2, name);
+      assert.match(r.json.error.fix, /iterx verify/, name);
+    }
   } finally {
     await fb.close();
   }

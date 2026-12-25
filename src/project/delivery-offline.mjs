@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 node:crypto、node:fs、node:path、project/catalog-snapshots 的 readProjectComponentSnapshots、project/delivery-board-offline 的 B 组板级双轨逻辑与 generated/cli-core.generated.js（evaluateDeliveryChecklist、boardWithCurrentDesignConstraints、parseProjectDesignConstraintsContent、boardIssueCategory、computeDeliveryBoardContractPreflight、inspectNominalAndEstimatedPadGeometry、unverifiedPadAcceptanceState、webGeometryConfirmationState、PROJECT_TRUTH_PATHS_BY_TARGET、joinStructureFiles 等同源规则）。
- * [OUTPUT]: 对外提供 readOptionalJson、evaluateDeliveryChecklistOffline(root) 以及委托封装的 inspectBoardConfirmationsOffline(root)、submitBoardAiVerificationOffline(root, req)、resetBoardConfirmationOffline(root, group, track)：离线读取项目文件、刷新设计约束以检验 DRC 有效性、核对名义/估计焊盘与知晓记录、核对 .iterx/verification/*.json 证据文件 SHA-256 与 选型/ 目录快照摘要新鲜度（无法证明新鲜度或存在未执行实时 OCCT/物理检查的 3D 结构时严格 fail-closed 阻断）。
+ * [INPUT]: 依赖 node:crypto、node:fs、node:path、project/catalog-snapshots 的 readProjectComponentSnapshots、project/authored-files 的工程文件读法、project/delivery-board-offline 的 B 组板级双轨逻辑与 generated/cli-core.generated.js（evaluateDeliveryChecklist、boardWithCurrentDesignConstraints、boardIssueCategory、computeDeliveryBoardContractPreflight、inspectNominalAndEstimatedPadGeometry、unverifiedPadAcceptanceState、webGeometryConfirmationState、PROJECT_TRUTH_PATHS_BY_TARGET 等同源规则）。
+ * [OUTPUT]: 对外提供 readOptionalJson、evaluateDeliveryChecklistOffline(root)（只要报告）、inspectDeliveryChecklistOffline(root)（报告，加上不认识的字段提醒 notices）以及委托封装的 inspectBoardConfirmationsOffline(root)、submitBoardAiVerificationOffline(root, req)、resetBoardConfirmationOffline(root, group, track)：离线读取项目文件、刷新设计约束以检验 DRC 有效性、核对名义/估计焊盘与知晓记录、核对 .iterx/verification/*.json 证据文件 SHA-256 与 选型/ 目录快照摘要新鲜度（无法证明新鲜度或存在未执行实时 OCCT/物理检查的 3D 结构时严格 fail-closed 阻断）。
  * [POS]: project 的离线最终交付评估入口，被 commands/deliver.mjs 消费；与桌面主进程 project-delivery-checklist.ts 共享同一份 cli-core 判定口径。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
+import { problemsText, readAuthored, readAuthoredAssembly } from './authored-files.mjs';
 import { readProjectComponentSnapshots } from './catalog-snapshots.mjs';
 import { validateBoardDimensionsOffline } from './board-dimensions-offline.mjs';
 import {
@@ -23,15 +24,13 @@ import {
   boardWithCurrentDesignConstraints,
   computeDeliveryBoardContractPreflight,
   DELIVERY_CHECKLIST_PATH,
-  DESIGN_CONSTRAINTS_INVALID_MESSAGE,
   DESIGN_CONSTRAINTS_PATH,
+  DesignConstraintsSchema,
   evaluateDeliveryChecklist,
   inspectNominalAndEstimatedPadGeometry,
-  joinStructureFiles,
   MechanicalRelationsDocumentSchema,
   MountingDocumentSchema,
   parseDeliveryChecklistRecord,
-  parseProjectDesignConstraintsContent,
   ProductAssemblySchema,
   PROJECT_TRUTH_PATHS_BY_TARGET,
   UNVERIFIED_PAD_ACCEPTANCE_PATH,
@@ -380,8 +379,10 @@ export async function readLocalVerificationSummary(root, target, localCatalogDig
   };
 }
 
+const ASSEMBLY_PATH = 'design/structure/assembly.json';
+
 async function readLocalProductAssemblyTracked(root) {
-  const assemblyPath = join(root, 'design', 'structure', 'assembly.json');
+  const assemblyPath = join(root, ASSEMBLY_PATH);
   let rawText;
   try {
     rawText = await readFile(assemblyPath, 'utf8');
@@ -398,15 +399,16 @@ async function readLocalProductAssemblyTracked(root) {
     }
   };
   try {
-    return { status: 'ok', data: joinStructureFiles(rawText, readPart, sha256) };
-  } catch (joinErr) {
+    const read = readAuthoredAssembly(rawText, readPart, sha256);
+    return read.ok
+      ? { status: 'ok', data: read.data, notices: read.notices }
+      : { status: 'corrupt', reason: problemsText(read.problems), notices: read.notices };
+  } catch {
     try {
-      const parsed = ProductAssemblySchema.safeParse(JSON.parse(rawText.replace(/^\uFEFF/u, '')));
-      if (parsed.success) return { status: 'ok', data: parsed.data };
-      return {
-        status: 'corrupt',
-        reason: parsed.error.issues[0]?.message ?? (joinErr instanceof Error ? joinErr.message : 'invalid assembly'),
-      };
+      const read = readAuthored(ProductAssemblySchema, JSON.parse(rawText.replace(/^\uFEFF/u, '')), ASSEMBLY_PATH);
+      return read.ok
+        ? { status: 'ok', data: read.data, notices: read.notices }
+        : { status: 'corrupt', reason: problemsText(read.problems), notices: read.notices };
     } catch (parseErr) {
       return {
         status: 'corrupt',
@@ -416,9 +418,29 @@ async function readLocalProductAssemblyTracked(root) {
   }
 }
 
-/** 离线/本地兜底评估：使用与桌面端完全相同的 cli-core 规则；刷新设计约束验证 DRC 有效性、核验验证报告文件哈希，存在 3D 外壳时保持 liveCheckRan=false（受阻）。 */
+/** 读出的文件按格式核对：不认识的字段记进 notices，不通过的记进 corruptFiles 并返回 null。 */
+function checkedData(schema, read, path, { corruptFiles, notices }) {
+  if (read.status === 'missing') return null;
+  if (read.status === 'corrupt') {
+    corruptFiles.push({ path, reason: read.reason });
+    return null;
+  }
+  const checked = readAuthored(schema, read.data, path);
+  notices.push(...checked.notices);
+  if (checked.ok) return checked.data;
+  corruptFiles.push({ path, reason: problemsText(checked.problems) });
+  return null;
+}
+
+/** 只要报告时用。 */
 export async function evaluateDeliveryChecklistOffline(root) {
+  return (await inspectDeliveryChecklistOffline(root)).report;
+}
+
+/** 离线/本地兜底评估：使用与桌面端完全相同的 cli-core 规则；刷新设计约束验证 DRC 有效性、核验验证报告文件哈希，存在 3D 外壳时保持 liveCheckRan=false（受阻）。 */
+export async function inspectDeliveryChecklistOffline(root) {
   const corruptFiles = [];
+  const notices = [];
   const localCatalogDigest = await computeProjectCatalogDigestLocal(root);
   const [
     selectionRead,
@@ -442,7 +464,7 @@ export async function evaluateDeliveryChecklistOffline(root) {
     readCatalogSnapshotsLocal(root, corruptFiles),
     readJsonTracked(root, 'board/netlist.json'),
     readJsonTracked(root, 'board/board.json'),
-    readTextTracked(root, DESIGN_CONSTRAINTS_PATH),
+    readJsonTracked(root, DESIGN_CONSTRAINTS_PATH),
     readJsonTracked(root, 'design/mounting.json'),
     readJsonTracked(root, 'design/mechanical-relations.json'),
     readJsonTracked(root, 'design/enclosure-intent.json'),
@@ -464,55 +486,15 @@ export async function evaluateDeliveryChecklistOffline(root) {
   }
   const rawSelection = selectionRead.status === 'ok' ? selectionRead.data : null;
 
-  let currentConstraints;
-  let constraintsCorrupt = false;
-  if (constraintsRead.status === 'corrupt') {
-    constraintsCorrupt = true;
-    corruptFiles.push({ path: DESIGN_CONSTRAINTS_PATH, reason: constraintsRead.reason });
-  } else if (constraintsRead.status === 'ok') {
-    const parsedConstraints = parseProjectDesignConstraintsContent(
-      constraintsRead.text.replace(/^\uFEFF/u, ''),
-    );
-    if (parsedConstraints.ok) {
-      currentConstraints = parsedConstraints.constraints;
-    } else {
-      constraintsCorrupt = true;
-      corruptFiles.push({ path: DESIGN_CONSTRAINTS_PATH, reason: DESIGN_CONSTRAINTS_INVALID_MESSAGE });
-    }
-  }
-
-  let board = null;
-  if (boardRead.status === 'corrupt') {
-    corruptFiles.push({ path: 'board/board.json', reason: boardRead.reason });
-  } else if (boardRead.status === 'ok') {
-    const parsedBoard = BoardSchema.safeParse(boardRead.data);
-    if (parsedBoard.success) {
-      // 与桌面主进程 refreshBoardDesignConstraints 保持同源：板图相关约束变更即令旧 DRC 缓存失效。
-      board = constraintsCorrupt
-        ? parsedBoard.data
-        : boardWithCurrentDesignConstraints(parsedBoard.data, currentConstraints);
-    } else {
-      corruptFiles.push({
-        path: 'board/board.json',
-        reason: parsedBoard.error.issues[0]?.message ?? 'invalid board schema',
-      });
-    }
-  }
-
-  let validNetlist = null;
-  if (netlistRead.status === 'corrupt') {
-    corruptFiles.push({ path: 'board/netlist.json', reason: netlistRead.reason });
-  } else if (netlistRead.status === 'ok') {
-    const parsedNetlist = BoardNetlistSchema.safeParse(netlistRead.data);
-    if (parsedNetlist.success) {
-      validNetlist = parsedNetlist.data;
-    } else {
-      corruptFiles.push({
-        path: 'board/netlist.json',
-        reason: parsedNetlist.error.issues[0]?.message ?? 'invalid netlist schema',
-      });
-    }
-  }
+  const found = { corruptFiles, notices };
+  const currentConstraints = checkedData(DesignConstraintsSchema, constraintsRead, DESIGN_CONSTRAINTS_PATH, found);
+  const constraintsCorrupt = constraintsRead.status !== 'missing' && !currentConstraints;
+  const parsedBoard = checkedData(BoardSchema, boardRead, 'board/board.json', found);
+  // 与桌面主进程 refreshBoardDesignConstraints 保持同源：板图相关约束变更即令旧 DRC 缓存失效。
+  const board = parsedBoard && !constraintsCorrupt
+    ? boardWithCurrentDesignConstraints(parsedBoard, currentConstraints ?? undefined)
+    : parsedBoard;
+  const validNetlist = checkedData(BoardNetlistSchema, netlistRead, 'board/netlist.json', found);
   const netlist = validNetlist
     ? {
         nets: validNetlist.nets.map((net) => ({
@@ -529,35 +511,13 @@ export async function evaluateDeliveryChecklistOffline(root) {
       }
     : null;
 
-  let mounting = null;
-  if (mountingRead.status === 'corrupt') {
-    corruptFiles.push({ path: 'design/mounting.json', reason: mountingRead.reason });
-  } else if (mountingRead.status === 'ok') {
-    const parsedMounting = MountingDocumentSchema.safeParse(mountingRead.data);
-    if (parsedMounting.success) {
-      mounting = parsedMounting.data;
-    } else {
-      corruptFiles.push({
-        path: 'design/mounting.json',
-        reason: parsedMounting.error.issues[0]?.message ?? 'invalid mounting schema',
-      });
-    }
-  }
-
-  let mechanicalRelations = null;
-  if (relationsRead.status === 'corrupt') {
-    corruptFiles.push({ path: 'design/mechanical-relations.json', reason: relationsRead.reason });
-  } else if (relationsRead.status === 'ok') {
-    const parsedRelations = MechanicalRelationsDocumentSchema.safeParse(relationsRead.data);
-    if (parsedRelations.success) {
-      mechanicalRelations = parsedRelations.data;
-    } else {
-      corruptFiles.push({
-        path: 'design/mechanical-relations.json',
-        reason: parsedRelations.error.issues[0]?.message ?? 'invalid mechanical relations schema',
-      });
-    }
-  }
+  const mounting = checkedData(MountingDocumentSchema, mountingRead, 'design/mounting.json', found);
+  const mechanicalRelations = checkedData(
+    MechanicalRelationsDocumentSchema,
+    relationsRead,
+    'design/mechanical-relations.json',
+    found,
+  );
 
   if (enclosureIntentRead.status === 'corrupt') {
     corruptFiles.push({ path: 'design/enclosure-intent.json', reason: enclosureIntentRead.reason });
@@ -565,8 +525,9 @@ export async function evaluateDeliveryChecklistOffline(root) {
   const rawEnclosureIntent = enclosureIntentRead.status === 'ok' ? enclosureIntentRead.data : null;
 
   let assembly = null;
+  notices.push(...(assemblyRead.notices ?? []));
   if (assemblyRead.status === 'corrupt') {
-    corruptFiles.push({ path: 'design/structure/assembly.json', reason: assemblyRead.reason });
+    corruptFiles.push({ path: ASSEMBLY_PATH, reason: assemblyRead.reason });
   } else if (assemblyRead.status === 'ok') {
     assembly = assemblyRead.data;
   }
@@ -694,15 +655,12 @@ export async function evaluateDeliveryChecklistOffline(root) {
       needsConfirmation: items.filter((i) => i.status === 'needs_confirmation').length,
     };
     return {
-      ...report,
-      ready: false,
-      verdict: 'failed',
-      items,
-      summary,
+      report: { ...report, ready: false, verdict: 'failed', items, summary },
+      notices,
     };
   }
 
-  return report;
+  return { report, notices };
 }
 
 const ioHelpers = { readJsonTracked, readOptionalJson };
