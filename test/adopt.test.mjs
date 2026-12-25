@@ -437,6 +437,18 @@ test('CLI-040: parts add --replace maps pins by same id then unique function (SC
   assert.deepEqual(desktopShapeIssues(dir), []);
 });
 
+test('parts add --replace refuses to rewrite constraints holding a field this CLI does not know, names it, and writes nothing', async () => {
+  const { dir, env } = await cli040Project();
+  const file = join(dir, 'design/constraints.json');
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  writeFileSync(file, JSON.stringify({ ...json(dir, 'design/constraints.json'), thermalBudget: { pins: ['D1.SCK'] } }));
+  const before = [readFileSync(file, 'utf8'), readFileSync(join(dir, 'board/netlist.json'), 'utf8')];
+  const r = await iterx(['parts', 'add', 'st7735s-test', '--ref', 'D1', '--replace'], dir, env);
+  assert.equal(r.env.error?.code, 'PART_REPLACE_CONSTRAINTS_INVALID', JSON.stringify(r.env));
+  assert.match(r.env.error.message, /design\/constraints\.json#thermalBudget/);
+  assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(join(dir, 'board/netlist.json'), 'utf8')], before);
+});
+
 test('CLI-040: --replace that cannot map a wired pin fails with PART_REPLACE_PIN_UNMAPPED, lists the pin and a fix, and writes nothing', async () => {
   const { dir, env } = await cli040Project();
   assert.equal((await iterx(['parts', 'add', 'st7735s-test', '--ref', 'D1', '--replace'], dir, env)).code, 0);

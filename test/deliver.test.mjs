@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖离线交付工程夹具、CLI、MCP 和元件快照读取。
- * [OUTPUT]: 验证最终交付清单硬失败、命令行只列待确认项不代签、固件证据新鲜度、带走线要求 route 的装配文件照常核对，以及 MCP 只读检查。
+ * [OUTPUT]: 验证最终交付清单硬失败、命令行只列待确认项不代签、固件证据新鲜度、带走线要求 route 的装配文件照常核对、不认识的字段只提醒而像写错的仍不通过，以及 MCP 只读检查。
  * [POS]: 交付基础门禁回归，与 deliver-dual-track.test.mjs 共用工程夹具。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -340,4 +340,49 @@ test('deliver check --offline: mounting.json with harnesses[].route is read as a
   const wrong = await check({ slackMm: -3 });
   assert.equal(wrong.pins.status, 'failed');
   assert.ok(wrong.pins.findings.some((f) => f.code === 'MOUNTING_DOCUMENT_CORRUPT'));
+});
+
+test('deliver check --offline: a field this CLI does not know is a warning that names file and field; a misspelled one still fails', async () => {
+  const mountingBase = (root) => JSON.parse(readFileSync(join(root, 'design/mounting.json'), 'utf8'));
+  const root = createProject();
+  const before = (await deliver(root, ['check'])).data.report;
+  writeJson(root, 'design/mounting.json', { ...mountingBase(root), splices: [{ id: 'sp1' }], wall: 'right' });
+  const newer = await deliver(root, ['check']);
+  const unknown = newer.warnings.filter((w) => w.code === 'UNKNOWN_FIELD');
+  assert.deepEqual(unknown.map((w) => w.diagnostic.at), [
+    { path: 'design/mounting.json', jsonPath: ['splices'] },
+    { path: 'design/mounting.json', jsonPath: ['wall'] },
+  ]);
+  assert.match(unknown[1].message, /^design\/mounting\.json#wall：这个版本的 iterx-cli 不认识.*wall/u);
+  assert.match(unknown[1].fix, /升级 iterx-cli.*fasteners/u);
+  assert.equal(unknown[1].diagnostic.severity, 'warning');
+  assert.deepEqual(newer.data.report.items, before.items, 'everything else is checked exactly as before');
+
+  // 命令行原样输出与 MCP 都带着提醒
+  const mcp = await callTool('delivery_check', { projectPath: root, offline: true }, { env: AUTH });
+  assert.match(JSON.stringify(mcp), /UNKNOWN_FIELD/);
+
+  writeJson(root, 'design/mounting.json', { ...mountingBase(createProject()), fastners: [] });
+  const typo = await deliver(root, ['check']);
+  const pins = typo.data.report.items.find((i) => i.id === 'pin-connections');
+  assert.equal(pins.status, 'failed');
+  assert.ok(pins.findings.some((f) => f.code === 'MOUNTING_DOCUMENT_CORRUPT' && /mounting\.json#fastners.*fasteners/u.test(f.message)));
+});
+
+test('deliver check --offline: board, netlist, constraints and mechanical relations follow the same rule', async () => {
+  const root = createProject();
+  const edit = (rel, change) => {
+    const value = existsSync(join(root, rel)) ? JSON.parse(readFileSync(join(root, rel), 'utf8')) : {};
+    writeJson(root, rel, change(value));
+  };
+  edit('board/netlist.json', (v) => ({ ...v, source: { selectionDigest: 'fnv1a64:0123456789abcdef', planRevision: 3 } }));
+  edit('board/board.json', (v) => ({ ...v, components: v.components.map((c, i) => (i ? c : { ...c, accessUnassessed: [{ id: 'a', source: 'catalog-envelope', reason: 'unsupported-shape', torque: 1 }] })) }));
+  edit('design/constraints.json', () => ({ version: 2, thermalBudget: {} }));
+  edit('design/mechanical-relations.json', (v) => ({ schemaVersion: 1, version: 1, units: 'mm', angleUnits: 'rad', choices: [], relations: [], ...v, acoustics: {} }));
+  const newer = await deliver(root, ['check']);
+  assert.deepEqual(
+    newer.warnings.filter((w) => w.code === 'UNKNOWN_FIELD').map((w) => w.message.split('：')[0]).sort(),
+    ['board/board.json#components[0].accessUnassessed[0].torque', 'board/netlist.json#source.planRevision', 'design/constraints.json#thermalBudget', 'design/mechanical-relations.json#acoustics'],
+  );
+  assert.doesNotMatch(JSON.stringify(newer.data.report), /_CORRUPT/u);
 });

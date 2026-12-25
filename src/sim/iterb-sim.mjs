@@ -7,7 +7,7 @@
  *          scenarioPlanJudges、simRhythmSpecText、betweenRequirementQuoteIssues 与项目需求路径，
  *          SIMULATION_VERIFICATION_SEED），
  *          toolchain/iterb 的 prepareSimulation/simulate/simCapabilities、toolchain/libraries 的依赖闸门、toolchain/project 的 sketch 暂存、
- *          project/catalog-snapshots 的采用快照读取、./scenario 与 ./legacy-scenario 的旧场景转换。
+ *          project/catalog-snapshots 的采用快照读取、project/authored-files 的工程文件读法、./scenario 与 ./legacy-scenario 的旧场景转换。
  * [OUTPUT]: runSimulation({env, root, board, deviceBuild?, plan|legacy|durationMs, signal, onEvent}) → 信封：data = SimScenarioResult 为核心的运行回执
  *           （纯 observe 计划以 scenarioPlanJudges 识别，标 judged:false 与提示；自由运行没有判据，verdict 为 not_judged）；
  *           prepareSimulationArtifact({env, root, board, deviceBuild?, signal, onEvent})（供 build --with-sim 同进程复用 deviceBuild 预准备仿真产物）；
@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  BoardNetlistSchema,
   FunctionalDesignConstraintsSchema,
   ITERB_OUTPUT_DEVICE_TYPES,
   ITERB_STOPPED_BY_FAULT,
@@ -58,6 +59,7 @@ import { projectFirmware, resolveProjectDependencies, dependencyFailure } from '
 import { stageSketch, readDeviceBuild } from '../toolchain/project.mjs';
 import { projectLockedFailure } from '../project/load.mjs';
 import { withMigratedProject, withMigrationWarnings } from '../project/migrate.mjs';
+import { problemsText, readAuthored, unknownFieldWarnings } from '../project/authored-files.mjs';
 import { projectCatalogReader } from '../project/catalog-snapshots.mjs';
 import { loadScenarioFile } from './scenario.mjs';
 import { legacyScenarioToPlan } from './legacy-scenario.mjs';
@@ -102,17 +104,30 @@ async function optionalText(file) {
   try { return await readFile(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
 }
 
+const AUTHORED_SCHEMAS = { 'board/netlist.json': BoardNetlistSchema, 'design/constraints.json': FunctionalDesignConstraintsSchema };
+
+/** 去掉这一版不认识的字段后的原文内容；提醒收进 notices，格式有错直接抛出。 */
+function authoredValue(rel, text, notices) {
+  const read = readAuthored(AUTHORED_SCHEMAS[rel], JSON.parse(text), rel);
+  notices.push(...read.notices);
+  if (!read.ok) throw new Error(problemsText(read.problems));
+  return read.value;
+}
+
 /** 运行网表：与桌面 runtime-project.loadBoardNetlist 同一组装（规则在 shared），fs 读取与采用快照由这里注入。 */
-export async function loadRuntimeNetlist(root) {
+export async function loadRuntimeNetlist(root, notices = []) {
   return assembleRuntimeNetlist({
-    read: (rel) => (rel === 'board/netlist.json' ? readFile(path.join(root, rel), 'utf8') : optionalText(path.join(root, rel))),
+    read: async (rel) => {
+      const text = await (rel === 'board/netlist.json' ? readFile(path.join(root, rel), 'utf8') : optionalText(path.join(root, rel)));
+      return AUTHORED_SCHEMAS[rel] && text ? JSON.stringify(authoredValue(rel, text, notices)) : text;
+    },
     catalog: projectCatalogReader(root),
   });
 }
 
 async function simulationNetwork(root) {
   const text = await optionalText(path.join(root, 'design', 'constraints.json'));
-  return text ? FunctionalDesignConstraintsSchema.parse(JSON.parse(text)).simulationNetwork ?? null : null;
+  return text ? authoredValue('design/constraints.json', text, []).simulationNetwork ?? null : null;
 }
 
 /**
@@ -231,14 +246,15 @@ export async function runSimulation(o) {
 
     // ---- 电路
     let netlist;
-    try { netlist = await loadRuntimeNetlist(root); } catch (e) {
+    const notices = [];
+    try { netlist = await loadRuntimeNetlist(root, notices); } catch (e) {
       const missingNetlist = e?.code === 'ENOENT';
       return fail(missingNetlist ? 'NETLIST_MISSING' : 'NETLIST_INVALID', missingNetlist ? 'board/netlist.json not found' : `cannot assemble the runtime netlist: ${e.message}`, { fix: missingNetlist ? 'write board/netlist.json (`iterx rules netlist`), then `iterx sync`' : 'run `iterx check` and fix the reported project files, then rerun', exit: EXIT.ERROR });
     }
     const prepared = prepareProjectRun(netlist, board.fqbn, await simulationNetwork(root));
     if (!prepared.ok) return fail(prepared.code, prepared.message, { fix: 'the netlist needs exactly one programmable controller (the core board); see `iterx rules netlist`', exit: EXIT.ERROR });
     const { circuit, controls } = prepared;
-    const warnings = [...prepared.warnings];
+    const warnings = [...unknownFieldWarnings(notices), ...prepared.warnings];
 
     // ---- 计划
     let plan = o.plan ?? null; let mode = plan ? 'plan' : 'free';

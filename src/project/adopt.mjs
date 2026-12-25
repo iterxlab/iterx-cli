@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 ./load.mjs 的项目读取与原子写、./sync.mjs 的派生字段重算（selection updated_at、网表 selectionDigest、iterx.json firmware 锁）、./network.mjs 的网表读写边界与采用快照水合、
+ * [INPUT]: 依赖 ./load.mjs 的项目读取与原子写、./sync.mjs 的派生字段重算（selection updated_at、网表 selectionDigest、iterx.json firmware 锁）、./network.mjs 的网表读写边界与采用快照水合、./authored-files.mjs 的工程文件读法、
  *          cli-core 的采用结果（parts/adopt.mjs 产出：选型条目、网表成员事实、快照文件、针脚 id、missing、可选 firmwareBoardId）、换件改写
  *          （componentPinReferences / componentReplacementPinMap / replaceComponentWiring，桌面 wiring-resolution 同一份）、DesignConstraintsSchema 与 core/fsx 的原子写。
  * [OUTPUT]: addPartToProject(project, adoption, {ref, role, replace, firmwareBoardId}) → 在项目写锁内一步写好 docs/01-selection.json 条目、board/netlist.json 成员（只存连接实例引用，不含 part_model/part_pins）、
@@ -12,6 +12,7 @@
  */
 import { PROJECT_FILES, loadProject, writeJsonAtomic } from './load.mjs';
 import { planSync, applySync } from './sync.mjs';
+import { problemsText, readAuthored } from './authored-files.mjs';
 import { networkDocument, serializeNetlist, hydratedNetlist } from './network.mjs';
 import { componentPinReferences, componentReplacementPinMap, replaceComponentWiring, DesignConstraintsSchema, DESIGN_CONSTRAINTS_PATH } from '../generated/cli-core.generated.js';
 import { writeAtomic } from '../core/fsx.mjs';
@@ -63,13 +64,13 @@ function replacementPins(partPins) {
   });
 }
 
-/** design/constraints.json（迁移后的 v2）；不存在为 undefined，读不了或不合合同直接报错（换件要改写其中的针脚引用）。 */
+/** design/constraints.json（迁移后的 v2）；不存在为 undefined，读不了、不合合同或有这一版不认识的字段都直接报错：换件要整份改写，里面若也引用了针脚就会漏改。 */
 function readConstraints(project) {
   const con = project.constraints;
   if (!con?.exists) return undefined;
-  const parsed = con.error ? null : DesignConstraintsSchema.safeParse(con.data);
-  if (parsed?.success) return parsed.data;
-  const why = con.error ?? parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+  const read = con.error ? null : readAuthored(DesignConstraintsSchema, con.data, DESIGN_CONSTRAINTS_PATH);
+  if (read?.ok && !read.notices.length) return read.data;
+  const why = con.error ?? problemsText([...(read.problems ?? []), ...read.notices]);
   throw new AdoptError('PART_REPLACE_CONSTRAINTS_INVALID', `cannot rewrite pin references in ${DESIGN_CONSTRAINTS_PATH}: ${why}`, `fix ${DESIGN_CONSTRAINTS_PATH} (iterx check shows the issues), then rerun \`iterx parts add --replace\`; nothing was written`);
 }
 

@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 27bb30f5230d65c503cf45049ae0a0184c11446f5cc88fd7096f992ef9500a65.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 df1cf6c3130142e6c601f97cd5c116cbb5e3e97039eff1733a88314a78b3334c.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -183,6 +183,68 @@ export const PERSISTED_REPAIR_TOOL: {
     readonly uploadPart: "request_custom_part_upload";
     readonly verify: "verify_iterx_project";
 };
+}
+
+declare module 'cli-core:shared/app-capability/problems' {
+/**
+ * [INPUT]: 产生问题的代码给出的逐处事实：在哪个文件的哪个字段、现在是什么、应该是什么。
+ * [OUTPUT]: Problem 类型；withProblems 把逐处事实附在错误或提醒上，problemsOf 取回，keepProblems 换一层包装时带过去；
+ *           moveProblems 改写每处位置；problemsFrom 取出逐处事实，没有附时退回一处只到文件的；
+ *           problemText 写成一句完整的话；diagnosticsOf 换成 Diagnostic。
+ * [POS]: 旧的错误类和提醒只有一句 message 与一个 path，装不下几处位置；逐处事实另附在对象上，不进旧回执，也不改旧合同。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type Diagnostic, type DiagnosticPlace } from 'cli-core:shared/app-capability/diagnostic';
+/** 一处问题。code 省略时用所在错误或提醒的代码。 */
+export type Problem = Omit<Diagnostic, 'severity' | 'code'> & {
+    code?: string;
+};
+export function withProblems<T extends object>(target: T, problems: readonly Problem[]): T;
+export const problemsOf: (target: object) => readonly Problem[];
+/** 同一件事换了一层包装：逐处事实跟着走。 */
+export const keepProblems: <T extends object>(target: T, from: object) => T;
+/** 每处位置改写一遍，例如文件被整理后下标变了。 */
+export const moveProblems: <T extends object>(target: T, move: (place: DiagnosticPlace) => DiagnosticPlace) => T;
+type Reported = {
+    code: string;
+    message: string;
+    path?: string;
+};
+/** 没有附逐处事实的错误或提醒，本身就是一处，位置只到文件；没有文件就写明范围。 */
+export function problemsFrom(target: Reported): Problem[];
+/** 只看得到 message 的读者（界面、命令行、日志）也要读到全部事实。 */
+export function problemText({ message, actual, expected, fixes, raw }: Problem): string;
+export const diagnosticsOf: (target: Reported, severity: Diagnostic["severity"]) => Diagnostic[];
+export {};
+}
+
+declare module 'cli-core:shared/app-capability/schema-problems' {
+/**
+ * [INPUT]: 校验库给的问题（ZodError.issues）、被校验的原文内容、文件路径；可选的“这一层应写成什么样”。
+ * [OUTPUT]: schemaProblems：每处一条 Problem，位置指到真正要改的字段，说清现在是什么、应该是什么；fieldText 把字段路径写成 nets[0].name。
+ * [POS]: “文件内容不符合格式”这类报错的唯一写法。联合类型的展开沿用 zod-issue-text 的 leafZodIssues，不另判断哪一支更像。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type ZodIssueLike } from 'cli-core:shared/zod-issue-text';
+import type { DiagnosticPlace } from 'cli-core:shared/app-capability/diagnostic';
+import type { Problem } from 'cli-core:shared/app-capability/problems';
+type JsonPath = readonly (string | number)[];
+export type SchemaProblemOptions = {
+    path: string;
+    code?: string;
+    /** 问题路径从文件里的这个位置算起。 */
+    prefix?: JsonPath;
+    /** 出错那一层应写成的格式；section 相同的只写一次。 */
+    formatAt?: (issue: ZodIssueLike) => {
+        section: string;
+        format: string;
+    } | null;
+};
+export const fieldText: (path: JsonPath) => string;
+/** 位置写成一段文字：文件:行:列 或 文件#字段；fieldPlace 能原样读回。 */
+export const placeName: ({ path, line, column, jsonPath }: DiagnosticPlace) => string;
+export function schemaProblems(issues: unknown, value: unknown, { path, code, prefix, formatAt }: SchemaProblemOptions): Problem[];
+export {};
 }
 
 declare module 'cli-core:shared/catalog-v5/client' {
@@ -5820,6 +5882,11 @@ export * from 'cli-core:shared/models/delivery-ai-verification';
 export * from 'cli-core:shared/models/delivery-checklist';
 export { DELIVERY_CONFIRM_NAMES } from 'cli-core:shared/models/delivery-export-gates';
 export { toForwardCompatibleReadSchema } from 'cli-core:shared/models/forward-compatible-read';
+export { readAuthoredJson, type AuthoredRead } from 'cli-core:shared/models/authored-read';
+export { readAuthoredStructure } from 'cli-core:shared/product-assembly/authored-structure';
+export { placeName } from 'cli-core:shared/app-capability/schema-problems';
+export { problemText, type Problem } from 'cli-core:shared/app-capability/problems';
+export type { Diagnostic } from 'cli-core:shared/app-capability/diagnostic';
 export * from 'cli-core:shared/models/board-network-risk';
 export * from 'cli-core:shared/ipc/project-delivery-checklist';
 export { boardIssueCategory, boardWithCurrentDesignConstraints, DESIGN_CONSTRAINTS_INVALID_MESSAGE, parseProjectDesignConstraintsContent, } from 'cli-core:shared/models/board-issues';
@@ -33017,6 +33084,33 @@ export const SimEventSchema: z.ZodObject<{
     } | undefined;
 }>;
 export type SimEvent = z.infer<typeof SimEventSchema>;
+}
+
+declare module 'cli-core:shared/models/authored-read' {
+import { type UnknownField } from 'cli-core:shared/models/unknown-fields';
+import type { Diagnostic } from 'cli-core:shared/app-capability/diagnostic';
+import type { Problem } from 'cli-core:shared/app-capability/problems';
+import type { z } from 'cli-core:zod/index';
+export interface AuthoredSource {
+    /** 相对工程根目录。 */
+    path: string;
+    /** 正在读文件的程序，写进提醒里，如 iterx-cli。 */
+    reader: string;
+}
+export interface FieldFindings {
+    problems: Problem[];
+    notices: Diagnostic[];
+}
+export type AuthoredRead<T> = {
+    ok: true;
+    data: T;
+    value: unknown;
+    notices: Diagnostic[];
+} | ({
+    ok: false;
+} & FieldFindings);
+export function fieldFindings(fields: readonly UnknownField[], source: AuthoredSource): FieldFindings;
+export function readAuthoredJson<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, value: unknown, source: AuthoredSource): AuthoredRead<T>;
 }
 
 declare module 'cli-core:shared/models/board' {
@@ -65556,6 +65650,37 @@ export function describeSimulationProjectFacts(facts: SimulationProjectFacts): {
 };
 }
 
+declare module 'cli-core:shared/models/unknown-fields' {
+/**
+ * [INPUT]: 严格 schema（可给几份）和从文件读出的 JSON 值。
+ * [OUTPUT]: unknownFields 列出每个“这一版的格式里没有”的字段：在哪一层、那一层认识哪些字段、和哪个已知字段名很像；
+ *           withoutFields 去掉这些字段，其余原样；similarFieldName 是“像不像”的唯一判断。
+ * [POS]: 顺着 schema 走一遍数据，不靠校验报错反推：几种写法合在一起的地方，多一个字段会让每种写法都对不上，报错里看不出是哪个字段。
+ *        只看 strict 的层；允许多余字段的层（record、passthrough、默认剥离）本来就不拒收，不在这里报。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { z } from 'cli-core:zod/index';
+type JsonPath = readonly (string | number)[];
+export interface UnknownField {
+    /** 字段所在那一层；不含字段名。 */
+    parent: JsonPath;
+    key: string;
+    /** 这一层认识的全部字段。 */
+    known: readonly string[];
+    /** 很像的已知字段名；没有就省略。 */
+    similar?: string;
+}
+export function unknownFields(schemas: z.ZodTypeAny | readonly z.ZodTypeAny[], value: unknown): UnknownField[];
+/** 去掉列出的字段，不改原值。 */
+export function withoutFields(value: unknown, fields: readonly UnknownField[]): unknown;
+/**
+ * 像不像写错的：不看大小写和分隔符，差一两处，且差别不超过名字长度的四分之一。
+ * 短名字只认大小写、分隔符不同，免得把 to、id 这类字段互相当成笔误。
+ */
+export function similarFieldName(key: string, known: readonly string[]): string | undefined;
+export {};
+}
+
 declare module 'cli-core:shared/models/verification-repeat-failure' {
 /**
  * [UPDATE 2026-12-22 删掉“两次就停”]: 次数上限、停止/拒绝指令与写好结论的汇报模板整套删除。同样的失败再次出现时只给事实
@@ -67701,6 +67826,20 @@ export function matchedCatalogMass(module: ProductAssemblyModule): {
  * - 展开后的多子件标准件按 `standard.ref` 聚合为单一物理体，与连接图实体 ID 一一对应。
  */
 export function estimateAssemblySimulationBodies(assembly: ProductAssembly, opts?: EstimateAssemblySimulationBodiesOptions): AssemblySimulationBody[];
+}
+
+declare module 'cli-core:shared/product-assembly/authored-structure' {
+/**
+ * [INPUT]: design/structure/assembly.json 的文字、按路径读取零件文件的函数、sha256 实现，以及是哪个程序在读。
+ * [OUTPUT]: readAuthoredStructure：与 joinStructureFiles 同一套合并校验；另外逐文件列出不认识的字段，
+ *           像写错的不放行，其余给提醒。零件文件由索引里的 sha256 绑定，只报不改内容。
+ * [POS]: 结构多文件布局的只读核对入口。JSON 语法、停用格式、哈希不符等仍由 joinStructureFiles 抛 StructureFilesError。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { type AuthoredRead } from 'cli-core:shared/models/authored-read';
+import { type ProductAssembly } from 'cli-core:shared/product-assembly/schema';
+import { type Sha256Fn } from 'cli-core:shared/product-assembly/structure-files';
+export function readAuthoredStructure(assemblyContent: string, readPart: (file: string) => string | null, sha256: Sha256Fn, reader: string): AuthoredRead<ProductAssembly>;
 }
 
 declare module 'cli-core:shared/product-assembly/cad/artifacts' {
@@ -103409,6 +103548,37 @@ const _default: {
   "lengthed": string[];
 };
 export default _default;
+}
+
+declare module 'cli-core:shared/zod-issue-text' {
+/**
+ * [INPUT]: 任意 Zod issues 数组（ZodError.issues 或其 JSON 序列化结果）。
+ * [OUTPUT]: 对外提供 formatZodIssues：逐条「字段路径：问题」，union 展开为走得最深的分支，全部列出；给了原始输入时附上收到的值；
+ *           prefixZodIssues：把逐项解析得到的问题路径补上外层位置（含 union 内层）。
+ *           Zod 自带的英文默认说明（Required、Array must contain at least…）按问题码写成中文，Schema 自定义的说明原样保留。
+ *           leafZodIssues：同一套 union 展开规则得到的叶子问题，写入报错按它们的路径附出错层的格式。
+ * [POS]: shared 根的校验问题文字唯一实现；主进程写入校验与渲染端 readableError 共用，禁止各处自拼 issue 文本。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { type ZodIssue } from 'cli-core:zod/index';
+export interface ZodIssueLike {
+    code?: string;
+    path: Array<string | number>;
+    message: string;
+    unionErrors?: unknown;
+    [key: string]: unknown;
+}
+/** 叶子问题：union 展开为走得最深的分支，与 formatZodIssues 同一规则；不是 issue 数组时返回空数组。 */
+export function leafZodIssues(issues: unknown): ZodIssueLike[];
+/** 逐项解析时问题路径从那一项算起；补上外层位置，union 各支里的路径一起补。 */
+export function prefixZodIssues(issues: readonly ZodIssue[], prefix: ReadonlyArray<string | number>): ZodIssue[];
+/**
+ * 逐条「字段路径：问题」（union 已展开、去重，不截断）；要一条一条分开给出的调用方（草稿 warnings）用它，
+ * 与 formatZodIssues 同一套文字。不是 issue 数组时返回 null。
+ */
+export function zodIssueLines(issues: unknown, input?: unknown): string[] | null;
+/** 不是 issue 数组时返回 null，调用方保留原文。 */
+export function formatZodIssues(issues: unknown, separator?: string, input?: unknown): string | null;
 }
 
 declare module 'cli-core:zod/index' {

@@ -221,6 +221,15 @@ test('sim facts & sim preview-tests: route via workspace IPC and validate agains
     assert.equal(newerRes.code, 0, JSON.stringify(newerRes.env));
     assert.deepEqual(newerRes.env.data.facts, newerFacts);
 
+    // 更新的桌面端再多带字段：忽略，不让整份清单读不了
+    rt.scriptIpc(home, {
+      'project:simulation-facts': { value: { facts: { ...newerFacts, thermal: [], inputs: [{ ...newerFacts.inputs[0], torque: 1 }] } } },
+      'project:preview-simulation-tests': { value: { ok: true, warnings: [{ code: 'SIM_TEST_HINT', message: 'check timing' }] } },
+    });
+    const futureRes = await runCli(['sim', 'facts', '--cwd', dir], env);
+    assert.equal(futureRes.code, 0, JSON.stringify(futureRes.env));
+    assert.deepEqual(futureRes.env.data.facts, newerFacts);
+
     // preview-tests: auto-computes sha256 constraintsVersion from design/constraints.json when omitted
     const draftPath = join(dir, 'sim', 'tests-draft.json');
     mkdirSync(join(dir, 'sim'), { recursive: true });

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 commands/deliver 的 command 元数据、bridge/workspace（桌面/运行时工作区 IPC）、bridge/args、project/delivery-offline、
+ * [INPUT]: 依赖 commands/deliver 的 command 元数据、bridge/workspace（桌面/运行时工作区 IPC）、bridge/args、project/authored-files、project/delivery-offline、
  *          project/delivery-prepare-offline、project/delivery-cli-helpers、core/output、core/fsx 与 generated/cli-core.generated.js 的双轨确认引擎。
  * [OUTPUT]: 对外提供 runDeliverSubcommand(ctx, sub, root, offline, values)：执行 check|ai-prepare|confirm|ai-verify|reset 的在线/离线门禁流程；confirm 只列待用户确认的项，用户确认只能由本人在桌面端做。
  * [POS]: project 的交付命令重型执行器，由 commands/deliver.mjs 按需懒加载，使 deliver 命令模块导入与参数/项目根校验零 cli-core 开销。
@@ -9,9 +9,11 @@ import { mkdir, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { usage } from '../bridge/args.mjs';
 import { command } from '../commands/deliver.mjs';
+import { unknownFieldWarnings } from './authored-files.mjs';
 import {
   evaluateDeliveryChecklistOffline,
   inspectBoardConfirmationsOffline,
+  inspectDeliveryChecklistOffline,
   readOptionalJson,
   resetBoardConfirmationOffline,
   submitBoardAiVerificationOffline,
@@ -54,6 +56,7 @@ import {
   ProjectResetDeliveryChecklistResSchema,
   ProjectSubmitDeliveryAiVerificationResSchema,
   resetDeliveryConfirmationRecord,
+  toForwardCompatibleReadSchema,
   validateDeliveryAiVerification,
 } from '../generated/cli-core.generated.js';
 
@@ -201,11 +204,11 @@ function checkOutcome(report, via, boardConfirmations, warnings = []) {
 /** 读一次交付状态，check 与 confirm 共用；读不到时 failure 带真实原因。 */
 async function readDeliveryState(ctx, root, offline, sub) {
   if (offline || ctx.env?.ITERX_DELIVER_OFFLINE === '1') {
-    const [report, boardConfirmations] = await Promise.all([
-      evaluateDeliveryChecklistOffline(root),
+    const [{ report, notices }, boardConfirmations] = await Promise.all([
+      inspectDeliveryChecklistOffline(root),
       inspectBoardConfirmationsOffline(root),
     ]);
-    return { report, via: 'local-offline', boardConfirmations, warnings: [] };
+    return { report, via: 'local-offline', boardConfirmations, warnings: unknownFieldWarnings(notices) };
   }
   const remote = await withWorkspaceSession(ctx, root, false, (ws) => ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
   if (!remote.available) return { failure: runtimeUnavailableError(sub, remote.connectError) };
@@ -218,7 +221,7 @@ async function readDeliveryState(ctx, root, offline, sub) {
       }),
     };
   }
-  const parsed = DeliveryChecklistReportSchema.safeParse(remote.value);
+  const parsed = toForwardCompatibleReadSchema(DeliveryChecklistReportSchema).safeParse(remote.value);
   if (!parsed.success) {
     return {
       failure: fail('DELIVERY_HOST_INVALID_RESPONSE', parsed.error.issues[0]?.message ?? 'host returned invalid delivery checklist report', {
@@ -279,7 +282,7 @@ async function handleAiPrepare(ctx, root, offline, values) {
     }
     const parsedList = [];
     for (const rawItem of remote.value ?? []) {
-      const checked = ProjectPrepareDeliveryVerificationResSchema.safeParse(rawItem);
+      const checked = toForwardCompatibleReadSchema(ProjectPrepareDeliveryVerificationResSchema).safeParse(rawItem);
       if (!checked.success) {
         return fail('DELIVERY_HOST_INVALID_RESPONSE', checked.error.issues[0]?.message ?? 'host returned invalid AI verification preparation payload', {
           fix: 'upgrade IterxAI desktop/runtime or pass --offline for local-only preparation',
@@ -296,12 +299,13 @@ async function handleAiPrepare(ctx, root, offline, values) {
     return ok(data, remote.warnings);
   }
 
-  const warnings = remote.warning ? [remote.warning] : [];
+  const { report, notices } = await inspectDeliveryChecklistOffline(root);
+  const warnings = [...(remote.warning ? [remote.warning] : []), ...unknownFieldWarnings(notices)];
   if (wantAll) {
-    const preparedList = await prepareAllDeliveryVerificationsOffline(root);
+    const preparedList = await prepareAllDeliveryVerificationsOffline(root, report);
     return ok(await buildPrepareAllData({ root, via: 'local-offline', preparedList }), warnings);
   }
-  const prepared = await prepareDeliveryVerificationOffline(root, parsedTarget.target);
+  const prepared = await prepareDeliveryVerificationOffline(root, parsedTarget.target, { report });
   return ok(await buildPrepareSingleData({ root, via: 'local-offline', prepared }), warnings);
 }
 
@@ -456,13 +460,13 @@ async function handleAiVerify(ctx, root, offline, values) {
     let fingerprint = values.fingerprint;
     if (!fingerprint) {
       try {
-        const prepared = ProjectPrepareDeliveryVerificationResSchema.parse(
+        const prepared = toForwardCompatibleReadSchema(ProjectPrepareDeliveryVerificationResSchema).parse(
           await ws.invoke(PREPARE_AI_CHANNEL, { projectPath: root, target }),
         );
         fingerprint = prepared.fingerprint;
       } catch (err) {
         if (isUnsupportedChannelError(err) && target.group === 'checklist') {
-          const live = DeliveryChecklistReportSchema.parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
+          const live = toForwardCompatibleReadSchema(DeliveryChecklistReportSchema).parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
           fingerprint = live.deliveryFingerprint;
         } else {
           throw err;
@@ -491,7 +495,7 @@ async function handleAiVerify(ctx, root, offline, values) {
         exit: EXIT.CHECK,
       });
     }
-    const parsedRes = ProjectSubmitDeliveryAiVerificationResSchema.safeParse(remote.value);
+    const parsedRes = toForwardCompatibleReadSchema(ProjectSubmitDeliveryAiVerificationResSchema).safeParse(remote.value);
     if (!parsedRes.success) {
       return fail('DELIVERY_HOST_INVALID_RESPONSE', parsedRes.error.issues[0]?.message ?? 'host returned invalid AI verification response', {
         fix: 'upgrade IterxAI desktop/runtime and retry',
@@ -563,10 +567,10 @@ async function handleAiVerify(ctx, root, offline, values) {
       );
       await writeAiTrack(root, existingRaw, next);
       const [updated, boardConfirmations] = await Promise.all([
-        evaluateDeliveryChecklistOffline(root),
+        inspectDeliveryChecklistOffline(root),
         inspectBoardConfirmationsOffline(root),
       ]);
-      return { ok: true, record: validation.entry, report: updated, boardConfirmations };
+      return { ok: true, record: validation.entry, ...updated, boardConfirmations };
     }
 
     const boardRes = await submitBoardAiVerificationOffline(root, {
@@ -583,10 +587,10 @@ async function handleAiVerify(ctx, root, offline, values) {
       return { ok: false, code: boardRes.code, message: boardRes.message, report };
     }
     const [updated, boardConfirmations] = await Promise.all([
-      evaluateDeliveryChecklistOffline(root),
+      inspectDeliveryChecklistOffline(root),
       inspectBoardConfirmationsOffline(root),
     ]);
-    return { ok: true, record: boardRes.record, report: updated, boardConfirmations };
+    return { ok: true, record: boardRes.record, ...updated, boardConfirmations };
   });
 
   if (!res.ok) {
@@ -616,7 +620,7 @@ async function handleAiVerify(ctx, root, offline, values) {
       boardConfirmations: res.boardConfirmations,
       text: `recorded AI verification (${res.record.verdict}) for ${targetKey} via ${res.record.modelId} (${res.report.summary.passed}/${res.report.summary.total} passed)${aiOnlySuffix(targetKey, res.record.verdict, res.report, res.boardConfirmations)}`,
     },
-    remote.warning ? [remote.warning] : [],
+    [...(remote.warning ? [remote.warning] : []), ...unknownFieldWarnings(res.notices)],
   );
 }
 
@@ -650,8 +654,8 @@ async function handleReset(ctx, root, offline, values) {
   const remoteReset = await withWorkspaceSession(ctx, root, offline, async (ws) => {
     if (isGroupB) {
       const spec = GROUP_B_RESET_CHANNELS[target.group];
-      const boardRes = spec.schema.parse(await ws.invoke(spec.channel, { projectPath: root, track }));
-      const report = DeliveryChecklistReportSchema.parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
+      const boardRes = toForwardCompatibleReadSchema(spec.schema).parse(await ws.invoke(spec.channel, { projectPath: root, track }));
+      const report = toForwardCompatibleReadSchema(DeliveryChecklistReportSchema).parse(await ws.invoke(INSPECT_CHANNEL, { projectPath: root }));
       return { ok: true, report, boardRes };
     }
     return ws.invoke(RESET_CHANNEL, {
@@ -673,7 +677,7 @@ async function handleReset(ctx, root, offline, values) {
     if (isGroupB) {
       report = remoteReset.value.report;
     } else {
-      const parsedRes = ProjectResetDeliveryChecklistResSchema.safeParse(remoteReset.value);
+      const parsedRes = toForwardCompatibleReadSchema(ProjectResetDeliveryChecklistResSchema).safeParse(remoteReset.value);
       if (!parsedRes.success) {
         return fail('DELIVERY_HOST_INVALID_RESPONSE', parsedRes.error.issues[0]?.message ?? 'host returned invalid reset response', {
           fix: 'upgrade IterxAI desktop/runtime and retry',

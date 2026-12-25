@@ -2,7 +2,7 @@
  * [INPUT]: 依赖 bridge/client 的 discover/call（桌面端 project.verify-report）、bridge/workspace 的 openWorkspaceProject（运行时/桌面工作区 IPC
  *          project:verify / project:trial-simulation / project:cancel-verify 与进度事件 project:event:verify-progress）、core/output 的信封，
  *          以及 cli-core 的报告/试跑合同与唯一判定（IterxCliBridgeProjectVerifyReportDataSchema、ProjectVerifyResSchema、
- *          ProjectSimulationTrialReqSchema、ProjectSimulationTrialResSchema、ProjectVerificationReportReadSchema、verificationDecision）。
+ *          ProjectSimulationTrialReqSchema、ProjectSimulationTrialResSchema、toForwardCompatibleReadSchema、verificationDecision）。
  * [OUTPUT]: 对外提供 verifyProject(ctx, root, request, o) → CLI 信封、trialSimulation(ctx, root, request, o) → CLI 信封、
  *           PROJECT_VERIFY_FEATURE、projectVerifyArgs（桥接请求体）、projectVerifyRequest（运行时 IPC 请求体）、
  *           projectSimulationTrialRequest（试跑 IPC 请求体）、verificationOutcome（类型化验收运行 → CLI 信封）与 trialOutcome（试跑信封 → CLI 信封）。
@@ -12,7 +12,7 @@
  *        桌面端不在线或 ITERX_NO_BRIDGE=1 → IterxAI 运行时网页会话调 IPC project:verify。
  *        仿真试跑路由（--trial）：经 bridge/workspace.mjs 调 IPC project:trial-simulation（桌面端在线走桌面工作区，否则走运行时），
  *        不签发正式验收回执；中止/超时同样经 project:cancel-verify 取消。两条路都由宿主持有项目写锁，这里绝不持有 CLI 写锁。
- *        别的版本的桌面端回执里带本版不认的报告字段时，按 cli-core 的报告读取合同忽略后再校验回执。
+ *        别的版本的桌面端回执里带本版不认的字段时，忽略后再校验回执。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { randomUUID } from 'node:crypto';
@@ -24,7 +24,7 @@ import {
   ProjectSimulationTrialReqSchema,
   ProjectSimulationTrialResSchema,
   ProjectVerifyResSchema,
-  ProjectVerificationReportReadSchema,
+  toForwardCompatibleReadSchema,
   verificationDecision,
 } from '../generated/cli-core.generated.js';
 
@@ -57,13 +57,8 @@ export function projectSimulationTrialRequest(root, requestId, { target = 'simul
 /** zod 问题 → 一行说明。 */
 const issueText = (error) => error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
 
-/** 旧版桌面端的报告带着本版已删的字段（如重复失败停手记录）：按 shared 的宽松读法忽略后，仍走同一份回执合同。 */
-function parseReceipt(schema, data) {
-  const strict = schema.safeParse(data);
-  if (strict.success || !data?.run?.report) return strict;
-  const read = ProjectVerificationReportReadSchema.safeParse(data.run.report);
-  return read.success ? schema.safeParse({ ...data, run: { ...data.run, report: read.data } }) : strict;
-}
+/** 别的版本的桌面端会多带字段：忽略后按同一份回执合同读。 */
+const readReply = (schema, data) => toForwardCompatibleReadSchema(schema).safeParse(data);
 
 /**
  * 一次验收运行 → CLI 信封。两条路由最终都落到这里：未执行（target 不合法 2，其余 3）、取消（1）、跑完的报告按 verificationDecision 判定。
@@ -100,7 +95,7 @@ function bridgeOutcome(target, res) {
     res.data = { via: 'desktop', target, ...(res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : {}) };
     return res;
   }
-  const parsed = parseReceipt(IterxCliBridgeProjectVerifyReportDataSchema, res.data);
+  const parsed = readReply(IterxCliBridgeProjectVerifyReportDataSchema, res.data);
   if (!parsed.success) return fail('VERIFY_REPORT_INVALID', `the desktop returned a verification report this CLI cannot read: ${issueText(parsed.error)}`, { fix: 'update the IterxAI desktop app and the CLI to matching versions, then retry', data: { via: 'desktop', target }, exit: EXIT.ENV });
   return verificationOutcome({ via: 'desktop', target, run: parsed.data.run, changedFiles: parsed.data.changedFiles, warnings: res.warnings ?? [] });
 }
@@ -136,7 +131,7 @@ async function viaRuntime(ctx, root, r, { report, timeoutMs, onProgress }) {
   if (ctx.signal?.aborted) onAbort(); else ctx.signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const raw = await ws.invoke(IPC_CHANNEL, projectVerifyRequest(root, requestId, r), { signal: null });
-    const parsed = parseReceipt(ProjectVerifyResSchema, raw);
+    const parsed = readReply(ProjectVerifyResSchema, raw);
     if (!parsed.success) return fail('VERIFY_REPORT_INVALID', `the IterxAI runtime returned a verification report this CLI cannot read: ${issueText(parsed.error)}`, { fix: 'iterx runtime install (protocol-matched runtime), then retry', data: { via: ws.host, target: r.target }, exit: EXIT.ENV });
     const out = verificationOutcome({ via: ws.host, target: r.target, run: parsed.data.run, changedFiles: parsed.data.changedFiles, warnings: ws.warnings });
     if (stopped === 'timeout') return fail('VERIFY_TIMEOUT', `verification did not finish within ${timeoutMs} ms and was cancelled`, { fix: 'rerun without --timeout to wait until it finishes, or give a longer one', data: out.data, exit: EXIT.ENV });
@@ -299,7 +294,7 @@ export async function trialSimulation(ctx, root, request, { timeoutMs, report = 
   if (ctx.signal?.aborted) onAbort(); else ctx.signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const raw = await ws.invoke(TRIAL_CHANNEL, reqParsed.data, { signal: null });
-    const parsed = ProjectSimulationTrialResSchema.safeParse(raw);
+    const parsed = readReply(ProjectSimulationTrialResSchema, raw);
     if (!parsed.success) {
       return fail('TRIAL_RESULT_INVALID', `the IterxAI ${ws.host} returned a simulation trial payload this CLI cannot read: ${issueText(parsed.error)}`, {
         fix: ws.host === 'desktop' ? 'update the IterxAI desktop app and the CLI to matching versions, then retry' : 'iterx runtime install (protocol-matched runtime), then retry',

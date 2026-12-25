@@ -597,10 +597,9 @@ export async function prepareDeliveryVerificationOffline(root, target, preloaded
   });
 }
 
-/** 离线批量准备全部 10 个交付目标（A 组 7 项 + B 组 3 项），共用一次评估与素材扫描。 */
-export async function prepareAllDeliveryVerificationsOffline(root) {
-  const [report, boardCtx, baseAssets] = await Promise.all([
-    evaluateDeliveryChecklistOffline(root),
+/** 离线批量准备全部 10 个交付目标（A 组 7 项 + B 组 3 项），共用调用方给的一次评估与一次素材扫描。 */
+export async function prepareAllDeliveryVerificationsOffline(root, report) {
+  const [boardCtx, baseAssets] = await Promise.all([
     loadBoardDualTrackContext(root, readJsonTracked, readOptionalJson),
     collectDeliveryEvidenceAssets(root),
   ]);

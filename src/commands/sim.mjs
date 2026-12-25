@@ -3,7 +3,7 @@
  *          project/migrate 的项目写锁（锁内先做接线 v2 迁移，warning 并入回执）、project/load 的项目根查找、commands/project 的 readPayload、
  *          bridge/client 的 discover/call（桌面 sim.scenario）、bridge/workspace 的 openWorkspaceProject（project:preview-simulation-tests 与 project:simulation-facts）、
  *          bridge/desktop 的 realPath、cli-core 的 scenarioPlanJudges /
- *          ProjectSimulationTestsPreviewReqSchema / ProjectSimulationTestsPreviewResSchema / ProjectSimulationFactsReqSchema / ProjectSimulationFactsResSchema、
+ *          ProjectSimulationTestsPreviewReqSchema / ProjectSimulationTestsPreviewResSchema / ProjectSimulationFactsReqSchema / ProjectSimulationFactsResSchema / toForwardCompatibleReadSchema、
  *          core/progress 的 progressReporter。
  * [OUTPUT]: 提供仿真命令 `iterx sim run|preview-tests|facts|devices|capabilities`。
  *           `run` 按真实工作目录校验计划文件边界，桌面 sim.scenario 等到桌面端跑完为止，不自设截止时间；
@@ -99,7 +99,7 @@ async function runFacts(ctx, values, rest) {
   const found = await findProjectRoot(start);
   if (!found) return fail('PROJECT_NOT_FOUND', `no iterx.json at or above ${start}`, { fix: 'cd into an IterxAI project or pass --project <dir>', exit: EXIT.USAGE });
   const root = realPath(found);
-  const { ProjectSimulationFactsReqSchema, ProjectSimulationFactsResSchema } = await import('../generated/cli-core.generated.js');
+  const { ProjectSimulationFactsReqSchema, ProjectSimulationFactsResSchema, toForwardCompatibleReadSchema } = await import('../generated/cli-core.generated.js');
   const reqParsed = ProjectSimulationFactsReqSchema.safeParse({ projectPath: root });
   if (!reqParsed.success) {
     return fail('BAD_REQUEST', issueText(reqParsed.error), { fix: 'iterx sim facts [--project <dir>] [--json]', details: { issues: reqParsed.error.issues }, exit: EXIT.USAGE });
@@ -115,7 +115,7 @@ async function runFacts(ctx, values, rest) {
   }
   try {
     const raw = await ws.invoke('project:simulation-facts', reqParsed.data);
-    const parsed = ProjectSimulationFactsResSchema.safeParse(raw);
+    const parsed = toForwardCompatibleReadSchema(ProjectSimulationFactsResSchema).safeParse(raw);
     if (!parsed.success) {
       return fail('SIM_FACTS_INVALID', `the IterxAI ${ws.host} returned simulation facts this CLI cannot read: ${issueText(parsed.error)}`, {
         fix: ws.host === 'desktop' ? 'update the IterxAI desktop app and the CLI to matching versions, then retry' : 'iterx runtime install (protocol-matched runtime), then retry',
@@ -174,7 +174,7 @@ async function runPreviewTests(ctx, values, rest) {
   const root = realPath(found);
   const constraintsVersion = values['constraints-version'] ?? payloadVersion ?? await readConstraintsVersion(root);
 
-  const { ProjectSimulationTestsPreviewReqSchema, ProjectSimulationTestsPreviewResSchema } = await import('../generated/cli-core.generated.js');
+  const { ProjectSimulationTestsPreviewReqSchema, ProjectSimulationTestsPreviewResSchema, toForwardCompatibleReadSchema } = await import('../generated/cli-core.generated.js');
   const reqParsed = ProjectSimulationTestsPreviewReqSchema.safeParse({
     projectPath: root,
     constraintsVersion,
@@ -199,7 +199,7 @@ async function runPreviewTests(ctx, values, rest) {
   }
   try {
     const raw = await ws.invoke('project:preview-simulation-tests', reqParsed.data);
-    const parsed = ProjectSimulationTestsPreviewResSchema.safeParse(raw);
+    const parsed = toForwardCompatibleReadSchema(ProjectSimulationTestsPreviewResSchema).safeParse(raw);
     if (!parsed.success) {
       return fail('SIM_PREVIEW_INVALID', `the IterxAI ${ws.host} returned a simulationTests preview payload this CLI cannot read: ${issueText(parsed.error)}`, {
         fix: ws.host === 'desktop' ? 'update the IterxAI desktop app and the CLI to matching versions, then retry' : 'iterx runtime install (protocol-matched runtime), then retry',
