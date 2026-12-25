@@ -1,4 +1,4 @@
-/** GENERATED from shared/cli-core/index.ts; source SHA256 4680dfe59c8fd48511022bb66626dc8a4fb2ac4fc854e62cabaf5afdb9ed561d.
+/** GENERATED from shared/cli-core/index.ts; source SHA256 27bb30f5230d65c503cf45049ae0a0184c11446f5cc88fd7096f992ef9500a65.
  * [INPUT]: shared/cli-core/index.ts 再导出的唯一规则：元件库客户端核心、固件 registry/依赖闸门、选型推荐与检索同分次序、运行网表组装与项目快照读取、iterb 仿真翻译与场景执行编排、场景计划合同与因果对照、验收重复失败账本、项目写锁协议、桌面桥接与 project:verify 合同。
  * [OUTPUT]: iterx CLI 的全部生成规则（单文件、一份 zod、无 node:/electron 依赖）。
  * [POS]: 可重建产物，禁止手改；运行 scripts/export-contracts.mjs。
@@ -7,6 +7,7 @@
 declare module 'cli-core:shared/app-capability/diagnostic' {
 /**
  * [UPDATE 2026-12-23 接线注记]: 报告可带 headline，原样排在结论行之前。
+ * [UPDATE 2026-12-25]: 报告可带 verdictLine 代替通用结论行。
  * [INPUT]: 工具回执顶层的 diagnostics（及可选的 diagnosticReport），和主进程给的行列换算函数；换不出行列的照实只写路径。
  * [OUTPUT]: Diagnostic 与 DiagnosticReport 类型、mergeDiagnostics 去重排序、diagnosticVerdict 结论行、formatDiagnosticReport 排成文字。
  * [POS]: 软件自带接口“硬件版 lint”的唯一格式。产生问题的地方给结构化数据，只有桥的出口排成文字；界面不解析这段文字。
@@ -58,6 +59,8 @@ export type DiagnosticReportDetail = {
     status?: DiagnosticStatus;
     /** 未执行的原因；部分完成时写已写入什么、还差什么。 */
     reason?: string;
+    /** 结论行原话；未执行/部分完成时代替“未执行：原因”这类通用写法。 */
+    verdictLine?: string;
     tests?: readonly DiagnosticTestFailure[];
     /** 编译器原文，不改写。 */
     compiler?: string;
@@ -86,6 +89,7 @@ declare module 'cli-core:shared/app-capability/legacy-names' {
 /**
  * [INPUT]: 无依赖。
  * [OUTPUT]: LEGACY_TOOL_IDS 旧工具名到现行内部标识（只读），currentToolId 读老记录时换名；
+ *           currentInterfaceName 把老对话里的贴片接口名换成现行的；
  *           PERSISTED_TOOL_SOURCE、PERSISTED_REPAIR_TOOL 是已写进用户工程文件的固定值。
  * [POS]: 仓库里旧工具名的唯一登记处。这里的名字只是数据格式，不是可用工具。
  * [PROTOCOL]: 变更时更新此头部
@@ -159,6 +163,7 @@ export const LEGACY_TOOL_IDS: {
     readonly report_issue: "send_feedback_issue";
 };
 export const currentToolId: (name: string) => string;
+export const currentInterfaceName: (name: string) => string;
 /** 只是数据格式，不是可用工具：.iterx/verification-repeat-failures.json 与场景记录里的来源值。 */
 export const PERSISTED_TOOL_SOURCE: {
     readonly verify: "verify_iterx_project";
@@ -4382,6 +4387,8 @@ export interface AiCatalogMatch {
     notes?: string[];
     /** 合并默认款式后的资料就绪度（没有准入证据时省略）；本身不扣分，只用于销量加分门槛与同分先后。 */
     readiness?: CatalogSelectionReadiness;
+    /** 查询点名了子类而这一行不在其中：第二段排序不给它销量正加分。 */
+    off_intent?: boolean;
 }
 /** ready=封装、款式齐全；incomplete=缺封装或款式（随包参考板没有款式，也在这一档）；deprecated=已下架。缺实拍图只写进资料说明，不影响这里。 */
 export type CatalogSelectionReadiness = 'ready' | 'incomplete' | 'deprecated';
@@ -4608,6 +4615,7 @@ export {};
 }
 
 declare module 'cli-core:shared/catalog-v5/search/select-index' {
+import { type CatalogSalesHeat } from 'cli-core:shared/catalog-v5/sales';
 import { type AiCatalogMatch, type DocInfo } from 'cli-core:shared/catalog-v5/search/select-doc';
 import { type QueryPlan } from 'cli-core:shared/catalog-v5/search/select-plan';
 import { type CatalogSelectionAdmission } from 'cli-core:shared/catalog-v5/search/select-projection';
@@ -4731,6 +4739,37 @@ export function nextCatalogRescoreBatch<T>(ordered: readonly T[], limit: number,
 export function orderCatalogSelection<T extends {
     raw: Record<string, unknown>;
 }>(hydrated: T[], plan: QueryPlan, tieBreak?: (raw: Record<string, unknown>) => number, penalty?: (raw: Record<string, unknown>) => number): T[];
+export interface CatalogCategoryLookup {
+    /** query：查询词点名了子类；names：按名字命中分布推断；unknown：认不出要找哪类。 */
+    basis: 'query' | 'names' | 'unknown';
+    categories: Array<{
+        code: string;
+        name: string;
+        /** 当前可见目录里这个子类的型号数。 */
+        count: number;
+        top: Array<{
+            catalog_ref: string;
+            name: string;
+            procurement_heat?: CatalogSalesHeat;
+        }>;
+    }>;
+    /** 按“USB-C 母座、供电”在找、没点名诱骗板，而库里没有这类母座板。 */
+    noUsbCReceptacle?: boolean;
+    /** 查询找的是通用标准件本身时：库里这类裸件有几个（按名字认，这几类没有子类）。 */
+    commodity?: {
+        name: string;
+        count: number;
+        top: Array<{
+            catalog_ref: string;
+            name: string;
+        }>;
+    };
+}
+/**
+ * 查询指向的品类在库里有什么：按销量档位、成熟度、销量排序。只陈述目录事实，不判断是否符合硬条件。
+ * 只扫一遍已建好的索引；认不出品类时 basis=unknown，不能据此说库里没有。
+ */
+export function catalogSameCategory(index: SearchIndex, selection: CatalogSelection): CatalogCategoryLookup;
 /**
  * 元件库类目地图：大类（型号数）：子类 型号数、…，按型号数排序；只数型号行（商品行不重复计数）。
  * 给选型规则用，让模型一开始就知道库里有哪些类、哪些类根本没有。
@@ -5200,7 +5239,7 @@ export interface CatalogPoolInfo {
     note: string;
 }
 /** 给模型的池规则（软偏好）：桌面回执、工具描述与 CLI 技能/MCP 描述同一份文字。 */
-export const CATALOG_POOL_RULE = "\u80FD\u4E0D\u80FD\u63A5\u7EBF\u3001\u6253\u677F\u3001\u4EFF\u771F\u3001\u7F16\u8BD1\u770B pool.facts\uFF0C\u7F3A\u4EC0\u4E48\u770B pool.missing\u3002\u6EE1\u8DB3\u9700\u6C42\u7684\u524D\u63D0\u4E0B\uFF0C\u8D44\u6599\u9F50\u5168\u7684\u4F18\u5148\uFF0C\u6309 pool.official_grade\uFF081\u30012A\u30012B\u30013\u30014\uFF09\u6392\u5E8F\uFF0C\u6CA1\u6709\u6B63\u5F0F\u5206\u7EA7\u65F6\u7528 pool.tier\uFF1B\u90FD\u9F50\u5168\u65F6\uFF0C\u91C7\u8D2D\u70ED\u5EA6 procurement_heat \u9AD8\u7684\u4F18\u5148\u3002\u7528\u6237\u70B9\u540D\u7684\u578B\u53F7\u4F18\u5148\u6EE1\u8DB3\u3002\u6C60\u91CC\u6CA1\u6709\u5408\u9002\u7684\uFF0C\u8054\u7F51\u5F00\u7740\u5C31\u4E0A\u7F51\u627E\uFF0C\u4E5F\u53EF\u4EE5\u7528\u4F60\u77E5\u9053\u7684\u578B\u53F7\uFF0C\u9700\u8981\u65F6\u505A\u9879\u76EE\u865A\u62DF\u4EF6\uFF0C\u6807\u660E\u6CA1\u6709\u5165\u5E93\u3001\u8FD8\u6CA1\u6838\u5B9E\uFF1B\u540C\u65F6\u7528 send_feedback(action=\"issue\")\uFF08category=missing_part\uFF0Ctitle \u5199\u578B\u53F7\u6216\u9700\u6C42\uFF09\u544A\u8BC9\u7EF4\u62A4\u8005\u3002";
+export const CATALOG_POOL_RULE = "pool \u7684\u7F3A\u9879\u53EA\u662F\u76EE\u5F55\u767B\u8BB0\u60C5\u51B5\uFF0C\u80FD\u4E0D\u80FD\u4EFF\u771F\u4EE5\u5143\u4EF6\u8BE6\u60C5\uFF08purposes=[\"simulation\"]\uFF09\u4E3A\u51C6\u3002\u540C\u6837\u5408\u9002\u65F6\u70ED\u9500\u3001\u8D44\u6599\u9F50\u7684\u4F18\u5148\uFF08official_grade 1\u30012A\u30012B\u30013\u30014\uFF0C\u6CA1\u6709\u5206\u7EA7\u770B tier\uFF09\u3002\u7528\u6237\u70B9\u540D\u7684\u578B\u53F7\u4F18\u5148\u3002\u6C60\u91CC\u6CA1\u6709\u5408\u9002\u7684\uFF0C\u6309 iterxai-hardware-design \u7684\u201C\u5E93\u91CC\u6CA1\u6709\u5408\u9002\u7684\u201D\u5904\u7406\uFF0C\u5E93\u5916\u4EF6\u6807\u660E\u6CA1\u5165\u5E93\u3001\u672A\u6838\u5B9E\uFF1B\u540C\u65F6\u7528 send_feedback(action=\"issue\")\uFF08category=missing_part\uFF0Ctitle \u5199\u578B\u53F7\u6216\u9700\u6C42\uFF09\u544A\u8BC9\u7EF4\u62A4\u8005\u3002";
 /**
  * 每行池级。rawOrIndex 为目录行（型号行挂 meta_ext.catalog_v5.index）；商品行没有索引时传 parentIndex（所属型号的索引行）。
  * 数据不全不阻塞：没有索引行时降为四级并说明“目录缺少索引事实”，仍然可选。
@@ -5370,6 +5409,7 @@ declare module 'cli-core:shared/catalog/project-snapshots' {
  * [OUTPUT]: 共享选型文件定位、parseProjectCatalogSnapshot、validateProjectCatalogSnapshot 与身份索引。
  *           readProjectComponentSnapshotFiles 供工程严格读取。readAndPartitionProjectCatalogSnapshots 供浏览与打开项目收集异常。
  * [POS]: 桌面端与 iterx CLI 共用快照解析。只跳过文件首位的一个 UTF-8 BOM。工程遇错停止，浏览保留有效文件。宿主校验路径链和文件身份。
+ * [UPDATE 2026-12-24]: 以 . 开头的条目（macOS AppleDouble ._*、.DS_Store 等系统元数据）不是元件快照：路径判定与扫描都跳过，外置非 APFS 卷上的项目不再整体读取失败（Sentry ITERXAI_ELECTRON-5E0）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { type CatalogPartRaw } from 'cli-core:shared/models/catalog-part';
@@ -10564,7 +10604,7 @@ declare module 'cli-core:shared/firmware/selection-dependencies' {
  *           firmwareDependencyForSignals（库身份名 / 头文件 / 版本三类信号 → 唯一候选，否则 null；版本 builtin 只认内置、
  *           其余版本只认同版本外部库；名称与头文件不区分大小写精确匹配）、catalogApiSurfaceDependencySignal（目录 Part 的
  *           api_surfaces[框架] → 信号）、catalogDriverDependencySignal（旧目录 driver 字段 → 信号）与
- *           unresolvedFirmwareDependencyMessage（未随包外设依赖的说明：声明了什么、当前可用的外部库、两条出路）。
+ *           unresolvedFirmwareDependencyMessage（未随包外设依赖的说明：缺哪个库、版本或头文件差在哪、同名或相近的可用库、出路）。
  * [POS]: firmware 的选型依赖匹配真相源；桌面 SelectionCommitService（选型提交派生固件锁）与 iterx CLI sync（selection driver_library → 锁）
  *        共用同一判据，CLI 不再手写库名表。只做匹配，不写问题码（宿主各自记 DEPENDENCY_UNRESOLVED）。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -10599,8 +10639,8 @@ export function catalogApiSurfaceDependencySignal(partModel: Record<string, unkn
 /** 旧目录 driver 字段（source_package/library、include_headers、source_version/library_version）→ 信号；三项都空时 null。 */
 export function catalogDriverDependencySignal(driver: Record<string, unknown> | null | undefined): FirmwareDependencySignal | null;
 /**
- * 未随包的外设依赖：写清声明了哪个库、当前板卡可用的外部库，以及技能规定的两条出路。
- * 只写“unsupported dependency”时，AI 会把它当成“以后固件阶段再说”，到编码时才撞上。
+ * 未随包的外设依赖：写清缺哪个库、差在哪、有没有同名或相近的可用库，以及技能规定的两条出路。
+ * 只写“unsupported dependency”时，AI 会把它当成“以后固件阶段再说”，到编码时才撞上；整份库清单由查询工具给。
  */
 export function unresolvedFirmwareDependencyMessage(subject: string, signal: FirmwareDependencySignal): string;
 export {};
@@ -22292,6 +22332,7 @@ export const ProjectSimulationFactsResSchema: z.ZodType<ProjectSimulationFactsRe
 
 declare module 'cli-core:shared/ipc/project-stage-progress' {
 /**
+ * [UPDATE 2026-12-25]: 阶段事实可带最近一次装配验收结论。
  * [INPUT]: 依赖 zod；阶段事实由主进程从既有项目验收、编译回执、仿真验收回执与打板制造回执投影。
  * [OUTPUT]: 对外提供六个工作阶段的完成事实请求/响应合同（stale 可带 reviewItems 需复核条数）与可选的 3D 结构阶段事实（structure）：done（验收报告 passed，2026-11-24 起只此一种）、ran（只有运行回执）、partial（验收部分验证）、blocked（产物在、但当前有阻断问题，附个数）、stale（宿主回执自证已过期）、none（尚未满足）、unknown（本次未能检查，附原因）、unverifiable（按当前事实无法由宿主验收证明），以及每步自有文件摘要。
  * [POS]: shared/ipc 的阶段进度 wire 合同；只描述“做完没有”，不承载 AI 实时活动，也不由 renderer 自选检查集合。
@@ -22339,6 +22380,118 @@ export const ProjectStageFactSchema: z.ZodObject<{
     reviewItems?: number | undefined;
 }>;
 export type ProjectStageFact = z.infer<typeof ProjectStageFactSchema>;
+/**
+ * 最近一次装配验收的结论（取自验收报告）；stale：检查之后设计又改过。
+ * parts=缺准确尺寸的件与方向（旧报告没记方向时 axes 为空），problems=要改的问题，others=别的没法检查的项，
+ * names=编号给人看的名字（查不到的不列）。
+ */
+export const ProjectAssemblyCheckSchema: z.ZodObject<{
+    verdict: z.ZodEnum<["passed", "failed", "blocked", "partial", "unverifiable"]>;
+    stale: z.ZodBoolean;
+    unchecked: z.ZodNumber;
+    parts: z.ZodArray<z.ZodObject<{
+        ref: z.ZodString;
+        axes: z.ZodArray<z.ZodObject<{
+            axis: z.ZodEnum<["X", "Y", "Z"]>;
+            gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+        }, "strict", z.ZodTypeAny, {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }, {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }>, "many">;
+    }, "strict", z.ZodTypeAny, {
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }, {
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }>, "many">;
+    problems: z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        refs: z.ZodArray<z.ZodString, "many">;
+    }, "strict", z.ZodTypeAny, {
+        code: string;
+        refs: string[];
+    }, {
+        code: string;
+        refs: string[];
+    }>, "many">;
+    others: z.ZodArray<z.ZodObject<{
+        reason: z.ZodString;
+        refs: z.ZodArray<z.ZodString, "many">;
+    }, "strict", z.ZodTypeAny, {
+        reason: string;
+        refs: string[];
+    }, {
+        reason: string;
+        refs: string[];
+    }>, "many">;
+    names: z.ZodRecord<z.ZodString, z.ZodObject<{
+        zh: z.ZodString;
+        en: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        zh: string;
+        en: string;
+    }, {
+        zh: string;
+        en: string;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    parts: {
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }[];
+    names: Record<string, {
+        zh: string;
+        en: string;
+    }>;
+    verdict: "passed" | "failed" | "partial" | "blocked" | "unverifiable";
+    stale: boolean;
+    problems: {
+        code: string;
+        refs: string[];
+    }[];
+    unchecked: number;
+    others: {
+        reason: string;
+        refs: string[];
+    }[];
+}, {
+    parts: {
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }[];
+    names: Record<string, {
+        zh: string;
+        en: string;
+    }>;
+    verdict: "passed" | "failed" | "partial" | "blocked" | "unverifiable";
+    stale: boolean;
+    problems: {
+        code: string;
+        refs: string[];
+    }[];
+    unchecked: number;
+    others: {
+        reason: string;
+        refs: string[];
+    }[];
+}>;
+export type ProjectAssemblyCheck = z.infer<typeof ProjectAssemblyCheckSchema>;
 export const ProjectStageProgressReqSchema: z.ZodObject<{
     projectPath: z.ZodString;
 }, "strict", z.ZodTypeAny, {
@@ -22642,6 +22795,113 @@ export const ProjectStageProgressSchema: z.ZodObject<{
         blockers?: number | undefined;
         reviewItems?: number | undefined;
     }>>;
+    /** 验收过装配才有。 */
+    assemblyCheck: z.ZodOptional<z.ZodObject<{
+        verdict: z.ZodEnum<["passed", "failed", "blocked", "partial", "unverifiable"]>;
+        stale: z.ZodBoolean;
+        unchecked: z.ZodNumber;
+        parts: z.ZodArray<z.ZodObject<{
+            ref: z.ZodString;
+            axes: z.ZodArray<z.ZodObject<{
+                axis: z.ZodEnum<["X", "Y", "Z"]>;
+                gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+            }, "strict", z.ZodTypeAny, {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }, {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }>, "many">;
+        }, "strict", z.ZodTypeAny, {
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }, {
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }>, "many">;
+        problems: z.ZodArray<z.ZodObject<{
+            code: z.ZodString;
+            refs: z.ZodArray<z.ZodString, "many">;
+        }, "strict", z.ZodTypeAny, {
+            code: string;
+            refs: string[];
+        }, {
+            code: string;
+            refs: string[];
+        }>, "many">;
+        others: z.ZodArray<z.ZodObject<{
+            reason: z.ZodString;
+            refs: z.ZodArray<z.ZodString, "many">;
+        }, "strict", z.ZodTypeAny, {
+            reason: string;
+            refs: string[];
+        }, {
+            reason: string;
+            refs: string[];
+        }>, "many">;
+        names: z.ZodRecord<z.ZodString, z.ZodObject<{
+            zh: z.ZodString;
+            en: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            zh: string;
+            en: string;
+        }, {
+            zh: string;
+            en: string;
+        }>>;
+    }, "strict", z.ZodTypeAny, {
+        parts: {
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }[];
+        names: Record<string, {
+            zh: string;
+            en: string;
+        }>;
+        verdict: "passed" | "failed" | "partial" | "blocked" | "unverifiable";
+        stale: boolean;
+        problems: {
+            code: string;
+            refs: string[];
+        }[];
+        unchecked: number;
+        others: {
+            reason: string;
+            refs: string[];
+        }[];
+    }, {
+        parts: {
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }[];
+        names: Record<string, {
+            zh: string;
+            en: string;
+        }>;
+        verdict: "passed" | "failed" | "partial" | "blocked" | "unverifiable";
+        stale: boolean;
+        problems: {
+            code: string;
+            refs: string[];
+        }[];
+        unchecked: number;
+        others: {
+            reason: string;
+            refs: string[];
+        }[];
+    }>>;
 }, "strict", z.ZodTypeAny, {
     projectPath: string;
     inspectedAt: string;
@@ -22696,6 +22956,30 @@ export const ProjectStageProgressSchema: z.ZodObject<{
         blockers?: number | undefined;
         reviewItems?: number | undefined;
     } | undefined;
+    assemblyCheck?: {
+        parts: {
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }[];
+        names: Record<string, {
+            zh: string;
+            en: string;
+        }>;
+        verdict: "passed" | "failed" | "partial" | "blocked" | "unverifiable";
+        stale: boolean;
+        problems: {
+            code: string;
+            refs: string[];
+        }[];
+        unchecked: number;
+        others: {
+            reason: string;
+            refs: string[];
+        }[];
+    } | undefined;
 }, {
     projectPath: string;
     inspectedAt: string;
@@ -22749,6 +23033,30 @@ export const ProjectStageProgressSchema: z.ZodObject<{
         ownDigest: string | null;
         blockers?: number | undefined;
         reviewItems?: number | undefined;
+    } | undefined;
+    assemblyCheck?: {
+        parts: {
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }[];
+        names: Record<string, {
+            zh: string;
+            en: string;
+        }>;
+        verdict: "passed" | "failed" | "partial" | "blocked" | "unverifiable";
+        stale: boolean;
+        problems: {
+            code: string;
+            refs: string[];
+        }[];
+        unchecked: number;
+        others: {
+            reason: string;
+            refs: string[];
+        }[];
     } | undefined;
 }>;
 export type ProjectStageProgress = z.infer<typeof ProjectStageProgressSchema>;
@@ -24731,11 +25039,11 @@ export const ProjectToolEnvelopeSchema: z.ZodObject<{
         code: z.ZodOptional<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
         code?: string | undefined;
     }, {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
         code?: string | undefined;
     }>, z.ZodObject<{
         status: z.ZodLiteral<"unknown">;
@@ -24783,7 +25091,7 @@ export const ProjectToolEnvelopeSchema: z.ZodObject<{
         code?: string | undefined;
     } | {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
         code?: string | undefined;
     } | {
         status: "unknown";
@@ -24814,7 +25122,7 @@ export const ProjectToolEnvelopeSchema: z.ZodObject<{
         code?: string | undefined;
     } | {
         status: "not_executed";
-        reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+        reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
         code?: string | undefined;
     } | {
         status: "unknown";
@@ -24898,11 +25206,11 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code: z.ZodOptional<z.ZodString>;
         }, "strict", z.ZodTypeAny, {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
             code?: string | undefined;
         }, {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
             code?: string | undefined;
         }>, z.ZodObject<{
             status: z.ZodLiteral<"unknown">;
@@ -24950,7 +25258,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -24981,7 +25289,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -25014,7 +25322,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -25048,7 +25356,7 @@ export const ProjectSimulationTrialResSchema: z.ZodObject<{
             code?: string | undefined;
         } | {
             status: "not_executed";
-            reason: "rejected" | "cancelled" | "blocked" | "invalid_args" | "skipped" | "unrouted";
+            reason: "rejected" | "cancelled" | "blocked" | "unrouted" | "invalid_args" | "skipped";
             code?: string | undefined;
         } | {
             status: "unknown";
@@ -27339,6 +27647,7 @@ export function simControllerRadio(table: Pick<SimCapabilities, 'engine' | 'circ
 
 declare module 'cli-core:shared/ipc/simulation-interaction' {
 /**
+ * [UPDATE 2026-12-25]: 新增拒绝码 scenario-output-not-wired（项目接线缺口）。
  * [UPDATE 2026-11-26 CLI-071]: SIM_SCENARIO_REJECTION.outputNotObservable 原因码由误导性的 scenario-output-clock-unsupported 修正为 scenario-output-not-observable。
  * [UPDATE 2026-11-12]: network 结论增加 PEER_UNMODELED（cause unmodeled-peer）与 unmodeledPeers：固件在找虚拟局域网没有模型的对端。
  * [UPDATE 2026-11-12]: 场景步新增 channel（通道激励 SimChannelStimulusSchema，目前 ble 虚拟手机操作）与计划级 peers（因果对照按整份计划接入虚拟手机）；inputContract 带 radio（simControllerRadio）；WIFI_LAN_ASSERTION_GUIDE 说明虚拟局域网能断言什么。
@@ -27381,6 +27690,8 @@ export const SIM_SCENARIO_REJECTION: {
     readonly controlledClockUnsupported: "firmware-cycle-scenario-unsupported";
     /** 该元件在本次运行网表里存在，但当前仿真电路/引擎未将其纳入可观测输出清单（与受控时钟无关）。 */
     readonly outputNotObservable: "scenario-output-not-observable";
+    /** 断言的输出元件因接线缺口没进仿真电路（没接电、没接到主控、针脚换算不了）：项目接线问题，改线即可，不是引擎能力边界。 */
+    readonly outputNotWired: "scenario-output-not-wired";
     /** 断言引用了本次运行网表里不存在的元件：项目断言写错，不是引擎能力问题。 */
     readonly outputRefUnknown: "scenario-output-ref-unknown";
     /** 断言引用了主控本身却不是引脚电平（主控只能写 path "pins.<引脚>"）：断言错误，其余断言写在它驱动的输出元件上。 */
@@ -27464,7 +27775,7 @@ export const SIM_SCENARIO_REJECTION: {
  *   运行时按“无法验证/能力缺口”归类并给出补声明方法，写入不阻断。
  * 新增断言目标原因码时必须在此登记类别（类型上强制）。
  */
-export type SimAssertionTargetRejectionCode = (typeof SIM_SCENARIO_REJECTION)['outputRefUnknown'] | (typeof SIM_SCENARIO_REJECTION)['outputRefIsController'] | (typeof SIM_SCENARIO_REJECTION)['outputPinUnmapped'] | (typeof SIM_SCENARIO_REJECTION)['outputPathUnknown'] | (typeof SIM_SCENARIO_REJECTION)['inputValueInvalid'] | (typeof SIM_SCENARIO_REJECTION)['outputActiveLevelUndeclared'] | (typeof SIM_SCENARIO_REJECTION)['outputNotObservable'] | (typeof SIM_SCENARIO_REJECTION)['rhythmTargetInvalid'];
+export type SimAssertionTargetRejectionCode = (typeof SIM_SCENARIO_REJECTION)['outputRefUnknown'] | (typeof SIM_SCENARIO_REJECTION)['outputRefIsController'] | (typeof SIM_SCENARIO_REJECTION)['outputPinUnmapped'] | (typeof SIM_SCENARIO_REJECTION)['outputPathUnknown'] | (typeof SIM_SCENARIO_REJECTION)['inputValueInvalid'] | (typeof SIM_SCENARIO_REJECTION)['outputActiveLevelUndeclared'] | (typeof SIM_SCENARIO_REJECTION)['outputNotObservable'] | (typeof SIM_SCENARIO_REJECTION)['outputNotWired'] | (typeof SIM_SCENARIO_REJECTION)['rhythmTargetInvalid'];
 export const SIM_ASSERTION_TARGET_REJECTION_CLASS: Record<SimAssertionTargetRejectionCode, 'plan-invalid' | 'fact-gap'>;
 /**
  * 仿真网络的结论（固件联网事实 → 如实说明）：
@@ -27911,8 +28222,8 @@ const _SimScenarioRepeatBodyStepSchema: z.ZodObject<{
     bytes?: number[] | undefined;
     unit?: string | undefined;
     component_ref?: string | undefined;
-    request?: SimHttpRequest | undefined;
     control_id?: string | undefined;
+    request?: SimHttpRequest | undefined;
 }, {
     action: "set" | "serial" | "wait" | "press" | "release" | "http-request";
     duration_ms: number;
@@ -27921,8 +28232,8 @@ const _SimScenarioRepeatBodyStepSchema: z.ZodObject<{
     bytes?: number[] | undefined;
     unit?: string | undefined;
     component_ref?: string | undefined;
-    request?: SimHttpRequest | undefined;
     control_id?: string | undefined;
+    request?: SimHttpRequest | undefined;
 }>;
 type SimScenarioRepeatBodyStepShape = z.infer<typeof _SimScenarioRepeatBodyStepSchema>;
 export interface SimScenarioRepeatBodyStep extends SimScenarioRepeatBodyStepShape {
@@ -28406,9 +28717,9 @@ const _SimScenarioStepSchema: z.ZodObject<{
         } | undefined;
     } | undefined;
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     steps?: SimScenarioRepeatBodyStep[] | undefined;
     request?: SimHttpRequest | undefined;
-    control_id?: string | undefined;
     times?: number | undefined;
     window_from_step?: number | undefined;
     until_serial?: string | undefined;
@@ -28481,9 +28792,9 @@ const _SimScenarioStepSchema: z.ZodObject<{
         } | undefined;
     } | undefined;
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     steps?: SimScenarioRepeatBodyStep[] | undefined;
     request?: SimHttpRequest | undefined;
-    control_id?: string | undefined;
     times?: number | undefined;
     window_from_step?: number | undefined;
     until_serial?: string | undefined;
@@ -28533,6 +28844,37 @@ const SimScenarioPlanFields: z.ZodObject<{
     }, {
         text: string;
         count: number;
+    }>, "many">>;
+    startup_set: z.ZodOptional<z.ZodArray<z.ZodEffects<z.ZodObject<{
+        value: z.ZodOptional<z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>;
+        values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
+        unit: z.ZodOptional<z.ZodString>;
+        component_ref: z.ZodString;
+        control_id: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        component_ref: string;
+        control_id: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }, {
+        component_ref: string;
+        control_id: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }>, {
+        component_ref: string;
+        control_id: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }, {
+        component_ref: string;
+        control_id: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
     }>, "many">>;
     eeprom: z.ZodOptional<z.ZodType<SimEepromPreset, z.ZodTypeDef, SimEepromPreset>>;
     peers: z.ZodOptional<z.ZodObject<{
@@ -28704,6 +29046,13 @@ const SimScenarioPlanFields: z.ZodObject<{
         text: string;
         count: number;
     }[] | undefined;
+    startup_set?: {
+        component_ref: string;
+        control_id: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }[] | undefined;
     peers?: {
         ble?: boolean | undefined;
         blePeripheral?: {
@@ -28738,6 +29087,13 @@ const SimScenarioPlanFields: z.ZodObject<{
     serial_expect?: {
         text: string;
         count: number;
+    }[] | undefined;
+    startup_set?: {
+        component_ref: string;
+        control_id: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
     }[] | undefined;
     peers?: {
         ble?: boolean | undefined;
@@ -28844,6 +29200,7 @@ const _SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
     sessionId: string;
     action: "scenario" | "press" | "release" | "inspect";
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     plan?: SimScenarioPlan | undefined;
     plannedRun?: {
         index: number;
@@ -28851,12 +29208,12 @@ const _SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
         runs: number;
         totalVirtualMs: number;
     } | undefined;
-    control_id?: string | undefined;
     hold_ms?: number | undefined;
 }, {
     sessionId: string;
     action: "scenario" | "press" | "release" | "inspect";
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     plan?: SimScenarioPlan | undefined;
     plannedRun?: {
         index: number;
@@ -28864,12 +29221,12 @@ const _SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
         runs: number;
         totalVirtualMs: number;
     } | undefined;
-    control_id?: string | undefined;
     hold_ms?: number | undefined;
 }>, {
     sessionId: string;
     action: "scenario" | "press" | "release" | "inspect";
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     plan?: SimScenarioPlan | undefined;
     plannedRun?: {
         index: number;
@@ -28877,12 +29234,12 @@ const _SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
         runs: number;
         totalVirtualMs: number;
     } | undefined;
-    control_id?: string | undefined;
     hold_ms?: number | undefined;
 }, {
     sessionId: string;
     action: "scenario" | "press" | "release" | "inspect";
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     plan?: SimScenarioPlan | undefined;
     plannedRun?: {
         index: number;
@@ -28890,12 +29247,12 @@ const _SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
         runs: number;
         totalVirtualMs: number;
     } | undefined;
-    control_id?: string | undefined;
     hold_ms?: number | undefined;
 }>, {
     sessionId: string;
     action: "scenario" | "press" | "release" | "inspect";
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     plan?: SimScenarioPlan | undefined;
     plannedRun?: {
         index: number;
@@ -28903,12 +29260,12 @@ const _SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
         runs: number;
         totalVirtualMs: number;
     } | undefined;
-    control_id?: string | undefined;
     hold_ms?: number | undefined;
 }, {
     sessionId: string;
     action: "scenario" | "press" | "release" | "inspect";
     component_ref?: string | undefined;
+    control_id?: string | undefined;
     plan?: SimScenarioPlan | undefined;
     plannedRun?: {
         index: number;
@@ -28916,7 +29273,6 @@ const _SimInteractionReqSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
         runs: number;
         totalVirtualMs: number;
     } | undefined;
-    control_id?: string | undefined;
     hold_ms?: number | undefined;
 }>;
 type SimInteractionReqShape = z.infer<typeof _SimInteractionReqSchema>;
@@ -33232,7 +33588,7 @@ const _BoardComponentManufacturingSchema: z.ZodObject<{
     profileVersion: string;
     geometryDigest?: string | undefined;
     estimatedPadIds?: string[] | undefined;
-    savedPadIssue?: "upside-down" | "no-source" | "unchecked" | undefined;
+    savedPadIssue?: "unchecked" | "upside-down" | "no-source" | undefined;
     researchedEstimatePadIds?: string[] | undefined;
     unmappedPartPinIds?: string[] | undefined;
     webGeometry?: {
@@ -33260,7 +33616,7 @@ const _BoardComponentManufacturingSchema: z.ZodObject<{
     profileVersion: string;
     geometryDigest?: string | undefined;
     estimatedPadIds?: string[] | undefined;
-    savedPadIssue?: "upside-down" | "no-source" | "unchecked" | undefined;
+    savedPadIssue?: "unchecked" | "upside-down" | "no-source" | undefined;
     researchedEstimatePadIds?: string[] | undefined;
     unmappedPartPinIds?: string[] | undefined;
     webGeometry?: {
@@ -41950,13 +42306,13 @@ export const UnverifiedPadAcceptanceRecordSchema: z.ZodEffects<z.ZodObject<{
         ref: string;
         part: string;
         padIds: string[];
-        issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+        issue?: "unchecked" | "upside-down" | "no-source" | undefined;
     }, {
         kind: "nominal" | "estimated";
         ref: string;
         part: string;
         padIds: string[];
-        issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+        issue?: "unchecked" | "upside-down" | "no-source" | undefined;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
     version: 1;
@@ -41965,7 +42321,7 @@ export const UnverifiedPadAcceptanceRecordSchema: z.ZodEffects<z.ZodObject<{
         ref: string;
         part: string;
         padIds: string[];
-        issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+        issue?: "unchecked" | "upside-down" | "no-source" | undefined;
     }[];
     fingerprint: string;
     aiVerification?: {
@@ -42004,7 +42360,7 @@ export const UnverifiedPadAcceptanceRecordSchema: z.ZodEffects<z.ZodObject<{
         ref: string;
         part: string;
         padIds: string[];
-        issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+        issue?: "unchecked" | "upside-down" | "no-source" | undefined;
     }[];
     fingerprint: string;
     aiVerification?: {
@@ -42043,7 +42399,7 @@ export const UnverifiedPadAcceptanceRecordSchema: z.ZodEffects<z.ZodObject<{
         ref: string;
         part: string;
         padIds: string[];
-        issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+        issue?: "unchecked" | "upside-down" | "no-source" | undefined;
     }[];
     fingerprint: string;
     aiVerification?: {
@@ -42082,7 +42438,7 @@ export const UnverifiedPadAcceptanceRecordSchema: z.ZodEffects<z.ZodObject<{
         ref: string;
         part: string;
         padIds: string[];
-        issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+        issue?: "unchecked" | "upside-down" | "no-source" | undefined;
     }[];
     fingerprint: string;
     aiVerification?: {
@@ -42124,7 +42480,7 @@ export const UnverifiedPadAcceptanceRecordReadSchema: z.ZodType<{
         ref: string;
         part: string;
         padIds: string[];
-        issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+        issue?: "unchecked" | "upside-down" | "no-source" | undefined;
     }[];
     fingerprint: string;
     aiVerification?: {
@@ -42201,10 +42557,10 @@ export const BoardSavedPadIssuesResSchema: z.ZodObject<{
     /** 元件资料没读出来的原因；这时没核对成的焊盘标为 unchecked。 */
     checkError: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    issues: Record<string, "upside-down" | "no-source" | "unchecked">;
+    issues: Record<string, "unchecked" | "upside-down" | "no-source">;
     checkError?: string | undefined;
 }, {
-    issues: Record<string, "upside-down" | "no-source" | "unchecked">;
+    issues: Record<string, "unchecked" | "upside-down" | "no-source">;
     checkError?: string | undefined;
 }>;
 export type BoardSavedPadIssuesRes = z.infer<typeof BoardSavedPadIssuesResSchema>;
@@ -42352,13 +42708,13 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }, {
             kind: "nominal" | "estimated";
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
         version: 1;
@@ -42367,7 +42723,7 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42406,7 +42762,7 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42445,7 +42801,7 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42484,7 +42840,7 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42526,7 +42882,7 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42568,7 +42924,7 @@ export const BoardAcceptUnverifiedPadsResSchema: z.ZodDiscriminatedUnion<"ok", [
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42756,13 +43112,13 @@ export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }, {
             kind: "nominal" | "estimated";
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }>, "many">;
     }, "strict", z.ZodTypeAny, {
         version: 1;
@@ -42771,7 +43127,7 @@ export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42810,7 +43166,7 @@ export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42849,7 +43205,7 @@ export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42888,7 +43244,7 @@ export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42930,7 +43286,7 @@ export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -42972,7 +43328,7 @@ export const BoardResetUnverifiedPadsResSchema: z.ZodObject<{
             ref: string;
             part: string;
             padIds: string[];
-            issue?: "upside-down" | "no-source" | "unchecked" | undefined;
+            issue?: "unchecked" | "upside-down" | "no-source" | undefined;
         }[];
         fingerprint: string;
         aiVerification?: {
@@ -46429,7 +46785,7 @@ export function buildAiVerificationRecord(input: AiVerificationBuildInput, expec
 
 declare module 'cli-core:shared/models/delivery-checklist' {
 /**
- * [INPUT]: 依赖 zod、board-pad-fingerprint 的 fnv1a64Fingerprint、delivery-ai-verification 的双轨验证契约与校验器、product-assembly/pin-connection-lint 的插针连接规则、product-assembly/connection-graph 的件间连接图与 delivery-checklist-audits 的七大领域审计叶子。
+ * [INPUT]: 依赖 zod、board-pad-fingerprint 的 fnv1a64Fingerprint、delivery-ai-verification 的双轨验证契约与校验器、product-assembly/pin-connection-lint 的插针连接规则、product-assembly/connection-graph 的件间连接图与 delivery-checklist-audits 的七大领域审计叶子、delivery-checklist-output-voltage-audit 的电源商品输出电压核对（并进电气与制板项）。
  * [OUTPUT]: 对外提供最终交付前强阻断确认层唯一合同与规则引擎：DELIVERY_CHECKLIST_PATH（design/delivery-checklist.json）、七大检查项 ID（DELIVERY_CHECKLIST_ITEM_IDS）、双轨记录与报告 Schema（兼容既有仅含 confirmations 的旧 JSON）、deliveryFingerprint、evaluateDeliveryChecklist（任一未通过项均阻断交付；程序下不了结论的项只认用户本人在界面确认，AI 核对通过与否都只供参考；确认按单项指纹失效，别处改动不重问）、validateDeliveryConfirmation / applyDeliveryConfirmation、validateDeliveryAiVerification / applyDeliveryAiVerification 与支持按轨道重置的 resetDeliveryConfirmationRecord。
  * [POS]: shared/models 的“最终交付前双轨确认清单”单一真相源，经 cli-core 同步到 iterx CLI，桌面主进程、StageMakePage 与 CLI `iterx deliver` 共同消费；只作用于最终交付，不干扰前置设计迭代。
  * [UPDATE 2026-12-23]: 指纹对不上的人工确认保留在记录里，经 previousConfirmation 交给界面重新核对，不参与放行。
@@ -48553,6 +48909,11 @@ export interface DeliveryCatalogSnapshot {
         pinout?: readonly Record<string, unknown>[];
     }[] | null;
     meta_ext?: Record<string, unknown> | null;
+    kind?: string | null;
+    subcategory?: unknown;
+    specs?: Record<string, unknown> | null;
+    part_pins?: unknown;
+    part_model?: unknown;
 }
 export interface DeliverySelectionItemInput {
     source?: string;
@@ -48564,6 +48925,8 @@ export interface DeliverySelectionItemInput {
     notes?: string;
     attachment_role?: SelectionAttachmentRole;
     board_mounting?: unknown;
+    simulation_config?: unknown;
+    project_part?: unknown;
 }
 export interface DeliveryBoardErcReviewWarning {
     code: string;
@@ -53019,16 +53382,16 @@ export const EnclosureIntentSchema: z.ZodEffects<z.ZodObject<{
         avoid: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
         materials: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
     }, "strict", z.ZodTypeAny, {
+        avoid: string[];
         references: string[];
         preferences: string[];
-        avoid: string[];
         materials: string[];
         direction?: string | undefined;
     }, {
         direction?: string | undefined;
+        avoid?: string[] | undefined;
         references?: string[] | undefined;
         preferences?: string[] | undefined;
-        avoid?: string[] | undefined;
         materials?: string[] | undefined;
     }>>;
     hierarchy: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
@@ -53057,9 +53420,9 @@ export const EnclosureIntentSchema: z.ZodEffects<z.ZodObject<{
     mustNotBlock: string[];
     updatedAt?: string | undefined;
     style?: {
+        avoid: string[];
         references: string[];
         preferences: string[];
-        avoid: string[];
         materials: string[];
         direction?: string | undefined;
     } | undefined;
@@ -53086,9 +53449,9 @@ export const EnclosureIntentSchema: z.ZodEffects<z.ZodObject<{
     updatedAt?: string | undefined;
     style?: {
         direction?: string | undefined;
+        avoid?: string[] | undefined;
         references?: string[] | undefined;
         preferences?: string[] | undefined;
-        avoid?: string[] | undefined;
         materials?: string[] | undefined;
     } | undefined;
     assumptions?: string[] | undefined;
@@ -53121,9 +53484,9 @@ export const EnclosureIntentSchema: z.ZodEffects<z.ZodObject<{
     mustNotBlock: string[];
     updatedAt?: string | undefined;
     style?: {
+        avoid: string[];
         references: string[];
         preferences: string[];
-        avoid: string[];
         materials: string[];
         direction?: string | undefined;
     } | undefined;
@@ -53150,9 +53513,9 @@ export const EnclosureIntentSchema: z.ZodEffects<z.ZodObject<{
     updatedAt?: string | undefined;
     style?: {
         direction?: string | undefined;
+        avoid?: string[] | undefined;
         references?: string[] | undefined;
         preferences?: string[] | undefined;
-        avoid?: string[] | undefined;
         materials?: string[] | undefined;
     } | undefined;
     assumptions?: string[] | undefined;
@@ -53189,9 +53552,9 @@ export const EnclosureIntentReadSchema: z.ZodType<{
     mustNotBlock: string[];
     updatedAt?: string | undefined;
     style?: {
+        avoid: string[];
         references: string[];
         preferences: string[];
-        avoid: string[];
         materials: string[];
         direction?: string | undefined;
     } | undefined;
@@ -53249,11 +53612,13 @@ declare module 'cli-core:shared/models/logic-level-wiring' {
 /**
  * [INPUT]: 依赖 BoardNetlist 的真实接线、目录 Part/SKU/项目元件里的针脚方向、电压与 5V 耐受声明。
  * [OUTPUT]: 对外提供 collectLogicLevelFacts（一个元件的逻辑电平资料）与 inspectLogicLevelWiring（逐网核对 5V 输出是否直接进了不耐 5V 的针脚），
- *         以及成板规则共用的 I2C 线辨认与说明文字。
+ *         logicOutputLevels（输出脚实际高电平：开漏看上拉，按标称 5V 的模块看实际供电）与成板规则共用的 I2C 线辨认与说明文字。
  * [POS]: shared/models 的过压判断叶子，不读磁盘。桌面选型核验、写网表前的早报（pi-ofat-hooks）与 iterx CLI 起步工程测试（cli-core）共用。只看接线和元件库资料，不看备注、名称或清单里有没有转换器；
  *        与成板规则 ERC_LOGIC_LEVEL_OVER_VOLTAGE 同一口径：双向脚既能输出也能接收，方向或耐压不明只列为没核实。
- *        标称 5V 的模块若供电脚全接在 3.3V 上，不算 5V 输出；针脚自己写明 5V 的照算。
+ *        标称 5V 的模块若供电脚全接在 3.3V 上，资料写明的逻辑/信号输出脚按实际供电算（触点、负载端、功率输出、差分线和没写功能的脚仍按标称；自带升压、有第二供电域、有供电脚没接线或供电不明的不套用）；针脚自己写明 5V 的照算。
  *        两端都写明是 I2C 脚的直连单列：同样要拦，但它是开漏加上拉，不能说成 5V 输出。
+ *        开漏/开集输出只认针脚的 drive: 'open_drain'（不按说明文字猜）：高电平是上拉所接的电压；没有上拉不算过压；
+ *        经串联件等看不清上拉接到哪时仍按标称电平。3.3V 供电但有电阻上拉到 5V 的照算 5V。
  *        例外是主控：它的针脚本来就能进能出，资料没写方向时两样都算（供电、地、复位、参考电压、空脚除外）。
  */
 import type { BoardNetlist } from 'cli-core:shared/models/board-netlist';
@@ -53263,6 +53628,14 @@ type PinFacts = {
     tolerant5v?: boolean;
     /** 针脚自己写明的 I2C 线。 */
     i2c?: readonly string[];
+    /** 针脚自己写明的功能。 */
+    functions?: readonly string[];
+    /** 资料结构里写明是开漏/开集输出。 */
+    openDrain?: boolean;
+    /** 模块板上自带上拉（到模块自己的供电）。 */
+    pullUp?: boolean;
+    /** 同一针脚的另一个叫法。 */
+    alias?: boolean;
 };
 export type LogicLevelFacts = {
     /** 模块统一的逻辑电平；电平转换器两侧不同，只认各针脚自己的电压。 */
@@ -53293,6 +53666,15 @@ export function collectLogicLevelFacts(sources: readonly unknown[], module: {
     tolerant5v?: boolean;
     controller?: boolean;
 }): LogicLevelFacts;
+export type LogicOutputLevel = {
+    volts?: number;
+    /** 高电平的依据：针脚或模块写明、上拉电压、实际供电。 */
+    basis?: 'declared' | 'pull-up' | 'supply';
+    /** 开漏输出且线上没有任何上拉。 */
+    missingPullUp?: true;
+};
+/** 某个针脚实际会给出的高电平。 */
+export function logicOutputLevels(netlist: Pick<BoardNetlist, 'nets'>, facts: ReadonlyMap<string, LogicLevelFacts>): (pinRef: string) => LogicOutputLevel;
 export function inspectLogicLevelWiring(netlist: Pick<BoardNetlist, 'nets'>, facts: ReadonlyMap<string, LogicLevelFacts>): LogicLevelWiring;
 export {};
 }
@@ -53300,11 +53682,12 @@ export {};
 declare module 'cli-core:shared/models/mounting' {
 /**
  * [INPUT]: 项目已采用的模块/连接器稳定实例身份、其真实物理接口与配合资料、Board 上的实际连接器位置。
- * [OUTPUT]: design/mounting.json 严格合同（插接 mates 含板端/模块间直插、线束配对 harnesses 含两端公母端头、紧固 fasteners、逐实例安装方式 installations），以及公母配对纯判定函数。
+ * [OUTPUT]: design/mounting.json 严格合同（插接 mates 含板端/模块间直插、线束配对 harnesses 含两端公母端头与走线要求 route、紧固 fasteners、逐实例安装方式 installations），以及公母配对纯判定函数。
  * [POS]: 项目内“插接、线束与固定关系”的唯一归属；不拥有 BOM 成员、电气网络、板级几何或外壳位姿。
  * [PROTOCOL]: 变更时检查 AGENTS.md、docs/PRODUCT_ASSEMBLY.md 与 docs/AI_PRODUCT_PCB_ASSEMBLY_PLAN.zh-CN.md。
  */
 import { z } from 'cli-core:zod/index';
+export { MountingHarnessRouteSchema, type MountingHarnessRoute, type RouteWall, } from 'cli-core:shared/models/mounting-route';
 export const MOUNTING_PATH: "design/mounting.json";
 export const MountingVectorSchema: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
 export type MountingVector = z.infer<typeof MountingVectorSchema>;
@@ -53829,6 +54212,98 @@ export const MountingHarnessSchema: z.ZodObject<{
         toPinId: string;
         net?: string | undefined;
     }>, "many">>;
+    route: z.ZodOptional<z.ZodObject<{
+        through: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            centerMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            sizeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        }, "strict", z.ZodTypeAny, {
+            name: string;
+            centerMm: [number, number, number];
+            sizeMm: [number, number, number];
+        }, {
+            name: string;
+            centerMm: [number, number, number];
+            sizeMm: [number, number, number];
+        }>, "many">>;
+        alongWall: z.ZodOptional<z.ZodEnum<["front", "rear", "left", "right", "top", "bottom"]>>;
+        fixAt: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            atMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        }, "strict", z.ZodTypeAny, {
+            name: string;
+            atMm: [number, number, number];
+        }, {
+            name: string;
+            atMm: [number, number, number];
+        }>, "many">>;
+        avoid: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+            ref: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            ref: string;
+        }, {
+            ref: string;
+        }>, z.ZodEffects<z.ZodObject<{
+            name: z.ZodString;
+            minMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            maxMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        }, "strict", z.ZodTypeAny, {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        }, {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        }>, {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        }, {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        }>]>, "many">>;
+        slackMm: z.ZodOptional<z.ZodNumber>;
+    }, "strict", z.ZodTypeAny, {
+        through?: {
+            name: string;
+            centerMm: [number, number, number];
+            sizeMm: [number, number, number];
+        }[] | undefined;
+        alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+        fixAt?: {
+            name: string;
+            atMm: [number, number, number];
+        }[] | undefined;
+        avoid?: ({
+            ref: string;
+        } | {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        })[] | undefined;
+        slackMm?: number | undefined;
+    }, {
+        through?: {
+            name: string;
+            centerMm: [number, number, number];
+            sizeMm: [number, number, number];
+        }[] | undefined;
+        alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+        fixAt?: {
+            name: string;
+            atMm: [number, number, number];
+        }[] | undefined;
+        avoid?: ({
+            ref: string;
+        } | {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        })[] | undefined;
+        slackMm?: number | undefined;
+    }>>;
     evidenceRefs: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
 }, "strict", z.ZodTypeAny, {
     id: string;
@@ -53851,6 +54326,26 @@ export const MountingHarnessSchema: z.ZodObject<{
         toPinId: string;
         net?: string | undefined;
     }[];
+    route?: {
+        through?: {
+            name: string;
+            centerMm: [number, number, number];
+            sizeMm: [number, number, number];
+        }[] | undefined;
+        alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+        fixAt?: {
+            name: string;
+            atMm: [number, number, number];
+        }[] | undefined;
+        avoid?: ({
+            ref: string;
+        } | {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        })[] | undefined;
+        slackMm?: number | undefined;
+    } | undefined;
 }, {
     id: string;
     to: {
@@ -53872,6 +54367,26 @@ export const MountingHarnessSchema: z.ZodObject<{
         toPinId: string;
         net?: string | undefined;
     }[] | undefined;
+    route?: {
+        through?: {
+            name: string;
+            centerMm: [number, number, number];
+            sizeMm: [number, number, number];
+        }[] | undefined;
+        alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+        fixAt?: {
+            name: string;
+            atMm: [number, number, number];
+        }[] | undefined;
+        avoid?: ({
+            ref: string;
+        } | {
+            name: string;
+            minMm: [number, number, number];
+            maxMm: [number, number, number];
+        })[] | undefined;
+        slackMm?: number | undefined;
+    } | undefined;
 }>;
 export type MountingHarness = z.infer<typeof MountingHarnessSchema>;
 /**
@@ -54099,6 +54614,98 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }>, "many">>;
+        route: z.ZodOptional<z.ZodObject<{
+            through: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                centerMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                sizeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            }, "strict", z.ZodTypeAny, {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }, {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }>, "many">>;
+            alongWall: z.ZodOptional<z.ZodEnum<["front", "rear", "left", "right", "top", "bottom"]>>;
+            fixAt: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                atMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            }, "strict", z.ZodTypeAny, {
+                name: string;
+                atMm: [number, number, number];
+            }, {
+                name: string;
+                atMm: [number, number, number];
+            }>, "many">>;
+            avoid: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+                ref: z.ZodString;
+            }, "strict", z.ZodTypeAny, {
+                ref: string;
+            }, {
+                ref: string;
+            }>, z.ZodEffects<z.ZodObject<{
+                name: z.ZodString;
+                minMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+                maxMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+            }, "strict", z.ZodTypeAny, {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            }, {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            }>, {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            }, {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            }>]>, "many">>;
+            slackMm: z.ZodOptional<z.ZodNumber>;
+        }, "strict", z.ZodTypeAny, {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        }, {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        }>>;
         evidenceRefs: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
     }, "strict", z.ZodTypeAny, {
         id: string;
@@ -54121,6 +54728,26 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[];
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }, {
         id: string;
         to: {
@@ -54142,6 +54769,26 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[] | undefined;
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }>, "many">>;
 }, "strict", z.ZodTypeAny, {
     schemaVersion: 1;
@@ -54204,6 +54851,26 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[];
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }[] | undefined;
 }, {
     schemaVersion: 1;
@@ -54266,6 +54933,26 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[] | undefined;
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }[] | undefined;
 }>, {
     schemaVersion: 1;
@@ -54328,6 +55015,26 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[];
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }[] | undefined;
 }, {
     schemaVersion: 1;
@@ -54390,6 +55097,26 @@ export const MountingDocumentSchema: z.ZodEffects<z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[] | undefined;
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }[] | undefined;
 }>;
 export type MountingDocument = z.infer<typeof MountingDocumentSchema>;
@@ -54466,8 +55193,134 @@ export const MountingDocumentReadSchema: z.ZodType<{
             toPinId: string;
             net?: string | undefined;
         }[];
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }[] | undefined;
 }, z.ZodTypeDef, unknown>;
+}
+
+declare module 'cli-core:shared/models/mounting-route' {
+/**
+ * [INPUT]: 依赖 zod。
+ * [OUTPUT]: 对外提供 MountingHarnessRouteSchema：design/mounting.json 每条线束可选的走线要求（穿哪些孔、贴哪面墙、在哪固定、避开哪里、留多少余量）。
+ * [POS]: models/mounting 的线束子合同。只写要求，不写路线；路线由 desktop 的 product-assembly 走线计算，做不到的逐字段报回。
+ *        坐标都是整机坐标、毫米：X 向右，Y 向下，Z 向前。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { z } from 'cli-core:zod/index';
+export const ROUTE_WALLS: readonly ["front", "rear", "left", "right", "top", "bottom"];
+export const MountingHarnessRouteSchema: z.ZodObject<{
+    through: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        centerMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        sizeMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    }, "strict", z.ZodTypeAny, {
+        name: string;
+        centerMm: [number, number, number];
+        sizeMm: [number, number, number];
+    }, {
+        name: string;
+        centerMm: [number, number, number];
+        sizeMm: [number, number, number];
+    }>, "many">>;
+    alongWall: z.ZodOptional<z.ZodEnum<["front", "rear", "left", "right", "top", "bottom"]>>;
+    fixAt: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        atMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    }, "strict", z.ZodTypeAny, {
+        name: string;
+        atMm: [number, number, number];
+    }, {
+        name: string;
+        atMm: [number, number, number];
+    }>, "many">>;
+    avoid: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
+        ref: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        ref: string;
+    }, {
+        ref: string;
+    }>, z.ZodEffects<z.ZodObject<{
+        name: z.ZodString;
+        minMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+        maxMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>;
+    }, "strict", z.ZodTypeAny, {
+        name: string;
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    }, {
+        name: string;
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    }>, {
+        name: string;
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    }, {
+        name: string;
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    }>]>, "many">>;
+    slackMm: z.ZodOptional<z.ZodNumber>;
+}, "strict", z.ZodTypeAny, {
+    through?: {
+        name: string;
+        centerMm: [number, number, number];
+        sizeMm: [number, number, number];
+    }[] | undefined;
+    alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+    fixAt?: {
+        name: string;
+        atMm: [number, number, number];
+    }[] | undefined;
+    avoid?: ({
+        ref: string;
+    } | {
+        name: string;
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    })[] | undefined;
+    slackMm?: number | undefined;
+}, {
+    through?: {
+        name: string;
+        centerMm: [number, number, number];
+        sizeMm: [number, number, number];
+    }[] | undefined;
+    alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+    fixAt?: {
+        name: string;
+        atMm: [number, number, number];
+    }[] | undefined;
+    avoid?: ({
+        ref: string;
+    } | {
+        name: string;
+        minMm: [number, number, number];
+        maxMm: [number, number, number];
+    })[] | undefined;
+    slackMm?: number | undefined;
+}>;
+export type MountingHarnessRoute = z.infer<typeof MountingHarnessRouteSchema>;
+export type RouteWall = (typeof ROUTE_WALLS)[number];
 }
 
 declare module 'cli-core:shared/models/netlist-electrical-rules' {
@@ -56478,6 +57331,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         rules: number;
     } | undefined;
     firmware?: string | undefined;
+    engineVersion?: string | undefined;
     policy?: "causal-output-v5" | "output-response-v2" | "output-response-v3" | "output-response-v4" | undefined;
     inputParts?: Record<string, string> | undefined;
     observedAssertions?: {
@@ -56487,7 +57341,6 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         level?: "library" | "interface" | "device" | "unverifiable" | undefined;
     }[] | undefined;
     observedLevels?: Record<string, "library" | "interface" | "device" | "unverifiable"> | undefined;
-    engineVersion?: string | undefined;
 }, {
     version: 2 | 1 | 3 | 5 | 4;
     engine: string;
@@ -56513,6 +57366,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         rules: number;
     } | undefined;
     firmware?: string | undefined;
+    engineVersion?: string | undefined;
     policy?: "causal-output-v5" | "output-response-v2" | "output-response-v3" | "output-response-v4" | undefined;
     inputParts?: Record<string, string> | undefined;
     observedAssertions?: {
@@ -56522,7 +57376,6 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         level?: "library" | "interface" | "device" | "unverifiable" | undefined;
     }[] | undefined;
     observedLevels?: Record<string, "library" | "interface" | "device" | "unverifiable"> | undefined;
-    engineVersion?: string | undefined;
 }>, {
     version: 2 | 1 | 3 | 5 | 4;
     engine: string;
@@ -56548,6 +57401,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         rules: number;
     } | undefined;
     firmware?: string | undefined;
+    engineVersion?: string | undefined;
     policy?: "causal-output-v5" | "output-response-v2" | "output-response-v3" | "output-response-v4" | undefined;
     inputParts?: Record<string, string> | undefined;
     observedAssertions?: {
@@ -56557,7 +57411,6 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         level?: "library" | "interface" | "device" | "unverifiable" | undefined;
     }[] | undefined;
     observedLevels?: Record<string, "library" | "interface" | "device" | "unverifiable"> | undefined;
-    engineVersion?: string | undefined;
 }, {
     version: 2 | 1 | 3 | 5 | 4;
     engine: string;
@@ -56583,6 +57436,7 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         rules: number;
     } | undefined;
     firmware?: string | undefined;
+    engineVersion?: string | undefined;
     policy?: "causal-output-v5" | "output-response-v2" | "output-response-v3" | "output-response-v4" | undefined;
     inputParts?: Record<string, string> | undefined;
     observedAssertions?: {
@@ -56592,7 +57446,6 @@ export const SimulationVerificationReceiptSchema: z.ZodEffects<z.ZodObject<{
         level?: "library" | "interface" | "device" | "unverifiable" | undefined;
     }[] | undefined;
     observedLevels?: Record<string, "library" | "interface" | "device" | "unverifiable"> | undefined;
-    engineVersion?: string | undefined;
 }>;
 }
 
@@ -56863,6 +57716,14 @@ export type UnconfirmedRequirementFeature = RequirementFeatureItem & ({
 /** 断言计划或只声明计划（后者没有 baseline/pulses，没有任何断言）。 */
 type CoveragePlan = Pick<SimulationCausalPlan, 'unverifiableRequirements'> & Partial<Pick<SimulationCausalPlan, 'baseline' | 'pulses'>>;
 type UnverifiableDeclaration = NonNullable<CoveragePlan['unverifiableRequirements']>[number];
+/** 开机全黑与全部熄灭：display_active_pixels equals 0。 */
+export function isDarkExpectation(item: {
+    path: string;
+}): boolean;
+/** 这条输入之后的期望是否说明 ref 亮过（判定取值，且不是“与对照相同”）。全黑期望成立要求对照组亮着，也算。 */
+export function provesLit(item: {
+    ref: string;
+}, ref: string): boolean;
 /**
  * 写入时的覆盖标注合同：observe 只记录、不判定取值，写 covers 等于把“记录过”当成“验证过”。
  * 返回可照做的改写说明（空数组表示合格）；读取合同对旧计划保持宽容，覆盖计算把只被 observe 引用的功能项列为尚未确认。
@@ -61066,6 +61927,37 @@ const causalPlanShape: z.ZodObject<{
     controlId: z.ZodString;
     baselineMs: z.ZodNumber;
     baseline: z.ZodArray<z.ZodType<SimulationCausalBaselineExpectation, z.ZodTypeDef, SimulationCausalBaselineExpectation>, "many">;
+    startupSet: z.ZodOptional<z.ZodArray<z.ZodEffects<z.ZodObject<{
+        value: z.ZodOptional<z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>;
+        values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
+        unit: z.ZodOptional<z.ZodString>;
+        componentRef: z.ZodString;
+        controlId: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }>, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }>, "many">>;
     pulses: z.ZodArray<z.ZodObject<{
         kind: z.ZodOptional<z.ZodEnum<["input", "device-power", "power-cycle", "http-request", "serial", "channel"]>>;
         request: z.ZodOptional<z.ZodType<SimHttpRequest, z.ZodTypeDef, SimHttpRequest>>;
@@ -61815,6 +62707,13 @@ const causalPlanShape: z.ZodObject<{
             }[];
         }[] | undefined;
     } | undefined;
+    startupSet?: {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }[] | undefined;
     unverifiableRequirements?: SimulationUnverifiableRequirement[] | undefined;
 }, {
     version: 1;
@@ -61919,6 +62818,13 @@ const causalPlanShape: z.ZodObject<{
             }[];
         }[] | undefined;
     } | undefined;
+    startupSet?: {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }[] | undefined;
     unverifiableRequirements?: SimulationUnverifiableRequirement[] | undefined;
 }>;
 export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
@@ -61927,6 +62833,37 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
     controlId: z.ZodString;
     baselineMs: z.ZodNumber;
     baseline: z.ZodArray<z.ZodType<SimulationCausalBaselineExpectation, z.ZodTypeDef, SimulationCausalBaselineExpectation>, "many">;
+    startupSet: z.ZodOptional<z.ZodArray<z.ZodEffects<z.ZodObject<{
+        value: z.ZodOptional<z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>;
+        values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
+        unit: z.ZodOptional<z.ZodString>;
+        componentRef: z.ZodString;
+        controlId: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }>, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }, {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }>, "many">>;
     pulses: z.ZodArray<z.ZodObject<{
         kind: z.ZodOptional<z.ZodEnum<["input", "device-power", "power-cycle", "http-request", "serial", "channel"]>>;
         request: z.ZodOptional<z.ZodType<SimHttpRequest, z.ZodTypeDef, SimHttpRequest>>;
@@ -62676,6 +63613,13 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             }[];
         }[] | undefined;
     } | undefined;
+    startupSet?: {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }[] | undefined;
     unverifiableRequirements?: SimulationUnverifiableRequirement[] | undefined;
 }, {
     version: 1;
@@ -62780,6 +63724,13 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             }[];
         }[] | undefined;
     } | undefined;
+    startupSet?: {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }[] | undefined;
     unverifiableRequirements?: SimulationUnverifiableRequirement[] | undefined;
 }>, {
     version: 1;
@@ -62884,6 +63835,13 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             }[];
         }[] | undefined;
     } | undefined;
+    startupSet?: {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }[] | undefined;
     unverifiableRequirements?: SimulationUnverifiableRequirement[] | undefined;
 }, {
     version: 1;
@@ -62988,6 +63946,13 @@ export const SimulationCausalPlanSchema: z.ZodEffects<z.ZodObject<{
             }[];
         }[] | undefined;
     } | undefined;
+    startupSet?: {
+        componentRef: string;
+        controlId: string;
+        values?: Record<string, string | number | boolean | null> | undefined;
+        value?: string | number | boolean | null | undefined;
+        unit?: string | undefined;
+    }[] | undefined;
     unverifiableRequirements?: SimulationUnverifiableRequirement[] | undefined;
 }>;
 type SimulationCausalPlanShape = z.infer<typeof causalPlanShape>;
@@ -63414,8 +64379,48 @@ export function causalReplayMismatchText(causal: CausalVerification | undefined)
 export function causalControlAlreadyMet(causal: CausalVerification): CausalTarget[];
 }
 
+declare module 'cli-core:shared/models/simulation-test-inputs' {
+import type { Diagnostic } from 'cli-core:shared/app-capability/diagnostic';
+import type { IterbSetValue } from 'cli-core:shared/simulation/iterb/device-catalog-schema';
+import type { SimulationProjectFacts } from 'cli-core:shared/simulation/iterb/observable-facts';
+import type { CausalStartupSet } from 'cli-core:shared/simulation/startup-set';
+/** 没建成可注入输入的原因（缺哪条资料、哪处接线）；清单为空时随拒绝一起给出。 */
+export function inputBlockers(facts: Pick<SimulationProjectFacts, 'unrouted' | 'inputGaps'>, ref?: string): string;
+export function listInputs(facts: SimulationProjectFacts, kind?: 'press' | 'set'): string;
+/** 控件名；旧计划里“器件键.字段”的改名（同名按键曾把模型控件挤开）认回原名。 */
+export function matchControl<T extends {
+    control: string;
+}>(items: readonly T[], name: string): T | null;
+export function unroutedReason(facts: SimulationProjectFacts, refName: string, control: string | undefined): string | null;
+export type SetControlRequest = {
+    set: string;
+    control?: string | undefined;
+    unit?: string | undefined;
+};
+/** 设值写的是哪个控件；定不下来时说清问题出在位号还是控件。 */
+export function resolveSetControl(facts: SimulationProjectFacts | null, input: SetControlRequest, at: string): {
+    control: string;
+} | {
+    issue: string;
+    field: 'set' | 'control';
+};
+export type StartupSetRequest = SetControlRequest & {
+    value: IterbSetValue;
+};
+/** 开机初始值逐条核对；位号、控件写错时指到 design/constraints.json 的那个字段。 */
+export function compileStartupSet(items: readonly StartupSetRequest[], facts: SimulationProjectFacts | null): {
+    entries: CausalStartupSet[];
+    diagnostics: Diagnostic[];
+};
+}
+
 declare module 'cli-core:shared/models/simulation-tests' {
 /**
+ * [UPDATE 2026-12-26]: 功能只靠串口文字、实物输出从未被断言时给一条提示（不拦截）。
+ * [UPDATE 2026-12-25]: 像素计数 equals 只收 0；格式说明写明全部熄灭用 equals 0；开机全黑无变亮证据时提示 covers 不算。
+ * [UPDATE 2026-12-25]: press 的可按清单与示例统一走 simPressInputs；项目清单对开关量写明可 press；对连续量写 press 时给出 set 写法。
+ * [UPDATE 2026-12-25]: 前置输入误写 set 时报可照抄的 press 写法；写法说明点明点动触发连续多次用 press 序列。
+ * [UPDATE 2026-12-24]: 开关量模型输入可 press；施加不了的控件保存时就说原因；按住短于器件响应、开机等待短于上电稳定只提醒。
  * [UPDATE 2026-11-20]: input_sequence 按前置动作和被检验动作列选项；连续设值未测可随有效单点测试记录。
  * [INPUT]: 模型写的测试意图 design/constraints.json.simulationTests（每条测试：从上电起的输入序列 + 最后一个输入之后的期望），
  *          本项目可断言清单 SimulationProjectFacts（iterb 设备目录 + 运行网表派生，见 simulation/iterb/observable-facts）。
@@ -63433,7 +64438,9 @@ declare module 'cli-core:shared/models/simulation-tests' {
  */
 import { z } from 'cli-core:zod/index';
 import { type CausalExpectationForm, type SimulationCausalBaselineExpectation, type SimulationCausalPlan, type SimulationCausalPulseExpectation, type SimulationDeclarationOnlyPlan } from 'cli-core:shared/models/simulation-causal';
+import { inputBlockers } from 'cli-core:shared/models/simulation-test-inputs';
 import type { RequirementFeatureItem } from 'cli-core:shared/models/requirement-features';
+import type { Diagnostic } from 'cli-core:shared/app-capability/diagnostic';
 import type { SimObservableFact, SimulationProjectFacts } from 'cli-core:shared/simulation/iterb/observable-facts';
 /**
  * 默认时序（固件毫秒）：没写时由宿主填。按键按住 100 ms（≥ 人机最短脉冲 80 ms，与 inputContract 的 pulse.hold_ms 同值）；
@@ -63511,6 +64518,27 @@ const setInput: z.ZodObject<{
 type SimulationTestSetInputShape = z.infer<typeof setInput>;
 export interface SimulationTestSetInput extends SimulationTestSetInputShape {
 }
+const startupSetInput: z.ZodObject<Omit<{
+    set: z.ZodString;
+    control: z.ZodOptional<z.ZodString>;
+    value: z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>;
+    unit: z.ZodOptional<z.ZodString>;
+    holdMs: z.ZodOptional<z.ZodNumber>;
+}, "holdMs">, "strict", z.ZodTypeAny, {
+    set: string;
+    value: string | number | boolean | null;
+    unit?: string | undefined;
+    control?: string | undefined;
+}, {
+    set: string;
+    value: string | number | boolean | null;
+    unit?: string | undefined;
+    control?: string | undefined;
+}>;
+type SimulationTestStartupSetShape = z.infer<typeof startupSetInput>;
+export interface SimulationTestStartupSet extends SimulationTestStartupSetShape {
+}
+export const SimulationTestStartupSetSchema: z.ZodType<SimulationTestStartupSet>;
 const bleInput: z.ZodObject<{
     ble: z.ZodArray<z.ZodDiscriminatedUnion<"op", [z.ZodObject<{
         op: z.ZodLiteral<"connect">;
@@ -64146,10 +65174,39 @@ const _SimulationTestsObjectSchema: z.ZodObject<{
     startup: z.ZodOptional<z.ZodObject<{
         waitMs: z.ZodOptional<z.ZodNumber>;
         expect: z.ZodOptional<z.ZodArray<z.ZodType<SimulationCausalBaselineExpectation, z.ZodTypeDef, SimulationCausalBaselineExpectation>, "many">>;
+        set: z.ZodOptional<z.ZodArray<z.ZodObject<Omit<{
+            set: z.ZodString;
+            control: z.ZodOptional<z.ZodString>;
+            value: z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>;
+            unit: z.ZodOptional<z.ZodString>;
+            holdMs: z.ZodOptional<z.ZodNumber>;
+        }, "holdMs">, "strict", z.ZodTypeAny, {
+            set: string;
+            value: string | number | boolean | null;
+            unit?: string | undefined;
+            control?: string | undefined;
+        }, {
+            set: string;
+            value: string | number | boolean | null;
+            unit?: string | undefined;
+            control?: string | undefined;
+        }>, "many">>;
     }, "strict", z.ZodTypeAny, {
+        set?: {
+            set: string;
+            value: string | number | boolean | null;
+            unit?: string | undefined;
+            control?: string | undefined;
+        }[] | undefined;
         waitMs?: number | undefined;
         expect?: SimulationCausalBaselineExpectation[] | undefined;
     }, {
+        set?: {
+            set: string;
+            value: string | number | boolean | null;
+            unit?: string | undefined;
+            control?: string | undefined;
+        }[] | undefined;
         waitMs?: number | undefined;
         expect?: SimulationCausalBaselineExpectation[] | undefined;
     }>>;
@@ -64274,6 +65331,12 @@ const _SimulationTestsObjectSchema: z.ZodObject<{
         eeprom: import("cli-core:shared/ipc/simulation-interaction").SimEepromPreset;
     } | undefined;
     startup?: {
+        set?: {
+            set: string;
+            value: string | number | boolean | null;
+            unit?: string | undefined;
+            control?: string | undefined;
+        }[] | undefined;
         waitMs?: number | undefined;
         expect?: SimulationCausalBaselineExpectation[] | undefined;
     } | undefined;
@@ -64310,6 +65373,12 @@ const _SimulationTestsObjectSchema: z.ZodObject<{
         eeprom: import("cli-core:shared/ipc/simulation-interaction").SimEepromPreset;
     } | undefined;
     startup?: {
+        set?: {
+            set: string;
+            value: string | number | boolean | null;
+            unit?: string | undefined;
+            control?: string | undefined;
+        }[] | undefined;
         waitMs?: number | undefined;
         expect?: SimulationCausalBaselineExpectation[] | undefined;
     } | undefined;
@@ -64366,6 +65435,11 @@ export type SimulationTestsCompileResult = {
      * 写入事务把它们合起来套用并按同一批核对复验，全部通过才作为“可原样提交的改正写法”交给模型确认。
      */
     fixes?: SimulationTestsFix[];
+    /** 能指到字段的问题（startup.set）：同一句话也在 issues 里；rest 是其余问题。 */
+    placed?: {
+        diagnostics: Diagnostic[];
+        rest: string[];
+    };
 };
 /** 作用在 simulationTests 根对象上的一步改动（pointer 是 RFC 6901 JSON Pointer，相对 simulationTests）。 */
 export type SimulationTestsFixOp = {
@@ -64381,6 +65455,7 @@ export type SimulationTestsFix = {
     reason: string;
     ops: SimulationTestsFixOp[];
 };
+export { inputBlockers };
 /** 需求原文里的周期（毫秒）：“每 2 秒”“每 500 ms”“2 Hz”；没有就 null。 */
 export function requirementPeriodMs(text: string | undefined): number | null;
 /**
@@ -64479,7 +65554,6 @@ export function describeSimulationProjectFacts(facts: SimulationProjectFacts): {
     peers: string;
     unverifiable: string[];
 };
-export {};
 }
 
 declare module 'cli-core:shared/models/verification-repeat-failure' {
@@ -65664,6 +66738,7 @@ declare module 'cli-core:shared/product-assembly/appearance-review' {
  * [INPUT]: 项目 AI 对外观的多视图观察与看出的毛病、独立审图凭证，以及当前已保存 design 的版本/摘要。
  * [OUTPUT]: design/appearance-review.json 合同；看过没有、看出哪些毛病的事实回执（evaluateAppearanceReview、describeAppearance）。
  * [POS]: E4 外观事实；不打分、不判合格，不影响三维验收结论。
+ * [UPDATE 2026-12-25]: AI 自写的看图记录不再让验收写成“外观看过”。
  * [PROTOCOL]: 变更时检查 AGENTS.md、docs/AI_ENCLOSURE_DESIGN_QUALITY_PLAN.zh-CN.md。
  */
 import { z } from 'cli-core:zod/index';
@@ -66010,7 +67085,10 @@ export interface AppearanceFinding {
     partIds?: string[];
     message: string;
 }
-/** 验收记录里的外观部分（窗口与无窗口共用）：没看过就写没看过，看出的毛病列给用户；不参与结论。 */
+/**
+ * 验收记录里的外观部分（窗口与无窗口共用）：没看过就写没看过，看出的毛病列给用户；不参与结论。
+ * “看过”只认软件自己发起的独立审图；appearance-review.json 是 AI 可写的自查记录，毛病照列，但不算审图结论。
+ */
 export function describeAppearance(input: {
     quality: AppearanceQuality | null;
     visualReview: ProductVisualReviewEvidence | null;
@@ -75865,6 +76943,8 @@ declare module 'cli-core:shared/product-assembly/interference/coverage' {
  * [OUTPUT]: interferenceCoverage 提供冲突数、未查数、每组完整的去重对象，以及没查互撞的器件。INTERFERENCE_UNCHECKED_REASONS 定义分组顺序。
  * [POS]: 结构检查覆盖度的唯一事实来源；结构面板、AI 装配验收、工具回执摘要与聊天活动描述都从这里取，
  *        保证“几处冲突 / 几项没法检查”在各处一致，不让 blocked 在任何一处被说成通过。
+ * [UPDATE 2026-12-24]: 问题允许没有对象（schema：引用的对象不存在时为空）；这类项只计数、不列对象，不能让覆盖度统计抛错带倒结构页与工具回执。
+ * [UPDATE 2026-12-25]: unverifiedSizes 点名每个尺寸没核实的器件缺哪几个轴。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import type { AssemblyInterference } from 'cli-core:shared/product-assembly/interference/schema';
@@ -75897,6 +76977,11 @@ export interface InterferenceCoverage {
     }[];
     /** 整件尺寸没核实、因此没查与其他器件互撞的器件；没有时省略。不影响 status。 */
     moduleCollisionUnchecked?: string[];
+    /** 尺寸没核实的器件与缺的轴（取自问题的 sizeGap；旧结果没有该字段时省略）；没有时省略。 */
+    unverifiedSizes?: {
+        ref: string;
+        missing: string;
+    }[];
 }
 export function interferenceCoverage(result: AssemblyInterference | null | undefined): InterferenceCoverage | null;
 }
@@ -75952,6 +77037,7 @@ export function aabbGap(a: Aabb, b: Aabb): number;
 
 declare module 'cli-core:shared/product-assembly/interference/schema' {
 /**
+ * [UPDATE 2026-12-25]: 问题可带可选 sizeGap，旧结果可读。
  * [INPUT]: zod。
  * [OUTPUT]: AssemblyInterferenceSchema 等静态干涉/间隙/操作面与装配适配冲突（越界/重叠/触点错位/机械约束违背）检查回执合同与类型；InterferenceAdvisorySchema 为不计入结论的非阻断提醒（advisories）。问题可附产生处的 diagnostics。
  * [POS]: interference 的唯一结果合同；read/generate IPC、AI 工具与问题列表共用，不进入 product-assembly.json。
@@ -76014,6 +77100,35 @@ export const InterferenceIssueSchema: z.ZodObject<{
     rule: z.ZodString;
     /** 没法下结论时器件几何为什么不可信（缺尺寸/模型未核验/估算）；覆盖度据此分组说明。 */
     geometryGap: z.ZodOptional<z.ZodEnum<["placeholder", "unverified", "estimate"]>>;
+    /** 器件尺寸没核实时缺哪几轴；旧的已存结果没有。 */
+    sizeGap: z.ZodOptional<z.ZodObject<{
+        ref: z.ZodString;
+        axes: z.ZodArray<z.ZodObject<{
+            axis: z.ZodEnum<["X", "Y", "Z"]>;
+            gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+        }, "strict", z.ZodTypeAny, {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }, {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }>, "many">;
+        reason: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }, {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }>>;
     message: z.ZodString;
     suggestedAction: z.ZodString;
     /** 产生处已有的结构化说明（零件建模失败等，可能一件多条）；只供工具回执，不进界面。 */
@@ -76036,6 +77151,14 @@ export const InterferenceIssueSchema: z.ZodObject<{
     gapMm?: number | undefined;
     depthMm?: number | undefined;
     geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+    sizeGap?: {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    } | undefined;
     throughThicknessMm?: number | undefined;
     requiredMm?: number | undefined;
     regionMm?: {
@@ -76060,6 +77183,14 @@ export const InterferenceIssueSchema: z.ZodObject<{
     gapMm?: number | undefined;
     depthMm?: number | undefined;
     geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+    sizeGap?: {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    } | undefined;
     throughThicknessMm?: number | undefined;
     requiredMm?: number | undefined;
     regionMm?: {
@@ -76109,6 +77240,34 @@ export const InterferenceAdvisorySchema: z.ZodObject<{
     }>>;
     rule: z.ZodString;
     geometryGap: z.ZodOptional<z.ZodEnum<["placeholder", "unverified", "estimate"]>>;
+    sizeGap: z.ZodOptional<z.ZodObject<{
+        ref: z.ZodString;
+        axes: z.ZodArray<z.ZodObject<{
+            axis: z.ZodEnum<["X", "Y", "Z"]>;
+            gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+        }, "strict", z.ZodTypeAny, {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }, {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }>, "many">;
+        reason: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }, {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    }>>;
     message: z.ZodString;
     suggestedAction: z.ZodString;
     diagnostics: z.ZodOptional<z.ZodArray<z.ZodType<import("cli-core:shared/app-capability/diagnostic").Diagnostic, z.ZodTypeDef, import("cli-core:shared/app-capability/diagnostic").Diagnostic>, "many">>;
@@ -76132,6 +77291,14 @@ export const InterferenceAdvisorySchema: z.ZodObject<{
     gapMm?: number | undefined;
     depthMm?: number | undefined;
     geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+    sizeGap?: {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    } | undefined;
     throughThicknessMm?: number | undefined;
     requiredMm?: number | undefined;
     regionMm?: {
@@ -76156,6 +77323,14 @@ export const InterferenceAdvisorySchema: z.ZodObject<{
     gapMm?: number | undefined;
     depthMm?: number | undefined;
     geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+    sizeGap?: {
+        reason: string;
+        axes: {
+            axis: "Z" | "Y" | "X";
+            gap: "estimate" | "placeholder" | "unverified";
+        }[];
+        ref: string;
+    } | undefined;
     throughThicknessMm?: number | undefined;
     requiredMm?: number | undefined;
     regionMm?: {
@@ -76301,6 +77476,34 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             gapMm: z.ZodNumber;
             requiredGapMm: z.ZodNullable<z.ZodNumber>;
             geometryGap: z.ZodOptional<z.ZodEnum<["placeholder", "unverified", "estimate"]>>;
+            sizeGap: z.ZodOptional<z.ZodObject<{
+                ref: z.ZodString;
+                axes: z.ZodArray<z.ZodObject<{
+                    axis: z.ZodEnum<["X", "Y", "Z"]>;
+                    gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+                }, "strict", z.ZodTypeAny, {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }, {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }>, "many">;
+                reason: z.ZodString;
+            }, "strict", z.ZodTypeAny, {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            }, {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            }>>;
             declaredContact: z.ZodOptional<z.ZodEnum<["construction-embed", "construction-join", "standard-assembly", "standard-fastening", "mechanical-relation"]>>;
             surface: z.ZodOptional<z.ZodObject<{
                 kind: z.ZodEnum<["display", "control", "access"]>;
@@ -76429,6 +77632,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 maxMm: [number, number, number];
             } | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
             penetrationMm?: number | undefined;
             limitation?: string | undefined;
@@ -76469,6 +77680,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 maxMm: [number, number, number];
             } | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
             penetrationMm?: number | undefined;
             limitation?: string | undefined;
@@ -77069,6 +78288,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 maxMm: [number, number, number];
             } | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
             penetrationMm?: number | undefined;
             limitation?: string | undefined;
@@ -77240,6 +78467,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 maxMm: [number, number, number];
             } | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
             penetrationMm?: number | undefined;
             limitation?: string | undefined;
@@ -77380,6 +78615,35 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             rule: z.ZodString;
             /** 没法下结论时器件几何为什么不可信（缺尺寸/模型未核验/估算）；覆盖度据此分组说明。 */
             geometryGap: z.ZodOptional<z.ZodEnum<["placeholder", "unverified", "estimate"]>>;
+            /** 器件尺寸没核实时缺哪几轴；旧的已存结果没有。 */
+            sizeGap: z.ZodOptional<z.ZodObject<{
+                ref: z.ZodString;
+                axes: z.ZodArray<z.ZodObject<{
+                    axis: z.ZodEnum<["X", "Y", "Z"]>;
+                    gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+                }, "strict", z.ZodTypeAny, {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }, {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }>, "many">;
+                reason: z.ZodString;
+            }, "strict", z.ZodTypeAny, {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            }, {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            }>>;
             message: z.ZodString;
             suggestedAction: z.ZodString;
             /** 产生处已有的结构化说明（零件建模失败等，可能一件多条）；只供工具回执，不进界面。 */
@@ -77402,6 +78666,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -77426,6 +78698,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -77453,6 +78733,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -77481,6 +78769,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -77551,6 +78847,35 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         rule: z.ZodString;
         /** 没法下结论时器件几何为什么不可信（缺尺寸/模型未核验/估算）；覆盖度据此分组说明。 */
         geometryGap: z.ZodOptional<z.ZodEnum<["placeholder", "unverified", "estimate"]>>;
+        /** 器件尺寸没核实时缺哪几轴；旧的已存结果没有。 */
+        sizeGap: z.ZodOptional<z.ZodObject<{
+            ref: z.ZodString;
+            axes: z.ZodArray<z.ZodObject<{
+                axis: z.ZodEnum<["X", "Y", "Z"]>;
+                gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+            }, "strict", z.ZodTypeAny, {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }, {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }>, "many">;
+            reason: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }, {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }>>;
         message: z.ZodString;
         suggestedAction: z.ZodString;
         /** 产生处已有的结构化说明（零件建模失败等，可能一件多条）；只供工具回执，不进界面。 */
@@ -77573,6 +78898,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -77597,6 +78930,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -77643,6 +78984,34 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         }>>;
         rule: z.ZodString;
         geometryGap: z.ZodOptional<z.ZodEnum<["placeholder", "unverified", "estimate"]>>;
+        sizeGap: z.ZodOptional<z.ZodObject<{
+            ref: z.ZodString;
+            axes: z.ZodArray<z.ZodObject<{
+                axis: z.ZodEnum<["X", "Y", "Z"]>;
+                gap: z.ZodEnum<["placeholder", "unverified", "estimate"]>;
+            }, "strict", z.ZodTypeAny, {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }, {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }>, "many">;
+            reason: z.ZodString;
+        }, "strict", z.ZodTypeAny, {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }, {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        }>>;
         message: z.ZodString;
         suggestedAction: z.ZodString;
         diagnostics: z.ZodOptional<z.ZodArray<z.ZodType<import("cli-core:shared/app-capability/diagnostic").Diagnostic, z.ZodTypeDef, import("cli-core:shared/app-capability/diagnostic").Diagnostic>, "many">>;
@@ -77666,6 +79035,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -77690,6 +79067,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -77841,6 +79226,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -77909,6 +79302,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -77997,6 +79398,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 maxMm: [number, number, number];
             } | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
             penetrationMm?: number | undefined;
             limitation?: string | undefined;
@@ -78109,6 +79518,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -78135,6 +79552,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -78203,6 +79628,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -78291,6 +79724,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
                 maxMm: [number, number, number];
             } | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
             penetrationMm?: number | undefined;
             limitation?: string | undefined;
@@ -78403,6 +79844,14 @@ export const AssemblyInterferenceSchema: z.ZodObject<{
         gapMm?: number | undefined;
         depthMm?: number | undefined;
         geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+        sizeGap?: {
+            reason: string;
+            axes: {
+                axis: "Z" | "Y" | "X";
+                gap: "estimate" | "placeholder" | "unverified";
+            }[];
+            ref: string;
+        } | undefined;
         throughThicknessMm?: number | undefined;
         requiredMm?: number | undefined;
         regionMm?: {
@@ -82449,9 +83898,8 @@ export interface ModuleInsertionOptions {
     /** 允许 L 型滑移的最大首段平移距离（默认 24mm）。 */
     maxPreShiftMm?: number;
 }
+/** 批量检查全部模块的刚体入舱路径（复用预构建网格索引）；计算量大，桌面端放在独立线程里跑。 */
 export function checkAssemblyModuleInsertionPaths(modules: readonly InsertionModuleSpec[], parts: readonly InsertionMeshPart[], options?: ModuleInsertionOptions): ModuleInsertionPathResult[];
-/** 与同步版结论相同；分片执行，主进程调用时不卡界面。 */
-export function checkAssemblyModuleInsertionPathsSliced(modules: readonly InsertionModuleSpec[], parts: readonly InsertionMeshPart[], options?: ModuleInsertionOptions): Promise<ModuleInsertionPathResult[]>;
 /** 单模块便捷入口。 */
 export function checkModuleInsertionPath(module: InsertionModuleSpec, parts: readonly InsertionMeshPart[], options?: ModuleInsertionOptions): ModuleInsertionPathResult;
 }
@@ -82487,11 +83935,11 @@ export interface ModuleInsertionDiagnosis {
         max: Vec3;
     };
 }
-export function describeBlockedInsertion(spec: InsertionModuleSpec, basis: [Vec3, Vec3, Vec3], body: RigidBodyModel, obstacles: readonly IndexedTriangleMesh[], blockers: readonly string[], undecided?: boolean): Generator<void, {
+export function describeBlockedInsertion(spec: InsertionModuleSpec, basis: [Vec3, Vec3, Vec3], body: RigidBodyModel, obstacles: readonly IndexedTriangleMesh[], blockers: readonly string[], undecided?: boolean): {
     summary: string;
     suggestedAction: string;
     diagnosis?: ModuleInsertionDiagnosis;
-}>;
+};
 }
 
 declare module 'cli-core:shared/product-assembly/pcba-projection' {
@@ -83203,6 +84651,8 @@ export type PcbaProjectionMethod = z.infer<typeof PcbaProjectionMethodSchema>;
 export const PcbaModuleProjectionSchema: z.ZodObject<{
     instanceRef: z.ZodString;
     method: z.ZodEnum<["socket-plug", "direct-solder", "mechanical-fastener", "off-board", "unknown"]>;
+    /** 板外安装写在 design/mounting.json#installations 的第几项 */
+    installationIndex: z.ZodOptional<z.ZodNumber>;
     status: z.ZodEnum<["passed", "failed", "blocked"]>;
     positionMm: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
     rotation: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
@@ -83555,6 +85005,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
     rotation?: [number, number, number] | undefined;
     positionMm?: [number, number, number] | undefined;
     heightMm?: number | undefined;
+    installationIndex?: number | undefined;
     contactRegistration?: {
         status: "passed" | "failed" | "blocked";
         diagnostics: string[];
@@ -83640,6 +85091,7 @@ export const PcbaModuleProjectionSchema: z.ZodObject<{
     rotation?: [number, number, number] | undefined;
     positionMm?: [number, number, number] | undefined;
     heightMm?: number | undefined;
+    installationIndex?: number | undefined;
     contactRegistration?: {
         status: "passed" | "failed" | "blocked";
         diagnostics: string[];
@@ -83770,6 +85222,8 @@ export const PcbaProjectionSchema: z.ZodObject<{
     modules: z.ZodArray<z.ZodObject<{
         instanceRef: z.ZodString;
         method: z.ZodEnum<["socket-plug", "direct-solder", "mechanical-fastener", "off-board", "unknown"]>;
+        /** 板外安装写在 design/mounting.json#installations 的第几项 */
+        installationIndex: z.ZodOptional<z.ZodNumber>;
         status: z.ZodEnum<["passed", "failed", "blocked"]>;
         positionMm: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
         rotation: z.ZodOptional<z.ZodTuple<[z.ZodNumber, z.ZodNumber, z.ZodNumber], null>>;
@@ -84122,6 +85576,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
         rotation?: [number, number, number] | undefined;
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
+        installationIndex?: number | undefined;
         contactRegistration?: {
             status: "passed" | "failed" | "blocked";
             diagnostics: string[];
@@ -84207,6 +85662,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
         rotation?: [number, number, number] | undefined;
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
+        installationIndex?: number | undefined;
         contactRegistration?: {
             status: "passed" | "failed" | "blocked";
             diagnostics: string[];
@@ -84414,6 +85870,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
         rotation?: [number, number, number] | undefined;
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
+        installationIndex?: number | undefined;
         contactRegistration?: {
             status: "passed" | "failed" | "blocked";
             diagnostics: string[];
@@ -84552,6 +86009,7 @@ export const PcbaProjectionSchema: z.ZodObject<{
         rotation?: [number, number, number] | undefined;
         positionMm?: [number, number, number] | undefined;
         heightMm?: number | undefined;
+        installationIndex?: number | undefined;
         contactRegistration?: {
             status: "passed" | "failed" | "blocked";
             diagnostics: string[];
@@ -85560,6 +87018,16 @@ const _ProductAssemblyModuleSchema: z.ZodObject<{
     internalAccess: z.ZodOptional<z.ZodArray<z.ZodType<ProductInternalAccess, z.ZodTypeDef, ProductInternalAccess>, "many">>;
     modelSha256: z.ZodOptional<z.ZodString>;
     modelReview: z.ZodDefault<z.ZodEnum<["pending", "accepted", "rejected", "unknown"]>>;
+    projectionPreview: z.ZodOptional<z.ZodObject<{
+        svgSha256: z.ZodString;
+        centerMm: z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>;
+    }, "strict", z.ZodTypeAny, {
+        centerMm: [number, number];
+        svgSha256: string;
+    }, {
+        centerMm: [number, number];
+        svgSha256: string;
+    }>>;
     carrierMount: z.ZodOptional<z.ZodType<ProductCarrierMount, z.ZodTypeDef, ProductCarrierMountInput>>;
     diagnostics: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
 }, "strict", z.ZodTypeAny, {
@@ -85605,6 +87073,10 @@ const _ProductAssemblyModuleSchema: z.ZodObject<{
     accessSurfaces?: ProductAccessSurfaceRecord[] | undefined;
     accessGaps?: ProductAccessGapRecord[] | undefined;
     internalAccess?: ProductInternalAccess[] | undefined;
+    projectionPreview?: {
+        centerMm: [number, number];
+        svgSha256: string;
+    } | undefined;
     carrierMount?: ProductCarrierMount | undefined;
 }, {
     label: string;
@@ -85649,6 +87121,10 @@ const _ProductAssemblyModuleSchema: z.ZodObject<{
     accessGaps?: ProductAccessGapRecord[] | undefined;
     internalAccess?: ProductInternalAccess[] | undefined;
     modelReview?: "unknown" | "pending" | "rejected" | "accepted" | undefined;
+    projectionPreview?: {
+        centerMm: [number, number];
+        svgSha256: string;
+    } | undefined;
     carrierMount?: ProductCarrierMountInput | undefined;
 }>;
 type ProductAssemblyModuleShape = z.infer<typeof _ProductAssemblyModuleSchema>;
@@ -86211,15 +87687,15 @@ const _SurfacePlacement: z.ZodObject<{
 }, "strict", z.ZodTypeAny, {
     face: "front" | "back";
     gapMm: number;
+    atMm: [number, number];
     parentId: string;
     selfAnchor: string;
-    atMm: [number, number];
     rotationZ: number;
     frameId?: string | undefined;
 }, {
     face: "front" | "back";
-    parentId: string;
     atMm: [number, number];
+    parentId: string;
     frameId?: string | undefined;
     gapMm?: number | undefined;
     selfAnchor?: string | undefined;
@@ -86285,15 +87761,15 @@ const _StandardSurfacePlacementSchema: z.ZodObject<Omit<{
     kind: "surface";
     face: "front" | "back";
     gapMm: number;
-    parentId: string;
     atMm: [number, number];
+    parentId: string;
     rotationZ: number;
     frameId?: string | undefined;
 }, {
     kind: "surface";
     face: "front" | "back";
-    parentId: string;
     atMm: [number, number];
+    parentId: string;
     frameId?: string | undefined;
     gapMm?: number | undefined;
     rotationZ?: number | undefined;
@@ -87275,6 +88751,26 @@ const _ProductMountingFactsSchema: z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[];
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }, z.ZodTypeDef, unknown>, "many">>;
     diagnostics: z.ZodDefault<z.ZodArray<z.ZodType<ProductMountingDiagnostic, z.ZodTypeDef, ProductMountingDiagnostic>, "many">>;
 }, "strict", z.ZodTypeAny, {
@@ -87325,6 +88821,26 @@ const _ProductMountingFactsSchema: z.ZodObject<{
             toPinId: string;
             net?: string | undefined;
         }[];
+        route?: {
+            through?: {
+                name: string;
+                centerMm: [number, number, number];
+                sizeMm: [number, number, number];
+            }[] | undefined;
+            alongWall?: "left" | "right" | "top" | "bottom" | "front" | "rear" | undefined;
+            fixAt?: {
+                name: string;
+                atMm: [number, number, number];
+            }[] | undefined;
+            avoid?: ({
+                ref: string;
+            } | {
+                name: string;
+                minMm: [number, number, number];
+                maxMm: [number, number, number];
+            })[] | undefined;
+            slackMm?: number | undefined;
+        } | undefined;
     }[] | undefined;
 }, {
     status: "passed" | "failed" | "blocked";
@@ -87822,6 +89338,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -87890,6 +89414,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 gapMm?: number | undefined;
                 depthMm?: number | undefined;
                 geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+                sizeGap?: {
+                    reason: string;
+                    axes: {
+                        axis: "Z" | "Y" | "X";
+                        gap: "estimate" | "placeholder" | "unverified";
+                    }[];
+                    ref: string;
+                } | undefined;
                 throughThicknessMm?: number | undefined;
                 requiredMm?: number | undefined;
                 regionMm?: {
@@ -87978,6 +89510,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     maxMm: [number, number, number];
                 } | undefined;
                 geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+                sizeGap?: {
+                    reason: string;
+                    axes: {
+                        axis: "Z" | "Y" | "X";
+                        gap: "estimate" | "placeholder" | "unverified";
+                    }[];
+                    ref: string;
+                } | undefined;
                 declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
                 penetrationMm?: number | undefined;
                 limitation?: string | undefined;
@@ -88090,6 +89630,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -88128,6 +89676,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -88196,6 +89752,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                 gapMm?: number | undefined;
                 depthMm?: number | undefined;
                 geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+                sizeGap?: {
+                    reason: string;
+                    axes: {
+                        axis: "Z" | "Y" | "X";
+                        gap: "estimate" | "placeholder" | "unverified";
+                    }[];
+                    ref: string;
+                } | undefined;
                 throughThicknessMm?: number | undefined;
                 requiredMm?: number | undefined;
                 regionMm?: {
@@ -88284,6 +89848,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
                     maxMm: [number, number, number];
                 } | undefined;
                 geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+                sizeGap?: {
+                    reason: string;
+                    axes: {
+                        axis: "Z" | "Y" | "X";
+                        gap: "estimate" | "placeholder" | "unverified";
+                    }[];
+                    ref: string;
+                } | undefined;
                 declaredContact?: "construction-embed" | "construction-join" | "standard-assembly" | "standard-fastening" | "mechanical-relation" | undefined;
                 penetrationMm?: number | undefined;
                 limitation?: string | undefined;
@@ -88396,6 +89968,14 @@ const _ProductAssemblyCandidatePreviewSchema: z.ZodObject<{
             gapMm?: number | undefined;
             depthMm?: number | undefined;
             geometryGap?: "estimate" | "placeholder" | "unverified" | undefined;
+            sizeGap?: {
+                reason: string;
+                axes: {
+                    axis: "Z" | "Y" | "X";
+                    gap: "estimate" | "placeholder" | "unverified";
+                }[];
+                ref: string;
+            } | undefined;
             throughThicknessMm?: number | undefined;
             requiredMm?: number | undefined;
             regionMm?: {
@@ -89891,8 +91471,8 @@ declare module 'cli-core:shared/product-assembly/visual-review' {
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import { z } from 'cli-core:zod/index';
-import { CodexProductVisualReviewResultSchema, PRODUCT_VISUAL_REVIEW_FACT_POLICY, PRODUCT_VISUAL_REVIEW_VIEWS, ProductVisualReviewCoverageSchema, ProductVisualReviewIssueSchema, type CodexProductVisualReviewResult } from 'cli-core:shared/product-assembly/visual-review-result';
-export { CodexProductVisualReviewResultSchema, PRODUCT_VISUAL_REVIEW_FACT_POLICY, PRODUCT_VISUAL_REVIEW_VIEWS, ProductVisualReviewCoverageSchema, ProductVisualReviewIssueSchema, type CodexProductVisualReviewResult, };
+import { CodexProductVisualReviewResultSchema, PRODUCT_VISUAL_REVIEW_FACT_POLICY, PRODUCT_VISUAL_REVIEW_VIEWS, ProductVisualReviewCoverageSchema, ProductVisualReviewIssueSchema, ProductVisualReviewToolReceiptSchema, type CodexProductVisualReviewResult, type ProductVisualReviewToolReceipt } from 'cli-core:shared/product-assembly/visual-review-result';
+export { CodexProductVisualReviewResultSchema, PRODUCT_VISUAL_REVIEW_FACT_POLICY, PRODUCT_VISUAL_REVIEW_VIEWS, ProductVisualReviewCoverageSchema, ProductVisualReviewIssueSchema, type CodexProductVisualReviewResult, ProductVisualReviewToolReceiptSchema, type ProductVisualReviewToolReceipt, };
 export const PRODUCT_VISUAL_REVIEW_POLICY: "product-visual-review-v8";
 /** 模型连续无新内容的时限。截图与读取资产不占用推理等待时间。 */
 export const PRODUCT_VISUAL_REVIEW_TIMEOUT_MS = 600000;
@@ -90686,6 +92266,7 @@ export const ProductVisualReviewEvidenceSchema: z.ZodObject<{
             readPageIds: string[];
             unrequestedDetailPageIds: string[];
         }>>;
+        shellExposure: z.ZodOptional<z.ZodString>;
         captureHashes: z.ZodArray<z.ZodObject<{
             view: z.ZodEnum<["reference", "home", "front", "back", "open", "left", "right"]>;
             sha256: z.ZodString;
@@ -90735,6 +92316,7 @@ export const ProductVisualReviewEvidenceSchema: z.ZodObject<{
             readPageIds: string[];
             unrequestedDetailPageIds: string[];
         } | undefined;
+        shellExposure?: string | undefined;
     }, {
         issues: {
             views: ("left" | "right" | "front" | "back" | "open" | "home")[];
@@ -90774,6 +92356,7 @@ export const ProductVisualReviewEvidenceSchema: z.ZodObject<{
             readPageIds: string[];
             unrequestedDetailPageIds: string[];
         } | undefined;
+        shellExposure?: string | undefined;
     }>>;
     diagnostics: z.ZodArray<z.ZodObject<{
         code: z.ZodString;
@@ -90830,6 +92413,7 @@ export const ProductVisualReviewEvidenceSchema: z.ZodObject<{
             readPageIds: string[];
             unrequestedDetailPageIds: string[];
         } | undefined;
+        shellExposure?: string | undefined;
     } | null;
     policy: "product-visual-review-v8";
 }, {
@@ -90877,6 +92461,7 @@ export const ProductVisualReviewEvidenceSchema: z.ZodObject<{
             readPageIds: string[];
             unrequestedDetailPageIds: string[];
         } | undefined;
+        shellExposure?: string | undefined;
     } | null;
     policy: "product-visual-review-v8";
 }>;
@@ -90888,6 +92473,8 @@ export type ProductVisualReviewEvidence = z.infer<typeof ProductVisualReviewEvid
 
 declare module 'cli-core:shared/product-assembly/visual-review-result' {
 /**
+ * [UPDATE 2026-12-25]: 结果可带 shellExposure。
+ * [UPDATE 2026-12-25]: 工具回执结构 ProductVisualReviewToolReceiptSchema（发出与界面识别同源）。
  * [INPUT]: 仅依赖 zod 校验库，不依赖三维装配 schema、板图或仿真设备目录。
  * [OUTPUT]: 对外提供三维审图结果与问题条目轻量合同（PRODUCT_VISUAL_REVIEW_VIEWS、PRODUCT_VISUAL_REVIEW_FACT_POLICY、ProductVisualReviewCoverageSchema、ProductVisualReviewIssueSchema、CodexProductVisualReviewResultSchema 及 CodexProductVisualReviewResult）。
  * [POS]: product-assembly/visual-review 的零业务依赖结果叶子，由 visual-review.ts 原样再导出，并经 @iterx/shared/product-assembly/visual-review-result 供聊天诊断卡片按需校验审图回执，避免聊天工作区首开拉入 product-assembly/schema、board、design-constraints 与仿真设备目录。
@@ -91031,6 +92618,8 @@ export const CodexProductVisualReviewResultSchema: z.ZodObject<{
         readPageIds: string[];
         unrequestedDetailPageIds: string[];
     }>>;
+    /** 软件按几何算出的露在壳外的电子件；由审图服务附上，不是审图模型写的。 */
+    shellExposure: z.ZodOptional<z.ZodString>;
     captureHashes: z.ZodArray<z.ZodObject<{
         view: z.ZodEnum<["reference", "home", "front", "back", "open", "left", "right"]>;
         sha256: z.ZodString;
@@ -91080,6 +92669,7 @@ export const CodexProductVisualReviewResultSchema: z.ZodObject<{
         readPageIds: string[];
         unrequestedDetailPageIds: string[];
     } | undefined;
+    shellExposure?: string | undefined;
 }, {
     issues: {
         views: ("left" | "right" | "front" | "back" | "open" | "home")[];
@@ -91119,8 +92709,224 @@ export const CodexProductVisualReviewResultSchema: z.ZodObject<{
         readPageIds: string[];
         unrequestedDetailPageIds: string[];
     } | undefined;
+    shellExposure?: string | undefined;
 }>;
 export type CodexProductVisualReviewResult = z.infer<typeof CodexProductVisualReviewResultSchema>;
+/** 审图工具交给 AI 的完整回执：结果之外只有这几个宿主字段。AI 原样转述时界面按此识别。 */
+export const ProductVisualReviewToolReceiptSchema: z.ZodObject<{
+    status: z.ZodEnum<["passed", "needs-revision", "blocked"]>;
+    designVersion: z.ZodString;
+    inputDigest: z.ZodString;
+    summary: z.ZodString;
+    issues: z.ZodArray<z.ZodObject<{
+        severity: z.ZodEnum<["blocker", "major", "minor"]>;
+        kind: z.ZodOptional<z.ZodEnum<["observed-defect", "aesthetic-suggestion"]>>;
+        evidence: z.ZodOptional<z.ZodString>;
+        partIds: z.ZodArray<z.ZodString, "many">;
+        views: z.ZodArray<z.ZodEnum<["home", "front", "back", "open", "left", "right"]>, "many">;
+        observation: z.ZodString;
+        requestedChange: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        views: ("left" | "right" | "front" | "back" | "open" | "home")[];
+        partIds: string[];
+        severity: "major" | "minor" | "blocker";
+        observation: string;
+        requestedChange: string;
+        kind?: "observed-defect" | "aesthetic-suggestion" | undefined;
+        evidence?: string | undefined;
+    }, {
+        views: ("left" | "right" | "front" | "back" | "open" | "home")[];
+        partIds: string[];
+        severity: "major" | "minor" | "blocker";
+        observation: string;
+        requestedChange: string;
+        kind?: "observed-defect" | "aesthetic-suggestion" | undefined;
+        evidence?: string | undefined;
+    }>, "many">;
+    limitations: z.ZodArray<z.ZodString, "many">;
+    reviewer: z.ZodNullable<z.ZodObject<{
+        parentThreadId: z.ZodString;
+        parentTurnId: z.ZodString;
+        threadId: z.ZodString;
+        turnId: z.ZodString;
+        modelId: z.ZodString;
+        providerId: z.ZodString;
+        fundingProfileId: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        modelId: string;
+        parentThreadId: string;
+        parentTurnId: string;
+        threadId: string;
+        turnId: string;
+        providerId: string;
+        fundingProfileId: string;
+    }, {
+        modelId: string;
+        parentThreadId: string;
+        parentTurnId: string;
+        threadId: string;
+        turnId: string;
+        providerId: string;
+        fundingProfileId: string;
+    }>>;
+    diagnostics: z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        message: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        code: string;
+        message: string;
+    }, {
+        code: string;
+        message: string;
+    }>, "many">;
+    coverage: z.ZodOptional<z.ZodObject<{
+        policy: z.ZodLiteral<"visual-facts-v1">;
+        snapshotDigest: z.ZodString;
+        objectIds: z.ZodArray<z.ZodString, "many">;
+        readPageIds: z.ZodArray<z.ZodString, "many">;
+        unrequestedDetailPageIds: z.ZodArray<z.ZodString, "many">;
+    }, "strict", z.ZodTypeAny, {
+        policy: "visual-facts-v1";
+        snapshotDigest: string;
+        objectIds: string[];
+        readPageIds: string[];
+        unrequestedDetailPageIds: string[];
+    }, {
+        policy: "visual-facts-v1";
+        snapshotDigest: string;
+        objectIds: string[];
+        readPageIds: string[];
+        unrequestedDetailPageIds: string[];
+    }>>;
+    /** 软件按几何算出的露在壳外的电子件；由审图服务附上，不是审图模型写的。 */
+    shellExposure: z.ZodOptional<z.ZodString>;
+    captureHashes: z.ZodArray<z.ZodObject<{
+        view: z.ZodEnum<["reference", "home", "front", "back", "open", "left", "right"]>;
+        sha256: z.ZodString;
+    }, "strict", z.ZodTypeAny, {
+        sha256: string;
+        view: "left" | "right" | "reference" | "front" | "back" | "open" | "home";
+    }, {
+        sha256: string;
+        view: "left" | "right" | "reference" | "front" | "back" | "open" | "home";
+    }>, "many">;
+} & {
+    idAudit: z.ZodOptional<z.ZodObject<{
+        sizeMm: z.ZodOptional<z.ZodArray<z.ZodNumber, "many">>;
+        partCount: z.ZodNumber;
+        fastenerParts: z.ZodNumber;
+        moduleCount: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        partCount: number;
+        fastenerParts: number;
+        moduleCount: number;
+        sizeMm?: number[] | undefined;
+    }, {
+        partCount: number;
+        fastenerParts: number;
+        moduleCount: number;
+        sizeMm?: number[] | undefined;
+    }>>;
+    user_note: z.ZodOptional<z.ZodString>;
+    nextAction: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    issues: {
+        views: ("left" | "right" | "front" | "back" | "open" | "home")[];
+        partIds: string[];
+        severity: "major" | "minor" | "blocker";
+        observation: string;
+        requestedChange: string;
+        kind?: "observed-defect" | "aesthetic-suggestion" | undefined;
+        evidence?: string | undefined;
+    }[];
+    status: "passed" | "blocked" | "needs-revision";
+    summary: string;
+    diagnostics: {
+        code: string;
+        message: string;
+    }[];
+    inputDigest: string;
+    designVersion: string;
+    limitations: string[];
+    reviewer: {
+        modelId: string;
+        parentThreadId: string;
+        parentTurnId: string;
+        threadId: string;
+        turnId: string;
+        providerId: string;
+        fundingProfileId: string;
+    } | null;
+    captureHashes: {
+        sha256: string;
+        view: "left" | "right" | "reference" | "front" | "back" | "open" | "home";
+    }[];
+    coverage?: {
+        policy: "visual-facts-v1";
+        snapshotDigest: string;
+        objectIds: string[];
+        readPageIds: string[];
+        unrequestedDetailPageIds: string[];
+    } | undefined;
+    nextAction?: string | undefined;
+    shellExposure?: string | undefined;
+    idAudit?: {
+        partCount: number;
+        fastenerParts: number;
+        moduleCount: number;
+        sizeMm?: number[] | undefined;
+    } | undefined;
+    user_note?: string | undefined;
+}, {
+    issues: {
+        views: ("left" | "right" | "front" | "back" | "open" | "home")[];
+        partIds: string[];
+        severity: "major" | "minor" | "blocker";
+        observation: string;
+        requestedChange: string;
+        kind?: "observed-defect" | "aesthetic-suggestion" | undefined;
+        evidence?: string | undefined;
+    }[];
+    status: "passed" | "blocked" | "needs-revision";
+    summary: string;
+    diagnostics: {
+        code: string;
+        message: string;
+    }[];
+    inputDigest: string;
+    designVersion: string;
+    limitations: string[];
+    reviewer: {
+        modelId: string;
+        parentThreadId: string;
+        parentTurnId: string;
+        threadId: string;
+        turnId: string;
+        providerId: string;
+        fundingProfileId: string;
+    } | null;
+    captureHashes: {
+        sha256: string;
+        view: "left" | "right" | "reference" | "front" | "back" | "open" | "home";
+    }[];
+    coverage?: {
+        policy: "visual-facts-v1";
+        snapshotDigest: string;
+        objectIds: string[];
+        readPageIds: string[];
+        unrequestedDetailPageIds: string[];
+    } | undefined;
+    nextAction?: string | undefined;
+    shellExposure?: string | undefined;
+    idAudit?: {
+        partCount: number;
+        fastenerParts: number;
+        moduleCount: number;
+        sizeMm?: number[] | undefined;
+    } | undefined;
+    user_note?: string | undefined;
+}>;
+export type ProductVisualReviewToolReceipt = z.infer<typeof ProductVisualReviewToolReceiptSchema>;
 }
 
 declare module 'cli-core:shared/project-lock/engine' {
@@ -94509,12 +96315,213 @@ export function interfaceI2cAddresses(component: Pick<NetlistComponent, 'part_mo
 }
 
 declare module 'cli-core:shared/simulation/iterb/circuit' {
-import { type IterbBoardFamily } from 'cli-core:shared/simulation/iterb/board-pins';
+/**
+ * [UPDATE]: 输出绑定和元件能力共用同一份舵机脉宽标定，避免将工作段相对角当成命令角。
+ * [UPDATE]: 手动板沿用双端电机挂接。以负载自身第一针决定转向。
+ * [UPDATE]: RS485 自动换向链路从桥的串口解析主控引脚，从站只拥有行为和输入。
+ * [UPDATE]: 步进载板对光耦负端与使能作逻辑极性转换。PCA9685 电机板用板内 PWM 网连接双桥。
+ * [UPDATE 2026-11-21]: iterb 679f48e 的 low-side-switch 要求 gatePull 与 freewheel：addLowSideSwitches 的 gatePull 取 wiring 认定的网表事实（有到地下拉 down，没有 none 并警告栅极悬空），
+ *           freewheel 取负载草稿 switchedPins.freewheel（wiring.freewheelAcross：续流二极管 diode / 确认没有 none），按漏极虚拟网对上；不再固定写 gatePull down。
+ * [UPDATE 2026-11-19]: 缺口带 cause（SIM_DESCRIPTOR_INCOMPLETE 缺的描述文件字段 / PART_PIN_UNDECLARED 缺声明的针），reason 开头带同一个码。
+ * [UPDATE 2026-11-18]: 低侧 MOS 电机：草稿 switchedPins 经 wiring.lowSideSwitch 解析到开关管漏极虚拟网；负载建成后 addLowSideSwitches 为开关管建 iterb low-side-switch
+ *           （gate 接栅极驱动的主控脚、drain 接漏极网、gatePull down），能力取 low-side-switch.ts 的 iterbLowSideMotorSupport，iterb 没有时不建。
+ * [UPDATE 2026-11-12 r3]: iterbPartCapability 带 powerRetention（ITERB_BATTERY_BACKED_DEVICES：带后备电池的时钟芯片断电照常走时），目录回执如实写出。
+ * [UPDATE 2026-11-12]: withIterbBlePeer / iterbHasBlePeer：给电路接入虚拟手机（与 peers.ble 同一设备、排在虚拟热点之前），场景按计划自动接入。
+ * [UPDATE 2026-11-11]: 新增 iterbPartCapability（与项目接线无关的元件仿真能力：有无模型、设备与层、可断言输出属性 iterbOutputProperties、可注入输入、接口级上限、
+ *           不参与行为仿真/缺口），目录回执与 iterbComponentFacts 共用；iterbComponentFacts 的 modeled 取身份判定（本项目建不成而身份有模型时缺口归 COMPONENT_NOT_WIRED），
+ *           并带 inputs（本项目接线下绑定的可注入输入）与 activeLevelOutputs（已声明有效电平的驱动输出）。
+ * [INPUT]: 依赖运行网表、含已核板内虚拟网的设备草稿、主控 FQBN 与可选的电脑侧对端。预检与运行共用必接针解析，由 shiftedBusForPin 限定跨电平转换的引脚。
+ * [OUTPUT]: 对外提供 projectIterbCircuit(netlist, {fqbn, peers}) → iterb 电路 devices、设备绑定（id ↔ 位号、投影、输入绑定、证据等级上限、所属层）、
+ *           无法建立设备的元件清单（COMPONENT_MODEL_UNAVAILABLE / COMPONENT_NOT_WIRED / BOARD_PIN_UNMAPPED，附原因）、
+ *           未建立行为模型的元件清单 nonBehavioral（电源/无源/被驱动负载）。H 桥的直流转子由运行时与验收预检按相同接线识别；
+ *           虚拟热点 peers.wifi 可带项目声明的虚拟局域网（SSID/口令/DNS/HTTP 应答，IterbWifiNetwork）；
+ *           iterbDeviceId 命名规则；主控缺失或不唯一时返回 error；iterbComponentFacts 给出与板型无关的“有无模型/层/是否输出/缺口/不参与”事实；
+ *           主控信号针表 boardPins 与 iterbBoardPinOf（引脚断言/探针目标）、iterbPinEventPartPins（pin 事件规范名 → Part Pin）。
+ * [拆分]: 结果类型、电脑侧对端、元件能力事实、总线/缓冲/低侧开关后处理分别在 circuit-{types,ble,facts,gates}.ts；本文件保留 projectIterbCircuit 与引脚换算，对外导出不变。
+ * [POS]: shared/simulation/iterb 的翻译入口：项目网表 + 主控板型 → iterb {circuit}；设备 id 直接用元件位号（一个元件多个设备时为 位号:键），
+ *        引脚名按板型换算成 iterb 认识的名字，对不上就进清单报错，不猜。验证、画布会话与预检共用这一份翻译。
+ * [UPDATE 2026-11-19 静默失败]: 使能受控的缓冲通道超过 4 个时按 4 通道一台拆成多台 iterb buffer（原先第 5 个起被截掉，下游负载静默不动）。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type IterbWifiNetwork, type ProjectIterbCircuit, type ProjectIterbCircuitError } from 'cli-core:shared/simulation/iterb/circuit-types';
+import type { BoardNetlist } from 'cli-core:shared/models/board-netlist';
+export { type IterbDeviceBinding, type IterbNonBehavioral, type IterbWifiNetwork, type IterbCircuitGapCode, type IterbCircuitGap, type ProjectIterbCircuit, type ProjectIterbCircuitError, } from 'cli-core:shared/simulation/iterb/circuit-types';
+export { ITERB_PEER_IDS, iterbHasBlePeer, withIterbBlePeer, withIterbBlePeripheral, iterbPeerBinding, } from 'cli-core:shared/simulation/iterb/circuit-ble';
+export { type IterbComponentFact, type IterbPartInput, type IterbPartCapability, iterbPartCapability, iterbStepperDriverRef, iterbComponentFacts, } from 'cli-core:shared/simulation/iterb/circuit-facts';
+export function iterbDeviceId(ref: string, key: string, single: boolean): string;
+export function projectIterbCircuit(netlist: BoardNetlist, options: {
+    fqbn: string;
+    supportsBusGates?: boolean;
+    peers?: {
+        ble?: boolean;
+        wifi?: boolean | IterbWifiNetwork;
+        /**
+         * 电路里有自带 Wi-Fi 站点的串口模组（iterb esp-at，ITERB_WIFI_STATION_MODULES）而 wifi 没给热点时，按这一项挂虚拟热点：
+         * 模组连的是电路里的 wifi-ap（HOST_CONTRACT §16），与主控有没有射频、固件有没有链接 Wi-Fi 无关。
+         */
+        wifiForModules?: true | IterbWifiNetwork;
+    };
+}): ProjectIterbCircuit | ProjectIterbCircuitError;
+/**
+ * 主控引脚名（Part Pin id，或 LED_BUILTIN 这类 variant 角色名）→ 交给 iterb 的引脚名；写法不明返回 null，不猜。
+ * Part Pin 优先按主板目录声明换算（D18 声明为 A4 时给 A4）。
+ */
+export function iterbBoardPinOf(circuit: ProjectIterbCircuit, name: string): string | null;
+/**
+ * iterb `pin` 事件的规范名 → 画布上对应的主控 Part Pin。只认换算结果本身就是规范名的针；
+ * 只能用 variant 角色名表达的针（iterb 换算后的规范名桌面端不知道）不回投，见 iterbBoardPinsWithoutCanonicalName。
+ */
+export function iterbPinEventPartPins(circuit: ProjectIterbCircuit, pin: string): string[];
+/** 主控信号针里只能写成 variant 角色名的针（其 pin 事件规范名桌面端无法对应），供会话如实提示。 */
+export function iterbBoardPinsWithoutCanonicalName(circuit: ProjectIterbCircuit): string[];
+}
+
+declare module 'cli-core:shared/simulation/iterb/circuit-ble' {
+/**
+ * [INPUT]: 依赖 iterb 电路类型与对端设备常量。
+ * [OUTPUT]: 对外提供 iterbHasBlePeer/withIterbBlePeer/withIterbBlePeripheral（给电路接入虚拟手机或对端外设，手机排在虚拟热点之前）与 iterbPeerBinding。
+ * [POS]: shared/simulation/iterb 的电脑侧对端接入，从 circuit.ts 拆出。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type ProjectIterbCircuit, type IterbDeviceBinding } from 'cli-core:shared/simulation/iterb/circuit-types';
+import { type IterbCircuitDevice, type IterbDeviceType } from 'cli-core:shared/simulation/iterb/types';
+/** 虚拟手机与电脑热点的固定设备 id（不是网表元件）；wifiClient 是连固件自己软 AP 的虚拟手机（iterb wifi-client，HOST_CONTRACT §16.4）。 */
+export const ITERB_PEER_IDS: {
+    readonly ble: "phone";
+    readonly wifi: "hotspot";
+    readonly blePeripheral: "peripheral";
+    readonly wifiClient: "wifi-phone";
+};
+export const BLE_PEER_DEVICE: IterbCircuitDevice;
+/** 电路是否已接入虚拟手机。 */
+export function iterbHasBlePeer(circuit: Pick<ProjectIterbCircuit, 'devices'>): boolean;
+/**
+ * 给电路接入虚拟手机（与 projectIterbCircuit 的 peers.ble 同一设备、同一位置：排在虚拟热点之前）；已接入时原样返回。
+ * 场景与验收计划声明了手机操作或 ble.* 断言时，运行按它补上对端，不依赖画布会话是否勾选“接入虚拟手机”。
+ */
+export function withIterbBlePeer(circuit: ProjectIterbCircuit): ProjectIterbCircuit;
+/**
+ * 给电路接入虚拟 BLE 外设（iterb ble-peripheral，固件做中心 / 扫描者时的对端，HOST_CONTRACT §16.3）：参数照场景声明原样交给 iterb，
+ * 与虚拟手机同一个虚拟 LE 控制器（可同时挂）。已接入时按新声明替换。
+ */
+export function withIterbBlePeripheral(circuit: ProjectIterbCircuit, params: Record<string, unknown>): ProjectIterbCircuit;
+/** 对端设备（虚拟手机、热点、外设）的绑定：不是网表元件，ref 就是设备 id。 */
+export function iterbPeerBinding(id: string, type: IterbDeviceType): IterbDeviceBinding;
+}
+
+declare module 'cli-core:shared/simulation/iterb/circuit-facts' {
+/**
+ * [INPUT]: 依赖运行网表、设备目录与设备草稿。
+ * [OUTPUT]: 对外提供 iterbPartCapability（与接线无关的元件仿真能力）、iterbComponentFacts（与板型无关的模型/层/缺口事实）与 iterbStepperDriverRef。
+ * [POS]: shared/simulation/iterb 的元件能力事实，目录回执与验收共用，从 circuit.ts 拆出。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 import { type IterbSetParam } from 'cli-core:shared/simulation/iterb/device-catalog';
-import { type IterbDeviceSetting, type IterbHoldPin, type IterbDraftGapCause, type IterbInertClass, type IterbInputBinding, type IterbProjection } from 'cli-core:shared/simulation/iterb/devices';
+import { type IterbDeviceDraft, type IterbInertClass, type IterbInputBinding, type IterbProjection } from 'cli-core:shared/simulation/iterb/devices';
 import { type IterbOutputProperty } from 'cli-core:shared/simulation/iterb/output-properties';
-import { type IterbCircuitDevice, type IterbDeviceType, type IterbLayer } from 'cli-core:shared/simulation/iterb/types';
+import { type IterbDeviceType, type IterbLayer } from 'cli-core:shared/simulation/iterb/types';
+import { IterbWiring } from 'cli-core:shared/simulation/iterb/wiring';
 import type { BoardNetlist, NetlistComponent } from 'cli-core:shared/models/board-netlist';
+/** 设备草稿只说明模型存在。逐针解析后，预检与运行才能认定本项目能否驱动该输出。 */
+export function resolveDraftPins(wiring: IterbWiring, ref: string, draft: IterbDeviceDraft): Generator<{
+    key: string;
+    partPin: string;
+    resolution: import("cli-core:shared/simulation/iterb/wiring").IterbPinResolution;
+}, void, unknown>;
+/** 草稿的层：通用引脚执行器（led 计量驱动针）属 A 层，其余按设备类型。 */
+export function draftLayer(type: IterbDeviceType, projection: IterbProjection): IterbLayer;
+export type IterbComponentFact = {
+    ref: string;
+    /** 有对应的 iterb 设备类型（取身份判定 iterbPartCapability，接线问题不影响这一事实）。 */
+    modeled: boolean;
+    /** 已建成的输出设备类型（接线成立才有）。 */
+    outputs: IterbDeviceType[];
+    /** 已建成的全部设备类型（接线成立才有）；只有 uart-peer 的元件仍要靠外部注入串口字节才有行为。 */
+    devices: IterbDeviceType[];
+    /** 已建成设备所属的层（去重）；只有 interface 时证据等级上限为接口级。 */
+    layers: IterbLayer[];
+    /** 已建成设备上绑定的输入（接线成立才有）：验证器能注入的控件，空表示本元件在本项目里不能被注入。 */
+    inputs: IterbPartInput[];
+    /**
+     * 已声明有效电平的驱动输出（单灯/通用引脚执行器的 projection.activeLevel 为 high/low：LED 接线拓扑、Part channel.active_level、
+     * 已采用 digitalOutputs）：它们的 on/active/value/duty 有确定的工作语义。键为草稿键（多路时即 channels.<键>）。
+     */
+    activeLevelOutputs: Array<{
+        key: string;
+        activeLevel: 'high' | 'low';
+    }>;
+    gap?: {
+        code: 'COMPONENT_MODEL_UNAVAILABLE' | 'COMPONENT_NOT_WIRED';
+        reason: string;
+    };
+    /** 不参与行为仿真（电源/无源/被驱动负载）：不是缺口，modeled=false 且不计入无模型。 */
+    inert?: IterbInertClass;
+};
+/** 设备上可由验证器注入的一个输入：控件 id（按键/模拟量/物理量/键盘键/编码器动作）或通道（麦克风/摄像头/串口外设）。 */
+export type IterbPartInput = {
+    kind: IterbInputBinding['kind'];
+    /** 控件 id（inputContract.controls 的 id）；麦克风/摄像头为通道名，串口外设为其 UART_TX 针，红外接收头为其 OUT 针（channel.ir 发码）。 */
+    id: string;
+    /** 物理量控件的单位与量程（与 inputContract.controls[].settable 同源）。 */
+    quantity?: IterbSetParam;
+};
+/**
+ * 元件的仿真能力事实（与项目接线无关，只由元件自身声明决定）：目录回执、iterbComponentFacts 与验收核对共用。
+ * - controller：可编程主控，电路的宿主；它的能力（受控时钟、断电、存储）由 iterb 按 FQBN 的能力表给出，不在这里。
+ * - device：modeled 有没有 iterb 设备模型；devices/layers 是它会建成的设备与层；outputProperties 是可断言的输出属性
+ *   （与 inputContract.scenario.outputProps 同一份 iterbOutputProperties）；inputs 是可注入的输入；不参与行为仿真的带 inert，
+ *   没有模型的带 gap（原因与运行时同一句）。
+ */
+export type IterbPartCapability = {
+    role: 'controller';
+} | {
+    role: 'device';
+    modeled: boolean;
+    devices: IterbDeviceType[];
+    layers: IterbLayer[];
+    outputProperties: IterbOutputProperty[];
+    inputs: IterbPartInput[];
+    /** 建成的设备全是接口级（i2c-monitor / spi-monitor / 通用引脚执行器）时证据等级上限为 interface。 */
+    levelCeiling?: 'interface';
+    /** 断电后设备自身保持的状态（ITERB_BATTERY_BACKED_DEVICES：带后备电池的时钟芯片照常走时）；没有时省略。 */
+    powerRetention?: Array<{
+        device: IterbDeviceType;
+        retained: string;
+    }>;
+    inert?: IterbInertClass;
+    gap?: {
+        code: 'COMPONENT_MODEL_UNAVAILABLE' | 'COMPONENT_NOT_WIRED';
+        reason: string;
+    };
+};
+export function outputProjection(draft: IterbDeviceDraft): IterbProjection;
+/**
+ * 元件的仿真能力（身份判定）：按元件自身针脚声明接好后走运行时同一条归类链（devices.componentIterbIdentity），
+ * 不读名称、不另列型号表；目录回执与 iterbComponentFacts 都取这一份。
+ */
+export function iterbPartCapability(component: NetlistComponent): IterbPartCapability;
+/** 五线步进的角度只出现在驱动端：给出确认由本项目接线唯一驱动该负载的 ULN2003 位号，不唯一就不猜。 */
+export function iterbStepperDriverRef(facts: ReadonlyMap<string, IterbComponentFact>, ref: string): string | undefined;
+/**
+ * 元件在本项目里的能力事实（预检、验收范围与执行前检查共用，和运行时翻译同一份身份判定）：
+ * 有没有模型取身份判定 iterbPartCapability（项目接线不改变它）；建成了哪些设备/输出/输入取本项目接线下的同一条归类链。
+ * 身份判定有模型而本项目建不成设备时，缺口归为接线（COMPONENT_NOT_WIRED），原因仍是归类链给出的那一句。
+ * 主控针写法按“其他”板族处理，换算不了的针只算已接线，不影响“有没有模型 / 是不是输出”。主控不在结果里；
+ * 不参与行为仿真的元件带 inert（判据与驱动它的元件），调用方不得把它们当作无模型缺口。
+ */
+export function iterbComponentFacts(netlist: BoardNetlist): Map<string, IterbComponentFact>;
+}
+
+declare module 'cli-core:shared/simulation/iterb/circuit-types' {
+/**
+ * [INPUT]: 依赖设备草稿与输出投影的类型。
+ * [OUTPUT]: 对外提供 iterb 电路翻译结果类型：设备绑定、缺口、虚拟热点、ProjectIterbCircuit 与错误。
+ * [POS]: shared/simulation/iterb 翻译入口的类型叶子，从 circuit.ts 拆出，原路径继续导出。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { type IterbBoardFamily } from 'cli-core:shared/simulation/iterb/board-pins';
+import { type IterbDeviceSetting, type IterbHoldPin, type IterbDraftGapCause, type IterbInertClass, type IterbInputBinding, type IterbProjection } from 'cli-core:shared/simulation/iterb/devices';
+import { type IterbCircuitDevice, type IterbDeviceType, type IterbLayer } from 'cli-core:shared/simulation/iterb/types';
 import type { RuntimeStimulusControl } from 'cli-core:shared/simulation/runtime-controls';
 export type IterbDeviceBinding = {
     id: string;
@@ -94597,130 +96604,6 @@ export type ProjectIterbCircuitError = {
     code: 'ITERB_BOARD_MISSING' | 'ITERB_BOARD_AMBIGUOUS';
     message: string;
 };
-/** 虚拟手机与电脑热点的固定设备 id（不是网表元件）；wifiClient 是连固件自己软 AP 的虚拟手机（iterb wifi-client，HOST_CONTRACT §16.4）。 */
-export const ITERB_PEER_IDS: {
-    readonly ble: "phone";
-    readonly wifi: "hotspot";
-    readonly blePeripheral: "peripheral";
-    readonly wifiClient: "wifi-phone";
-};
-export function iterbDeviceId(ref: string, key: string, single: boolean): string;
-export function projectIterbCircuit(netlist: BoardNetlist, options: {
-    fqbn: string;
-    supportsBusGates?: boolean;
-    peers?: {
-        ble?: boolean;
-        wifi?: boolean | IterbWifiNetwork;
-        /**
-         * 电路里有自带 Wi-Fi 站点的串口模组（iterb esp-at，ITERB_WIFI_STATION_MODULES）而 wifi 没给热点时，按这一项挂虚拟热点：
-         * 模组连的是电路里的 wifi-ap（HOST_CONTRACT §16），与主控有没有射频、固件有没有链接 Wi-Fi 无关。
-         */
-        wifiForModules?: true | IterbWifiNetwork;
-    };
-}): ProjectIterbCircuit | ProjectIterbCircuitError;
-/**
- * 主控引脚名（Part Pin id，或 LED_BUILTIN 这类 variant 角色名）→ 交给 iterb 的引脚名；写法不明返回 null，不猜。
- * Part Pin 优先按主板目录声明换算（D18 声明为 A4 时给 A4）。
- */
-export function iterbBoardPinOf(circuit: ProjectIterbCircuit, name: string): string | null;
-/**
- * iterb `pin` 事件的规范名 → 画布上对应的主控 Part Pin。只认换算结果本身就是规范名的针；
- * 只能用 variant 角色名表达的针（iterb 换算后的规范名桌面端不知道）不回投，见 iterbBoardPinsWithoutCanonicalName。
- */
-export function iterbPinEventPartPins(circuit: ProjectIterbCircuit, pin: string): string[];
-/** 主控信号针里只能写成 variant 角色名的针（其 pin 事件规范名桌面端无法对应），供会话如实提示。 */
-export function iterbBoardPinsWithoutCanonicalName(circuit: ProjectIterbCircuit): string[];
-/** 电路是否已接入虚拟手机。 */
-export function iterbHasBlePeer(circuit: Pick<ProjectIterbCircuit, 'devices'>): boolean;
-/**
- * 给电路接入虚拟手机（与 projectIterbCircuit 的 peers.ble 同一设备、同一位置：排在虚拟热点之前）；已接入时原样返回。
- * 场景与验收计划声明了手机操作或 ble.* 断言时，运行按它补上对端，不依赖画布会话是否勾选“接入虚拟手机”。
- */
-export function withIterbBlePeer(circuit: ProjectIterbCircuit): ProjectIterbCircuit;
-/**
- * 给电路接入虚拟 BLE 外设（iterb ble-peripheral，固件做中心 / 扫描者时的对端，HOST_CONTRACT §16.3）：参数照场景声明原样交给 iterb，
- * 与虚拟手机同一个虚拟 LE 控制器（可同时挂）。已接入时按新声明替换。
- */
-export function withIterbBlePeripheral(circuit: ProjectIterbCircuit, params: Record<string, unknown>): ProjectIterbCircuit;
-/** 对端设备（虚拟手机、热点、外设）的绑定：不是网表元件，ref 就是设备 id。 */
-export function iterbPeerBinding(id: string, type: IterbDeviceType): IterbDeviceBinding;
-export type IterbComponentFact = {
-    ref: string;
-    /** 有对应的 iterb 设备类型（取身份判定 iterbPartCapability，接线问题不影响这一事实）。 */
-    modeled: boolean;
-    /** 已建成的输出设备类型（接线成立才有）。 */
-    outputs: IterbDeviceType[];
-    /** 已建成的全部设备类型（接线成立才有）；只有 uart-peer 的元件仍要靠外部注入串口字节才有行为。 */
-    devices: IterbDeviceType[];
-    /** 已建成设备所属的层（去重）；只有 interface 时证据等级上限为接口级。 */
-    layers: IterbLayer[];
-    /** 已建成设备上绑定的输入（接线成立才有）：验证器能注入的控件，空表示本元件在本项目里不能被注入。 */
-    inputs: IterbPartInput[];
-    /**
-     * 已声明有效电平的驱动输出（单灯/通用引脚执行器的 projection.activeLevel 为 high/low：LED 接线拓扑、Part channel.active_level、
-     * 已采用 digitalOutputs）：它们的 on/active/value/duty 有确定的工作语义。键为草稿键（多路时即 channels.<键>）。
-     */
-    activeLevelOutputs: Array<{
-        key: string;
-        activeLevel: 'high' | 'low';
-    }>;
-    gap?: {
-        code: 'COMPONENT_MODEL_UNAVAILABLE' | 'COMPONENT_NOT_WIRED';
-        reason: string;
-    };
-    /** 不参与行为仿真（电源/无源/被驱动负载）：不是缺口，modeled=false 且不计入无模型。 */
-    inert?: IterbInertClass;
-};
-/** 设备上可由验证器注入的一个输入：控件 id（按键/模拟量/物理量/键盘键/编码器动作）或通道（麦克风/摄像头/串口外设）。 */
-export type IterbPartInput = {
-    kind: IterbInputBinding['kind'];
-    /** 控件 id（inputContract.controls 的 id）；麦克风/摄像头为通道名，串口外设为其 UART_TX 针，红外接收头为其 OUT 针（channel.ir 发码）。 */
-    id: string;
-    /** 物理量控件的单位与量程（与 inputContract.controls[].settable 同源）。 */
-    quantity?: IterbSetParam;
-};
-/**
- * 元件的仿真能力事实（与项目接线无关，只由元件自身声明决定）：目录回执、iterbComponentFacts 与验收核对共用。
- * - controller：可编程主控，电路的宿主；它的能力（受控时钟、断电、存储）由 iterb 按 FQBN 的能力表给出，不在这里。
- * - device：modeled 有没有 iterb 设备模型；devices/layers 是它会建成的设备与层；outputProperties 是可断言的输出属性
- *   （与 inputContract.scenario.outputProps 同一份 iterbOutputProperties）；inputs 是可注入的输入；不参与行为仿真的带 inert，
- *   没有模型的带 gap（原因与运行时同一句）。
- */
-export type IterbPartCapability = {
-    role: 'controller';
-} | {
-    role: 'device';
-    modeled: boolean;
-    devices: IterbDeviceType[];
-    layers: IterbLayer[];
-    outputProperties: IterbOutputProperty[];
-    inputs: IterbPartInput[];
-    /** 建成的设备全是接口级（i2c-monitor / spi-monitor / 通用引脚执行器）时证据等级上限为 interface。 */
-    levelCeiling?: 'interface';
-    /** 断电后设备自身保持的状态（ITERB_BATTERY_BACKED_DEVICES：带后备电池的时钟芯片照常走时）；没有时省略。 */
-    powerRetention?: Array<{
-        device: IterbDeviceType;
-        retained: string;
-    }>;
-    inert?: IterbInertClass;
-    gap?: {
-        code: 'COMPONENT_MODEL_UNAVAILABLE' | 'COMPONENT_NOT_WIRED';
-        reason: string;
-    };
-};
-/**
- * 元件的仿真能力（身份判定）：按元件自身针脚声明接好后走运行时同一条归类链（devices.componentIterbIdentity），
- * 不读名称、不另列型号表；目录回执与 iterbComponentFacts 都取这一份。
- */
-export function iterbPartCapability(component: NetlistComponent): IterbPartCapability;
-/**
- * 元件在本项目里的能力事实（预检、验收范围与执行前检查共用，和运行时翻译同一份身份判定）：
- * 有没有模型取身份判定 iterbPartCapability（项目接线不改变它）；建成了哪些设备/输出/输入取本项目接线下的同一条归类链。
- * 身份判定有模型而本项目建不成设备时，缺口归为接线（COMPONENT_NOT_WIRED），原因仍是归类链给出的那一句。
- * 主控针写法按“其他”板族处理，换算不了的针只算已接线，不影响“有没有模型 / 是不是输出”。主控不在结果里；
- * 不参与行为仿真的元件带 inert（判据与驱动它的元件），调用方不得把它们当作无模型缺口。
- */
-export function iterbComponentFacts(netlist: BoardNetlist): Map<string, IterbComponentFact>;
 }
 
 declare module 'cli-core:shared/simulation/iterb/contact-matrix' {
@@ -95907,6 +97790,13 @@ export type IterbInputBinding = {
      * （Part/实例 controls 的 released_level、digitalInputs 的 external 偏置），没有就 none，不猜。
      */
     pull: IterbButtonPull;
+    /** 这根针由模块自带模型承载：按下/松开改为设模型字段（trigger-recipe.bindModelTrigger），不发触点动作。 */
+    drive?: {
+        field: string;
+        on: boolean | number;
+        off: boolean | number;
+        channel?: number;
+    };
 } | {
     kind: 'analog';
     partPins: string[];
@@ -96367,6 +98257,9 @@ export {};
 
 declare module 'cli-core:shared/simulation/iterb/observable-facts' {
 /**
+ * [UPDATE 2026-12-25]: display_active_pixels 放开 equals 0（全部熄灭，按判定时刻取值）；其它像素数仍不收精确值。
+ * [UPDATE 2026-12-25]: 导出 simInputPressable / simPressInputs / simSetInsteadOfPress：能否写 press 由清单、参数层、写法归一与编译共用。
+ * [UPDATE 2026-12-24]: inputs 只列施加得了的控件（其余进 unrouted 并带原因），带 pressable / minHoldMs / readyAfterMs，保存与试跑同一判定。
  * [INPUT]: 运行网表（assembleRuntimeNetlist 同一投影）、本次电路翻译（projectIterbSession / projectIterbCircuit）、iterb 设备目录（观测声明与 absent 缺省值）、
  *          可断言属性 iterbOutputProperties、采样设备类型 IterbSampleDeviceTypeSchema、运行控件 runtimeStimulusControls / runtimeControlValueRange，以及主控对外输出路径（串口、虚拟手机、虚拟局域网）。
  * [OUTPUT]: simulationProjectFacts：本项目“可断言清单”——每个可观测量的 ref.path、值的种类、读取/通知前的初值语义、可用写法（取自 CAUSAL_EXPECTATION_FORMS）
@@ -96402,6 +98295,8 @@ export interface SimObservableFact {
     ever: boolean;
     /** 一行写法示例（tests[].expect 的一条）。 */
     example: Record<string, unknown>;
+    /** 写 equals 时唯一可写的值（像素计数只收 0＝全部熄灭）。 */
+    equalsOnly?: 0;
 }
 export interface SimInputFact {
     ref: string;
@@ -96413,7 +98308,18 @@ export interface SimInputFact {
     max?: number;
     /** 设定值的缺省（不施加时器件模型的值）：写成与它相同的值，处理组与对照组一样、区分不了。 */
     default?: number;
+    /** 开关量设定值：也可以直接 press。 */
+    pressable?: boolean;
+    /** 器件认出这次输入所需的最短保持时间、上电后多久才响应（trigger-recipe）。 */
+    minHoldMs?: number;
+    readyAfterMs?: number;
 }
+/** 能不能写 press：按键，或开关量的设值输入（触摸、人体感应、水位触发等；press = 让它成立一次再撤销）。 */
+export function simInputPressable(input: Pick<SimInputFact, 'kind' | 'pressable'>): boolean;
+/** 写 press 时的缺省可选控件：元件有真按键取按键，否则取开关量。清单、参数层、归一与编译同一判定。 */
+export function simPressInputs(inputs: readonly SimInputFact[]): SimInputFact[];
+/** 对持续量写了 press：说清它该怎么写。 */
+export function simSetInsteadOfPress(inputs: readonly SimInputFact[], ref: string): string;
 export interface SimDisplayFact {
     ref: string;
     width: number;
@@ -96431,6 +98337,17 @@ export interface SimChannelFact {
 export interface SimulationProjectFacts {
     controllerRef: string;
     inputs: SimInputFact[];
+    /** 声明了、本次电路里施加不了的控件与原因（与试跑同一判定）；没有时省略。 */
+    unrouted?: Array<{
+        ref: string;
+        control: string;
+        reason: string;
+    }>;
+    /** 本次电路里没建成器件的元件与原因（缺哪条资料、哪处接线）；没有时省略。 */
+    inputGaps?: Array<{
+        ref: string;
+        reason: string;
+    }>;
     /** 本次电路里可经 channel.uart / channel.ir / channel.device 注入的外设；旧事实没有时省略。 */
     channels?: SimChannelFact[];
     observables: SimObservableFact[];
@@ -96457,6 +98374,8 @@ export interface SimulationProjectFacts {
     ble?: SimBleFirmwareFacts;
 }
 export const SimulationProjectFactsSchema: z.ZodType<SimulationProjectFacts>;
+/** 整屏/整组灯的亮像素数：唯一可写精确值 0 的像素计数。 */
+export const DARK_PIXELS_PATH = "display_active_pixels";
 /**
  * 本项目可断言清单。circuit 是写入/运行同一份翻译（projectIterbSession 的 circuit）；peers 由调用方按主控能力表给出
  * （BLE 虚拟手机、Wi-Fi 虚拟局域网是否可用、是否声明了 MQTT broker）。
@@ -96532,31 +98451,84 @@ export function iterbPropertyPathKnown(properties: readonly IterbOutputProperty[
 export function describeIterbOutputProperties(properties: readonly IterbOutputProperty[]): string;
 }
 
-declare module 'cli-core:shared/simulation/iterb/outputs' {
-import { decodeMonoFrame, decodeRgb565Frame, type IterbFrame } from 'cli-core:shared/simulation/iterb/display-outputs';
-import type { IterbDeviceBinding } from 'cli-core:shared/simulation/iterb/circuit';
-import type { IterbDeviceType } from 'cli-core:shared/simulation/iterb/types';
-import type { JsonValue } from 'cli-core:shared/ipc/json-value';
-export { decodeMonoFrame, decodeRgb565Frame, type IterbFrame };
-/** 验收在每个时间点为断言目标采样的 iterb 状态路径。 */
-export const ITERB_PROBE_PATHS: Readonly<Partial<Record<IterbDeviceType, readonly string[]>>>;
-type State = Record<string, unknown>;
+declare module 'cli-core:shared/simulation/iterb/output-ref-props' {
 /**
- * 设备事件并入当前已知状态：显示类 frame（显存 + 面板开关 on/inverted/allOn/sleep 并入顶层，与验收探针读的 state 同一形状）、灯 light、舵机 position、点阵 segments、字符屏 text、灯链 pixels、
- * 电子纸 refresh、按键 press/release、传感器 read；音频与网络事件不改变状态（由调用方单独转发）。
+ * [INPUT]: 依赖设备绑定投影元数据、iterb 设备状态、display-outputs 与 pin-actuator 投影、display-evidence 派生标量和 sensor-outputs 注册属性。
+ * [OUTPUT]: 对外提供 singleProps：单个设备状态 → 画布 props 与证据标量 props。
+ * [POS]: shared/simulation/iterb 的单设备输出换算，从 outputs.ts 拆出；多设备合成仍在 outputs.ts。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-export function mergeIterbEvent(type: IterbDeviceType, previous: State, kind: string, data: unknown): State | null;
+import type { IterbDeviceBinding } from 'cli-core:shared/simulation/iterb/circuit';
+import type { JsonValue } from 'cli-core:shared/ipc/json-value';
+export type State = Record<string, unknown>;
+export const asState: (value: unknown) => State | null;
 export type IterbRefProps = {
     /** 画布属性（可含整帧）。 */
     visual: Record<string, JsonValue>;
     /** 证据标量属性（断言路径读取它）；不含整帧数组。 */
     evidence: Record<string, JsonValue>;
 };
+export const num: (value: unknown) => number | null;
 /**
  * iterb 的发布间隔（iter-builder src/sim/world/pins.mjs PIN_PUBLISH_US = 33 ms；包入口不导出，这里按同一合同镜像）。
  * iterb 以它区分 PWM 与慢信号：周期比发布间隔还短的周期信号看占空比与频率，逐个电平没有意义；更慢的（闪烁、蜂鸣节奏）看电平本身。
  */
 export const ITERB_PUBLISH_INTERVAL_MS = 33;
+/**
+ * led/执行器的 0–255 驱动强度：PWM（周期短于 iterb 发布间隔）取占空比，否则取此刻是否导通。
+ * EdgeMeter 的 dutyPct 是“上一个完整周期”的占空比，慢信号的周期以秒计（如响 0.5 s 停 1.5 s 的蜂鸣节奏），
+ * 拿它当此刻的驱动强度会把正在响的那一刻判成 0（上一周期只有上电毛刺），停响后数秒内又判成在响。
+ */
+export function driveValue(state: State): number;
+export function singleProps(binding: IterbDeviceBinding, state: State): IterbRefProps | null;
+}
+
+declare module 'cli-core:shared/simulation/iterb/outputs' {
+/**
+ * [UPDATE]: TM1638 分离指示灯和数字。TM1650 待机熄屏。74HC164 只给出移位字节。
+ * [UPDATE]: 手动板的单通道只报告方向和等效占空。实际模型转速由电机独立报告。
+ * [UPDATE]: 单线舵机分开报告协议位置、模式角度和几何相对角，不伪造 PWM 脉宽。
+ * [UPDATE]: motor-command 按通道解码方向与调速端电平，不将板级指令等同于负载转速。
+ * [UPDATE 2026-12-10 CLI-124]: FRAME_DISPLAY_PROBE_PATHS 与 PANEL_SWITCHES 补全 bgr（MADCTL.BGR 色序透传），ITERB_PROBE_PATHS.ssd1680 补全 red 通道（支持 BWR 三色电子纸）。
+ * [UPDATE 2026-12-05]: 同步 iter-builder 4669135（Phase 2）：新增 uc8151/jd79667 电子纸探针与 refresh/frame 事件并入；FRAME_DISPLAY_PROBE_PATHS 与 PANEL_SWITCHES 增加 allOff（SSD1327）。
+ * [UPDATE 2026-12-04]: 同步 iter-builder 6a7432f：新增 ht1621b 段码液晶探针与证据投影（display_on / lit_segments / ram / bias / commons / tone_on / tone_hz）；ili9486 随 ITERB_FRAME_DISPLAY_TYPES 自动派生。
+ * [UPDATE 2026-11-24]: 显示帧解码与屏幕/点阵/字符屏输出投影拆至 display-outputs.ts（MAX7219 点阵显式输出 display.color='red'），本文件保持 ≤800 行。
+ * [UPDATE 2026-11-15]: 整帧显示（单色 OLED 与彩屏）的采样路径由设备目录派生（ITERB_FRAME_DISPLAY_TYPES × 目录观测），SSD1315/SSD1309 随目录出现。
+ * [INPUT]: 依赖设备绑定的投影元数据（circuit.ts）、iterb 设备状态（result.devices[].state 或采样检查 actual）与设备事件（onDeviceEvent），
+ *          display-outputs 的显示帧解码与屏幕/点阵/字符屏投影、pin-actuator 的属性投影与 display-evidence 的派生标量。
+ * [OUTPUT]: 对外提供 ITERB_PROBE_PATHS（验收要采样的状态路径）、mergeIterbEvent（事件并入设备状态；frame 的面板开关 on/inverted 并入顶层，
+ *           画布与验收快照同一形状：OLED/彩屏反色与关屏、点阵逐片关断、字符屏关屏隐藏文字并保留显存证据）、
+ *           projectIterbRef（一个位号的全部设备状态 → 画布 props 与证据标量 props；可按断言要求附屏幕区域证据 display_region.*；
+ *           屏幕画布 props 保留 iterb 原始整帧 frame（format/width/height/sha256/data），证据带 display_frame_sha256；彩屏另带 display_pixel_bytes（控制器累计收到的像素字节））、
+ *           74HC595 锁存字节（value/latched/outputs_enabled）与兜底 i2c-monitor 的本元件地址事务计数（i2c_*）、
+ *           兜底 spi-monitor 的本元件片选事务计数、首命令字节与 SPI 模式比对（spi_*）、decodeMonoFrame/decodeRgb565Frame；
+ *           固件可改状态的传感器（TCS3200/SCD30/MH-Z19/PMS）的采样路径、事件并入与属性由 sensor-outputs 注册进来。
+ * [OUTPUT]: driveAggregateOwners 让证据与可断言属性共用输入通道合成规则，桥输出不计入输入强度。
+ * [拆分]: 单设备状态到画布/证据属性的换算在 output-ref-props.ts；本文件保留探针路径、事件并入与按位号合成，对外导出不变。
+ * [POS]: shared/simulation/iterb 的输出词表：画布与验收共用同一份“设备状态 → 属性”换算，属性名沿用既有
+ *        value/brightness/duty/on/active/frequency、angle、display_*、pixels、text 等，AI 断言路径不变；证据只含标量与断言点名的区域值，不搬整帧。
+ *        灯/执行器投影 activeLevel=null（有效电平未声明）时只给 pin_level/pin_high_duty/frequency，不给 value/duty/on/active/brightness。
+ *        灯/执行器的驱动强度：周期短于 iterb 发布间隔（33ms）的 PWM 取占空比，更慢的节奏（闪烁、蜂鸣响停）取此刻是否导通。
+ * [UPDATE 2026-11-12]: 扬声器采样与投影引擎的在响 active 与按段时长（onCount/lastOnMs/longestOnMs/totalOnMs/lastOnAtMs，iterb bcb2a1e），
+ *           在响不再由频率/占空比另判，步界取值与时间窗检查同一事实。
+ * [UPDATE 2026-11-06]: TM1637 段事件投影文字/开关/亮度/原始段码证据，画布携带真实可见段码与独立冒号。
+ * [UPDATE 2026-11-08]: 同一位号多路驱动输出（led/pin-actuator ≥2）给 channels.<通道>.*（通道=声明输出的 Part Pin），顶层为任一通道合成值；
+ *           根因：属性按设备逐个 Object.assign，交通灯 TRAFFIC1.on 实际只读到最后声明的绿灯（R08 真实回合）。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import { decodeMonoFrame, decodeRgb565Frame, type IterbFrame } from 'cli-core:shared/simulation/iterb/display-outputs';
+import { type State, type IterbRefProps } from 'cli-core:shared/simulation/iterb/output-ref-props';
+import type { IterbDeviceBinding } from 'cli-core:shared/simulation/iterb/circuit';
+import type { IterbDeviceType } from 'cli-core:shared/simulation/iterb/types';
+export { type IterbRefProps, ITERB_PUBLISH_INTERVAL_MS } from 'cli-core:shared/simulation/iterb/output-ref-props';
+export { decodeMonoFrame, decodeRgb565Frame, type IterbFrame };
+/** 验收在每个时间点为断言目标采样的 iterb 状态路径。 */
+export const ITERB_PROBE_PATHS: Readonly<Partial<Record<IterbDeviceType, readonly string[]>>>;
+/**
+ * 设备事件并入当前已知状态：显示类 frame（显存 + 面板开关 on/inverted/allOn/sleep 并入顶层，与验收探针读的 state 同一形状）、灯 light、舵机 position、点阵 segments、字符屏 text、灯链 pixels、
+ * 电子纸 refresh、按键 press/release、传感器 read；音频与网络事件不改变状态（由调用方单独转发）。
+ */
+export function mergeIterbEvent(type: IterbDeviceType, previous: State, kind: string, data: unknown): State | null;
 /**
  * 一个位号的全部设备状态 → 画布/证据属性。pwm-light 的多路灯合成一个通道像素帧（按声明通道顺序）；
  * 其余位号的多个设备（如带按键的屏幕模组）各自的属性合并。没有可投影状态时返回 null。
@@ -97000,6 +98972,8 @@ export function iterbUartPeerTarget(circuit: ProjectIterbCircuit, ref: string): 
     ok: false;
     reason: string;
 };
+/** 控件的针接得没错、但由模块自带模型承载而对应不到按下/松开时的说明与可照抄写法；不是这种情况返回 null。 */
+export function iterbCarriedControlReason(circuit: ProjectIterbCircuit, control: RuntimeStimulusControl): string | null;
 }
 
 declare module 'cli-core:shared/simulation/iterb/scenario-contract' {
@@ -98203,6 +100177,11 @@ export interface IterbPinWiring {
     /** Present for actual project wiring; identity-only wiring has no physical supply. */
     supplyVoltage?(ref: string): number | null;
     /**
+     * 某根供电针所在网的唯一已知电压：主控固定轨，或 simulation_config.power 声明的输出（含稳压/降压模块；
+     * 声明了输入的模块，输入须带电且在区间内）。回路由 groundPin 指定，省略时为主控地；没电、未知或多源冲突为 null。
+     */
+    railVoltage?(ref: string, pin: string, groundPin?: string): number | null;
+    /**
      * 负载针所在网络上的低侧开关（某个三针开关管的漏极就在这张网上）：拓扑完整时给出开关，不完整时给出原因，没有开关管时 null。
      * 只有项目接线有；身份判定接线没有其他元件。
      */
@@ -98248,18 +100227,41 @@ export class IterbWiring implements IterbPinWiring {
     private readonly boardPins;
     private readonly peripheralPins;
     constructor(netlist: BoardNetlist, boardRef: string, family: IterbBoardFamily, supportsBusGates?: boolean);
+    private fedSupplies;
+    private readonly rails;
+    private readonly supplies;
+    /** 没有板型时（元件事实判定）主控针别名不换算：接得到主控就算接上，换算留到运行时。 */
+    boardless: boolean;
     private netsOf;
     directPeers(ref: string, pin: string): Endpoint[];
     /** 缓冲通道是否固定输出：没有使能针，或使能针固定接在有效电平（低有效接地、高有效接电源）。 */
     private channelEnabled;
     /** Nominal voltage from one known fixed rail. A network label alone does not establish power. */
     private fixedRail;
+    /**
+     * 带输入的电源模块哪些真的有电：从空集逐轮扩张到不再变化（整个接线对象只算一次）。
+     * 供电环没有外部来源时一个都进不来，不靠递归深度挡。
+     */
+    private solveSupplies;
+    private supplyOf;
+    private railFrom;
+    /** 主控轨必须回到主控地：主控供电只有共地才成回路。 */
+    private grounded;
+    railVoltage(ref: string, pin: string, groundPin?: string): number | null;
     /** PCA9306 Figure 8-7: VREF2 and EN share a node, biased from the high rail through a resistor. */
     private pcaBiasVoltage;
     /** 自带稳压与使能的 PCA9306 小板：供电针接已知电源并与主控共地就能用。 */
     private onboardShifterGap;
     private sharesBoardGround;
     private shifterGap;
+    /**
+     * 上拉/下拉电阻是信号到电源轨的旁路，不是信号通路：元件针与主控针本来就在同一张信号网上时，按这条网解析。
+     * 只认直连：中间隔着串联电阻的分压/限流接法结论不变（仿真不按阻值折算电压）。
+     */
+    private signalRoute;
+    private onRail;
+    /** 信号针上经电阻接到有电的电源轨（上拉）或地（下拉）；两者都有或都没有时为 null。 */
+    externalPull(ref: string, pin: string): 'up' | 'down' | null;
     /**
      * 与元件针同一信号通路上的全部端点：可穿过两端串联电阻；遇到缓冲通道的输出针时沿方向穿到它的输入针
      * （输出跟随输入，输出侧负载由输入侧的驱动决定），反方向不穿。使能不固定的通道记入 gated。
@@ -98633,6 +100635,82 @@ export type RuntimeNetlistInput = {
 export function assembleRuntimeNetlist(input: RuntimeNetlistInput): Promise<BoardNetlist>;
 }
 
+declare module 'cli-core:shared/simulation/startup-set' {
+/**
+ * [INPUT]: 运行中设值的同一套字段与判定（IterbSetValueSchema / IterbSetValuesSchema / runtimeSetInput）。
+ * [OUTPUT]: 开机初始值的两种机器写法：SimStartupSetSchema（场景 startup_set，字段同 action:"set" 步）、
+ *           CausalStartupSetSchema（因果计划 startupSet，字段同脉冲的设值）与两者的换算 scenarioStartupSet。
+ * [POS]: 固件启动前就生效的输入值；模型手写的 simulationTests.startup.set 由 models/simulation-test-inputs 编译到这里。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { z } from 'cli-core:zod/index';
+export const SimStartupSetSchema: z.ZodEffects<z.ZodObject<{
+    value: z.ZodOptional<z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>;
+    values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
+    unit: z.ZodOptional<z.ZodString>;
+    component_ref: z.ZodString;
+    control_id: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    component_ref: string;
+    control_id: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}, {
+    component_ref: string;
+    control_id: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}>, {
+    component_ref: string;
+    control_id: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}, {
+    component_ref: string;
+    control_id: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}>;
+export type SimStartupSet = z.infer<typeof SimStartupSetSchema>;
+export const CausalStartupSetSchema: z.ZodEffects<z.ZodObject<{
+    value: z.ZodOptional<z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>;
+    values: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<[z.ZodNumber, z.ZodBoolean, z.ZodString, z.ZodNull]>>>;
+    unit: z.ZodOptional<z.ZodString>;
+    componentRef: z.ZodString;
+    controlId: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    componentRef: string;
+    controlId: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}, {
+    componentRef: string;
+    controlId: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}>, {
+    componentRef: string;
+    controlId: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}, {
+    componentRef: string;
+    controlId: string;
+    values?: Record<string, string | number | boolean | null> | undefined;
+    value?: string | number | boolean | null | undefined;
+    unit?: string | undefined;
+}>;
+export type CausalStartupSet = z.infer<typeof CausalStartupSetSchema>;
+export const scenarioStartupSet: (items: readonly CausalStartupSet[]) => SimStartupSet[];
+}
+
 declare module 'cli-core:shared/simulation/verification-scope' {
 import { type PlanAuthoringSyntax } from 'cli-core:shared/simulation/authoring-terms';
 import type { SimModuleStatus } from 'cli-core:shared/simulation/modules';
@@ -98649,7 +100727,13 @@ export type SimulationRequirementOutput = {
     ref: string;
     modeled: boolean;
     observable: boolean;
+    /** 观测不到是因为接线缺口（不是引擎能力边界）：缺口原因原文。 */
+    wiringGap?: string;
+    /** 缺口里确实没接好（没供电、没共地、悬空）；false 是接通了但仿真模型不支持这种接法。 */
+    wiringOpen?: boolean;
 };
+/** 接线缺口的需求输出逐个说明原因与改法；没有时为空串。 */
+export function wiringGapText(outputs: readonly SimulationRequirementOutput[]): string;
 /**
  * 需求输出元件：从主控出发，沿非电源/地网络可达（可经驱动板等中间元件）的输出类元件。
  * 只挂在电源上的指示灯不受固件控制，不属于行为需求；主控自身不计入。

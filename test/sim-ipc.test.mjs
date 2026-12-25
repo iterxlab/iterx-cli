@@ -206,6 +206,21 @@ test('sim facts & sim preview-tests: route via workspace IPC and validate agains
     assert.equal(factsRes.env.data.facts.controllerRef, 'nano-mcu');
     assert.equal(factsRes.env.data.facts.inputs.length, 1);
 
+    // 新桌面端多给的字段：能否按下、最短保持、上电稳定时间，以及没接好的输入
+    const newerFacts = {
+      ...sampleFacts,
+      inputs: [{ ...sampleFacts.inputs[0], pressable: true, minHoldMs: 220, readyAfterMs: 500 }],
+      unrouted: [{ ref: 'U2', control: 'motion', reason: '没有接到主控' }],
+      inputGaps: [{ ref: 'U3', reason: '没有供电' }],
+    };
+    rt.scriptIpc(home, {
+      'project:simulation-facts': { value: { facts: newerFacts } },
+      'project:preview-simulation-tests': { value: { ok: true, warnings: [{ code: 'SIM_TEST_HINT', message: 'check timing' }] } },
+    });
+    const newerRes = await runCli(['sim', 'facts', '--cwd', dir], env);
+    assert.equal(newerRes.code, 0, JSON.stringify(newerRes.env));
+    assert.deepEqual(newerRes.env.data.facts, newerFacts);
+
     // preview-tests: auto-computes sha256 constraintsVersion from design/constraints.json when omitted
     const draftPath = join(dir, 'sim', 'tests-draft.json');
     mkdirSync(join(dir, 'sim'), { recursive: true });

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖离线交付工程夹具、CLI、MCP 和元件快照读取。
- * [OUTPUT]: 验证最终交付清单硬失败、命令行只列待确认项不代签、固件证据新鲜度和 MCP 只读检查。
+ * [OUTPUT]: 验证最终交付清单硬失败、命令行只列待确认项不代签、固件证据新鲜度、带走线要求 route 的装配文件照常核对，以及 MCP 只读检查。
  * [POS]: 交付基础门禁回归，与 deliver-dual-track.test.mjs 共用工程夹具。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -310,4 +310,34 @@ test('offline deliver check fails closed on stale firmware evidence, missing has
   assert.equal(jlcFailBoard.status, 'failed');
   assert.equal(jlcFailBoard.canConfirm, false);
   assert.ok(jlcFailBoard.findings.some((f) => f.code === 'BOARD_JLC_PREFLIGHT_BLOCKED'));
+});
+
+test('deliver check --offline: mounting.json with harnesses[].route is read as a valid file, and a wrong route value still fails', async () => {
+  const root = createProject();
+  const file = join(root, 'design/mounting.json');
+  const mounting = JSON.parse(readFileSync(file, 'utf8'));
+  const end = (instanceRef) => ({ instanceRef, interfaceKind: 'pin-header', cableEnd: 'female' });
+  const harness = { id: 'h-led', kind: 'dupont-jumper', from: end('LED1'), to: end('RTC1'), wires: [{ fromPinId: '1', toPinId: '1', net: 'GND' }], evidenceRefs: [] };
+  const route = {
+    alongWall: 'right',
+    fixAt: [{ name: '右侧线夹', atMm: [76.5, 32, 20] }],
+    through: [{ name: '过线孔', centerMm: [75, 35, 50], sizeMm: [2, 10, 6] }],
+    avoid: [{ ref: 'BTN1' }],
+    slackMm: 15,
+  };
+  const check = async (value) => {
+    writeJson(root, 'design/mounting.json', { ...mounting, harnesses: [{ ...harness, ...(value ? { route: value } : {}) }] });
+    const { items } = (await deliver(root, ['check'])).data.report;
+    return { pins: items.find((i) => i.id === 'pin-connections'), all: items.flatMap((i) => i.findings.map((f) => f.code)) };
+  };
+
+  const plain = await check();
+  const routed = await check(route);
+  assert.equal(routed.pins.status, 'passed', JSON.stringify(routed.pins.findings));
+  assert.ok(plain.all.includes('ASSEMBLE_HARNESS_CLEARANCE_REVIEW'));
+  assert.deepEqual(routed.all, plain.all, 'the harness is still checked, not dropped with the file');
+
+  const wrong = await check({ slackMm: -3 });
+  assert.equal(wrong.pins.status, 'failed');
+  assert.ok(wrong.pins.findings.some((f) => f.code === 'MOUNTING_DOCUMENT_CORRUPT'));
 });
