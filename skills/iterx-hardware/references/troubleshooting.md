@@ -126,6 +126,7 @@
 | `SIM_CAPABILITIES_UNAVAILABLE`（告警）、`ITERB_CAPABILITIES_INCOMPATIBLE` | 读不到 iterb 能力表：多为平台尚未下载（联网后 `iterx sim capabilities --board <id>`）；`ITERB_CAPABILITIES_INCOMPATIBLE` 是 iterb 版本不配，重装 CLI |
 | `SIM_UNSUPPORTED`、`SIM_FIRMWARE_UNSUPPORTED`、`SIM_ARTIFACT_STALE`、`SIM_CIRCUIT_INVALID`、`SIM_PIN_UNKNOWN` | iterb 自身的错误码，按 `error.fix` 与 `details.iterb` 处理；`SIM_ARTIFACT_STALE` 重跑即可（每次运行都重新准备产物） |
 | `SIM_CIRCUIT_WARNING`、`DEVICE_CAPABILITY_MISSING`（告警）、`ITERB_*`/`DEVICE_*` 电路缺口码（告警） | 网表里有元件 iterb 接不上或不建模：涉及它的断言会是无法验证。如实报告，不改选型去迁就仿真 |
+| `COMPONENT_MODEL_UNAVAILABLE`（告警、`data.unverifiable`） | 装到的仿真引擎还仿不了这个器件或它的这项参数（回执写明位号与原因）：其余电路照常仿真，不要对它写断言或输入（运行前会被拒），这部分需求记为无法验证、上真机核对；不为仿真换型号或改参数 |
 | `SCENARIO_NOT_FOUND`、`SCENARIO_OUTSIDE_PROJECT`、`SCENARIO_INVALID` | 计划文件必须是项目内的 SimScenarioPlan JSON（`sim/*.plan.json`），按 `error.details.issues` 修；至少一步要有原生输出断言（equals/contains/near/between/runs/changes），`serial_expect` 只是附加条件。格式见 `commands.md`“仿真计划” |
 | `SCENARIO_UNCONVERTIBLE`、`LEGACY_SNAPSHOT_IGNORED`（告警）、`LEGACY_SERIAL_COUNT`（告警） | 旧 YAML 场景转成 SimScenarioPlan 时：引脚直驱、模拟电压、遥测、正则串口没有对应写法会被拒绝，改写成计划（`--plan`）；告警说明转换后语义（snapshot 忽略、串口改为整次运行恰好一行的计数） |
 | `CANCELLED` | 调用方（MCP `notifications/cancelled` 或客户端断开、Ctrl-C）中止了命令；需要时重跑原命令 |

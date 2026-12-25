@@ -7,13 +7,14 @@
  *          scenarioPlanJudges、simRhythmSpecText、betweenRequirementQuoteIssues 与项目需求路径，
  *          SIMULATION_VERIFICATION_SEED），
  *          toolchain/iterb 的 prepareSimulation/simulate/simCapabilities、toolchain/libraries 的依赖闸门、toolchain/project 的 sketch 暂存、
- *          project/catalog-snapshots 的采用快照读取、project/authored-files 的工程文件读法、./scenario 与 ./legacy-scenario 的旧场景转换。
+ *          project/catalog-snapshots 的采用快照读取、project/authored-files 的工程文件读法、./engine-fit 的引擎能力对齐、./scenario 与 ./legacy-scenario 的旧场景转换。
  * [OUTPUT]: runSimulation({env, root, board, deviceBuild?, plan|legacy|durationMs, signal, onEvent}) → 信封：data = SimScenarioResult 为核心的运行回执
  *           （纯 observe 计划以 scenarioPlanJudges 识别，标 judged:false 与提示；自由运行没有判据，verdict 为 not_judged）；
  *           prepareSimulationArtifact({env, root, board, deviceBuild?, signal, onEvent})（供 build --with-sim 同进程复用 deviceBuild 预准备仿真产物）；
  *           loadRuntimeNetlist（shared assembleRuntimeNetlist 注入本机读取与采用快照）/ prepareProjectRun（运行网表 + 仿真网络 → shared prepareIterbProjectRun）/
  *           loadPlanFile / validatePlan /
  *           scenarioText（场景结果人读摘要：结论、步数、断言通过数、失败断言（含 runs/changes 节奏断言经 simRhythmSpecText 格式化）、串口末行；本地回执与 commands/sim 的桌面回执共用）。
+ *           装到的 iterb 仿不了的器件先摘下（warnings DEVICE_CAPABILITY_MISSING、data.unverifiable），其余电路照常运行，对摘下器件的断言/输入在运行前被拒。
  * [POS]: sim 的唯一执行路径（CLI 不再经桌面端 sim.run 中转）：读项目 → 运行网表 → iterb 电路 → 受控时钟引擎走 shared runIterbScenario
  *        （与桌面 simulation-runtime/iterb-scenario-runner 同一份编排：初始供电、电源/EEPROM 步能力校验、虚拟热点对齐重跑、结果翻译）；
  *        复用固定暂存目录 .iterx/stage/main 与 .iterx/device-build.json（或同进程传入的 deviceBuild）实现零重编采用，并保留 .iterx/sim/build 增量缓存；
@@ -54,13 +55,14 @@ import {
   simRhythmSpecText,
 } from '../generated/cli-core.generated.js';
 import { ok, fail, EXIT } from '../core/output.mjs';
-import { prepareSimulation, simulate, simCapabilities, iterbEnvelope, IterError } from '../toolchain/iterb.mjs';
+import { prepareSimulation, simulate, simCapabilities, simDevices, iterbEnvelope, IterError } from '../toolchain/iterb.mjs';
 import { projectFirmware, resolveProjectDependencies, dependencyFailure } from '../toolchain/libraries.mjs';
 import { stageSketch, readDeviceBuild } from '../toolchain/project.mjs';
 import { projectLockedFailure } from '../project/load.mjs';
 import { withMigratedProject, withMigrationWarnings } from '../project/migrate.mjs';
 import { problemsText, readAuthored, unknownFieldWarnings } from '../project/authored-files.mjs';
 import { projectCatalogReader } from '../project/catalog-snapshots.mjs';
+import { fitCircuitToEngine } from './engine-fit.mjs';
 import { loadScenarioFile } from './scenario.mjs';
 import { legacyScenarioToPlan } from './legacy-scenario.mjs';
 
@@ -253,7 +255,9 @@ export async function runSimulation(o) {
     }
     const prepared = prepareProjectRun(netlist, board.fqbn, await simulationNetwork(root));
     if (!prepared.ok) return fail(prepared.code, prepared.message, { fix: 'the netlist needs exactly one programmable controller (the core board); see `iterx rules netlist`', exit: EXIT.ERROR });
-    const { circuit, controls } = prepared;
+    const { controls } = prepared;
+    let { circuit } = prepared;
+    let unverifiable = [];
     const warnings = [...unknownFieldWarnings(notices), ...prepared.warnings];
 
     // ---- 计划
@@ -301,6 +305,8 @@ export async function runSimulation(o) {
     if (!capabilities.engine) return fail('SIM_ENGINE_UNAVAILABLE', `${board.id} (${board.fqbn}) has no iterb simulator: ${capabilities.reason ?? 'no engine for this chip'}`, { fix: 'build and flash still work (`iterx build`, `iterx flash`); simulate on a board iterb supports (`iterx sim capabilities --board <id>`)', exit: EXIT.ENV });
     if (!capabilities.circuit.supported && circuit.devices.length) warnings.push({ code: capabilities.circuit.code ?? 'CIRCUIT_UNSUPPORTED', message: `${capabilities.fqbn}: the simulator cannot attach the circuit; firmware runs without it (${capabilities.circuit.reason ?? capabilities.reason ?? 'see iterb capabilities'})` });
     else {
+      try { ({ circuit, unsupported: unverifiable } = fitCircuitToEngine(circuit, await simDevices())); } catch (e) { return iterbError(e, board); }
+      for (const { ref, type, reason } of unverifiable) warnings.push({ code: 'DEVICE_CAPABILITY_MISSING', message: `${ref} (${type}): not simulated, unverifiable — ${reason}; the rest of the circuit still runs` });
       const types = new Set(capabilities.deviceTypes);
       for (const device of circuit.devices) if (!types.has(device.type)) warnings.push({ code: 'DEVICE_CAPABILITY_MISSING', message: `${device.id} (${device.type}): ${capabilities.engine} cannot host this device type; assertions on it are unverifiable` });
     }
@@ -315,7 +321,7 @@ export async function runSimulation(o) {
       if (mode !== 'free') return rejected(controlledClockUnsupportedReason(), { mode, plan });
       return await runWallClockFree({
         env, board, staged, buildDir, lockedLibraries, deviceBuild, capabilities,
-        prepared, plan, mode, warnings, signal, onEvent,
+        prepared: { ...prepared, circuit }, unverifiable, plan, mode, warnings, signal, onEvent,
       });
     }
 
@@ -347,9 +353,13 @@ export async function runSimulation(o) {
       // 运行种子（HOST_CONTRACT §17）是 shared 请求的必填部分：CLI 的受控场景与桌面验收用同一个显式值，不依赖 iterb 缺省。
       run = await runIterbScenario({ ports, netlist: prepared.netlist, circuit, controls, plan, sessionId: randomUUID(), bootId: randomUUID(), seed: SIMULATION_VERIFICATION_SEED });
     } catch (e) { return iterbError(e, board); }
-    if (!('scenario' in run)) return rejected(run.reason, { mode, plan, engineCodes: run.engineCodes });
+    if (!('scenario' in run)) {
+      const out = rejected(run.reason, { mode, plan, engineCodes: run.engineCodes });
+      if (unverifiable.length) out.warnings = warnings; // 为什么看不到：哪些器件这台引擎仿不了
+      return out;
+    }
     const { scenario, result, wifiAlignment, circuit: runCircuit } = run;
-    return envelope({ mode, plan, scenario, result, capabilities, circuit: runCircuit, wifiAlignment, warnings, board, lockedLibraries, judged });
+    return envelope({ mode, plan, scenario, result, capabilities, circuit: runCircuit, unverifiable, wifiAlignment, warnings, board, lockedLibraries, judged });
   } finally {
     await staged.cleanup();
   }
@@ -359,7 +369,7 @@ export async function runSimulation(o) {
  * 墙钟仿真引擎（clock.controlled=false，如经典 ESP32 QEMU）的无判据自由冒烟运行：
  * 不走要求虚拟周期时钟的 runIterbScenario，而是按同一套初始供电刺激直接运行 durationMs，完整投影串口、启动状态、屏幕文本与外设证据。
  */
-async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries, deviceBuild, capabilities, prepared, plan, mode, warnings, signal, onEvent }) {
+async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries, deviceBuild, capabilities, prepared, unverifiable, plan, mode, warnings, signal, onEvent }) {
   const { circuit, power } = prepared;
   const durationMs = plan.steps[0]?.duration_ms ?? DEFAULT_FREE_RUN_MS;
   const powerStates = power.states;
@@ -460,7 +470,7 @@ async function runWallClockFree({ env, board, staged, buildDir, lockedLibraries,
     serial: { lines, truncated: false, assertions: [] },
   };
   return envelope({
-    mode, plan, scenario, result, capabilities, circuit,
+    mode, plan, scenario, result, capabilities, circuit, unverifiable,
     wifiAlignment: null, warnings, board, lockedLibraries, judged: false,
   });
 }
@@ -508,7 +518,7 @@ function assertionExpectedText(a) {
  * 场景结果的人读摘要（render 在终端打印 data.text，--json 与 MCP 去掉它）。
  * 本地 envelope 与桌面端 sim.scenario 回执共用这一份，终端永远不直接倒出整份结果 JSON。
  */
-export function scenarioText({ head, scenario, boot }) {
+export function scenarioText({ head, scenario, boot, unverifiable = [] }) {
   const steps = Array.isArray(scenario?.steps) ? scenario.steps : [];
   const stepAssertions = steps.flatMap((step) => (step.assertions ?? []).map((a) => ({ step: step.index ?? 0, ...a })));
   const serialAssertions = scenario?.serial?.assertions ?? [];
@@ -520,6 +530,7 @@ export function scenarioText({ head, scenario, boot }) {
   return [
     head,
     `${steps.length} step(s)${simulated}${boot ? `; boot ${boot}` : ''}; ${total - failed.length - failedSerial.length}/${total} assertions passed`,
+    ...unverifiable.map((u) => `  ? ${u.ref} (${u.type}) not simulated, unverifiable: ${u.reason}`),
     ...failed.map((a) => `  ✗ step ${a.step + 1} ${a.ref}.${a.path}: expected ${assertionExpectedText(a)} got ${JSON.stringify(a.actual)}${a.reason ? ` (${a.reason})` : ''}`),
     ...failedSerial.map((a) => `  ✗ serial "${a.text}": expected ${a.expected} line(s), got ${a.actual}`),
     lines.length ? `serial (last lines):\n${lines.slice(-8).map((l) => `  ${l}`).join('\n')}` : 'serial: (no output)',
@@ -530,7 +541,7 @@ const FREE_RUN_NOTE = '只运行、未判定：没有计划也就没有断言，
 const OBSERVE_ONLY_NOTE = '只记录、未判定：本场景只有 observe，回执给出的是各步读到的值，不是通过结论；要判定写 equals/contains/near/between/runs/changes。';
 
 /** 运行回执：SimScenarioResult 为核心，附 iterb 的运行事实（引擎、时钟、固件指纹、启动、屏上文字、接不上的设备）。 */
-function envelope({ mode, plan, scenario, result, capabilities, circuit, wifiAlignment, warnings, board, lockedLibraries, judged }) {
+function envelope({ mode, plan, scenario, result, capabilities, circuit, unverifiable, wifiAlignment, warnings, board, lockedLibraries, judged }) {
   const unjudged = judged ? null : mode === 'free' ? FREE_RUN_NOTE : OBSERVE_ONLY_NOTE;
   const verdict = mode === 'free' && scenario.verdict === 'passed' ? 'not_judged' : scenario.verdict;
   const data = {
@@ -547,12 +558,14 @@ function envelope({ mode, plan, scenario, result, capabilities, circuit, wifiAli
     lockedLibraries,
     plan,
     via: 'local',
+    ...(unverifiable.length ? { unverifiable } : {}),
   };
   const failedAssertions = scenario.steps.flatMap((step) => step.assertions.filter((a) => !a.passed).map((a) => ({ step: step.index, ...a })));
   const failedSerial = scenario.serial.assertions.filter((a) => !a.passed);
   data.text = scenarioText({
     head: `sim ${mode} on ${result.engine} (${board.id}): ${verdict}${unjudged ? (mode === 'free' ? ' (free run, nothing asserted)' : ' (observe-only, not judged)') : ''}${scenario.reason ? ` — ${scenario.reason}` : ''}`,
     scenario,
+    unverifiable,
     boot: result.boot?.setup === false ? 'did NOT reach setup()' : result.boot?.setup ? 'reached setup()' : 'unverifiable',
   });
   if (scenario.verdict === 'passed') return ok(data, warnings);
