@@ -31,7 +31,7 @@ bin/          CLI entrypoint (`iterx.mjs` -> `src/cli.mjs`)
 src/          ESM modules (`core/`, `commands/`, `mcp/`, `parts/`, `project/`, `toolchain/`, `sim/`, `bridge/`, `preview/`, `community/`, `feedback/`, `generated/`)
 skills/       Packaged `iterx-hardware` skill + `references/` + `references/generated/`
 templates/    Project templates (`blink/`, `dht-oled/`, `boards.json`, `_harness/`)
-scripts/      `check-package.mjs`, `check-contracts.mjs` (not shipped)
+scripts/      `check-package.mjs` (+ `probe-engine-fit.mjs` release probe), `check-contracts.mjs` (not shipped)
 test/         `node:test` regressions and fixtures
 docs/         `ARCHITECTURE.md`
 aliases/      Package alias wrappers
