@@ -111,9 +111,9 @@ test('search: every row carries pool (tier/facts/missing/note) and the result ca
     assert.ok(Array.isArray(p.pool.missing));
     assert.equal(typeof p.pool.note, 'string');
   }
-  // 规则文字与桌面同一份，缺什么照列并写明
+  // 规则文字与桌面同一份：缺项只是目录登记情况，能不能仿真看元件详情
   assert.equal(r.data.pool_rule, CATALOG_POOL_RULE);
-  assert.match(r.data.pool_rule, /pool\.facts.*pool\.missing/s);
+  assert.match(r.data.pool_rule, /pool 的缺项只是目录登记情况.*元件详情/s);
 });
 
 test('maturity ladder is cumulative', () => {
